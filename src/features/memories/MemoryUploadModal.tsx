@@ -12,6 +12,7 @@ import { todayISO } from '@/lib/utils';
 import { normalizeMemoryDate, formatMemoryDate } from './memoriesDate';
 import type { UploadMemoryInput } from './useMemories';
 import type { MemoryPrecision } from '@/types';
+import { useModal } from '@/components/ui/useModal';
 
 const PRECISIONS: Array<{ value: MemoryPrecision; label: string }> = [
   { value: 'day', label: 'Точний день' },
@@ -62,6 +63,8 @@ export function MemoryUploadModal({
     onClose();
   };
 
+  const { overlayProps, sheetRef } = useModal({ onClose: close, disabled: busy });
+
   const save = () => {
     if (!file || busy) return;
     onSubmit({
@@ -74,10 +77,10 @@ export function MemoryUploadModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget && !busy) close(); }}>
-      <div className="modal-sheet" role="dialog" aria-modal="true">
-        <ModalClose onClose={onClose} />
-        <h2 className="modal-title">{title}</h2>
+    <div className="modal-overlay" {...overlayProps}>
+      <div ref={sheetRef} className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="memory-upload-title">
+        <ModalClose onClose={close} disabled={busy} />
+        <h2 id="memory-upload-title" className="modal-title">{title}</h2>
         {description && <p className="mem-upload-context">{description}</p>}
 
         <label className="form-field">

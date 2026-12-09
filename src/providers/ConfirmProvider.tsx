@@ -7,7 +7,8 @@
 // `if (confirm('X')) action()` на `if (await confirm('X')) action()`,
 // решта логіки не чіпається.
 // ============================================================
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useModal } from '@/components/ui/useModal';
 
 interface ConfirmOptions {
   confirmLabel?: string;
@@ -49,27 +50,37 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   return (
     <ConfirmContext.Provider value={value}>
       {children}
-      {pending && (
-        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && settle(false)}>
-          <div className="modal-sheet" role="alertdialog" aria-modal="true">
-            <p className="confirm-message">{pending.message}</p>
-            <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => settle(false)}>
-                {pending.cancelLabel ?? 'Скасувати'}
-              </button>
-              <button
-                type="button"
-                className={pending.danger ? 'btn btn-danger' : 'btn'}
-                onClick={() => settle(true)}
-                autoFocus
-              >
-                {pending.confirmLabel ?? 'Так'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {pending && <ConfirmDialog pending={pending} settle={settle} />}
     </ConfirmContext.Provider>
+  );
+}
+
+/**
+ * Окремий компонент, а не розмітка в провайдері: поведінку модалки
+ * (`useModal`) треба змонтувати разом із самим вікном, а не з порталом.
+ */
+function ConfirmDialog({ pending, settle }: { pending: PendingConfirm; settle: (v: boolean) => void }) {
+  const messageId = useId();
+  const { overlayProps, sheetRef } = useModal({ onClose: () => settle(false) });
+  return (
+    <div className="modal-overlay" {...overlayProps}>
+      <div ref={sheetRef} className="modal-sheet" role="alertdialog" aria-modal="true" aria-labelledby={messageId}>
+        <p id={messageId} className="confirm-message">{pending.message}</p>
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" onClick={() => settle(false)}>
+            {pending.cancelLabel ?? 'Скасувати'}
+          </button>
+          <button
+            type="button"
+            className={pending.danger ? 'btn btn-danger' : 'btn'}
+            onClick={() => settle(true)}
+            autoFocus
+          >
+            {pending.confirmLabel ?? 'Так'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -33,6 +33,7 @@ import type { EventRow, EventSignificance, EventType } from '@/types';
 import { KEY_EVENT_TEMPLATES, takenKeySignificance } from './keyEvents';
 import { StarColourPicker } from './StarColourPicker';
 import './calendarEventForm.css';
+import { useModal } from '@/components/ui/useModal';
 
 type CalendarEntryType = Extract<EventType, 'anniversary' | 'birthday' | 'holiday'>;
 
@@ -40,14 +41,14 @@ function ModalShell({ children, onClose }: {
   children: ReactNode;
   onClose: () => void;
 }) {
+  const { overlayProps, sheetRef } = useModal({ onClose });
   return (
     <div
       className="modal-overlay cal-entry-overlay"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...overlayProps}
     >
       <div
+        ref={sheetRef}
         className="modal-sheet cal-entry-sheet"
         role="dialog"
         aria-modal="true"

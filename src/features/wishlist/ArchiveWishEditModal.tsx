@@ -8,6 +8,7 @@ import {
   updateWishlistItem,
   type WishlistItemV3,
 } from './wishlistRpc';
+import { useModal } from '@/components/ui/useModal';
 
 interface ArchiveWishEditModalProps {
   wishId: number;
@@ -42,10 +43,17 @@ export function ArchiveWishEditModal({
     },
   });
 
+  // Своя вуаль — лише поки бажання вантажиться чи не відкрилось; далі
+  // екран і поведінку модалки бере `WishFormModal`.
+  const { overlayProps, sheetRef } = useModal({
+    onClose,
+    active: query.isPending || query.isError || !query.data,
+  });
+
   if (query.isPending) {
     return (
-      <div className="modal-overlay wl-archive-edit-overlay">
-        <div className="modal-sheet wl-archive-edit-state" role="status">
+      <div className="modal-overlay wl-archive-edit-overlay" {...overlayProps}>
+        <div ref={sheetRef} className="modal-sheet wl-archive-edit-state" role="dialog" aria-modal="true" aria-busy="true" aria-label="Відкриваємо виконане бажання">
           <strong>Відкриваємо виконане бажання…</strong>
           <p>Завантажуємо актуальні дані перед редагуванням.</p>
         </div>
@@ -57,11 +65,9 @@ export function ArchiveWishEditModal({
     return (
       <div
         className="modal-overlay wl-archive-edit-overlay"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) onClose();
-        }}
+        {...overlayProps}
       >
-        <div className="modal-sheet wl-archive-edit-state" role="alert">
+        <div ref={sheetRef} className="modal-sheet wl-archive-edit-state" role="alertdialog" aria-modal="true" aria-label="Не вдалося відкрити бажання">
           <ModalClose onClose={onClose} />
           <strong>Не вдалося відкрити бажання</strong>
           <p>Онови архів і спробуй ще раз.</p>

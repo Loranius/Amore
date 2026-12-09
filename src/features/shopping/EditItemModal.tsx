@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { SHOPPING_CATEGORIES } from '@/app/constants';
 import { toShoppingCategory } from '@/lib/guards';
 import { ModalClose } from '@/components/ui/ModalClose';
+import { useModal } from '@/components/ui/useModal';
 import type { ShoppingItemRow, ShoppingCategory } from '@/types';
 
 interface EditItemModalProps {
@@ -17,6 +18,7 @@ interface EditItemModalProps {
 }
 
 export function EditItemModal({ item, onClose, onSave }: EditItemModalProps) {
+  const { overlayProps, sheetRef } = useModal<HTMLElement>({ onClose });
   const [title, setTitle] = useState(item.title);
   const [qty, setQty] = useState(item.qty ?? '');
   const [category, setCategory] = useState<ShoppingCategory>(toShoppingCategory(item.category));
@@ -35,11 +37,10 @@ export function EditItemModal({ item, onClose, onSave }: EditItemModalProps) {
   return (
     <div
       className="modal-overlay shopping-edit-overlay"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...overlayProps}
     >
       <section
+        ref={sheetRef}
         className="modal-sheet shopping-edit-sheet"
         role="dialog"
         aria-modal="true"

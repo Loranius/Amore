@@ -13,6 +13,7 @@ import {
   validateGiftMemoryVideo,
   type GiftMemoryFiles,
 } from './giftMemory';
+import { useModal } from '@/components/ui/useModal';
 
 export interface GiftCompletionDraft extends GiftMemoryFiles {
   comment: string;
@@ -49,6 +50,7 @@ export function GiftCompletionModal({
   // Один ключ живе весь час, поки відкрита модалка. Повтор після timeout
   // потрапить у той самий idempotent server operation, а не створить новий.
   const idempotencyKey = useRef(crypto.randomUUID());
+  const { overlayProps, sheetRef } = useModal({ onClose, disabled: saving });
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -59,14 +61,6 @@ export function GiftCompletionModal({
     };
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !saving) onClose();
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, saving]);
 
   useEffect(() => {
     return () => {
@@ -134,11 +128,10 @@ export function GiftCompletionModal({
   return (
     <div
       className="modal-overlay gift-memory-overlay"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !saving) onClose();
-      }}
+      {...overlayProps}
     >
       <div
+        ref={sheetRef}
         className="modal-sheet gift-memory-modal"
         role="dialog"
         aria-modal="true"

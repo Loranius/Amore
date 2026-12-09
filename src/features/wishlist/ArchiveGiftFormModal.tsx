@@ -14,6 +14,7 @@ import './wishlistArchiveManualGift.css';
 import { CloseIcon, GiftIcon, ImageIcon } from '@/components/icons/UiIcon';
 import { HeartIcon } from '@/components/icons/NavIcon';
 import { uuidV4 } from '@/lib/entropy';
+import { useModal } from '@/components/ui/useModal';
 
 interface ArchiveGiftFormModalProps {
   partnerName: string;
@@ -65,16 +66,8 @@ export function ArchiveGiftFormModal({
     };
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || saving) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      onClose();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose, saving]);
+
+  const { overlayProps, sheetRef } = useModal({ onClose, disabled: saving });
 
   const pickFile = async (file: File) => {
     if (saving) return;
@@ -156,11 +149,10 @@ export function ArchiveGiftFormModal({
   return (
     <div
       className="modal-overlay wl-archive-gift-overlay"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !saving) onClose();
-      }}
+      {...overlayProps}
     >
       <div
+        ref={sheetRef}
         className="modal-sheet wm-form-modal wl-archive-gift-modal"
         role="dialog"
         aria-modal="true"

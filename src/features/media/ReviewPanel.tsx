@@ -9,6 +9,7 @@ import { ModalClose } from '@/components/ui/ModalClose';
 import { usePeople } from '@/features/_shared/useUsers';
 import type { MediaItem } from '@/types';
 import { reviewOf, type ReviewWho } from './useMedia';
+import { useModal } from '@/components/ui/useModal';
 
 interface ReviewPanelProps {
   item: MediaItem;
@@ -25,6 +26,7 @@ export function ReviewPanel({ item, preselect, onClose, onSave }: ReviewPanelPro
 
   const [score, setScore] = useState<number | null>(current?.rating ?? null);
   const [comment, setComment] = useState(current?.comment ?? '');
+  const { overlayProps, sheetRef } = useModal({ onClose });
 
   const switchWho = (w: ReviewWho) => {
     const next = reviewOf(item, w);
@@ -41,13 +43,11 @@ export function ReviewPanel({ item, preselect, onClose, onSave }: ReviewPanelPro
   return (
     <div
       className="modal-overlay"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...overlayProps}
     >
-      <div className="modal-sheet" role="dialog" aria-modal="true">
+      <div ref={sheetRef} className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="media-review-title">
         <ModalClose onClose={onClose} />
-        <h2 className="modal-title">Відгук — {item.title}</h2>
+        <h2 id="media-review-title" className="modal-title">Відгук — {item.title}</h2>
 
         <div className="form-field">
           <span>Хто залишає відгук</span>

@@ -14,7 +14,6 @@
 // «Спогади» (ADR-0181), а згодом пішов зовсім (ADR-0248): грань
 // «Фотографії» кристала тепер живлять фото самих спогадів.
 // ============================================================
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ModalClose } from '@/components/ui/ModalClose';
 import { useAuth } from '@/providers/AuthProvider';
@@ -24,6 +23,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { ProfileSection } from '@/features/profile/ProfileSection';
 import { ArtifactFormSection } from './ArtifactFormSection';
 import { PartnerInviteSection } from './PartnerInviteSection';
+import { useModal } from '@/components/ui/useModal';
 
 interface SettingsModalProps {
   open: boolean;
@@ -31,6 +31,17 @@ interface SettingsModalProps {
 }
 
 export function SettingsModal({ open, onClose }: SettingsModalProps) {
+  if (!open) return null;
+  return <SettingsSheet onClose={onClose} />;
+}
+
+/**
+ * Сам аркуш — окремим компонентом: поведінка модалки (`useModal`)
+ * монтується разом із ним, тож фокус повертається на шестерню, яка його
+ * відкрила, а не на те, що мало фокус, коли портал завантажився.
+ */
+function SettingsSheet({ onClose }: { onClose: () => void }) {
+  const { overlayProps, sheetRef } = useModal({ onClose });
   const { logout } = useAuth();
   const confirmDialog = useConfirm();
 
@@ -38,25 +49,14 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
     if (await confirmDialog('Вийти з порталу? Щоб повернутись, знадобиться PIN.')) logout();
   };
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
 
   return (
     <div
       className="modal-overlay"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...overlayProps}
     >
       <div
+        ref={sheetRef}
         className="modal-sheet settings-modal-sheet"
         role="dialog"
         aria-modal="true"

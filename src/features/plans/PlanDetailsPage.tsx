@@ -75,6 +75,7 @@ import { useDimmedWorld } from '@/features/world/worldDim';
 import '@/features/world/worldDim.css';
 import './plansModule.css';
 import './plansMap.css';
+import { useModal } from '@/components/ui/useModal';
 
 const PRECISIONS: PlanDatePrecision[] = ['none', 'day', 'range', 'month', 'season', 'year'];
 
@@ -473,12 +474,13 @@ function MapSheet({ title, copy, onClose, children }: {
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { overlayProps, sheetRef } = useModal({ onClose });
   return (
     <div
       className="modal-overlay plan-detail-overlay"
-      onClick={(event) => event.target === event.currentTarget && onClose()}
+      {...overlayProps}
     >
-      <div className="modal-sheet plan-detail-sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={sheetRef} className="modal-sheet plan-detail-sheet" role="dialog" aria-modal="true" aria-label={title}>
         <span className="plan-detail-sheet-handle" aria-hidden="true" />
         <ModalClose onClose={onClose} />
         <h2 className="modal-title">{title}</h2>

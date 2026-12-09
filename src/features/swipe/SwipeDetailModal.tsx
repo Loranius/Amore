@@ -2,11 +2,11 @@
 // SwipeDetailModal — деталі картки свайпу + трейлер (порт openDetailModal)
 // ============================================================
 import { StarIcon } from '@/components/icons/UiIcon';
-import { useEffect } from 'react';
 import { ModalClose } from '@/components/ui/ModalClose';
 import { useQuery } from '@tanstack/react-query';
 import { tmdbTrailer } from '@/lib/tmdb';
 import type { SwipeCard, SwipeType } from '@/types';
+import { useModal } from '@/components/ui/useModal';
 
 interface Props {
   card: SwipeCard;
@@ -15,23 +15,17 @@ interface Props {
 }
 
 export function SwipeDetailModal({ card, type, onClose }: Props) {
+  const { overlayProps, sheetRef } = useModal({ onClose });
   const { data: trailerKey, isPending } = useQuery({
     queryKey: ['tmdb', 'trailer', type, card.tmdb_id],
     staleTime: 30 * 60_000,
     queryFn: () => tmdbTrailer(type, card.tmdb_id),
   });
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal-sheet detail-modal" role="dialog" aria-modal="true">
+    <div className="modal-overlay" {...overlayProps}>
+      <div aria-label={card.title} ref={sheetRef} className="modal-sheet detail-modal" role="dialog" aria-modal="true">
         <ModalClose onClose={onClose} />
         {card.poster_path && <img className="detail-poster" src={card.poster_path} alt="" />}
         <h3 className="detail-title">{card.title}</h3>

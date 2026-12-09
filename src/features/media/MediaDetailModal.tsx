@@ -5,7 +5,7 @@
 // лише за кліком (не автозавантаження). Відгуки — з рядка item.
 // ============================================================
 import { StarIcon } from '@/components/icons/UiIcon';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ModalClose } from '@/components/ui/ModalClose';
 import { FilmIcon } from '@/components/icons/NavIcon';
 import { PencilIcon, PlayIcon } from '@/components/icons/UiIcon';
@@ -13,6 +13,7 @@ import { useTmdbDetails } from './useTmdb';
 import { usePeople } from '@/features/_shared/useUsers';
 import type { MediaItem } from '@/types';
 import { reviewOf, type ReviewWho } from './useMedia';
+import { useModal } from '@/components/ui/useModal';
 
 interface MediaDetailModalProps {
   item: MediaItem;
@@ -25,25 +26,17 @@ export function MediaDetailModal({ item, onClose, onEdit, onReview }: MediaDetai
   const { data: details, isPending } = useTmdbDetails(item);
   const people = usePeople();
   const [playTrailer, setPlayTrailer] = useState(false);
+  const { overlayProps, sheetRef } = useModal({ onClose });
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const poster = details?.poster ?? item.poster_url;
 
   return (
     <div
       className="modal-overlay"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...overlayProps}
     >
-      <div className="modal-sheet media-detail-modal" role="dialog" aria-modal="true">
+      <div aria-label={item.title} ref={sheetRef} className="modal-sheet media-detail-modal" role="dialog" aria-modal="true">
         <ModalClose onClose={onClose} />
         <div className="media-detail-backdrop">
           {details?.backdrop && <img className="media-detail-backdrop-img" src={details.backdrop} alt="" />}

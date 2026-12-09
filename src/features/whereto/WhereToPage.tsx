@@ -22,6 +22,7 @@ import {
 import { TicketIcon } from '@/components/icons/NavIcon';
 import { CompassIcon } from '@/components/icons/MapIcon';
 import { useWorldModule } from '@/features/world/useWorldModule';
+import { useModal } from '@/components/ui/useModal';
 
 export function WhereToPage() {
   // Світ позаду, як у вішліста й планів (ADR-0215).
@@ -231,6 +232,7 @@ function CityModal({
   onSave: (loc: WhereToLocation) => void;
 }) {
   const [region, setRegion] = useState(current?.region ?? '');
+  const { overlayProps, sheetRef } = useModal({ onClose });
   const [city, setCity] = useState(current?.city ?? '');
   const [hints, setHints] = useState<UkraineCity[]>([]);
   const [asking, setAsking] = useState(false);
@@ -297,8 +299,8 @@ function CityModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="wt-city-heading">
+    <div className="modal-overlay" {...overlayProps}>
+      <div ref={sheetRef} className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="wt-city-heading">
         <ModalClose onClose={onClose} />
         <h2 className="modal-title" id="wt-city-heading">Де ви зараз?</h2>
         <p className="modal-sub">Місто вирішує, де шукати події. Область підставиться сама.</p>
@@ -372,9 +374,10 @@ function CityModal({
 }
 
 function EmbedModal({ ev, onClose }: { ev: WhereToEvent; onClose: () => void }) {
+  const { overlayProps, sheetRef } = useModal({ onClose });
   return (
-    <div className="modal-overlay wt-embed-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="wt-embed">
+    <div className="modal-overlay wt-embed-overlay" {...overlayProps}>
+      <div ref={sheetRef} className="wt-embed" role="dialog" aria-modal="true" aria-label={ev.title}>
         <div className="wt-embed-bar">
           <span className="wt-embed-title">{ev.title}</span>
           {ev.url && (

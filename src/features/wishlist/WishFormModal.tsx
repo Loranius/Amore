@@ -54,6 +54,7 @@ import {
   LockIcon,
   RefreshIcon,
 } from '@/components/icons/UiIcon';
+import { useModal } from '@/components/ui/useModal';
 
 /**
  * Для кого бажання.
@@ -228,6 +229,10 @@ export function WishFormModal({
     setDiscardPromptOpen(true);
   }, [discardPromptOpen, isDirty, onClose, saving]);
 
+  // Питання «не зберігати?» — окрема модалка над формою (`UnsavedPrompt`):
+  // поки воно відкрите, Escape і фокус належать йому.
+  const { overlayProps, sheetRef } = useModal({ onClose: requestClose, disabled: saving });
+
   const handleImageProcessingChange = useCallback((processing: boolean) => {
     setImageProcessing(processing);
   }, []);
@@ -254,19 +259,6 @@ export function WishFormModal({
     };
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || saving) return;
-
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (discardPromptOpen) cancelDiscard();
-      else requestClose();
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [cancelDiscard, discardPromptOpen, requestClose, saving]);
 
   useEffect(() => {
     if (!isDirty || saving) return;
@@ -539,11 +531,10 @@ export function WishFormModal({
   return (
     <div
       className="modal-overlay"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) requestClose();
-      }}
+      {...overlayProps}
     >
       <div
+        ref={sheetRef}
         className="modal-sheet wm-form-modal wm-wish-editor"
         role="dialog"
         aria-modal="true"
@@ -853,35 +844,39 @@ export function WishFormModal({
       </div>
 
       {discardPromptOpen && (
-        <div
-          className="wm-unsaved-overlay"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) cancelDiscard();
-          }}
-        >
-          <div
-            className="wm-unsaved-dialog"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="wm-unsaved-title"
-            aria-describedby="wm-unsaved-description"
-          >
-            <span className="wm-unsaved-icon" aria-hidden="true">!</span>
-            <h3 id="wm-unsaved-title">Не зберігати зміни?</h3>
-            <p id="wm-unsaved-description">
-              У формі є незбережені зміни. Після виходу вони будуть втрачені.
-            </p>
-            <div className="wm-unsaved-actions">
-              <button type="button" className="btn btn-ghost" onClick={cancelDiscard}>
-                Продовжити редагування
-              </button>
-              <button type="button" className="btn btn-danger" onClick={confirmDiscard} autoFocus>
-                Вийти без збереження
-              </button>
-            </div>
-          </div>
-        </div>
+        <UnsavedPrompt onCancel={cancelDiscard} onDiscard={confirmDiscard} />
       )}
+    </div>
+  );
+}
+
+/** «Не зберігати зміни?» — модалка над формою: Escape і вуаль повертають до редагування. */
+function UnsavedPrompt({ onCancel, onDiscard }: { onCancel: () => void; onDiscard: () => void }) {
+  const { overlayProps, sheetRef } = useModal({ onClose: onCancel });
+  return (
+    <div className="wm-unsaved-overlay" {...overlayProps}>
+      <div
+        ref={sheetRef}
+        className="wm-unsaved-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="wm-unsaved-title"
+        aria-describedby="wm-unsaved-description"
+      >
+        <span className="wm-unsaved-icon" aria-hidden="true">!</span>
+        <h3 id="wm-unsaved-title">Не зберігати зміни?</h3>
+        <p id="wm-unsaved-description">
+          У формі є незбережені зміни. Після виходу вони будуть втрачені.
+        </p>
+        <div className="wm-unsaved-actions">
+          <button type="button" className="btn btn-ghost" onClick={onCancel}>
+            Продовжити редагування
+          </button>
+          <button type="button" className="btn btn-danger" onClick={onDiscard} autoFocus>
+            Вийти без збереження
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -29,6 +29,7 @@ import {
 } from '@/components/icons/UiIcon';
 import { HeartIcon } from '@/components/icons/NavIcon';
 import { DotsIcon } from '@/components/icons/PlanIcon';
+import { isModalOpen } from '@/components/ui/useModal';
 
 export interface WishDetailsSheetProps {
   open: boolean;
@@ -106,6 +107,8 @@ export function WishDetailsSheet({
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      // Модалка, відкрита з аркуша, стоїть над ним — Escape її (ADR-0265).
+      if (isModalOpen()) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       onClose();

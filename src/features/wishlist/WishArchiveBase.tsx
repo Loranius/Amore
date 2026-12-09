@@ -40,6 +40,7 @@ import { SparkIcon } from '@/components/icons/EventIcon';
 import { TogetherIcon } from '@/components/icons/WishIcon';
 import { ChevronLeftIcon, ExternalLinkIcon, GiftIcon, PlayIcon, PlusIcon } from '@/components/icons/UiIcon';
 import { HeartIcon } from '@/components/icons/NavIcon';
+import { isModalOpen } from '@/components/ui/useModal';
 
 type ArchiveGroup = {
   key: string;
@@ -226,6 +227,8 @@ function ArchiveMemorySheet({
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      // Модалка, відкрита з аркуша, стоїть над ним — Escape її (ADR-0265).
+      if (isModalOpen()) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       onClose();

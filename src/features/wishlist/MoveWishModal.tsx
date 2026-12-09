@@ -10,6 +10,7 @@ import type { WishlistItemRow } from '@/types';
 import type { Person } from '@/features/profile/profileModel';
 import { TogetherIcon } from '@/components/icons/WishIcon';
 import { InboxIcon, SwapIcon, UserIcon } from '@/components/icons/UiIcon';
+import { useModal } from '@/components/ui/useModal';
 
 interface MoveWishModalProps {
   item: WishlistItemRow;
@@ -22,6 +23,7 @@ interface MoveWishModalProps {
 export function MoveWishModal({ item, partner, saving, onClose, onMove }: MoveWishModalProps) {
   const me = useCurrentUser();
   const submitLock = useRef(false);
+  const { overlayProps, sheetRef } = useModal({ onClose, disabled: saving });
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -31,13 +33,6 @@ export function MoveWishModal({ item, partner, saving, onClose, onMove }: MoveWi
     };
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !saving) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, saving]);
 
   const allOptions = [
     { key: 'me', label: 'Мені', Icon: InboxIcon, owner: me.id, isShared: false, possible: true },
@@ -72,11 +67,10 @@ export function MoveWishModal({ item, partner, saving, onClose, onMove }: MoveWi
   return (
     <div
       className="modal-overlay"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !saving) onClose();
-      }}
+      {...overlayProps}
     >
       <div
+        ref={sheetRef}
         className="modal-sheet wl-move-sheet"
         role="dialog"
         aria-modal="true"

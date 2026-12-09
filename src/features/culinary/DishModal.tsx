@@ -8,6 +8,7 @@ import { CartIcon } from '@/components/icons/NavIcon';
 import { BookIcon } from '@/components/icons/PlanIcon';
 import { DISH_CATS, DISH_CAT_ORDER, RCP_UNITS } from './culinaryConstants';
 import type { DishRow, DishCategory, Recipe, RecipeIngredient } from '@/types';
+import { useModal } from '@/components/ui/useModal';
 
 // ── Перегляд рецепта ─────────────────────────────────────────
 export function RecipeModal({
@@ -22,12 +23,13 @@ export function RecipeModal({
   const r = dish.recipe;
   const ings = r?.ingredients ?? [];
   const steps = r?.steps ?? [];
+  const { overlayProps, sheetRef } = useModal({ onClose });
 
   return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal-sheet rcp-view-card" role="dialog" aria-modal="true">
+    <div className="modal-overlay" {...overlayProps}>
+      <div ref={sheetRef} className="modal-sheet rcp-view-card" role="dialog" aria-modal="true" aria-labelledby="dish-view-title">
         <ModalClose onClose={onClose} />
-        <h2 className="modal-title">{dish.title}</h2>
+        <h2 id="dish-view-title" className="modal-title">{dish.title}</h2>
         {r?.servings && <p className="rcp-servings-line">Порцій: {r.servings}</p>}
 
         {ings.length > 0 && (
@@ -142,6 +144,8 @@ export function DishModal({ dish, onClose, onAdd, onEdit }: DishModalProps) {
         stepCount > 0 ? `${stepCount} ${stepCount === 1 ? 'крок' : stepCount < 5 ? 'кроки' : 'кроків'}` : '',
       ].filter(Boolean).join(' · ');
 
+  const { overlayProps, sheetRef } = useModal({ onClose });
+
   const collectRecipe = (): Recipe | null => {
     const ingredients: RecipeIngredient[] = rows
       .map((r) => ({ name: r.name.trim(), amount: r.amount.trim(), unit: r.unit }))
@@ -161,10 +165,10 @@ export function DishModal({ dish, onClose, onAdd, onEdit }: DishModalProps) {
   };
 
   return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal-sheet rcp-modal-card" role="dialog" aria-modal="true">
+    <div className="modal-overlay" {...overlayProps}>
+      <div ref={sheetRef} className="modal-sheet rcp-modal-card" role="dialog" aria-modal="true" aria-labelledby="dish-form-title">
         <ModalClose onClose={onClose} />
-        <h2 className="modal-title">{isEdit ? 'Редагувати страву' : 'Нова страва'}</h2>
+        <h2 id="dish-form-title" className="modal-title">{isEdit ? 'Редагувати страву' : 'Нова страва'}</h2>
 
         <label className="form-field">
           <span>Назва страви</span>
