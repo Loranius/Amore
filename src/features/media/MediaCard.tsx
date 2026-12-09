@@ -1,6 +1,7 @@
 // ============================================================
 // MediaCard — картка елемента списку (порт media-card)
 // ============================================================
+import { useState } from 'react';
 import { StarIcon } from '@/components/icons/UiIcon';
 import { FilmIcon } from '@/components/icons/NavIcon';
 import { PencilIcon, PlusIcon, TrashIcon } from '@/components/icons/UiIcon';
@@ -19,6 +20,12 @@ export function MediaCard({ item, onOpen, onReview, onDelete }: MediaCardProps) 
   const statusLabel = STATUS_CONFIG[item.type][item.status];
   const people = usePeople();
   const hasReviews = item.reviews.length > 0;
+  // Постер, що не завантажився (TMDB прибрав файл, мережа впала), лягає тією
+  // ж заглушкою, що й фільм без постера. Без цього картка показувала значок
+  // «битої картинки» браузера і назву вдруге — підписом `alt` поверх
+  // порожнього кадру (знайдено на живому порталі, ADR-0269).
+  const [posterFailed, setPosterFailed] = useState<string | null>(null);
+  const showPoster = Boolean(item.poster_url) && posterFailed !== item.poster_url;
   // Оцінки — у порядку людей пари, з першою літерою підпису замість
   // вшитих «Д:»/«Л:».
   const ratings = people
@@ -28,8 +35,15 @@ export function MediaCard({ item, onOpen, onReview, onDelete }: MediaCardProps) 
   return (
     <div className="media-card">
       <button type="button" className="media-poster-wrap" onClick={() => onOpen(item)} title="Детальніше">
-        {item.poster_url ? (
-          <img className="media-poster" src={item.poster_url} alt={item.title} loading="lazy" />
+        {showPoster ? (
+          // `alt` порожній: назва стоїть текстом одразу під постером.
+          <img
+            className="media-poster"
+            src={item.poster_url ?? undefined}
+            alt=""
+            loading="lazy"
+            onError={() => setPosterFailed(item.poster_url)}
+          />
         ) : (
           <div className="media-poster-placeholder" aria-hidden="true"><FilmIcon size={26} /></div>
         )}

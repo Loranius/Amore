@@ -601,9 +601,13 @@
   font-weight: 800;
 }
 
+/* Title зі шкали DESIGN.md. Без явної ваги скидання типографіки лишало
+   `<h2>` на 400 — «Список чистий» стояв тоншим за підписи кнопок під ним
+   (знайдено на живому порталі, ADR-0269). */
 .shopping-state h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--fs-title);
+  font-weight: 700;
 }
 
 .shopping-state p {
