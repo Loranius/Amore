@@ -104,4 +104,6 @@ export const realtimeInvalidation: Record<
   // назви чи міста мітки мусить оновити й архів спогадів.
   map_pins: [qk.mapPins(), qk.moments()],
   user_locations: [qk.userLocations()],
+  // «Улюблене» партнера — одразу, а не після повернення на вкладку (ADR-0264).
+  user_favorites: [qk.favorites()],
 } as const;

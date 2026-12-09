@@ -857,7 +857,8 @@ export type RealtimeTable =
   | 'shopping_items' | 'photo_calendar' | 'work_schedule'
   | 'map_pins' | 'user_locations'
   | 'memories' | 'memory_moments' | 'memory_links' | 'memory_days'
-  | 'plans' | 'plan_tasks' | 'plan_links';
+  | 'plans' | 'plan_tasks' | 'plan_links'
+  | 'user_favorites';
 
 export type RealtimeEventType = 'INSERT' | 'UPDATE' | 'DELETE';
 

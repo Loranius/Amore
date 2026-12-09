@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MORE_ITEMS, MORE_PREFIXES } from '@/app/nav';
+import { qk, realtimeInvalidation } from '@/lib/queryKeys';
 import type { UserFavoriteRow } from '@/types';
 import {
   FAVORITE_KINDS,
@@ -15,6 +16,10 @@ import {
 const ROOT = join(__dirname, '..', '..', '..');
 const migration = readFileSync(
   join(ROOT, 'supabase', 'migrations', '20261209120000_user_favorites.sql'),
+  'utf8',
+);
+const realtimeMigration = readFileSync(
+  join(ROOT, 'supabase', 'migrations', '20261209130000_user_favorites_realtime.sql'),
   'utf8',
 );
 const routes = readFileSync(join(ROOT, 'src', 'app', 'routes.tsx'), 'utf8');
@@ -123,5 +128,14 @@ describe('вхід у «Улюблене»', () => {
     expect(MORE_PREFIXES).toContain('/favorites');
     expect(routes).toContain("path: 'favorites'");
     expect(routes).toContain("import('@/features/favorites/FavoritesPage')");
+  });
+});
+
+describe('зміни партнера видно одразу (ADR-0264, поправка)', () => {
+  it('таблиця в публікації realtime, і клієнт скидає саме кеш улюбленого', () => {
+    // Без публікації канал мовчить, а без ключа в мапі подія приходить і
+    // нічого не оновлює — обидві половини мусять бути на місці.
+    expect(realtimeMigration).toContain('alter publication supabase_realtime add table public.user_favorites');
+    expect(realtimeInvalidation.user_favorites).toEqual([qk.favorites()]);
   });
 });
