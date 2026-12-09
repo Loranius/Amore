@@ -18,7 +18,7 @@ import {
   FilmIcon, GamepadIcon, HeartIcon, MoreIcon, PlansIcon,
   PotIcon, RulerIcon, SettingsIcon, TicketIcon,
 } from '@/components/icons/NavIcon';
-import { GiftIcon } from '@/components/icons/UiIcon';
+import { GiftIcon, StarIcon } from '@/components/icons/UiIcon';
 
 export type NavIconComponent = (props: IconProps) => ReactNode;
 
@@ -98,6 +98,11 @@ export const MORE_GROUPS: NavGroup[] = [
        * ПОДИВИТИСЬ, стоячи в магазині.
        */
       { to: '/sizes', Icon: RulerIcon, label: 'Заміри' },
+      /*
+       * «Улюблене» — сусід замірів: обидва про те, що знати одне про
+       * одного перед подарунком (ADR-0264).
+       */
+      { to: '/favorites', Icon: StarIcon, label: 'Улюблене' },
     ],
   },
 ];

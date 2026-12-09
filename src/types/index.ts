@@ -378,6 +378,17 @@ export interface UserSizesRow {
   ring_index: string | null;
 }
 
+/** Одна улюблена річ однієї людини (ADR-0264). */
+export interface UserFavoriteRow {
+  user_id: number;
+  /** Ключ категорії з `favoritesModel.ts`. */
+  kind: string;
+  value: string;
+  /** Хто вписав — ставить база тригером, клієнт не надсилає. */
+  updated_by: number | null;
+  updated_at: string;
+}
+
 export interface WorkScheduleRow {
   /** 'YYYY-MM-DD' */
   date: string;
@@ -583,6 +594,7 @@ export interface Database {
       shopping_items:     TableDef<ShoppingItemRow, 'title' | 'category'>;
       settings:           TableDef<SettingsRow, 'key' | 'value'>;
       user_sizes:         TableDef<UserSizesRow, 'user_id'>;
+      user_favorites:     TableDef<UserFavoriteRow, 'user_id' | 'kind' | 'value'>;
       work_schedule:      TableDef<WorkScheduleRow, 'date' | 'user_id' | 'mark'>;
       photo_calendar:     TableDef<PhotoCalendarRow, 'date' | 'user_id' | 'photo_url'>;
       memories:           TableDef<MemoryRow, 'photo_url' | 'memory_date'>;

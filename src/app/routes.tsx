@@ -54,6 +54,7 @@ const loadPlanDetails = () => import('@/features/plans/PlanDetailsPage');
 const loadWhereTo = () => import('@/features/whereto/WhereToPage');
 const loadGame = () => import('@/features/game/GamePage');
 const loadSizes = () => import('@/features/sizes/SizesPage');
+const loadFavorites = () => import('@/features/favorites/FavoritesPage');
 const loadHistorySweep = () => import('@/features/onboarding/HistorySweepPage');
 
 const ShoppingPage = lazyRoute(loadShopping, (m) => m.ShoppingPage);
@@ -70,6 +71,7 @@ const PlanDetailsPage = lazyRoute(loadPlanDetails, (m) => m.PlanDetailsPage);
 const WhereToPage = lazyRoute(loadWhereTo, (m) => m.WhereToPage);
 const GamePage = lazyRoute(loadGame, (m) => m.GamePage);
 const SizesPage = lazyRoute(loadSizes, (m) => m.SizesPage);
+const FavoritesPage = lazyRoute(loadFavorites, (m) => m.FavoritesPage);
 
 /**
  * Чанки, які варто прогріти, поки пара дивиться на головну.
@@ -186,6 +188,8 @@ export const router = createHashRouter([
            * відкривають, щоб щось ЗМІНИТИ, а заміри — щоб ПОДИВИТИСЬ.
            */
           { path: 'sizes', element: page(<SizesPage />) },
+          // «Улюблене» — поруч із замірами й у меню, і тут (ADR-0264).
+          { path: 'favorites', element: page(<FavoritesPage />) },
 
           // Заповнення історії: пара, яка разом давно, інакше отримує
           // однакові порожні роки. Окремий маршрут, а не модалка, бо це

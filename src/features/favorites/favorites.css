@@ -1,0 +1,171 @@
+/* ============================================================
+   «Улюблене» — дві половини на картку: її і його (ADR-0264).
+   ------------------------------------------------------------
+   Режим Operate. Ієрархія двоступенева, як у замірах: категорія
+   приглушена й дрібна, значення світле й більше. Колір — лише в
+   «додати» й у фокусі поля (Rare Colour: колір несе дію, не прикрасу).
+   ============================================================ */
+
+.fav-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fav-count { font-variant-numeric: tabular-nums; }
+
+/* Імена над стовпцями — та сама сітка, що й половини карток нижче,
+   щоб стовпець читався згори вниз без підпису в кожній картці. */
+.fav-heads,
+.fav-halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fav-heads {
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.fav-head {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fav-loading { min-height: 320px; }
+
+.fav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* На великому екрані — вузька колонка, а не дві колонки карток: імена
+   стоять над стовпцями один раз, і друга колонка карток лишилась би без
+   них. Половина ~360 px — досить для «виконавець — назва». */
+.fav-heads,
+.fav-list {
+  width: 100%;
+  max-width: 760px;
+}
+
+.fav-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 10px 14px 12px;
+}
+
+.fav-kind {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Половина — кнопка на всю свою ширину й заввишки в палець. Між двома
+   половинами — тонка лінія, а не дві картки: це одне питання з двома
+   відповідями. */
+.fav-half {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 90ms ease-out;
+}
+
+.fav-half + .fav-half {
+  position: relative;
+}
+.fav-half + .fav-half::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 8px;
+  bottom: 8px;
+  border-left: 1px solid var(--border);
+}
+
+.fav-half:hover,
+.fav-half:active {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.fav-half:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fav-half { transition: none; }
+}
+
+.fav-value {
+  max-width: 100%;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* Чиєю рукою вписано — тихіше за все в картці. */
+.fav-author {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.fav-add {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* Порожня половина тихіша за заповнену: око має йти на відповіді, а не
+   на п'ятнадцять «додати». */
+.fav-half--empty .fav-add { opacity: 0.8; }
+
+.fav-half--edit {
+  cursor: default;
+  padding: 0;
+  margin: 0;
+}
+.fav-half--edit:hover { background: none; }
+
+.fav-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* 16 px — менше iOS збільшує сторінку при фокусі */
+}
+
+.fav-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

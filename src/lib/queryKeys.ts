@@ -71,6 +71,7 @@ export const qk = {
 
   settings: () => ['settings'] as const,
   userSizes: (userId: number) => ['userSizes', userId] as const,
+  favorites: () => ['favorites'] as const,
 
   whereto: () => ['whereto'] as const,
 } as const;
