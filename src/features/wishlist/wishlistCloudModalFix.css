@@ -154,12 +154,12 @@ body.wl-cloud-sheet-open .bottom-nav {
 .wl-cloud-sheet-price {
   justify-self: start;
   padding: 7px 11px;
-  font-size: 15px;
+  font-size: var(--fs-body);
 }
 
 .wl-cloud-sheet-description {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-body);
   line-height: 1.48;
   text-align: left;
   white-space: pre-line;
@@ -189,7 +189,7 @@ body.wl-cloud-sheet-open .bottom-nav {
   }
 
   .wl-cloud-sheet-title {
-    font-size: 21px;
+    font-size: var(--fs-headline);
   }
 
   .wl-cloud-sheet-description {
@@ -249,7 +249,7 @@ body.wl-cloud-sheet-open .bottom-nav {
   }
 
   .wl-cloud-sheet-description {
-    font-size: 15px;
+    font-size: var(--fs-body);
     line-height: 1.55;
   }
 }

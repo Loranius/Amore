@@ -148,7 +148,7 @@
 .wl-board-toolbar-summary-copy strong {
   overflow: hidden;
   color: color-mix(in srgb, var(--text) 90%, var(--muted));
-  font-size: 13px;
+  font-size: var(--fs-label);
   font-weight: 900;
   line-height: 1.2;
   text-overflow: ellipsis;
@@ -307,13 +307,13 @@
   display: block;
   margin-bottom: 5px;
   color: var(--text);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .wl-board-filter-empty p {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-label);
   line-height: 1.45;
 }
 
@@ -339,13 +339,13 @@
 
 .wl-secret-empty strong {
   color: var(--text);
-  font-size: 19px;
+  font-size: var(--fs-headline);
 }
 
 .wl-secret-empty p {
   max-width: 390px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-body);
   line-height: 1.5;
 }
 

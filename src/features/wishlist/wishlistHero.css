@@ -174,7 +174,7 @@
 
 .wl-hero-metric strong {
   color: var(--wl-hero-accent);
-  font-size: 15px;
+  font-size: var(--fs-title);
   font-weight: 900;
 }
 
@@ -219,7 +219,7 @@
 }
 
 .wl-hero-add > span {
-  font-size: 18px;
+  font-size: var(--fs-title);
   line-height: 1;
 }
 
@@ -281,7 +281,7 @@
     width: 54px;
     height: 54px;
     border-radius: var(--radius-card);
-    font-size: 27px;
+    font-size: var(--fs-display);
     transform: rotate(3deg);
   }
 
@@ -303,7 +303,7 @@
   }
 
   .wl-hero-description {
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
 
   .wl-hero-metric {

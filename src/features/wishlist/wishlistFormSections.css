@@ -21,7 +21,7 @@
 .wishlist .wm-form-heading > p {
   margin: 0;
   color: color-mix(in srgb, var(--muted) 84%, var(--text));
-  font-size: 13px;
+  font-size: var(--fs-label);
   line-height: 1.45;
 }
 
@@ -336,11 +336,11 @@
   }
 
   .wishlist .wm-wish-editor .modal-title {
-    font-size: 28px;
+    font-size: var(--fs-display);
   }
 
   .wishlist .wm-wish-editor .wm-form-heading > p {
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
 
 }

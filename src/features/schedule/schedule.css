@@ -130,7 +130,7 @@
 }
 
 .sched .sched-month-label {
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 800;
   text-transform: capitalize;
 }
@@ -176,7 +176,7 @@
 .sched-key-item b {
   margin-left: auto;
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--fs-title);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -376,7 +376,7 @@
 
 .sched-section-head h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .sched-section-head button {
@@ -451,7 +451,7 @@
 }
 
 .sched-upcoming-copy strong {
-  font-size: 13px;
+  font-size: var(--fs-body);
   text-transform: capitalize;
 }
 
@@ -524,7 +524,7 @@
   border-radius: 50%;
   background: color-mix(in srgb, var(--text) 7%, transparent);
   color: var(--muted);
-  font-size: 22px;
+  font-size: var(--fs-headline);
   cursor: pointer;
 }
 

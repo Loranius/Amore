@@ -25,7 +25,7 @@
 
 .fav-heads {
   padding: 0 14px;
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 700;
   color: var(--text);
 }

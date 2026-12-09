@@ -45,7 +45,7 @@
   background: transparent;
   color: var(--world-text-muted);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-label);
   font-weight: 700;
   cursor: pointer;
   display: flex;

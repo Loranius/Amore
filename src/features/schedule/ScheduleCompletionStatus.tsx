@@ -51,7 +51,10 @@ export function ScheduleCompletionStatus({
             {!complete && (
               <div className="sched-completion-actions">
                 <button type="button" className="sched-completion-action" onClick={() => onEditUser(user.id)}>
-                  Заповнити пропуски · {missing}
+                  {/* Нерозривні пробіли тримають число при слові: на телефоні
+                      рядок ламався перед «· 31», і число лишалось сиротою на
+                      окремому рядку (ADR-0270). */}
+                  {`Заповнити пропуски\u00a0·\u00a0${missing}`}
                 </button>
                 {isPartner && canRemind && (
                   <button

@@ -39,7 +39,7 @@
 }
 
 .sched-completion-copy strong {
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 
 .sched-completion-copy span {
@@ -52,7 +52,7 @@
   display: grid;
   place-items: center;
   color: var(--accent);
-  font-size: 15px;
+  font-size: var(--fs-title);
   font-weight: 800;
 }
 

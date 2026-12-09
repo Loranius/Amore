@@ -31,7 +31,7 @@
 }
 
 .plan-memories-empty strong {
-  font-size: 15px;
+  font-size: var(--fs-title);
 }
 
 .plan-memories-empty p {

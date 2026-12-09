@@ -358,7 +358,7 @@
       },
       {
         "name": "The Label Floor Rule",
-        "body": "Нічого дрібнішого за Label (12px) і жодних півпікселів; ролі — токени --fs-label/--fs-body/--fs-title/--fs-headline/--fs-display у :root. Винятки — піксельна гра й 3D-лабораторії. Стереже src/typeScale.test.ts (ADR-0266).",
+        "body": "Нічого дрібнішого за Label (12px) і жодних півпікселів; ролі — токени --fs-label/--fs-body/--fs-title/--fs-headline/--fs-display у :root. Кожен кегль тексту — одна з п'яти ролей; поза шкалою лише гліфи (значки, стрілки, заглушки) і дисплейні числа від 30px (ADR-0270). Винятки — піксельна гра й 3D-лабораторії. Стереже src/typeScale.test.ts (ADR-0266).",
         "section": "typography"
       },
       {

@@ -119,7 +119,7 @@
   background: color-mix(in srgb, var(--cal-entry-accent) 5%, var(--bg));
   color: var(--text);
   font: inherit;
-  font-size: 17px;
+  font-size: var(--fs-title);
   font-weight: 700;
   transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
 }
@@ -458,7 +458,7 @@
 }
 
 .cal-entry-yearly > span {
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 650;
 }
 

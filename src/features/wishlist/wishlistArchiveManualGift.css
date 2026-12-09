@@ -33,7 +33,7 @@
   place-items: center;
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  font-size: 21px;
+  font-size: var(--fs-headline);
 }
 
 .wl-archive-gift-from > div {

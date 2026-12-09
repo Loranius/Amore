@@ -38,7 +38,7 @@
   margin-block-end: -1px;
   color: var(--muted);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--fs-title);
   font-weight: 800;
   cursor: pointer;
 }
@@ -98,7 +98,7 @@
 .auth-code {
   max-inline-size: 220px;
   text-align: center;
-  font-size: 28px;
+  font-size: var(--fs-display);
   font-weight: 800;
   letter-spacing: 0.35em;
   padding-inline-start: calc(14px + 0.35em);
@@ -192,7 +192,7 @@
   display: none;
 }
 .auth-screen--docked .auth-title {
-  font-size: 22px;
+  font-size: var(--fs-headline);
 }
 
 .auth-choice {
@@ -203,7 +203,7 @@
 }
 .auth-choice-btn {
   padding: 14px 12px;
-  font-size: 17px;
+  font-size: var(--fs-title);
 }
 .auth-choice-btn[aria-pressed='true'] {
   color: var(--accent);
@@ -223,7 +223,7 @@
   background: var(--surface-2);
   color: var(--muted);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--fs-title);
   font-weight: 800;
   cursor: pointer;
 }
@@ -288,7 +288,7 @@
 .past-value {
   min-inline-size: 2ch;
   text-align: center;
-  font-size: 17px;
+  font-size: var(--fs-title);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -328,6 +328,6 @@
   margin-inline-start: -12px;
 }
 .past-said {
-  font-size: 13px;
+  font-size: var(--fs-label);
   color: var(--muted);
 }

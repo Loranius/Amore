@@ -65,5 +65,5 @@
 }
 
 @media (max-width: 360px) {
-  .page-head__title { font-size: 22px; }
+  .page-head__title { font-size: var(--fs-headline); }
 }

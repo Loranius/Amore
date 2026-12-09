@@ -886,7 +886,7 @@ textarea::placeholder {
 /* ── Сайдбар (десктоп) ──────────────────────────────────────── */
 .sidebar { display: none; }
 .sidebar-brand {
-  font-size: 22px;
+  font-size: var(--fs-headline);
   font-weight: 700;
   color: var(--accent);
   padding: 8px 12px 16px;
@@ -1000,7 +1000,7 @@ textarea::placeholder {
   transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .more-menu--open .more-menu-sheet { transform: translateY(0); }
-.more-menu-title { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.more-menu-title { margin: 0 0 12px; color: var(--muted); font-size: var(--fs-label); }
 .more-menu-group + .more-menu-group { margin-top: 14px; }
 .more-menu-group-label {
   margin: 0 0 8px;
@@ -1229,8 +1229,8 @@ textarea::placeholder {
   letter-spacing: -.02em;
   color: var(--text);
 }
-.modal-sub { margin: 0; color: var(--muted); font-size: 13px; }
-.confirm-message { margin: 0; font-size: 15px; line-height: 1.4; white-space: pre-line; }
+.modal-sub { margin: 0; color: var(--muted); font-size: var(--fs-label); }
+.confirm-message { margin: 0; font-size: var(--fs-body); line-height: 1.4; white-space: pre-line; }
 /* Кнопка — об'ємна, за рецептом із `:root`. `background-color` окремо від
    `background-image` навмисно: скорочення `background` стерло б відблиск,
    і кожен колірний варіант нижче мовчки ставав би плоским. */
@@ -1452,7 +1452,7 @@ textarea::placeholder {
 }
 .auth-card.shake { animation: shakeX 0.4s ease; }
 .auth-kicker {
-  font-size: 13px;
+  font-size: var(--fs-label);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--accent);
@@ -1487,7 +1487,7 @@ textarea::placeholder {
   border-radius: var(--radius-lg);
   padding: 18px 24px;
   font: inherit;
-  font-size: 19px;
+  font-size: var(--fs-headline);
   font-weight: 700;
   color: var(--text);
   cursor: pointer;
@@ -1628,7 +1628,7 @@ textarea::placeholder {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: var(--fs-label);
   color: var(--muted);
 }
 .form-field input,
@@ -1751,7 +1751,7 @@ textarea::placeholder {
   border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .wl-move-title { color: var(--accent); }
-.wl-move-sub { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.wl-move-sub { margin: 0 0 12px; font-size: var(--fs-label); color: var(--muted); }
 .wl-move-options { display: flex; flex-direction: column; gap: 10px; margin-bottom: 6px; }
 .wl-move-option {
   display: flex;
@@ -1766,7 +1766,7 @@ textarea::placeholder {
   color: var(--text);
   font: inherit;
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background 0.15s ease, transform 0.1s ease;
 }
@@ -1799,7 +1799,7 @@ textarea::placeholder {
   flex: 0 0 auto;
 }
 .wm-photo-preview img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
-.wm-photo-placeholder { font-size: 28px; opacity: 0.6; }
+.wm-photo-placeholder { font-size: var(--fs-display); opacity: 0.6; }
 .wm-photo-actions { display: flex; flex-direction: column; gap: 8px; }
 .wm-photo-actions .btn-secondary { cursor: pointer; }
 
@@ -1947,12 +1947,12 @@ textarea::placeholder {
   background: color-mix(in srgb, var(--accent) 6%, var(--surface));
 }
 .cal-day-panel-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.cal-day-panel-hd b { font-size: 15px; }
+.cal-day-panel-hd b { font-size: var(--fs-title); }
 .cal-day-panel-all {
   flex: 0 0 auto; border: 0; background: none; color: var(--accent);
   font: inherit; font-size: var(--fs-label); font-weight: 700; cursor: pointer; padding: 2px;
 }
-.cal-day-panel-empty { margin: 0; font-size: 13px; color: var(--muted); }
+.cal-day-panel-empty { margin: 0; font-size: var(--fs-label); color: var(--muted); }
 .cal-day-panel-add {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   padding: 10px 12px; border-radius: var(--radius-md); font: inherit; font-weight: 700;
@@ -2059,7 +2059,7 @@ textarea::placeholder {
   font-size: 20px;
   cursor: pointer;
 }
-.sched-month-label { font-weight: 600; font-size: 17px; }
+.sched-month-label { font-weight: 600; font-size: var(--fs-title); }
 .card { background: var(--surface); border-radius: var(--radius-card); padding: 14px; }
 .sched-board-title { margin: 0 0 10px; font-size: 16px; }
 
@@ -2102,7 +2102,7 @@ textarea::placeholder {
   cursor: pointer;
   font: inherit;
 }
-.pcal-replace-btn { border-style: solid; padding: 8px; font-size: 13px; }
+.pcal-replace-btn { border-style: solid; padding: 8px; font-size: var(--fs-body); }
 
 /* ============================================================
    ВОТЧЛІСТ (media) + СВАЙП
@@ -2173,7 +2173,7 @@ textarea::placeholder {
 .media-search-modal-header { display: flex; gap: 12px; margin-bottom: 6px; }
 .media-search-modal-poster { width: 60px; border-radius: var(--radius-sm); }
 .media-search-modal-title { font-weight: 700; }
-.media-search-modal-year { font-size: 13px; color: var(--muted); }
+.media-search-modal-year { font-size: var(--fs-label); color: var(--muted); }
 
 .media-filters { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; }
 .media-filter-btn { white-space: nowrap; border: 0; border-radius: var(--radius-pill); padding: 7px 12px; background: var(--surface); color: var(--muted); font: inherit; cursor: pointer; }
@@ -2294,8 +2294,8 @@ textarea::placeholder {
 .media-detail-review-row:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
 .media-detail-review-comment i { color: var(--muted); }
 .media-detail-review-who { font-weight: 600; min-width: 42px; }
-.media-detail-review-rating { color: var(--accent); font-size: 13px; }
-.media-detail-review-comment { flex: 1; font-size: 13px; color: var(--muted); }
+.media-detail-review-rating { color: var(--accent); font-size: var(--fs-body); }
+.media-detail-review-comment { flex: 1; font-size: var(--fs-label); color: var(--muted); }
 .media-detail-review-edit { display: grid; place-items: center; flex: 0 0 auto; color: var(--muted); }
 /* Смуга дій відділена рискою: тіло під нею гортається, і без межі
    останній рядок опису обрізається просто під кнопками — на знімку з
@@ -2381,7 +2381,7 @@ textarea::placeholder {
 .swipe-card-gradient { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent 45%); pointer-events: none; }
 .swipe-card-info { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px; color: #fff; pointer-events: none; }
 .swipe-card-title { margin: 0; font-size: 20px; font-weight: 700; }
-.swipe-card-meta { display: flex; gap: 10px; font-size: 13px; opacity: 0.9; }
+.swipe-card-meta { display: flex; gap: 10px; font-size: var(--fs-body); opacity: 0.9; }
 /* ── Вердикт свайпу ─────────────────────────────────────────
    Заливає КАРТКУ ЦІЛКОМ, підпис — рівно в її центрі.
 
@@ -2484,7 +2484,7 @@ textarea::placeholder {
 .detail-modal { max-width: 480px; }
 .detail-poster { width: 100px; border-radius: var(--radius-sm); }
 .detail-title { margin: 8px 0 4px; }
-.detail-meta { display: flex; gap: 10px; color: var(--muted); font-size: 13px; }
+.detail-meta { display: flex; gap: 10px; color: var(--muted); font-size: var(--fs-label); }
 .detail-overview { font-size: 14px; }
 .detail-player-wrap { position: relative; aspect-ratio: 16/9; border-radius: var(--radius-sm); overflow: hidden; }
 .detail-player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -2497,8 +2497,8 @@ textarea::placeholder {
 .cul-progress { display: flex; gap: 6px; justify-content: center; margin-bottom: 16px; }
 .cul-progress-dot { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text) 15%, transparent); transition: background 0.2s; }
 .cul-progress-dot.filled { background: var(--accent); }
-.cul-step-title { font-size: 19px; font-weight: 700; text-align: center; margin: 0 0 4px; }
-.cul-step-hint { font-size: 13px; color: var(--muted); text-align: center; margin: 0 0 16px; }
+.cul-step-title { font-size: var(--fs-headline); font-weight: 700; text-align: center; margin: 0 0 4px; }
+.cul-step-hint { font-size: var(--fs-label); color: var(--muted); text-align: center; margin: 0 0 16px; }
 .cul-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 20px; }
 .cul-chip {
   border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
@@ -2538,7 +2538,7 @@ textarea::placeholder {
 @keyframes cul-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 .cul-loading-text { font-weight: 600; margin: 10px 0 4px; }
 
-.discover-title { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
+.discover-title { font-size: var(--fs-headline); font-weight: 700; margin: 0 0 4px; }
 /* Рядки зі значком: значок і текст на одній базовій лінії, не стовпчиком. */
 .discover-meta,
 .cul-tools {
@@ -2546,7 +2546,7 @@ textarea::placeholder {
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-label);
 }
 .discover-meta { margin: 0 0 10px; }
 .cul-tools { margin: 0 0 12px; }
@@ -2561,12 +2561,12 @@ textarea::placeholder {
 
 /* Перегляд/введення рецепта */
 .rcp-view-subtitle { font-weight: 600; margin: 14px 0 6px; }
-.rcp-servings-line { color: var(--muted); font-size: 13px; }
+.rcp-servings-line { color: var(--muted); font-size: var(--fs-label); }
 .rcp-view-ings { display: flex; flex-direction: column; gap: 4px; }
 .rcp-view-ing { display: flex; align-items: baseline; gap: 6px; }
 .rcp-view-ing-name { flex: 0 0 auto; }
 .rcp-view-ing-dots { flex: 1; border-bottom: 1px dotted color-mix(in srgb, var(--text) 25%, transparent); }
-.rcp-view-ing-amount { flex: 0 0 auto; color: var(--muted); font-size: 13px; }
+.rcp-view-ing-amount { flex: 0 0 auto; color: var(--muted); font-size: var(--fs-label); }
 .rcp-view-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 
 .btn-secondary { border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); background: transparent; color: var(--text); border-radius: var(--radius-sm); padding: 9px 12px; font: inherit; cursor: pointer; }
@@ -2580,7 +2580,7 @@ textarea::placeholder {
 .rcp-toggle-arrow { display: grid; place-items: center; color: var(--muted); transition: transform .2s; }
 .rcp-toggle-arrow.open { transform: rotate(180deg); }
 .rcp-editor { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-.rcp-editor label { font-size: 13px; color: var(--muted); }
+.rcp-editor label { font-size: var(--fs-label); color: var(--muted); }
 .rcp-editor input, .rcp-editor textarea, .rcp-editor select {
   padding: 9px 11px;
   border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
@@ -2756,7 +2756,7 @@ textarea::placeholder {
 /* Hero — привітання й лічильник над артефактом */
 .home-hero { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
 .home-hero-greeting {
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 700;
   color: var(--scene-ink);
   margin: 0;
@@ -3012,13 +3012,13 @@ textarea::placeholder {
 .wt-badge--place { background: color-mix(in srgb, #5FA777 20%, transparent); color: #4a8a60; }
 .wt-badge--event { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 .wt-price { font-weight: 700; }
-.wt-title { font-size: 18px; font-weight: 700; margin: 0; }
-.wt-meta { font-size: 13px; color: var(--muted); margin: 0; }
+.wt-title { font-size: var(--fs-title); font-weight: 700; margin: 0; }
+.wt-meta { font-size: var(--fs-label); color: var(--muted); margin: 0; }
 .wt-offnote {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--accent);
   margin: 0;
 }
@@ -3076,7 +3076,7 @@ textarea::placeholder {
  * в налаштуваннях лишилась би без вигляду рівно доти, доки вона потрібна.
  */
 .settings-history { text-decoration: none; }
-.settings-section-title { font-weight: 700; font-size: 15px; }
+.settings-section-title { font-weight: 700; font-size: var(--fs-title); }
 
 /*
  * «Вийти» — тиха й на всю ширину смуги.
@@ -3137,7 +3137,7 @@ textarea::placeholder {
 @media (prefers-reduced-motion: reduce) {
   .settings-switch-btn { transition: none; }
 }
-.settings-section-desc { margin: -4px 0 0; color: var(--muted); font-size: 13px; }
+.settings-section-desc { margin: -4px 0 0; color: var(--muted); font-size: var(--fs-label); }
 /* Три форми дерева — той самий жолоб, три рівні комірки (ADR-0237). */
 .settings-switch--3 { grid-template-columns: repeat(3, 1fr); }
 
@@ -3155,7 +3155,7 @@ textarea::placeholder {
   box-shadow: var(--glass-edge);
 }
 .partner-invite-code {
-  font-size: 26px;
+  font-size: var(--fs-display);
   font-weight: 800;
   letter-spacing: 0.16em;
   font-variant-numeric: tabular-nums;
@@ -3165,7 +3165,7 @@ textarea::placeholder {
 .partner-invite-expiry { font-size: 12px; color: var(--muted); }
 .partner-invite-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .partner-invite-actions .btn { flex: 1 1 140px; }
-.partner-invite-problem { margin: 0; font-size: 13px; color: var(--danger); }
+.partner-invite-problem { margin: 0; font-size: var(--fs-body); color: var(--danger); }
 
 /* Розміри звідси пішли разом із модулем «Заміри»
    (`features/sizes/sizes.css`). Лишати їх тут було б гірше, ніж мертвим
@@ -3194,13 +3194,13 @@ textarea::placeholder {
   text-align: center;
 }
 .route-error-title {
-  font-size: 19px;
+  font-size: var(--fs-headline);
   font-weight: 800;
   margin: 0 0 8px;
 }
 .route-error-text {
   margin: 0 0 16px;
-  font-size: 13px;
+  font-size: var(--fs-label);
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -3286,7 +3286,7 @@ textarea::placeholder {
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-label);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;

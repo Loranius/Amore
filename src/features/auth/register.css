@@ -100,11 +100,11 @@
 
 .reg-days {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-body);
   color: var(--muted);
 }
 .reg-days b {
-  font-size: 22px;
+  font-size: var(--fs-headline);
   font-weight: 800;
   color: var(--text);
 }

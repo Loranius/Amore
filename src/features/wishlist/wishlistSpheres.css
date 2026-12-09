@@ -396,7 +396,7 @@ html[data-theme='light'][data-artifact='reef'] {
   color: var(--world-text, #f2ecff);
   font: inherit;
   font-weight: 700;
-  font-size: 13px;
+  font-size: var(--fs-body);
   cursor: pointer;
   z-index: 7;
 }

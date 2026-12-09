@@ -122,7 +122,7 @@
 .wl-priority-picker-header h3 {
   margin: 0;
   color: var(--text);
-  font-size: 21px;
+  font-size: var(--fs-headline);
   line-height: 1.2;
 }
 
@@ -189,7 +189,7 @@
 }
 
 .wl-priority-picker-copy strong {
-  font-size: 15px;
+  font-size: var(--fs-title);
 }
 
 .wl-priority-picker-copy small {
@@ -208,7 +208,7 @@
   border: 2px solid color-mix(in srgb, var(--muted) 34%, var(--surface-2));
   border-radius: var(--radius-pill);
   color: white;
-  font-size: 13px;
+  font-size: var(--fs-label);
   font-weight: 900;
 }
 

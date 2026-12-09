@@ -127,7 +127,7 @@
 
 .sizes-value {
   flex: 0 0 auto;
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 700;
   /* Числа однакової ширини: інакше «168» і «111» стоять різними стовпцями
      і список перестає скануватись згори вниз. */
@@ -155,7 +155,7 @@
    Одним рядком, а не стіною прочерків у таблиці. */
 .sizes-missing {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-label);
   line-height: 1.5;
   color: var(--muted);
   max-width: 68ch;
@@ -194,7 +194,7 @@
 }
 
 .sizes-field-label {
-  font-size: 13px;
+  font-size: var(--fs-label);
   color: var(--muted);
 }
 

@@ -95,7 +95,7 @@
 
 .evolution-constructor__header h2 {
   margin-top: 2px;
-  font-size: 22px;
+  font-size: var(--fs-headline);
   line-height: 1.08;
   font-weight: 760;
 }
@@ -126,7 +126,7 @@
 }
 
 .evolution-constructor__mode span {
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 720;
 }
 
@@ -165,7 +165,7 @@
 }
 
 .evolution-constructor__free-camera strong {
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 720;
 }
 
@@ -247,7 +247,7 @@
 }
 
 .evolution-constructor__control strong {
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 680;
 }
 

@@ -22,7 +22,7 @@
 .gift-memory-heading p {
   margin: 3px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-label);
 }
 
 .gift-memory-icon {
@@ -57,7 +57,7 @@
   object-fit: cover;
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   color: var(--accent);
-  font-size: 27px;
+  font-size: var(--fs-display);
 }
 
 .gift-memory-wish div {
@@ -72,7 +72,7 @@
 .gift-memory-wish strong {
   overflow: hidden;
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--fs-title);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

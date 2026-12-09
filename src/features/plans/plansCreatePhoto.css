@@ -28,7 +28,7 @@
 }
 
 .plan-create-photo-picker strong {
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 
 .plan-create-photo-picker small {

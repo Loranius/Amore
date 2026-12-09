@@ -46,6 +46,26 @@ describe('шкала кеглів порталу', () => {
     expect(offenders).toEqual([]);
   });
 
+  // ADR-0270: кожен кегль тексту — одна з п'яти ролей. Поза шкалою дозволені
+  // лише ГЛІФИ (значок, стрілка, літера в клітинці, заглушка постера), які
+  // шрифт малює як картинку, і дисплейні числа від 30 px (лічильник днів).
+  const GLYPH = /icon|chevron|glyph|emoji|arrow|pin-key|letter|verdict|close|exit|placeholder|-ph\b|initial|preview|empty span|number/i;
+  const ROLES = new Set([12, 14, 16, 20, 25]);
+
+  it.each(files)('%s: текст — лише ролі Label/Body/Title/Headline/Display', (path) => {
+    const css = readFileSync(join(SRC, path), 'utf8');
+    const offenders: string[] = [];
+    for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selector = (rule[1] ?? '').trim().split('\n').pop() ?? '';
+      for (const size of (rule[2] ?? '').matchAll(/font-size:\s*(\d+)px/g)) {
+        const px = Number(size[1]);
+        if (ROLES.has(px) || px >= 30 || GLYPH.test(selector)) continue;
+        offenders.push(`${selector} ${px}px`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   // ADR-0268: підпис первинної дії — 700 (DESIGN.md «Buttons», сайдкар
   // `button-primary`). Без явної ваги `font: inherit` давав 400 від тіла.
   it('спільна кнопка .btn набрана жирно (700)', () => {

@@ -30,7 +30,7 @@
   background: color-mix(in srgb, var(--surface) 73%, transparent);
   color: color-mix(in srgb, var(--wl-hero-accent, var(--accent)) 78%, var(--text));
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 900;
   line-height: 1;
   white-space: nowrap;

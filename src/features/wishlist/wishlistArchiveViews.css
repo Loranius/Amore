@@ -105,7 +105,7 @@
 
 .wl-archive-view-option-copy strong {
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--fs-body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

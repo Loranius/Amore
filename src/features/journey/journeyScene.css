@@ -123,7 +123,7 @@
   padding: 24px;
   text-align: center;
 }
-.jn-empty strong { font-size: 17px; }
+.jn-empty strong { font-size: var(--fs-title); }
 .jn-empty p { max-width: 30ch; margin: 0; color: var(--world-text-muted, var(--muted)); font-size: 12px; line-height: 1.45; }
 
 .jn-foot {
@@ -252,7 +252,7 @@
 .jn-details-title {
   margin: 0;
   padding-right: 38px;
-  font-size: 21px;
+  font-size: var(--fs-headline);
   line-height: 1.2;
 }
 
@@ -262,7 +262,7 @@
   margin: 0;
   gap: 8px;
   color: var(--world-text-muted, var(--muted));
-  font-size: 13px;
+  font-size: var(--fs-label);
 }
 .jn-details-since {
   padding: 2px 8px;

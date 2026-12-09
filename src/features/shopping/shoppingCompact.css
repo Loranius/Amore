@@ -38,7 +38,7 @@
 }
 
 .shopping-group-head h2 {
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 
 .shopping-group-count {
@@ -229,7 +229,7 @@
   }
 
   .shopping-item-main strong {
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
 }
 

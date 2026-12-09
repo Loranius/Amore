@@ -366,7 +366,7 @@
   [data-portal-scene='true'] .wishlist .wl-wishlist-controls > .tab-bar .tab-bar-btn {
     min-height: 50px;
     padding-inline: 7px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
 
   [data-portal-scene='true'] .wishlist .wl-top-filter-toggle {
@@ -389,7 +389,7 @@
     min-height: 48px;
     padding-inline: 8px;
     border-radius: var(--radius-card);
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
 }
 
