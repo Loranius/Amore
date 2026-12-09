@@ -136,7 +136,7 @@ body.wl-cloud-sheet-open .bottom-nav {
 .wl-cloud-sheet-state {
   min-height: 28px;
   padding: 5px 8px;
-  font-size: 10px;
+  font-size: var(--fs-label);
 }
 
 .wl-cloud-sheet-attribution {

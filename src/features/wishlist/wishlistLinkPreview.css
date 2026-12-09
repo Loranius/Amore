@@ -40,7 +40,7 @@
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
   content: 'i';
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 900;
   line-height: 1;
 }
@@ -104,7 +104,7 @@
   box-shadow: 0 5px 14px rgba(4, 2, 10, 0.4);
   color: var(--ok);
   content: 'Фото готове';
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-weight: 900;
   letter-spacing: 0.02em;
   pointer-events: none;

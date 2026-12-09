@@ -14,7 +14,7 @@
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   color: var(--accent);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 800;
   line-height: 1;
   cursor: pointer;
@@ -37,7 +37,7 @@
   .sched .sched-edit-compact {
     min-height: 30px;
     padding-inline: 11px;
-    font-size: 10px;
+    font-size: var(--fs-label);
   }
 }
 

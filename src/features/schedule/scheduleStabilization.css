@@ -44,7 +44,7 @@
 
 .sched-completion-copy span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--fs-label);
 }
 
 .sched-completion-value {

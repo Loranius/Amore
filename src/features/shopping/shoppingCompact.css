@@ -44,7 +44,7 @@
 .shopping-group-count {
   min-width: 24px;
   height: 24px;
-  font-size: 10px;
+  font-size: var(--fs-label);
 }
 
 .shopping-group-list,
@@ -115,7 +115,7 @@
   display: inline-block;
   min-width: 0;
   overflow: hidden;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   font-weight: 690;
   line-height: 1.2;
   text-overflow: ellipsis;
@@ -139,12 +139,12 @@
   max-width: 34%;
   padding: 2px 7px;
   background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-  font-size: 9.5px;
+  font-size: var(--fs-label);
 }
 
 .shopping-item-info small {
   margin-top: 1px;
-  font-size: 9px;
+  font-size: var(--fs-label);
 }
 
 .shopping-item-actions {

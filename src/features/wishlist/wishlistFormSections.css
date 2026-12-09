@@ -12,7 +12,7 @@
 
 .wishlist .wm-form-eyebrow {
   color: var(--accent);
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-weight: 900;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -72,7 +72,7 @@
 .wishlist .wm-form-section-head p {
   margin: 2px 0 0;
   color: color-mix(in srgb, var(--muted) 84%, var(--text));
-  font-size: 11px;
+  font-size: var(--fs-label);
   line-height: 1.35;
 }
 
@@ -312,7 +312,7 @@
 
 .wishlist .wm-wish-editor .wm-visibility-hint {
   color: var(--wl-text-secondary);
-  font-size: 11px;
+  font-size: var(--fs-label);
   line-height: 1.4;
 }
 

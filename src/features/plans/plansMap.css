@@ -300,7 +300,7 @@
   background: var(--world-recess, rgba(9, 6, 16, 0.42));
   color: inherit;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-label);
   text-align: left;
 }
 
@@ -358,7 +358,7 @@
   background: none;
   color: var(--world-text-muted, #c9b8e4);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-label);
   font-weight: 700;
   cursor: pointer;
 }

@@ -26,7 +26,7 @@
 
 .reg-hint {
   margin: -4px 0 0;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   line-height: 1.45;
   color: var(--muted);
   text-align: center;
@@ -111,7 +111,7 @@
 
 .reg-problem {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   line-height: 1.4;
   color: var(--danger);
   text-align: center;

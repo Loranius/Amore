@@ -357,6 +357,11 @@
         "section": "typography"
       },
       {
+        "name": "The Label Floor Rule",
+        "body": "Нічого дрібнішого за Label (12px) і жодних півпікселів; ролі — токени --fs-label/--fs-body/--fs-title/--fs-headline/--fs-display у :root. Винятки — піксельна гра й 3D-лабораторії. Стереже src/typeScale.test.ts (ADR-0266).",
+        "section": "typography"
+      },
+      {
         "name": "The One Front Door Rule",
         "body": "Кожен модуль-документ починається спільним PageHeader із фіксованим порядком: надзаголовок → назва → рядок стану, дія праворуч. Світові екрани (головна, «Вішліст») його не мають, бо малюють вміст поверх сцени, — це названий виняток, який стереже pageHeader.test.ts з обох боків.",
         "section": "typography"

@@ -47,6 +47,15 @@
    й мітками, бірюзовий — рівно за «сьогодні», бурштиновий — за святом.
    ============================================================ */
 :root {
+  /* Шкала кеглів — ролі з DESIGN.md (ADR-0266). Нижче за Label у порталі
+     нічого немає: аудит 2026-12-09 знайшов 100 оголошень 9–11,5 px, і на
+     телефоні в магазині їх не прочитати. */
+  --fs-label: 12px;
+  --fs-body: 14px;
+  --fs-title: 16px;
+  --fs-headline: 20px;
+  --fs-display: 25px;
+
   /* Каже браузеру, в якій темі малювати те, що НЕ наше: календарик у
      input[type=date], стрілку select, смуги прокрутки, підсвітку
      автозаповнення. Без цього вони лишались би світлими — чорний
@@ -863,7 +872,11 @@ textarea::placeholder {
 /* display:flex — інакше svg сідає на базову лінію тексту й з'їжджає
    вниз відносно підпису під ним. */
 .nav-icon { display: flex; align-items: center; }
-.nav-label { font-size: 11px; white-space: nowrap; }
+.nav-label { font-size: var(--fs-label); white-space: nowrap; }
+/* Підпис дока — Label, 12 px (ADR-0266). Виміряно Nunito: «Покупки» — 49 px,
+   а на екрані 320 px пункт дає вмісту лише 44 px за падінгів по 4 px. На
+   вужчих за 340 px бічних падінгів нема — 52 px, і підпис вміщається. */
+@media (max-width: 340px) { .nav-btn { padding-inline: 0; } }
 .nav-btn-home .nav-icon-home { display: flex; color: var(--accent); }
 /* Серце «Головної» — заповнене: це підпис застосунку, а не ще один
    пункт. Заливка тут, а не пропом, бо NavItem віддає значок як є, і
@@ -992,7 +1005,7 @@ textarea::placeholder {
 .more-menu-group-label {
   margin: 0 0 8px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1886,7 +1899,7 @@ textarea::placeholder {
 }
 .cal-dow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 5px; }
 .cal-dow span {
-  text-align: center; font-size: 10px; letter-spacing: .06em;
+  text-align: center; font-size: var(--fs-label); letter-spacing: .06em;
   color: var(--muted); font-weight: 700;
 }
 /* align-items: start — без нього клітинка розтягується на висоту рядка
@@ -1932,7 +1945,7 @@ textarea::placeholder {
 .cal-day-panel-hd b { font-size: 15px; }
 .cal-day-panel-all {
   flex: 0 0 auto; border: 0; background: none; color: var(--accent);
-  font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; padding: 2px;
+  font: inherit; font-size: var(--fs-label); font-weight: 700; cursor: pointer; padding: 2px;
 }
 .cal-day-panel-empty { margin: 0; font-size: 13px; color: var(--muted); }
 .cal-day-panel-add {
@@ -1959,12 +1972,12 @@ textarea::placeholder {
    роблять рядок явно чужим у списку подій. */
 .cal-day-plan { border-style: dashed; }
 .cal-day-plan-tag {
-  flex: 0 0 auto; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em;
+  flex: 0 0 auto; font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.04em;
   text-transform: uppercase; color: var(--muted);
   padding: 2px 6px; border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--text) 7%, transparent);
 }
-.cal-day-plan-span { flex: 0 0 auto; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cal-day-plan-span { flex: 0 0 auto; font-size: var(--fs-label); color: var(--muted); font-variant-numeric: tabular-nums; }
 .cal-day-plan.cal-muted { opacity: 0.55; }
 
 /* ── Огляд року ────────────────────────────────────────────── */
@@ -2052,7 +2065,7 @@ textarea::placeholder {
 }
 .pcal-dow {
   text-align: center;
-  font-size: 11px;
+  font-size: var(--fs-label);
   color: var(--muted);
   padding: 4px 0;
 }
@@ -2168,7 +2181,7 @@ textarea::placeholder {
 .media-poster-placeholder { width: 100%; height: 100%; display: grid; place-items: center; color: var(--muted); background: color-mix(in srgb, var(--text) 6%, transparent); }
 .media-card-body { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 .media-card-title { margin: 0; font-weight: 600; font-size: 14px; }
-.media-status-badge { align-self: flex-start; font-size: 11px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-radius: var(--radius-pill); padding: 2px 8px; }
+.media-status-badge { align-self: flex-start; font-size: var(--fs-label); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-radius: var(--radius-pill); padding: 2px 8px; }
 /* 36px і рядок зі значком: кнопка відгуку — головна дія картки. */
 .media-review-btn {
   display: flex;
@@ -2186,7 +2199,7 @@ textarea::placeholder {
   cursor: pointer;
 }
 .media-review-btn svg { flex: 0 0 auto; color: var(--accent); }
-.media-ratings-mini { display: flex; gap: 6px; font-size: 11px; color: var(--muted); }
+.media-ratings-mini { display: flex; gap: 6px; font-size: var(--fs-label); color: var(--muted); }
 .media-card-delete, .delete-btn { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 16px; cursor: pointer; }
 
 .rate-number-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2790,7 +2803,7 @@ textarea::placeholder {
   background: var(--scene-scrim);
   border-radius: var(--radius-pill);
   padding: 3px 12px;
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 600;
   color: var(--scene-ink);
 }
@@ -2855,7 +2868,7 @@ textarea::placeholder {
   border-radius: var(--radius-pill);
   background: rgba(49, 37, 58, 0.72);
   color: #fff;
-  font-size: 11px;
+  font-size: var(--fs-label);
   line-height: 1.6;
   letter-spacing: 0.02em;
   pointer-events: none;
@@ -2964,10 +2977,10 @@ textarea::placeholder {
 .wt-city-hint b { font-weight: 700; }
 .wt-city-hint small { color: var(--muted); font-size: 12px; }
 .wt-city-hint:hover { border-color: color-mix(in srgb, var(--accent) 46%, transparent); }
-.wt-city-hint-note { padding: 6px 2px; color: var(--muted); font-size: 12.5px; }
+.wt-city-hint-note { padding: 6px 2px; color: var(--muted); font-size: var(--fs-label); }
 /* «заповнюється сама» — підпис до підпису, тож тихіше за нього і без
    ваги 800, яку `.form-field > span` дає батьківському слову. */
-.wt-city-auto { color: var(--muted); font-size: 11px; font-weight: 500; }
+.wt-city-auto { color: var(--muted); font-size: var(--fs-label); font-weight: 500; }
 .wt-search-btn {
   display: flex;
   align-items: center;

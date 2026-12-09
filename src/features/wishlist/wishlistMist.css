@@ -350,7 +350,7 @@
 
   .wl-hero-completed {
     padding-inline: 9px;
-    font-size: 11px;
+    font-size: var(--fs-label);
   }
 
   .wl-hero-completed > span {

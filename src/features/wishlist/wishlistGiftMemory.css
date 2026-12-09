@@ -113,7 +113,7 @@
 .gift-memory-asset-head small,
 .gift-memory-file-name {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-label);
 }
 
 .gift-memory-preview {
@@ -172,7 +172,7 @@
 .gift-memory-comment small {
   align-self: flex-end;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-label);
 }
 
 .gift-memory-note {

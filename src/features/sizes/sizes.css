@@ -73,7 +73,7 @@
    стоїть НИЖЧЕ за нього, і відстань мусить це казати. */
 .sizes-block-title {
   margin: 2px 0 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-label);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -136,7 +136,7 @@
 
 /* Одиниця тихіша за число: шукають «38», а не «38 см». */
 .sizes-value .sizes-unit {
-  font-size: 12.5px;
+  font-size: var(--fs-label);
   font-weight: 600;
   color: var(--muted);
 }

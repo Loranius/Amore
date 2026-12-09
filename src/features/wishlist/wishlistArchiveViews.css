@@ -113,7 +113,7 @@
 .wl-archive-view-option-copy small {
   overflow: hidden;
   color: var(--muted);
-  font-size: 9px;
+  font-size: var(--fs-label);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -125,7 +125,7 @@
   right: 7px;
   display: none;
   color: var(--wl-memory-accent);
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-weight: 900;
 }
 
@@ -149,7 +149,7 @@
   .wl-archive-add-gift {
     min-height: 38px;
     padding: 8px 11px;
-    font-size: 11px;
+    font-size: var(--fs-label);
   }
 
   .wl-archive-view-picker {
@@ -176,7 +176,7 @@
   }
 
   .wl-archive-view-option-copy strong {
-    font-size: 11px;
+    font-size: var(--fs-label);
   }
 
   .wl-archive-view-option-copy small {

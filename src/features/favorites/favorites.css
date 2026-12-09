@@ -66,7 +66,7 @@
 
 .fav-kind {
   margin: 0 0 6px;
-  font-size: 12.5px;
+  font-size: var(--fs-label);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -132,7 +132,7 @@
 
 /* Чиєю рукою вписано — тихіше за все в картці. */
 .fav-author {
-  font-size: 11.5px;
+  font-size: var(--fs-label);
   color: var(--muted);
 }
 

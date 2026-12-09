@@ -89,7 +89,7 @@
 
 .profile-portrait-hint {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-label);
   line-height: 1.45;
   color: var(--muted);
   max-width: 34ch;

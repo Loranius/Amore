@@ -43,7 +43,7 @@
 
 .wl-archive-gift-from small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 750;
 }
 

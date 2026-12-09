@@ -33,7 +33,7 @@
 
 .plan-create-photo-picker small {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--fs-label);
 }
 
 .plan-create-photo-picker input {

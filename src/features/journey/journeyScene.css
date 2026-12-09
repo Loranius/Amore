@@ -89,7 +89,7 @@
   cursor: pointer;
 }
 .jn-title { display: grid; flex: 1 1 auto; gap: 1px; text-shadow: 0 1px 12px rgba(0, 0, 0, .55); }
-.jn-title small { color: var(--world-text-muted, var(--muted)); font-size: 10.5px; }
+.jn-title small { color: var(--world-text-muted, var(--muted)); font-size: var(--fs-label); }
 .jn-title strong { font-size: 16px; }
 /* Лічильник подій лежить на ЖИВОМУ небі, а не на приглушеному тлі
    модуля: «Наш шлях» має власну сцену, і `worldDim` її не накриває.
@@ -107,7 +107,7 @@
   background: color-mix(in srgb, var(--world-bg-deep, #0b0811) 76%, transparent);
   border: 1px solid color-mix(in srgb, var(--world-primary, #b06bff) 34%, transparent);
   color: var(--world-accent, #d3a6ff);
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -145,7 +145,7 @@
   margin-right: 74px;
   flex: 1 1 auto;
   color: var(--world-text-muted, var(--muted));
-  font-size: 11px;
+  font-size: var(--fs-label);
   line-height: 1.4;
   text-shadow: 0 1px 12px rgba(0, 0, 0, .55);
 }
@@ -235,7 +235,7 @@
 .jn-details-level {
   margin: 0;
   color: var(--jn-level, var(--world-accent, #d3a6ff));
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 800;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -269,14 +269,14 @@
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--jn-level, var(--world-primary, #b06bff)) 14%, transparent);
   color: var(--jn-level, var(--world-accent, #d3a6ff));
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 700;
 }
 
 .jn-details-note {
   margin: 4px 0 0;
   color: var(--world-text, var(--text));
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   line-height: 1.5;
   opacity: .86;
 }

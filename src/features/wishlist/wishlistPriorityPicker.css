@@ -113,7 +113,7 @@
   display: block;
   margin-bottom: 2px;
   color: var(--accent);
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-weight: 900;
   letter-spacing: 0.1em;
   text-transform: uppercase;
