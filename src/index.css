@@ -1253,6 +1253,11 @@ textarea::placeholder {
   border-radius: var(--radius-md);
   padding: 12px;
   font: inherit;
+  /* Підпис дії — 700, як у DESIGN.md і `.impeccable/design.json`. Без цього
+     рядка `font: inherit` давав 400 від тіла, і кожна первинна дія порталу
+     («Запланувати», «Зберегти») стояла тоншою за заголовок картки над нею —
+     знайдено на живому порталі 2026-12-09 (ADR-0268). */
+  font-weight: 700;
   cursor: pointer;
   background-color: var(--accent-strong);
   background-image: var(--control-sheen);

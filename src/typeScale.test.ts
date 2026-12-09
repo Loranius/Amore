@@ -45,4 +45,12 @@ describe('шкала кеглів порталу', () => {
       .filter((px) => px < 12 || !Number.isInteger(px));
     expect(offenders).toEqual([]);
   });
+
+  // ADR-0268: підпис первинної дії — 700 (DESIGN.md «Buttons», сайдкар
+  // `button-primary`). Без явної ваги `font: inherit` давав 400 від тіла.
+  it('спільна кнопка .btn набрана жирно (700)', () => {
+    const css = readFileSync(join(SRC, 'index.css'), 'utf8');
+    const rule = css.match(/\n\.btn \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('font-weight: 700;');
+  });
 });
