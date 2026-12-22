@@ -2,7 +2,8 @@ import { buildTreeV2Geometry } from '@/engine/species/treeV2/geometry';
 import { buildTreeV2Model } from '@/engine/species/treeV2/model';
 import { useChronicleScene, type ChroniclePlacement } from '@/features/chronicle/useChronicleScene';
 import { PORTAL_GROUND_Y } from '../scene/portalScene';
-import { treeIslandBase } from './treeIsland';
+import { TREE_ISLAND_ROOT, treeIslandBase } from './treeIsland';
+import type { PortalHeadroom } from '../scene/portalHeadroom';
 import { useArtifactForms } from '@/features/world/artifactForms';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
@@ -72,6 +73,15 @@ export default function TreeV2Scene() {
   // кривобока, а сцена повільно обертається, тож радіус — увесь розмах.
   const sceneRadius = frame ? Math.max(frame.drawnReach, island * 0.95) : 0;
 
+  // Крона стоїть ПІД назвою світу, а не на ній (ADR-0271). Лише на головній:
+  // у модулях шапки над сценою немає.
+  const headroom = useMemo<PortalHeadroom | null>(() => (frame && region === 'centre'
+    ? {
+        top: PORTAL_GROUND_Y + treeIslandBase(island) + frame.drawnTop,
+        bottom: PORTAL_GROUND_Y - island * TREE_ISLAND_ROOT,
+      }
+    : null), [frame, island, region]);
+
   // Хроніка росту (ADR-0238): дотик по дереву, камера огляду й дерево на
   // дату з повзунка при сьогоднішньому кадрі.
   const placement = useMemo<ChroniclePlacement | null>(() => {
@@ -138,6 +148,7 @@ export default function TreeV2Scene() {
           freeCamera={freeCameraActive}
           motionMode={motionMode}
           inspect={chronicle.inspect}
+          headroom={headroom}
           world="none"
         >
           <TreeV2World

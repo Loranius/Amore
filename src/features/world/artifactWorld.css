@@ -72,6 +72,26 @@
   pointer-events: none;
 }
 
+/* Сутінь під шапкою головної — над полотном, під текстом (ADR-0271).
+   Шар світу, а не шапки: так вона йде на всю ширину екрана без країв і
+   лишається під бічною панеллю. Назва закінчується на 268px (з рядком
+   приросту — 290); далі сутінь сходить нанівець іще 170px, інакше її
+   край читався б смугою впоперек неба. */
+[data-world-input='artifact'] .artifact-world::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 460px;
+  background: linear-gradient(
+    color-mix(in srgb, var(--scene-header-shade) 72%, transparent),
+    color-mix(in srgb, var(--scene-header-shade) 52%, transparent) 22%,
+    color-mix(in srgb, var(--scene-header-shade) 40%, transparent) 55%,
+    color-mix(in srgb, var(--scene-header-shade) 14%, transparent) 78%,
+    transparent
+  );
+  content: '';
+  pointer-events: none;
+}
+
 /* Вміст і хром — над світом. Без цього .content лишається в тому ж
    стековому контексті з z-index:auto і порядок вирішує порядок у
    розмітці, який залежить від того, хто кого імпортує. */

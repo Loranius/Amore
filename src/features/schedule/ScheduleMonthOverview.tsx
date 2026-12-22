@@ -110,10 +110,18 @@ export function ScheduleMonthOverview({
 
       {/* Підпис до крапки — НАД сіткою, разом із ключем.
           Знизу він опинявся під доком: рівно та сама вада, від якої
-          сюди переїхала легенда кольорів. */}
+          сюди переїхала легенда кольорів.
+          Крапок дві, і кожна названа (ADR-0271): легенда показувала одну
+          бурштинову, а підтверджені плани в сітці — зелені. */}
       <p className="sched-plan-note">
-        <i className="sched-key-swatch sched-key-swatch--plan" />
-        крапка в кутку дня — на нього вже є план
+        <span>
+          <i className="sched-key-swatch sched-key-swatch--plan is-confirmed" />
+          план підтверджено
+        </span>
+        <span>
+          <i className="sched-key-swatch sched-key-swatch--plan" />
+          план запропоновано
+        </span>
       </p>
 
       {/* Чий рядок правиш. Видимий і постійний — це не режим: сітка

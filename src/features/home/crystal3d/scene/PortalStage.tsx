@@ -31,6 +31,7 @@ import {
   portalCameraFrame,
   portalTargetShareAt,
 } from './portalScene';
+import { portalPoseUnderHeader, type PortalHeadroom } from './portalHeadroom';
 
 /**
  * Огляд для хроніки росту (ADR-0238). `point` — частина об'єкта в
@@ -144,6 +145,11 @@ export interface PortalStageProps {
   world?: 'island' | 'none' | undefined;
   /** Огляд хроніки росту (ADR-0238); `null` — звичайна камера маршруту. */
   inspect?: PortalInspect | null | undefined;
+  /**
+   * Верх і низ намальованого, коли маршрут — головна з шапкою над сценою:
+   * поза опускає його під назву світу (ADR-0271). `null` — шапки немає.
+   */
+  headroom?: PortalHeadroom | null | undefined;
   children: ReactNode;
 }
 
@@ -156,7 +162,7 @@ export function PortalStage({
   artifactSceneHeight,
   veinBearings,
   veinReach,
-  pose,
+  pose: routePose,
   spin,
   motionMode,
   allowOrbit = true,
@@ -164,6 +170,7 @@ export function PortalStage({
   sky = false,
   world = 'island',
   inspect = null,
+  headroom = null,
   children,
 }: PortalStageProps) {
   const size = useThree((state) => state.size);
@@ -174,6 +181,12 @@ export function PortalStage({
   const frame = useMemo(
     () => portalCameraFrame(aspect, crystalsSceneRadius, artifactSceneHeight),
     [aspect, crystalsSceneRadius, artifactSceneHeight],
+  );
+  const pose = useMemo(
+    () => (headroom
+      ? portalPoseUnderHeader(frame, routePose ?? CRYSTAL_CENTRE_POSE, headroom, { width: size.width, height: size.height })
+      : routePose),
+    [frame, routePose, headroom, size.width, size.height],
   );
   const palette = PORTAL_PALETTES[theme];
   /*

@@ -198,10 +198,17 @@
 .sched-plan-note {
   display: flex;
   align-items: center;
-  gap: 7px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   margin: -4px 0 10px;
   font-size: 12px;
   color: var(--muted);
+}
+
+.sched-plan-note span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .sched-key-swatch--plan {
@@ -210,6 +217,9 @@
   border-radius: 50%;
   background: var(--warn);
 }
+
+/* Та сама пара кольорів, що в `.sched-cell-plan-dot`. */
+.sched-key-swatch--plan.is-confirmed { background: var(--ok); }
 
 .sched .sched-board {
   padding: 10px;
@@ -602,12 +612,6 @@
 
   .sched-day-sheet {
     border-radius: var(--radius-lg);
-  }
-
-  .sched .sched-cell-num {
-    top: 9px;
-    left: 10px;
-    font-size: 12px;
   }
 }
 

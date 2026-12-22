@@ -131,6 +131,55 @@ describe('чорнило сцени йде за артефактом, а не л
     expect(body, 'акцент мусить лишитись рожевим, а не фіолетовим').not.toContain('#d3a6ff');
   });
 
+  it('світлий кристал: шапка читається на небі, яке справді за нею стоїть', () => {
+    /*
+     * ADR-0271. Числа контрасту в `worldTheme.css` міряли проти заходу, якого
+     * за кристалом уже не було, тож небо посвітлішало мовчки. Тут — кольори
+     * тла, виміряні пікселями (412×915@2) у смузі кожного рядка БЕЗ сутіні:
+     * медіана. Сутінь накладається тією ж арифметикою, що й у браузері.
+     */
+    const body = rule(CODE, "[data-theme='light'] {");
+    const hex = (name: string) => {
+      const m = new RegExp(`${name}:\\s*#([0-9a-f]{6})`).exec(body);
+      expect(m, name).not.toBeNull();
+      return [0, 2, 4].map((o) => parseInt(m![1]!.slice(o, o + 2), 16));
+    };
+    const world = strip(readFileSync(fileURLToPath(new URL('./artifactWorld.css', import.meta.url)), 'utf8'));
+    const layer = rule(world, "[data-world-input='artifact'] .artifact-world::after");
+    const height = Number(/height:\s*(\d+)px/.exec(layer)![1]);
+    const stops = [...layer.matchAll(/--scene-header-shade\) (\d+)%, transparent\)(?: (\d+)%)?/g)]
+      .map((m) => ({ alpha: Number(m[1]) / 100, y: (Number(m[2] ?? 0) / 100) * height }));
+    stops.push({ alpha: 0, y: height });
+    const alphaAt = (y: number) => {
+      const k = stops.findIndex((stop) => stop.y >= y);
+      const [from, to] = [stops[k - 1]!, stops[k]!];
+      return from.alpha + ((to.alpha - from.alpha) * (y - from.y)) / (to.y - from.y);
+    };
+    const luminance = (c: number[]) => {
+      const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const shade = hex('--scene-header-shade');
+    for (const line of [
+      { name: 'підпис', ink: '--scene-ink-muted', y: 108, sky: [141, 120, 183], min: 4.5 },
+      { name: 'число', ink: '--scene-ink-accent', y: 88, sky: [145, 124, 186], min: 3 },
+      { name: 'назва', ink: '--scene-ink', y: 268, sky: [161, 138, 194], min: 3 },
+    ]) {
+      const a = alphaAt(line.y);
+      const back = luminance(line.sky.map((v, i) => v * (1 - a) + shade[i]! * a));
+      expect((luminance(hex(line.ink)) + 0.05) / (back + 0.05), line.name).toBeGreaterThanOrEqual(line.min);
+    }
+  });
+
+  it('світи з темним чорнилом сутіні не успадковують', () => {
+    // `[data-theme='light']` стоїть на тому самому `<html>`, тож без явного
+    // `transparent` фіолет кристала ліг би на денне небо дерева.
+    for (const world of ['tree', 'reef']) {
+      expect(rule(ARTIFACT, `html[data-theme='light'][data-artifact='${world}'] {`), world)
+        .toContain('--scene-header-shade: transparent');
+    }
+  });
+
   it('кристал лишається в worldTheme, а світи — в artifactThemes', () => {
     /*
      * Кристал у `:root` не за старшинством, а структурно: `:root` малює

@@ -113,12 +113,16 @@ describe('surface hierarchy (brief §10, §12–§14)', () => {
     );
   });
 
-  it('reads a primary action’s label against its own body', () => {
-    // §16 wants light readable text on polished amethyst. The body is a
-    // solid token, so this is a straight ratio.
-    expect(
-      contrast(parseColour(token('--world-bg-deep')), parseColour(token('--world-primary-soft'))),
-    ).toBeGreaterThan(4.5);
+  it('leaves the primary action to the portal’s one recipe', () => {
+    // ADR-0271. A scene-only `.btn` here repainted the primary action pale
+    // under dark ink, while everything with a class of its own stayed on
+    // `--accent-strong` under white: one role, two buttons on neighbouring
+    // screens. The label's contrast is held where the recipe lives —
+    // `accentContrast.test.ts`, and per world in `artifactThemes.test.ts`.
+    expect(NO_COMMENTS).not.toMatch(/\[data-portal-scene='true'\]\s+\.btn\s*[,{]/);
+  });
+
+  it('reads a destructive action’s label against its own body', () => {
     expect(
       contrast(parseColour(token('--world-bg-deep')), parseColour(token('--world-danger'))),
     ).toBeGreaterThan(4.5);

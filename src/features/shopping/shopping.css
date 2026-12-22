@@ -456,7 +456,21 @@
   transform: scale(.995);
 }
 
+/* Видно 29px, ловить 44: кружечок — головний жест модуля, і в нього цілять
+   у магазині, не дивлячись. Зона росте прозорим шаром, а не самим кружечком
+   (ADR-0271); на сусідній текст заходить на 7px, а він не кнопка. */
+.shopping-check::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  content: '';
+  translate: -50% -50%;
+}
+
 .shopping-check {
+  position: relative;
   display: grid;
   width: 29px;
   height: 29px;

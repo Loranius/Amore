@@ -24,6 +24,8 @@ export interface TreeV2Frame {
    * моделі його недооцінює. За ним камера тримає крону в кадрі.
    */
   drawnReach: number;
+  /** Верх намальованої крони над землею дерева, у сцені, з `TREE_EMPHASIS`. */
+  drawnTop: number;
 }
 
 /**
@@ -45,12 +47,17 @@ export function treeV2Frame(geometry: TreeV2Geometry): TreeV2Frame {
   // тож +25% лягають у кадр і для широкої крони.
   const scale = base * TREE_EMPHASIS;
   let leaves = 0;
+  let top = geometry.height;
   const p = geometry.leaves.positions;
-  for (let i = 0; i < p.length; i += 3) leaves = Math.max(leaves, Math.hypot(p[i]!, p[i + 2]!));
+  for (let i = 0; i < p.length; i += 3) {
+    leaves = Math.max(leaves, Math.hypot(p[i]!, p[i + 2]!));
+    top = Math.max(top, p[i + 1]!);
+  }
   return {
     scale,
     height: geometry.height * base,
     reach: geometry.crownRadius * base,
     drawnReach: Math.max(geometry.crownRadius, leaves) * scale,
+    drawnTop: top * scale,
   };
 }

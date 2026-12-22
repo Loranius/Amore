@@ -46,6 +46,9 @@ export function treeIslandBase(radius: number): number {
   return treeIslandGround(radius, 0);
 }
 
+/** Глибина кореня острова, у радіусах: вістря підошви. */
+export const TREE_ISLAND_ROOT = 1.26;
+
 const RIM_Y = 0.004;
 const SEG = 24;
 
@@ -182,7 +185,7 @@ export function buildTreeIsland(seed: string, radius: number): TreeIsland {
   for (let li = 0; li + 1 < deep.length; li += 1) {
     p.band(deep[li + 1]!, deep[li]!, TREE_PAINT.cliff, (i) => cliffTone(`${li}:${i}`, li + 1));
   }
-  const tip: V3 = [R * 0.04, -R * 1.26, -R * 0.05];
+  const tip: V3 = [R * 0.04, -R * TREE_ISLAND_ROOT, -R * 0.05];
   const last = deep[deep.length - 1]!;
   for (let j = 0; j < UNDER; j += 1) p.tri(last[(j + 1) % UNDER]!, last[j]!, tip, TREE_PAINT.cliff, 0.55 + 0.12 * unit(seed, `tree-isle:tip${j}`));
 
