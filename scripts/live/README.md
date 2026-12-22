@@ -503,7 +503,7 @@ LOCAL_SUPABASE_PROXY="$SB" npx vite preview --host 127.0.0.1 --port 4173 &
 
 # 3. Набір або окремий файл.
 VISUAL_USER_NAME=… VISUAL_USER_PIN=… \
-PLAYWRIGHT_CHROMIUM=/opt/pw-browsers/chromium-1194/chrome-linux/chrome \
+PLAYWRIGHT_CHROMIUM=/opt/pw-browsers/chromium \
 npx playwright test e2e/visual/wishlist.visual.spec.ts
 ```
 

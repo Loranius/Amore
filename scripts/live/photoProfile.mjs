@@ -33,6 +33,7 @@
 // ============================================================
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { resolveChromium } from './portal.mjs';
 import { decodePng, scanBand, findPlateaus, facetSeparations } from './luminance.mjs';
 
 const TONE = { toneMapping: 0, exposure: 1 };
@@ -124,7 +125,7 @@ export function stoneProfile(image, win) {
 async function decodeAny(file) {
   if (file.endsWith('.png')) return decodePng(readFileSync(file));
   const browser = await chromium.launch({
-    executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+    executablePath: resolveChromium(),
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader-webgl'],
   });
   try {

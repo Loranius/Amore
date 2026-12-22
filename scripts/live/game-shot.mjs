@@ -2,6 +2,7 @@
 // node scripts/live/game-shot.mjs wide|phone "village||js:<код з c = window.__lifeGame>"
 // Кадри — у .live/game/ (не в git). Перед кадром заморожуй світ: c.worldFrame = function () {}.
 import { chromium } from 'playwright-core';
+import { resolveChromium } from './portal.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -127,7 +128,7 @@ async function lineup() {
   return out.toDataURL('image/png');
 }
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: resolveChromium(), args: ['--no-sandbox'] });
 const dev = process.argv[2] ?? 'phone';
 const size = dev === 'wide' ? { width: 1280, height: 800 } : { width: 412, height: 915 };
 const page = await browser.newPage({ viewport: size, deviceScaleFactor: dev === 'wide' ? 1 : 2, hasTouch: dev !== 'wide' });
