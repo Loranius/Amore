@@ -172,6 +172,63 @@
   color: var(--world-danger);
 }
 
+/* ── «Повернути» після відмітки (ADR-0273) ────────────────
+   Стоїть над нижньою панеллю поверх списку: місця не забирає, поля вводу не
+   закриває, і рядки під ним не стрибають. */
+.shopping-undo-slot {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+}
+
+.shopping-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 16px;
+  border: 1px solid var(--world-border-active);
+  border-radius: var(--radius-lg);
+  background: var(--world-surface-strong);
+  box-shadow: 0 8px 22px var(--world-shadow);
+  color: var(--world-text);
+  font-size: var(--fs-body);
+  animation: shopping-undo-in 160ms ease-out both;
+}
+
+.shopping-undo > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shopping-undo button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--world-accent);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shopping-undo button:hover { background: var(--world-surface-soft); }
+
+.shopping-undo button:focus-visible {
+  outline: 2px solid var(--world-accent);
+  outline-offset: -4px;
+}
+
+@keyframes shopping-undo-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
 /* ── Куплене й перехід у куплене ─────────────────────────── */
 .shopping-item--bought { opacity: .6; }
 .shopping-item--bought strong { text-decoration: line-through; }
@@ -197,6 +254,7 @@
   .shopping-check::before,
   .shopping-item-actions button { transition: none; }
 
+  .shopping-undo,
   .shopping-item--completing,
   .shopping-item--completing strong { animation: none; }
 

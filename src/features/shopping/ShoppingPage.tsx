@@ -60,6 +60,7 @@ import {
   parseShoppingInput,
 } from './useShoppingItems';
 import { EditItemModal } from './EditItemModal';
+import { UNDO_MS, undoableItem } from './boughtUndo';
 import { readShoppingNotify, writeShoppingNotify } from './shoppingNotify';
 import {
   TEMPLATE_GROUPS,
@@ -155,6 +156,15 @@ export function ShoppingPage() {
   const [editing, setEditing] = useState<ShoppingItemRow | null>(null);
   const [completingIds, setCompletingIds] = useState<Set<number>>(() => new Set());
   const completionTimers = useRef(new Map<number, number>());
+  // Остання відмітка, яку ще можна повернути (ADR-0273). Об'єкт, а не id:
+  // повторна відмітка того самого товару починає відлік заново.
+  const [lastBought, setLastBought] = useState<{ id: number } | null>(null);
+
+  useEffect(() => {
+    if (!lastBought) return;
+    const timer = window.setTimeout(() => setLastBought(null), UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [lastBought]);
 
   useEffect(() => () => {
     completionTimers.current.forEach((timer) => window.clearTimeout(timer));
@@ -227,9 +237,16 @@ export function ShoppingPage() {
         return next;
       });
       toggleBought.mutate({ item, notify });
+      setLastBought({ id: item.id });
     }, reduceMotion ? 40 : COMPLETE_ANIMATION_MS);
 
     completionTimers.current.set(item.id, timer);
+  };
+
+  const undoable = undoableItem(items, lastBought?.id ?? null);
+  const undoBought = (item: ShoppingItemRow) => {
+    setLastBought(null);
+    toggleBought.mutate({ item, notify });
   };
 
   // Що вже лежить в активному списку — щоб полиця не давала додати друге
@@ -338,6 +355,17 @@ export function ShoppingPage() {
           Полиця стоїть ПЕРЕД полем у розмітці навмисно — док притиснутий до
           низу, тож усе, що після кнопки, розкривалось би за край екрана. */}
       <div className="shopping-dock">
+        {/* Обгортка стоїть завжди: читалка з екрана озвучує лише зміну
+            всередині вже наявної області `status`. */}
+        <div className="shopping-undo-slot" role="status">
+          {undoable && (
+            <div key={undoable.id} className="shopping-undo">
+              <span>Куплено: <strong>{undoable.title}</strong></span>
+              <button type="button" onClick={() => undoBought(undoable)}>Повернути</button>
+            </div>
+          )}
+        </div>
+
         {templateOpen && (
           <TemplateShelf
             listed={listed}

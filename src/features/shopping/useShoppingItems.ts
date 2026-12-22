@@ -9,6 +9,7 @@
 // Оптимістичні записи отримують ВІД'ЄМНИЙ тимчасовий id; жодного
 // String(id)-порівняння (саме воно ламало видалення/тогл раніше).
 // ============================================================
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase, invokeFn } from '@/lib/supabase';
 import { qk } from '@/lib/queryKeys';
@@ -16,6 +17,7 @@ import { toShoppingCategory } from '@/lib/guards';
 import { useToast } from '@/providers/ToastProvider';
 import { useCurrentUser } from '@/providers/AuthProvider';
 import { uuidV4 } from '@/lib/entropy';
+import { createItemQueue } from './boughtUndo';
 import type {
   ShoppingItemRow,
   InsertRow,
@@ -24,6 +26,8 @@ import type {
 } from '@/types';
 
 type Items = ShoppingItemRow[];
+
+const BOUGHT_MUTATION = ['shopping', 'bought'];
 
 // ── Завантаження ─────────────────────────────────────────────
 async function loadItems(): Promise<Items> {
@@ -103,6 +107,7 @@ export function useShoppingMutations() {
   const user = useCurrentUser();
   const toast = useToast();
   const key = qk.shopping();
+  const [enqueue] = useState(createItemQueue);
 
   const snapshot = () => client.getQueryData<Items>(key);
   const setItems = (updater: (old: Items) => Items) =>
@@ -148,9 +153,11 @@ export function useShoppingMutations() {
   });
 
   // КУПЛЕНО / ПОВЕРНУТИ. `notify` — як стоїть перемикач у мить дії (ADR-0262):
-  // тихо додане можна купити з повідомленням, і навпаки.
+  // тихо додане можна купити з повідомленням, і навпаки. Записи одного товару
+  // йдуть чергою: «Повернути» не обжене «куплено» (ADR-0273).
   const toggleBought = useMutation({
-    mutationFn: async ({ item, notify }: { item: ShoppingItemRow; notify: boolean }) => {
+    mutationKey: BOUGHT_MUTATION,
+    mutationFn: ({ item, notify }: { item: ShoppingItemRow; notify: boolean }) => enqueue(item.id, async () => {
       const nowBought = !item.bought;
       const { error } = await supabase
         .from('shopping_items')
@@ -162,7 +169,7 @@ export function useShoppingMutations() {
         })
         .eq('id', item.id);
       if (error) throw error;
-    },
+    }),
     onMutate: async ({ item }) => {
       await client.cancelQueries({ queryKey: key });
       const prev = snapshot();
@@ -185,7 +192,11 @@ export function useShoppingMutations() {
       rollback(ctx?.prev);
       toast.show('Не вдалось оновити товар. Спробуй ще.');
     },
-    onSettled: settle,
+    // Перечитує лише остання з відміток: відповідь бази між «куплено» й
+    // «повернути» на мить сховала б щойно повернутий товар.
+    onSettled: () => {
+      if (client.isMutating({ mutationKey: BOUGHT_MUTATION }) === 1) settle();
+    },
   });
 
   // ВИДАЛЕННЯ.

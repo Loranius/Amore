@@ -28,8 +28,16 @@ describe('щільний список «Покупок»', () => {
   });
 
   it('назва товару переноситься, а не ріжеться', () => {
-    const css = readFileSync(join(__dirname, 'shoppingList.css'), 'utf8');
-    expect(css).not.toMatch(/text-overflow|white-space:\s*nowrap|line-clamp/);
+    for (const selector of ['.shopping-item-info', '.shopping-item-info strong']) {
+      for (const property of ['text-overflow', 'white-space', '-webkit-line-clamp']) {
+        expect(values('shoppingList.css', selector, property), selector).toEqual([]);
+      }
+    }
+  });
+
+  it('«Повернути» ловить 44px і не зсуває список', () => {
+    expect(values('shoppingList.css', '.shopping-undo button', 'min-height')).toEqual(['44px']);
+    expect(values('shoppingList.css', '.shopping-undo-slot', 'position')).toEqual(['absolute']);
   });
 
   it('рядок і групу описує один файл', () => {
