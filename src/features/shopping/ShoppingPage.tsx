@@ -2,7 +2,8 @@
 // ShoppingPage — щоденний спільний список покупок.
 // ------------------------------------------------------------
 // Логіка лишається простою: довільний ввід розбирається на товари й
-// категорії, активне групується, куплене ховається в компактний архів.
+// категорії; активне — один щільний список, упорядкований за категоріями
+// (ADR-0272).
 // Цей компонент відповідає лише за людяну мобільну подачу.
 //
 // Третій модуль, який впускає світ. Власник: «модуль покупки… кристал на фоні
@@ -72,8 +73,8 @@ import { useArtifactWorld } from '@/features/world/artifactWorldContext';
 import { useDimmedWorld } from '@/features/world/worldDim';
 import '@/features/world/worldDim.css';
 import './shopping.css';
-import './shoppingCompact.css';
 import './shoppingWorld.css';
+import './shoppingList.css';
 import type { ShoppingItemRow, ShoppingCategory } from '@/types';
 
 /**
@@ -92,13 +93,10 @@ const TEMPLATE_GROUP_ICONS: Record<TemplateGroup['id'], ReactNode> = {
 /*
  * Категорія = мальований значок + колір.
  *
- * Значки були емодзі (🥦🍎🥩🐟🥤🧽🍽️🧴✨✏️🏃🛍️), і саме тут це
- * коштувало найдорожче: колір категорії несе значення — та сама пляма
- * стоїть і на заголовку групи, і на крапці рядка, — а емодзі кольору
- * не бере. Тобто значок і колір поруч розповідали різне.
- *
- * Тепер значок мальований і бере `currentColor`, тож група читається
- * однією плямою. Набір власний (`ShopIcon`), а не позичений: «Посуд» —
+ * Значок стоїть у лівому полі біля першого товару своєї категорії й
+ * сам каже її очима (ADR-0272), тож він мальований і бере колір категорії
+ * через `currentColor`; емодзі кольору не бере (ADR-0054).
+ * Набір власний (`ShopIcon`), а не позичений: «Посуд» —
  * тарілка, а не каструля з кулінарії (ADR-0054).
  */
 const CATEGORY_VISUALS: Record<string, { icon: ReactNode; color: string }> = {
@@ -268,18 +266,19 @@ export function ShoppingPage() {
           <p>Додайте наступну покупку в поле внизу — або візьміть готове з шаблону.</p>
         </section>
       ) : (
-        <div className="shopping-groups" aria-label="Потрібно купити">
+        <div className="shopping-list" role="group" aria-label="Потрібно купити">
           {grouped.map(({ category, rows }) => {
             const visual = categoryVisual(category);
             const style = { '--shopping-category': visual.color } as CSSProperties;
             return (
               <section key={category} className="shopping-group" style={style}>
-                <header className="shopping-group-head">
-                  <span className="shopping-group-icon" aria-hidden="true">{visual.icon}</span>
-                  <h2>{category}</h2>
-                  <span className="shopping-group-count">{rows.length}</span>
-                </header>
-                <div className="shopping-group-list">
+                {/* Назва категорії — для читалки з екрана й підказки мишею;
+                    очима її каже значок (ADR-0272). */}
+                <h2 className="shopping-group-mark" title={category}>
+                  <span aria-hidden="true">{visual.icon}</span>
+                  <span className="sr-only">{category}</span>
+                </h2>
+                <div>
                   {rows.map((item) => (
                     <ItemRow
                       key={item.id}
@@ -521,10 +520,8 @@ function ItemRow({
       </button>
 
       <div className="shopping-item-info">
-        <div className="shopping-item-main">
-          <strong>{item.title}</strong>
-          {item.qty && <span>{item.qty}</span>}
-        </div>
+        <strong>{item.title}</strong>
+        {item.qty && <span className="shopping-item-qty">{item.qty}</span>}
         {bought && <small>Купив(ла) {authorName(item.bought_by)}</small>}
       </div>
 
@@ -550,11 +547,11 @@ function ItemRow({
 
 function ShoppingSkeleton() {
   return (
-    <div className="shopping-skeleton" aria-hidden="true">
-      <span className="shopping-skeleton-heading" />
+    <div className="shopping-list shopping-skeleton" aria-hidden="true">
       <span />
       <span />
-      <span className="shopping-skeleton-heading" />
+      <span />
+      <span />
       <span />
       <span />
     </div>

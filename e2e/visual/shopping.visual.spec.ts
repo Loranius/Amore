@@ -46,9 +46,9 @@ test.describe('Shopping mobile visual preview', () => {
       path: testInfo.outputPath('shopping-dock.png'),
     });
 
-    const firstGroup = page.locator('.shopping-group').first();
-    if (await firstGroup.count()) {
-      await firstGroup.screenshot({ path: testInfo.outputPath('shopping-category-group.png') });
+    const list = page.locator('.shopping-list');
+    if (await list.count()) {
+      await list.screenshot({ path: testInfo.outputPath('shopping-list.png') });
     }
   });
 });

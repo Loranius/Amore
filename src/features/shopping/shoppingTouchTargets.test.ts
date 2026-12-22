@@ -1,28 +1,45 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import postcss from 'postcss';
 import { describe, expect, it } from 'vitest';
 
-// Кружечок «куплено» був 28×28 без зони довкола — головний жест модуля нижче
-// порога дотику 44px (ADR-0271).
+// Щільність списку впирається в поріг дотику 44px: рядок не вищий за нього, а
+// кружечок і дії — не менші (ADR-0271, ADR-0272).
 
-function px(file: string, selector: string, property: string): number[] {
-  const values: number[] = [];
+const sheets = readdirSync(__dirname).filter((name) => name.endsWith('.css'));
+
+function values(file: string, selector: string, property: string): string[] {
+  const found: string[] = [];
   postcss.parse(readFileSync(join(__dirname, file), 'utf8')).walkRules((rule) => {
-    if (rule.selectors.includes(selector)) rule.walkDecls(property, (d) => { values.push(parseFloat(d.value)); });
+    if (rule.selectors.includes(selector)) rule.walkDecls(property, (d) => { found.push(d.value); });
   });
-  return values;
+  return found;
 }
 
-describe('цілі дотику в «Покупках»', () => {
-  it.each(['width', 'height'])('кружечок і дії рядка ловлять 44px: %s', (side) => {
-    for (const [file, selector] of [
-      ['shopping.css', '.shopping-check::after'],
-      ['shoppingWorld.css', ".shopping[data-world='true'] .shopping-item-actions button"],
-    ] as const) {
-      const values = px(file, selector, side);
-      expect(values.length, selector).toBeGreaterThan(0);
-      for (const value of values) expect(value, selector).toBeGreaterThanOrEqual(44);
-    }
+describe('щільний список «Покупок»', () => {
+  it.each(['.shopping-check', '.shopping-item-actions button'])('%s ловить рівно 44×44', (selector) => {
+    expect(values('shoppingList.css', selector, 'width')).toEqual(['44px']);
+    expect(values('shoppingList.css', selector, 'height')).toEqual(['44px']);
+  });
+
+  it('рядок не вищий за поріг дотику', () => {
+    expect(values('shoppingList.css', '.shopping-list', '--shopping-row')).toEqual(['44px']);
+    expect(values('shoppingList.css', '.shopping-item', 'min-height')).toEqual(['var(--shopping-row)']);
+  });
+
+  it('назва товару переноситься, а не ріжеться', () => {
+    const css = readFileSync(join(__dirname, 'shoppingList.css'), 'utf8');
+    expect(css).not.toMatch(/text-overflow|white-space:\s*nowrap|line-clamp/);
+  });
+
+  it('рядок і групу описує один файл', () => {
+    const owners = sheets.filter((file) => {
+      let hit = false;
+      postcss.parse(readFileSync(join(__dirname, file), 'utf8')).walkRules((rule) => {
+        if (/\.shopping-(item|group|check|delete|list)\b/.test(rule.selector)) hit = true;
+      });
+      return hit;
+    });
+    expect(owners).toEqual(['shoppingList.css']);
   });
 });

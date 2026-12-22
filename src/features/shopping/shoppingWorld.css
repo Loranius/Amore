@@ -26,10 +26,6 @@
   padding-bottom: 0;
 }
 
-.shopping[data-world='true'] .shopping-group-head h2 {
-  color: var(--world-text);
-}
-
 /* ── Нижня панель ────────────────────────────────────────── */
 
 /* Панель стоїть над сценою й лишається там при прокруті, тож розмиття тут
@@ -142,112 +138,6 @@
 
 .shopping[data-world='true'] .shopping-shelf-item--listed span { color: var(--world-success); }
 
-/* ── Групи й товари ──────────────────────────────────────── */
-
-.shopping[data-world='true'] .shopping-group {
-  border: 1px solid var(--world-border);
-  border-radius: var(--radius-lg);
-  background: var(--world-surface);
-  box-shadow: 0 12px 30px var(--world-shadow);
-}
-
-.shopping[data-world='true'] .shopping-group-count {
-  background: var(--world-surface-soft);
-  color: var(--world-text-muted);
-}
-
-.shopping[data-world='true'] .shopping-item {
-  border-color: rgba(214, 190, 246, 0.08);
-  background: none;
-  color: var(--world-text);
-}
-
-.shopping[data-world='true'] .shopping-item strong { color: var(--world-text); }
-.shopping[data-world='true'] .shopping-item span,
-.shopping[data-world='true'] .shopping-item small { color: var(--world-text-muted); }
-
-/* Кружечок — те, чим модуль користуються в магазині. Він отримує той самий
-   об'єм, що й кнопки порталу: у нього цілять пальцем не дивлячись. */
-.shopping[data-world='true'] .shopping-check {
-  border: 1.8px solid var(--world-border-active);
-  background: var(--world-recess);
-  box-shadow: var(--control-top);
-}
-
-.shopping[data-world='true'] .shopping-check--on {
-  border-color: var(--world-success);
-  background: color-mix(in srgb, var(--world-success) 32%, transparent);
-  color: #10251f;
-}
-
-/* Редагування й видалення — окремі великі touch targets: на телефоні
-   вони не повинні бути двома злиплими значками. Але «окремі й великі»
-   не означає «залиті» — див. наступний блок. */
-.shopping[data-world='true'] .shopping-item-actions {
-  gap: 3px;
-  opacity: 1;
-}
-
-/* Дії рядка — тихі, доки їх не торкнулись.
-   ------------------------------------------------------------
-   Тут стояли ДВІ залиті кнопки на кожному рядку: бузкова «олівець» і
-   червона «кошик», обидві з кантом, внутрішнім відблиском і власною
-   тінню. Наслідків було три, і жоден не косметичний:
-
-   1. Список читався як таблиця з елементами керування, а не як
-      записка на холодильнику. Найважче в рядку — назва покупки —
-      важило менше за дві кнопки поруч.
-   2. Червоне стояло на кожному рядку постійно, хоча нічого
-      небезпечного не відбувається: небезпека — це мить натискання, а
-      не стан списку.
-   3. Найруйнівніша дія була найпомітнішою й такою ж завбільшки, як
-      нешкідливе редагування. Промах пальцем коштував покупки.
-
-   Тепер обидві дії — тихі значки без заливки, і колір з'являється
-   лише під пальцем: бузковий для редагування, червоний для видалення.
-   Ціль — 44px: приглушений вигляд не має коштувати влучності. */
-.shopping[data-world='true'] .shopping-item-actions button {
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--world-text-muted);
-  box-shadow: none;
-  touch-action: manipulation;
-}
-
-.shopping[data-world='true'] .shopping-item-actions button svg {
-  width: 18px;
-  height: 18px;
-}
-
-.shopping[data-world='true'] .shopping-item-actions button:hover:not(:disabled),
-.shopping[data-world='true'] .shopping-item-actions button:focus-visible {
-  border-color: color-mix(in srgb, var(--world-accent) 34%, var(--world-border));
-  background: color-mix(in srgb, var(--world-primary) 15%, var(--world-surface-soft));
-  color: var(--world-accent);
-}
-
-.shopping[data-world='true'] .shopping-item-actions button:active:not(:disabled) {
-  transform: scale(.94);
-  background: color-mix(in srgb, var(--world-primary) 25%, var(--world-surface-soft));
-}
-
-/* Червоне — лише в мить дотику до видалення. */
-.shopping[data-world='true'] .shopping-item-actions .shopping-delete:hover:not(:disabled),
-.shopping[data-world='true'] .shopping-item-actions .shopping-delete:focus-visible {
-  border-color: color-mix(in srgb, var(--world-danger) 46%, var(--world-border));
-  background: color-mix(in srgb, var(--world-danger) 12%, var(--world-surface-soft));
-  color: var(--world-danger);
-}
-
-.shopping[data-world='true'] .shopping-item-actions .shopping-delete:active:not(:disabled) {
-  background: color-mix(in srgb, var(--world-danger) 20%, var(--world-surface-soft));
-  color: var(--world-danger);
-}
-
 /* ── Архів і стани ───────────────────────────────────────── */
 
 .shopping[data-world='true'] .shopping-archive {
@@ -267,10 +157,6 @@
 }
 
 .shopping[data-world='true'] .shopping-state p { color: var(--world-text-muted); }
-
-.shopping[data-world='true'] .shopping-skeleton span {
-  background: var(--world-surface-soft);
-}
 
 /* ── Аркуш редагування ───────────────────────────────────── */
 

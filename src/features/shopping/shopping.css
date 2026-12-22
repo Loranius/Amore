@@ -353,242 +353,6 @@
   box-shadow: none;
 }
 
-/* ── Категорії ──────────────────────────────────────────────── */
-.shopping-groups {
-  display: grid;
-  gap: 13px;
-}
-
-.shopping-group {
-  --shopping-category: var(--accent);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 170px;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--shopping-category) 15%, color-mix(in srgb, var(--text) 6%, transparent));
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: 0 5px 17px rgba(4, 2, 10, 0.4);
-  animation: shopping-section-in .22s ease both;
-}
-
-/*
- * Заголовок групи стоїть на тій самій осі, що й рядки під ним.
- *
- * Порахована геометрія до зміни: кружечок «куплено» в рядку має центр за
- * 26.5px від краю картки (10px паддінга списку + 2px рядка + півширини
- * 29px), кнопка кошика — за 28px від правого. А в заголовку значок
- * категорії стояв на 31px, лічильник на 27px. Тобто три елементи, які
- * око читає як один стовпчик, лежали на трьох різних вертикалях, і
- * найпомітніше це було біля круглих кутів картки.
- *
- * Колонка тепер 29px — рівно як кружечок, — а плитка значка ширша за неї
- * й центрується (`justify-self: center`), тож вилазить симетрично й
- * центр лишається на осі.
- */
-.shopping-group-head {
-  display: grid;
-  grid-template-columns: 29px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 12px 9px;
-  border-bottom: 1px solid color-mix(in srgb, var(--shopping-category) 10%, transparent);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--shopping-category) 6%, var(--surface)), var(--surface) 66%);
-}
-
-.shopping-group-icon {
-  display: grid;
-  justify-self: center;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--shopping-category) 12%, var(--surface));
-  /* Значок бере колір категорії — той самий, що заливка під ним і крапка
-     в рядку. Емодзі кольору не брало, тож пляма й символ поруч
-     розповідали різне (ADR-0054). */
-  color: var(--shopping-category);
-}
-
-.shopping-group-head h2 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 770;
-  letter-spacing: -.01em;
-}
-
-/* 32px — рівно як кнопка кошика в рядку, тож центри збігаються (28px від
-   правого краю в обох). */
-.shopping-group-count {
-  display: grid;
-  min-width: 32px;
-  height: 32px;
-  place-items: center;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--shopping-category) 10%, var(--surface));
-  color: color-mix(in srgb, var(--shopping-category) 76%, var(--text));
-  font-size: var(--fs-label);
-  font-weight: 820;
-  font-variant-numeric: tabular-nums;
-}
-
-.shopping-group-list {
-  display: grid;
-  padding: 3px 10px 8px;
-}
-
-/* ── Один товар ─────────────────────────────────────────────── */
-.shopping-item {
-  display: grid;
-  grid-template-columns: 31px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  min-height: 58px;
-  padding: 8px 2px;
-  border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent);
-  transition: opacity .16s ease, transform .16s ease, background-color .16s ease;
-}
-
-.shopping-item:last-child {
-  border-bottom: 0;
-}
-
-.shopping-item:active {
-  transform: scale(.995);
-}
-
-/* Видно 29px, ловить 44: кружечок — головний жест модуля, і в нього цілять
-   у магазині, не дивлячись. Зона росте прозорим шаром, а не самим кружечком
-   (ADR-0271); на сусідній текст заходить на 7px, а він не кнопка. */
-.shopping-check::after {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 44px;
-  height: 44px;
-  content: '';
-  translate: -50% -50%;
-}
-
-.shopping-check {
-  position: relative;
-  display: grid;
-  width: 29px;
-  height: 29px;
-  place-items: center;
-  padding: 0;
-  border: 1.8px solid color-mix(in srgb, var(--shopping-category, var(--accent)) 52%, color-mix(in srgb, var(--text) 22%, transparent));
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--shopping-category, var(--accent)) 3%, transparent);
-  color: #fff;
-  cursor: pointer;
-  transition: transform .14s ease, background-color .16s ease, border-color .16s ease;
-}
-
-.shopping-check:active {
-  transform: scale(.88);
-}
-
-.shopping-check--on {
-  border-color: var(--ok);
-  background: var(--ok);
-}
-
-.shopping-item-info {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-}
-
-.shopping-item-main {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 8px;
-}
-
-.shopping-item-main strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--fs-body);
-  font-weight: 680;
-  line-height: 1.28;
-}
-
-.shopping-item-main > span {
-  flex: 0 0 auto;
-  max-width: 100%;
-  padding: 3px 7px;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--shopping-category, var(--accent)) 8%, var(--bg));
-  color: var(--muted);
-  font-size: var(--fs-label);
-  font-weight: 700;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.shopping-item-info small {
-  color: var(--muted);
-  font-size: var(--fs-label);
-  line-height: 1.25;
-}
-
-.shopping-item-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  opacity: .58;
-  transition: opacity .16s ease;
-}
-
-.shopping-item:hover .shopping-item-actions,
-.shopping-item:focus-within .shopping-item-actions {
-  opacity: 1;
-}
-
-.shopping-item-actions button {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: background-color .14s ease, color .14s ease, transform .14s ease;
-}
-
-.shopping-item-actions button:active {
-  transform: scale(.9);
-}
-
-.shopping-item-actions button:hover,
-.shopping-item-actions button:focus-visible {
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  color: var(--accent);
-  outline: none;
-}
-
-.shopping-item-actions .shopping-delete:hover,
-.shopping-item-actions .shopping-delete:focus-visible {
-  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
-  color: var(--danger);
-}
-
-.shopping-item--bought {
-  opacity: .66;
-}
-
-.shopping-item--bought .shopping-item-main strong {
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
-}
-
 /* ── Порожні, помилкові та loading стани ───────────────────── */
 .shopping-state {
   display: grid;
@@ -642,24 +406,21 @@
   color: var(--danger);
 }
 
-.shopping-skeleton {
-  display: grid;
-  gap: 8px;
-}
+/* Крок рисок — той самий 44px, що й у рядків: список не стрибає. */
+.shopping-skeleton { display: grid; }
 
 .shopping-skeleton span {
   display: block;
-  height: 58px;
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--text) 6%, var(--surface));
+  height: 14px;
+  margin: 15px 14px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
   animation: shopping-skeleton-pulse 1.2s ease-in-out infinite alternate;
 }
 
-.shopping-skeleton .shopping-skeleton-heading {
-  width: 46%;
-  height: 30px;
-  margin-top: 5px;
-}
+.shopping-skeleton span:nth-child(3n + 1) { width: 46%; }
+.shopping-skeleton span:nth-child(3n + 2) { width: 62%; }
+.shopping-skeleton span:nth-child(3n) { width: 38%; }
 
 /* ── Куплене ────────────────────────────────────────────────── */
 .shopping-archive {
@@ -819,11 +580,6 @@
   border-radius: var(--radius-md);
 }
 
-@keyframes shopping-section-in {
-  from { opacity: 0; transform: translateY(7px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @keyframes shopping-archive-in {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -838,14 +594,6 @@
   .shopping-dock {
     border-radius: var(--radius-lg);
   }
-
-  .shopping-group {
-    box-shadow: none;
-  }
-
-  .shopping-item-actions {
-    opacity: 1;
-  }
 }
 
 @media (max-width: 380px) {
@@ -857,50 +605,15 @@
   .shopping-add-button strong {
     font-size: var(--fs-label);
   }
-
-  .shopping-group-head {
-    grid-template-columns: 32px minmax(0, 1fr) auto;
-    padding-inline: 10px;
-  }
-
-  .shopping-group-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-md);
-    font-size: 16px;
-  }
-
-  .shopping-group-list {
-    padding-inline: 8px;
-  }
-
-  .shopping-item {
-    grid-template-columns: 28px minmax(0, 1fr) auto;
-    gap: 7px;
-  }
-
-  .shopping-check {
-    width: 27px;
-    height: 27px;
-  }
-
-  .shopping-item-actions button {
-    width: 29px;
-    height: 29px;
-  }
 }
 
 @media (hover: none) and (pointer: coarse) {
-  .shopping-add-button,
-  .shopping-check,
-  .shopping-item,
-  .shopping-item-actions button {
+  .shopping-add-button {
     transition-duration: .1s;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shopping-group,
   .shopping-archive-list,
   .shopping-skeleton span {
     animation: none;
@@ -908,10 +621,6 @@
 
   .shopping-input,
   .shopping-add-button,
-  .shopping-check,
-  .shopping-item,
-  .shopping-item-actions,
-  .shopping-item-actions button,
   .shopping-archive-tail svg {
     transition: none;
   }
