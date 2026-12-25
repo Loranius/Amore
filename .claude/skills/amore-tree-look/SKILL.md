@@ -22,7 +22,10 @@ two-triangle leaves seated on the model's crown masses, no texture and no
 alpha. Light a leaf by its **clump's** outward normal (65%), not its own, or the
 crown flickers into noise. Leaves must stay clear of fruits, blossoms and
 milestones (`ornamentSpheres`), and wind is sampled at the attachment point so
-leaf and fruit travel together. Cold moonlight turns pink lilac: paint night
+leaf and fruit travel together. Bark is `barkPlates.ts` (ADR-0284): faceted
+strips along the grain. Keep them at least 3:1 — shorter ones read as
+cobblestones — and drop plates buried inside other wood, or they crowd the
+trunk bare. Cold moonlight turns pink lilac: paint night
 blossoms salmon.
 
 ## What the reference assets actually do

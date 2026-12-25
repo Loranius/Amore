@@ -22,6 +22,7 @@ import { TreeV2World } from '@/features/home/crystal3d/treeV2/TreeV2World';
 import { treeV2Frame } from '@/features/home/crystal3d/treeV2/treeV2Frame';
 import { dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
 import { yearsWord } from '@/features/auth/newCouple';
+import type { CrystalMaterialQuality } from '@/engine/material/types';
 import { labSnapshot } from './labSnapshot';
 import '@/index.css';
 
@@ -41,10 +42,12 @@ function Island({ years, fill, hot, theme, x, form }: { years: number; fill: num
     return { model, geometry, frame, island: dioramaIslandRadius(frame.reach * 0.9) };
   }, [years, fill, hot, form]);
   const k = 1 / 2.6;
+  // `?quality=high|balanced|low|fallback`; без нього — як на вході.
+  const quality = (new URLSearchParams(window.location.search).get('quality') ?? undefined) as CrystalMaterialQuality | undefined;
   return (
     <group position={[x, 0, 0]} scale={k}>
       <group position={[0, -PORTAL_GROUND_Y, 0]}>
-        <TreeV2World seed={built.model.startDate} geometry={built.geometry} scale={built.frame.scale} theme={theme} reduceMotion island={built.island} form={form} />
+        <TreeV2World seed={built.model.startDate} geometry={built.geometry} scale={built.frame.scale} theme={theme} reduceMotion island={built.island} form={form} {...(quality ? { quality } : {})} />
       </group>
     </group>
   );

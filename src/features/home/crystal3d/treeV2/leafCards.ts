@@ -47,7 +47,7 @@ const norm = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l,
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 /** Потік чисел 0…1 із зерна (mulberry32): хешувати рядок на кожен листок задорого. */
-function stream(seed: string): () => number {
+export function stream(seed: string): () => number {
   let s = hash32(seed);
   return () => {
     s = (s + 0x6d2b79f5) | 0;

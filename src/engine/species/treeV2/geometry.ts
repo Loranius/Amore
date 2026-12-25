@@ -368,7 +368,7 @@ export function treeV2Roots(model: TreeV2Model): Omit<TreeV2Branch, 'order'>[] {
 /** Трикутників на один контрфорс: 7 смуг × 6 сегментів дуги × 2. */
 export const BUTTRESS_TRIANGLES = 7 * 6 * 2;
 
-function buttressMesh(b: TreeV2Buttress, seed: string, key: string): { tris: V3[][]; normals: V3[][] } {
+function buttressMesh(b: TreeV2Buttress, seed: string, key: string): { tris: V3[][]; normals: V3[][]; grain: [number, number, number, number][] } {
   const c = Math.cos(b.azimuth);
   const s = Math.sin(b.azimuth);
   const side: V3 = [-s, 0, c];
@@ -377,10 +377,12 @@ function buttressMesh(b: TreeV2Buttress, seed: string, key: string): { tris: V3[
   // плавно нижчає й тоншає, і за краєм іде під землю.
   const ts = [0, 0.16, 0.34, 0.54, 0.74, 0.9, 1, 1.18];
   const ARC = 7;
+  // До кінчика корінь тоншає вчетверо: тупий кінець читався спиляним.
+  const thin = (t: number) => 1 - 0.76 * Math.pow(Math.min(t, 1), 0.85);
   const grid = ts.map((t, k) => {
     const along = b.width * 0.25 + (b.reach - b.width * 0.25) * Math.min(t, 1) + (t > 1 ? (t - 1) * b.reach : 0);
-    const crest = t <= 1 ? b.height * Math.pow(1 - t, 1.4) + b.height * 0.04 : -b.height * 0.18;
-    const half = b.width * (1 - 0.55 * Math.min(t, 1)) * (t > 1 ? 0.7 : 1);
+    const crest = t <= 1 ? b.height * Math.pow(1 - t, 1.4) + b.height * 0.04 : -b.height * 0.32;
+    const half = b.width * thin(t) * (t > 1 ? 0.6 : 1);
     const base = -b.height * 0.1;
     return Array.from({ length: ARC }, (_, i): V3 => {
       const th = (i / (ARC - 1)) * Math.PI;
@@ -422,7 +424,13 @@ function buttressMesh(b: TreeV2Buttress, seed: string, key: string): { tris: V3[
     tris.push(f.idx.map(([k, i]) => at(k!, i!)));
     normals.push(f.idx.map(([k, i]) => norm(acc[k!]![i!]!)));
   }
-  return { tris, normals };
+  // Волокно йде по гребеню кореня: від стовбура вниз і назовні.
+  const crest = (ARC - 1) / 2;
+  const grain = faces.map(([k0]): [number, number, number, number] => [
+    ...norm(sub3(at(k0 + 1, crest), at(k0, crest))),
+    b.width * thin(ts[k0]!),
+  ]);
+  return { tris, normals, grain };
 }
 
 interface TreeV2Ornaments {
@@ -920,9 +928,16 @@ export function treeV2WoodFrames(branches: readonly TreeV2Branch[]): Map<string,
 }
 
 
+export interface TreeV2WoodCore { start: V3; end: V3; r0: number; r1: number }
+
 export interface TreeV2Geometry {
   /** Стовбур, гілки й коріння: позиції та тон кожної грані. */
-  wood: { positions: Float32Array; tone: Float32Array; normal: Float32Array };
+  /**
+   * `grain` — по чотири числа на ГРАНЬ: напрям волокна (уздовж гілки чи
+   * кореня) і товщина деревини тут. На них лягають пластини кори (ADR-0284).
+   * `cores` — осі відрізків: за ними видно, яка поверхня схована в іншій.
+   */
+  wood: { positions: Float32Array; tone: Float32Array; normal: Float32Array; grain: Float32Array; cores: TreeV2WoodCore[] };
   /** Крона: позиції, тон грані й чи осіння вона (0/1). */
   leaves: { positions: Float32Array; tone: Float32Array; autumn: Float32Array };
   /**
@@ -1093,7 +1108,10 @@ export function buildTreeV2Geometry(model: TreeV2Model, form: TreeForm = 'oak'):
   const wood: number[] = [];
   const woodTone: number[] = [];
   const woodNormal: number[] = [];
-  const pushTris = ({ tris, normals }: { tris: V3[][]; normals: V3[][] }, out: number[], tones: number[], tone: (face: number) => number): void => {
+  const woodGrain: number[] = [];
+  const cores: TreeV2WoodCore[] = [];
+  const pushTris = ({ tris, normals }: { tris: V3[][]; normals: V3[][] }, out: number[], tones: number[], tone: (face: number) => number, grain: (tri: number) => readonly [number, number, number, number]): void => {
+    tris.forEach((_, k) => woodGrain.push(...grain(k)));
     for (const tri of normals) for (const n of tri) woodNormal.push(n[0], n[1], n[2]);
     tris.forEach((tri, k) => {
       // Дві трикутники на грань призми, далі — по одному на грань ковпачка;
@@ -1177,7 +1195,10 @@ export function buildTreeV2Geometry(model: TreeV2Model, form: TreeForm = 'oak'):
       const last = k === steps - 1;
       const nextDir = last ? next : norm(sub3(at((k + 2) / steps), p1));
       const built = prism(p0, p1, r0 + (r1 - r0) * (k / steps), r0 + (r1 - r0) * ((k + 1) / steps), WOOD_SIDES, f, last && cap, ring, nextDir);
-      pushTris(built, wood, woodTone, tone);
+      const dir = norm(sub3(p1, p0));
+      cores.push({ start: p0, end: p1, r0: r0 + (r1 - r0) * (k / steps), r1: r0 + (r1 - r0) * ((k + 1) / steps) });
+      const thick = r0 + (r1 - r0) * ((k + 0.5) / steps);
+      pushTris(built, wood, woodTone, tone, () => [...dir, thick]);
       ring = built.end;
       // Рамка переноситься по дузі: вершина №k лишається тією ж гранню.
       f = built.end.points[0] ? norm(sub3(built.end.points[0], p1)) : f;
@@ -1214,7 +1235,8 @@ export function buildTreeV2Geometry(model: TreeV2Model, form: TreeForm = 'oak'):
   // Кореневі контрфорси: великі пласкі площини (нормаль — грані), кора
   // того ж тону, що й стовбур (власник, 2026-10-06).
   treeV2Buttresses(model).forEach((butt, i) => {
-    pushTris(buttressMesh(butt, seed, `buttress${i}`), wood, woodTone, bark);
+    const mesh = buttressMesh(butt, seed, `buttress${i}`);
+    pushTris(mesh, wood, woodTone, bark, (k) => mesh.grain[k]!);
   });
 
   const leaves: number[] = [];
@@ -1423,7 +1445,7 @@ export function buildTreeV2Geometry(model: TreeV2Model, form: TreeForm = 'oak'):
   }
 
   return {
-    wood: { positions: new Float32Array(wood), tone: new Float32Array(woodTone), normal: new Float32Array(woodNormal) },
+    wood: { positions: new Float32Array(wood), tone: new Float32Array(woodTone), normal: new Float32Array(woodNormal), grain: new Float32Array(woodGrain), cores },
     leaves: { positions: new Float32Array(leaves), tone: new Float32Array(leafTone), autumn: new Float32Array(leafAutumn) },
     crown,
     wishes: { positions: new Float32Array(wishPos), colour: new Float32Array(wishCol), sway: new Float32Array(wishSway), anchor: new Float32Array(wishAnchor) },

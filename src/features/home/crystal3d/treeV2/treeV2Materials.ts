@@ -15,7 +15,11 @@ import * as THREE from 'three';
 import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
 
 export interface TreePalette {
+  /** Борозна між пластинами кори, сама кора і її освітлений бік (ADR-0284). */
+  barkDeep: string;
   bark: string;
+  barkLit: string;
+  moss: string;
   /** Тінь усередині крони, саме листя і його освітлений верх (ADR-0283). */
   leafDeep: string;
   leaf: string;
@@ -48,7 +52,10 @@ export const TREE_FORM_LEAVES: Record<'spruce' | 'sakura', Record<'light' | 'dar
 
 export const TREE_PALETTES: Record<'light' | 'dark', TreePalette> = {
   light: {
-    bark: '#7d5b42',
+    barkDeep: '#57473a',
+    bark: '#89745f',
+    barkLit: '#bba78c',
+    moss: '#7d9a4a',
     leafDeep: '#29502c',
     leaf: '#5f9440',
     leafLit: '#bcd069',
@@ -63,7 +70,10 @@ export const TREE_PALETTES: Record<'light' | 'dark', TreePalette> = {
   dark: {
     // Ніч серед гір (ADR-0282): місячне світло, листя приглушене, а
     // світлячки — єдине тепле в кадрі.
-    bark: '#54433a',
+    barkDeep: '#3d322b',
+    bark: '#67584c',
+    barkLit: '#93836f',
+    moss: '#40603f',
     leafDeep: '#11291f',
     leaf: '#336245',
     leafLit: '#7fa968',
@@ -116,32 +126,87 @@ const END = /* glsl */ `
     #include <colorspace_fragment>
 `;
 
-/** Деревина: тон грані, темніше донизу (земля не підсвічує корінь). */
-export function createWoodMaterial(p: TreePalette): THREE.ShaderMaterial {
+/**
+ * Деревина й кора (ADR-0284). Один шейдер на дві сітки: `plates` — пластини
+ * кори екземплярами (`barkPlates.ts`), без нього — сама деревина: темна
+ * борозна під пластинами, гладка кора на тонких гілках (`bare`). Світло те
+ * саме, що в листя, і лягає на ПЛАСКУ грань: кругле гладке світло робило
+ * стовбур пластмасовим поруч із гранчастою сценою.
+ */
+export function createWoodMaterial(p: TreePalette, ground: number, night: boolean, plates = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...litUniforms(p), uBark: { value: colour(p.bark) } },
+    defines: plates ? { PLATES: '' } : {},
+    uniforms: {
+      uKey: { value: TREE_KEY.clone() },
+      uKeyColour: { value: colour(night ? '#d5e6f2' : '#ffe9c8') },
+      uSky: { value: colour(night ? '#22485e' : '#9cc8dc') },
+      uKeyStrength: { value: night ? 1.75 : 1.25 },
+      uDeep: { value: colour(p.barkDeep) },
+      uBark: { value: colour(p.bark) },
+      uLit: { value: colour(p.barkLit) },
+      uMoss: { value: colour(p.moss) },
+      uGround: { value: ground },
+    },
     vertexShader: /* glsl */ `
-      attribute float tone;
+      #ifdef PLATES
+        attribute vec3 centre;
+        attribute vec3 along;
+        attribute vec3 outward;
+        attribute vec4 look;
+      #else
+        attribute float tone;
+        attribute float bare;
+      #endif
       varying vec3 vWorld;
       varying vec3 vNormal;
       varying float vTone;
+      varying float vMoss;
       void main() {
-        vec4 w = modelMatrix * vec4(position, 1.0);
+        #ifdef PLATES
+          // Пластина втоплена краями в деревину, а горбом стоїть над нею.
+          vec3 at = centre + along * position.x * look.x
+            + cross(outward, along) * position.y * look.y
+            + outward * position.z * look.y;
+          vNormal = mat3(modelMatrix) * outward;
+          vTone = 0.28 + 0.44 * look.z;
+          vMoss = look.w;
+        #else
+          vec3 at = position;
+          vNormal = mat3(modelMatrix) * normal;
+          vTone = bare * (0.42 + 1.6 * (tone - 0.94));
+          vMoss = 0.0;
+        #endif
+        vec4 w = modelMatrix * vec4(at, 1.0);
         vWorld = w.xyz;
-        vNormal = normalize(mat3(modelMatrix) * normal);
-        vTone = tone;
         gl_Position = projectionMatrix * viewMatrix * w;
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform vec3 uKey;
+      uniform vec3 uKeyColour;
+      uniform vec3 uSky;
+      uniform float uKeyStrength;
+      uniform vec3 uDeep;
       uniform vec3 uBark;
+      uniform vec3 uLit;
+      uniform vec3 uMoss;
+      uniform float uGround;
       varying vec3 vWorld;
       varying vec3 vNormal;
       varying float vTone;
-      ${LIT}
+      varying float vMoss;
       void main() {
-        // Кругле світло на гранчастому силуеті: гілка не балка (ADR-0237).
-        vec3 c = lit(uBark * vTone, normalize(vNormal));
+        vec3 face = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+        if (dot(face, cameraPosition - vWorld) < 0.0) face = -face;
+        // Трохи спільної нормалі: стовбур лишається круглим, а не дзеркальцями.
+        vec3 n = normalize(mix(face, normalize(vNormal), 0.3));
+        float t = clamp(vTone, 0.0, 1.0);
+        vec3 base = t < 0.5 ? mix(uDeep, uBark, t * 2.0) : mix(uBark, uLit, t * 2.0 - 1.0);
+        base = mix(base, uMoss * (0.6 + 0.7 * t), vMoss);
+        float wrap = max(0.0, (dot(n, uKey) + 0.25) / 1.25);
+        // Біля самої землі небо закрите травою й корінням.
+        float open = 0.55 + 0.45 * smoothstep(0.0, 0.22, vWorld.y - uGround);
+        vec3 c = base * (uKeyColour * wrap * uKeyStrength + (uSky * (0.65 + 0.35 * n.y) + 0.17) * open);
         gl_FragColor = vec4(c, 1.0);
         ${END}
       }

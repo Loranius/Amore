@@ -10,6 +10,7 @@ import { Diorama } from '@/features/home/diorama/Diorama';
 import { LakeWorld } from '@/features/home/diorama/lake/LakeWorld';
 import { buildGrassTuft, clearGrassFromRoots, grassInstances, tuckGrassUnderCanopy } from './meadow';
 import { LEAF_WIDTH, buildLeafCards, type LeafCards } from './leafCards';
+import { buildBarkPlates, minBarkRadius, type BarkPlates } from './barkPlates';
 import { TreeIsland } from './TreeIsland';
 import { treeIslandBase, treeIslandGround } from './treeIsland';
 import {
@@ -63,6 +64,29 @@ const LEAF_SHAPE = {
   position: new Float32Array([-1, 0, 0, 0, 1, 0.16, 1.1, 0, -0.1, -1, 0, 0, 1.1, 0, -0.1, 0, -1, 0.16]),
   side: new Float32Array([1, 1, 1, 0.86, 0.86, 0.86]),
 };
+
+/**
+ * Пластина кори: витягнутий шестикутник із гребенем трохи збоку. Краї нижчі за
+ * поверхню (z < 0), тож між пластиною й деревиною немає щілини.
+ */
+const PLATE_SHAPE = (() => {
+  const rim = [[-1, 0.2], [-0.72, 0.9], [0.5, 1], [1, -0.15], [0.7, -0.9], [-0.45, -1]].map(([x, y]) => [x!, y!, -0.2]);
+  const [low, high] = [[-0.6, 0.15, 0.2], [0.55, 0.1, 0.27]];
+  const tri = [
+    [rim[0], low, rim[1]], [rim[1], low, high], [rim[1], high, rim[2]], [rim[2], high, rim[3]],
+    [rim[3], high, rim[4]], [rim[4], high, low], [rim[4], low, rim[5]], [rim[5], low, rim[0]],
+  ];
+  return new Float32Array(tri.flat(2) as number[]);
+})();
+
+function barkGeometry(plates: BarkPlates): THREE.InstancedBufferGeometry {
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(PLATE_SHAPE, 3));
+  for (const name of ['centre', 'along', 'outward'] as const) g.setAttribute(name, new THREE.InstancedBufferAttribute(plates[name], 3));
+  g.setAttribute('look', new THREE.InstancedBufferAttribute(plates.look, 4));
+  g.instanceCount = plates.count;
+  return g;
+}
 
 function leafCardGeometry(cards: LeafCards): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry();
@@ -160,6 +184,9 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
   const wood = useMemo(() => {
     const g = toneGeometry(geometry.wood.positions, geometry.wood.tone);
     g.setAttribute('normal', new THREE.BufferAttribute(geometry.wood.normal, 3));
+    // Тонка гілка без пластин — сама кора; товста — борозна під ними.
+    const bare = minBarkRadius(geometry);
+    g.setAttribute('bare', new THREE.BufferAttribute(Float32Array.from(geometry.wood.tone, (_, v) => (geometry.wood.grain[Math.floor(v / 3) * 4 + 3]! < bare ? 1 : 0.55)), 1));
     return g;
   }, [geometry]);
   const leaves = useMemo(
@@ -172,6 +199,7 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
     [geometry],
   );
   const cards = useMemo(() => leafCardGeometry(buildLeafCards(seed, geometry, form, quality ?? 'low')), [seed, geometry, form, quality]);
+  const bark = useMemo(() => barkGeometry(buildBarkPlates(seed, geometry, form, quality ?? 'low')), [seed, geometry, form, quality]);
   const blossoms = useMemo(() => {
     if (geometry.wishes.positions.length === 0) return null;
     const g = new THREE.BufferGeometry();
@@ -199,7 +227,8 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
   // ── Матеріали ───────────────────────────────────────────
   const materials = useMemo(() => ({
     grass: createGrassMaterial(palette),
-    wood: createWoodMaterial(palette),
+    wood: createWoodMaterial(palette, PORTAL_GROUND_Y, theme === 'dark'),
+    bark: createWoodMaterial(palette, PORTAL_GROUND_Y, theme === 'dark', true),
     leaves: createLeafMaterial(palette, PORTAL_GROUND_Y, theme === 'dark'),
     cards: createLeafMaterial(palette, PORTAL_GROUND_Y, theme === 'dark', { width: LEAF_WIDTH[form] }),
     blossoms: createWishMaterial(PORTAL_GROUND_Y),
@@ -228,8 +257,8 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
   }, [grass, island]);
 
   useEffect(() => () => {
-    for (const g of [tuft, wood, leaves, cards, blossoms, flowers, fruits, fireflies]) g?.dispose();
-  }, [tuft, wood, leaves, cards, blossoms, flowers, fruits, fireflies]);
+    for (const g of [tuft, wood, bark, leaves, cards, blossoms, flowers, fruits, fireflies]) g?.dispose();
+  }, [tuft, wood, bark, leaves, cards, blossoms, flowers, fruits, fireflies]);
   useEffect(() => () => {
     for (const m of Object.values(materials)) m.dispose();
   }, [materials]);
@@ -262,6 +291,7 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
         {/* Дерево стоїть на пласкій середині купола, а не під нею (ADR-0222). */}
         <group position={[0, treeIslandBase(island), 0]} scale={scale} {...treeEvents}>
           <mesh geometry={wood} material={materials.wood} />
+          <mesh geometry={bark} material={materials.bark} frustumCulled={false} />
           <mesh geometry={leaves} material={materials.leaves} />
           {/* Екземпляри розкидані шейдером: сфери відсікання в сітки немає. */}
           <mesh geometry={cards} material={materials.cards} frustumCulled={false} />
