@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   batchShoppingText,
-  boughtShoppingText,
   escapeHtml,
   shoppingInsertDecision,
+  shoppingUpdateAuthorId,
+  shoppingUpdateText,
   singleShoppingText,
   type ShoppingRowLike,
 } from '../../../supabase/functions/db-notify/shoppingRules';
@@ -90,11 +91,25 @@ describe('рішення сервера про новий товар (ADR-0262)'
   });
 
   it('«куплено» мовчить для тихого рядка й лише при переході в куплене', () => {
-    const bought = { ...row(1, 'Хліб'), bought: true } as ShoppingRowLike;
-    expect(boughtShoppingText(bought, { bought: false })).toBe('✅ Куплено: <b>Хліб</b>');
-    expect(boughtShoppingText({ ...bought, notify: false }, { bought: false })).toBeNull();
-    expect(boughtShoppingText(bought, { bought: true })).toBeNull();
-    expect(boughtShoppingText(bought, null)).toBeNull();
+    const bought = { ...row(1, 'Хліб'), bought: true };
+    expect(shoppingUpdateText(bought, { bought: false })).toBe('✅ Куплено: <b>Хліб</b>');
+    expect(shoppingUpdateText({ ...bought, notify: false }, { bought: false })).toBeNull();
+    expect(shoppingUpdateText(bought, { bought: true })).toBeNull();
+    expect(shoppingUpdateText(bought, null)).toBeNull();
+  });
+
+  it('повернення спростовує «куплено», але лише якщо те було сказане (ADR-0274)', () => {
+    const returned = { ...row(1, 'Сир <твердий>'), bought: false };
+    expect(shoppingUpdateText(returned, { bought: true, notify: true })).toBe('↩️ Ще не куплено: <b>Сир &lt;твердий&gt;</b>');
+    expect(shoppingUpdateText({ ...returned, notify: false }, { bought: true, notify: true }), 'тихо зараз').toBeNull();
+    expect(shoppingUpdateText(returned, { bought: true, notify: false }), 'відмітка була тихою').toBeNull();
+    expect(shoppingUpdateText(returned, { bought: false, notify: true }), 'правка назви').toBeNull();
+  });
+
+  it('повернення підписане тим, хто відмічав, а не тим, хто додав товар', () => {
+    expect(shoppingUpdateAuthorId({ bought_by: 2 }, { bought_by: null })).toBe(2);
+    expect(shoppingUpdateAuthorId({ bought_by: null }, { bought_by: 2 })).toBe(2);
+    expect(shoppingUpdateAuthorId({ bought_by: null }, null)).toBeNull();
   });
 });
 

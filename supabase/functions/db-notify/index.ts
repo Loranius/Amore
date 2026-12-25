@@ -1,5 +1,5 @@
 // ============================================================
-// Supabase Edge Function: db-notify  v7 (ADR-0262: покупки тихо й партією)
+// Supabase Edge Function: db-notify  v8 (ADR-0274: повернення відмітки в покупках)
 // Таблиці: transactions, personal_wishes, wishlist_items,
 //          savings_goals, shopping_items, free_limit,
 //          photo_calendar, dates
@@ -7,7 +7,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { boughtShoppingText, shoppingInsertDecision } from "./shoppingRules.ts";
+import { shoppingInsertDecision, shoppingUpdateAuthorId, shoppingUpdateText } from "./shoppingRules.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -82,9 +82,10 @@ function buildMessage(
   }
 
   // Список покупок — новий товар (тихий, один чи партією) розбирає
-  // головний хендлер (ADR-0262); сюди доходить лише «куплено».
+  // головний хендлер (ADR-0262); сюди доходить зміна відмітки: «куплено» й «ще не
+  // куплено» (ADR-0274).
   if (table === "shopping_items" && type === "UPDATE") {
-    const text = boughtShoppingText(record, oldRecord);
+    const text = shoppingUpdateText(record, oldRecord);
     return text ? { text, authorName: null } : null;
   }
 
@@ -603,8 +604,8 @@ serve(async (req) => {
 
     // Визначаємо автора для підпису
     let author = msg.authorName ? await resolveUserByName(msg.authorName, coupleId) : null;
-    if (!author && table === "shopping_items" && type === "UPDATE" && record.bought_by) {
-      author = await resolveUserById(record.bought_by, coupleId);
+    if (!author && table === "shopping_items" && type === "UPDATE") {
+      author = await resolveUserById(shoppingUpdateAuthorId(record, oldRecord), coupleId);
     }
     if (!author && record.created_by) {
       author = await resolveUserById(record.created_by, coupleId);

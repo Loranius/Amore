@@ -80,10 +80,33 @@ export function shoppingInsertDecision(
   return { kind: "batch", text: batchShoppingText(batchRows) };
 }
 
-/** «Куплено» мовчить, якщо рядок тихий; інакше — як і раніше. */
-export function boughtShoppingText(record: ShoppingRowLike, oldRecord: { bought?: boolean | null } | null): string | null {
-  if (record.notify === false) return null;
-  if (!oldRecord || oldRecord.bought) return null;
-  if (!(record as { bought?: boolean | null }).bought) return null;
-  return `✅ Куплено: <b>${escapeHtml(record.title?.trim() || "товар")}</b>`;
+export interface ShoppingBoughtLike {
+  notify?: boolean | null;
+  bought?: boolean | null;
+  bought_by?: number | null;
+}
+
+/**
+ * Зміна відмітки: «Куплено» або, коли її повернули, «Ще не куплено»
+ * (ADR-0274). Тихий рядок мовчить. Повернення мовчить і тоді, коли тихою була
+ * сама відмітка: спростовувати нічого. Правка назви чи кількості відмітки не
+ * змінює, тож повідомлення не дає.
+ */
+export function shoppingUpdateText(
+  record: ShoppingRowLike & ShoppingBoughtLike,
+  oldRecord: ShoppingBoughtLike | null,
+): string | null {
+  if (record.notify === false || !oldRecord) return null;
+  if (Boolean(record.bought) === Boolean(oldRecord.bought)) return null;
+  const title = `<b>${escapeHtml(record.title?.trim() || "товар")}</b>`;
+  if (record.bought) return `✅ Куплено: ${title}`;
+  return oldRecord.notify === false ? null : `↩️ Ще не куплено: ${title}`;
+}
+
+/** Хто змінив відмітку. Повернення стирає `bought_by`, тож ім'я — з попереднього стану. */
+export function shoppingUpdateAuthorId(
+  record: ShoppingBoughtLike,
+  oldRecord: ShoppingBoughtLike | null,
+): number | null {
+  return record.bought_by ?? oldRecord?.bought_by ?? null;
 }
