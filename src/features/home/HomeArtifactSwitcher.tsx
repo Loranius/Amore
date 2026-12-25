@@ -1,7 +1,7 @@
 import { ArtifactIcon } from '@/components/icons/ArtifactIcon';
 import { HOME_ARTIFACT_LABELS, type HomeArtifact } from './homeArtifact';
 
-const ARTIFACTS: readonly HomeArtifact[] = ['crystal', 'tree', 'reef'];
+const ARTIFACTS: readonly HomeArtifact[] = ['crystal', 'tree'];
 
 /** Перемикач виду — лише для власника (ADR-0234), тому стоїть тихим стовпчиком скраю. */
 export function HomeArtifactSwitcher({ value, onChange }: {

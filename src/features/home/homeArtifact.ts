@@ -1,18 +1,27 @@
-export type HomeArtifact = 'crystal' | 'tree' | 'reef';
+export type HomeArtifact = 'crystal' | 'tree';
+
+/** Види сцени: до двох видів порталу — кораловий риф, що лишився в лабораторії. */
+export type SceneSpecies = HomeArtifact | 'reef';
 
 export const HOME_ARTIFACT_QUERY_KEY = 'artifact';
 export const HOME_ARTIFACT_STORAGE_KEY = 'amore:home-artifact';
 
-const HOME_ARTIFACTS = new Set<HomeArtifact>(['crystal', 'tree', 'reef']);
+const HOME_ARTIFACTS = new Set<HomeArtifact>(['crystal', 'tree']);
 
 export const HOME_ARTIFACT_LABELS: Readonly<Record<HomeArtifact, string>> = {
   crystal: 'Кристал',
   tree: 'Дерево',
-  // Ключ 'reef' лишився (дані пар, адреси), вид — підводний вулкан (ADR-0235).
-  reef: 'Вулкан',
 };
 
+/**
+ * Вид, якого на порталі більше нема (ADR-0280): вулкан під ключем 'reef'.
+ * Значення лишається в базі як є, а читається кристалом — однаково на обох
+ * телефонах пари, хоч би що лежало в їхньому кеші.
+ */
+const RETIRED_ARTIFACT = 'reef';
+
 export function parseHomeArtifact(value: string | null | undefined): HomeArtifact | null {
+  if (value === RETIRED_ARTIFACT) return 'crystal';
   return value && HOME_ARTIFACTS.has(value as HomeArtifact)
     ? value as HomeArtifact
     : null;

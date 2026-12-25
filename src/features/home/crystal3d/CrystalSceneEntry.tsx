@@ -10,7 +10,7 @@ const TreeLabPreviewScene = lazy(() => import('./treeLab/TreeLabPreviewScene'));
 // інструмент разом із рамкою було б втратою.
 const TreeV2Scene = lazy(() => import('./treeV2/TreeV2Scene'));
 
-type RenderableHomeArtifact = Exclude<HomeArtifact, 'reef'>;
+type RenderableHomeArtifact = HomeArtifact;
 
 interface CrystalSceneEntryProps {
   artifact: RenderableHomeArtifact;

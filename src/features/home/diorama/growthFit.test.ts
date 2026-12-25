@@ -13,9 +13,6 @@ import { treeIslandBase, treeIslandGround } from '../crystal3d/treeV2/treeIsland
 import { reefV2Frame } from '../reef3d/v2/reefV2Frame';
 import { buildReefIsland, inReefWater, reefIslandGround } from '../reef3d/v2/reefIsland';
 import { dioramaIslandRadius } from './dioramaStyle';
-import { buildVolcanoModel } from '@/engine/species/volcano/model';
-import { buildVolcanoGeometry, volcanoPlacements } from '@/engine/species/volcano/geometry';
-import { volcanoFrame, volcanoIsland } from '../volcano3d/volcanoFrame';
 
 // ============================================================
 // Ріст пари × острови (ADR-0222, ADR-0223, ADR-0224).
@@ -93,33 +90,6 @@ describe.each(cases)('%s, %i', (history, year) => {
     const frame = reefV2Frame(buildReefV2Geometry(model));
     const island = dioramaIslandRadius(Math.max(frame.reach * 1.1, model.radius * frame.scale * 1.55));
     for (const t of [0, 0.3, 0.6, 0.9, 1]) expect(reefIslandGround(island, island * t)).toBeLessThan(0);
-  });
-
-  it('вулкан: компактний острів, з якого вулкан виростає — вулкан домінує (власник, 2026-10-06)', () => {
-    // Власник: «зменшив би платформу … краще компактний острів, з якого
-    // вулкан буквально виростає». Це скасовує давнє правило «острів того ж
-    // розміру, що в кристала й дерева» (ADR-0235, поправка 2026-10-06).
-    const model = buildVolcanoModel(snap);
-    const frame = volcanoFrame(buildVolcanoGeometry(model));
-    const island = volcanoIsland(frame);
-    // Острів лише трохи ширший за вулкан із коралами підніжжя…
-    expect(island).toBeLessThanOrEqual(frame.reach * 1.1);
-    // …і підніжжя конуса займає щонайменше 60% його радіуса.
-    expect((model.baseRadius * frame.scale) / island).toBeGreaterThan(0.6);
-  });
-
-  it('вулкан: острів без лагуни — колонії на плато, жодна не у воді й не за краєм', () => {
-    const model = buildVolcanoModel(snap);
-    const frame = volcanoFrame(buildVolcanoGeometry(model));
-    const rock = model.baseRadius * frame.scale;
-    const island = volcanoIsland(frame);
-    const { water } = buildReefIsland(model.startDate, island, rock, { arch: false, lagoon: false, stones: false });
-    for (const place of volcanoPlacements(model)) {
-      expect(Math.hypot(place.base[0], place.base[2]) * frame.scale).toBeLessThan(island * 0.95);
-    }
-    for (const place of volcanoPlacements(model)) {
-      expect(inReefWater(water, place.base[0] * frame.scale, place.base[2] * frame.scale)).toBe(false);
-    }
   });
 
   it('кристал: колонія не дотягується до руїн по краю острова', () => {

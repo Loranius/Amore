@@ -17,7 +17,6 @@ import { ModalClose } from '@/components/ui/ModalClose';
 import { buildCrystalV2Model, type ActivityKind } from '@/engine/species/crystalV2/model';
 import { chronicleDateAt, chronicleMonths, chronicleTraces, type ChronicleTrace } from '@/engine/species/grammar/chronicle';
 import { buildTreeV2Model } from '@/engine/species/treeV2/model';
-import { buildVolcanoModel } from '@/engine/species/volcano/model';
 import { useArtifactForms } from '@/features/world/artifactForms';
 import { plural } from '@/lib/plural';
 import { MODULE_TITLE, MODULE_TRACE, chronicleAnchor, type ChronicleSubject } from './anchors';
@@ -27,10 +26,9 @@ import './chronicle.css';
 
 const ORDER: readonly ActivityKind[] = ['wishes', 'plans', 'memories', 'milestones', 'events', 'places', 'daysOff', 'media'];
 
-const HEADING: Record<'crystal' | 'tree' | 'reef', string> = {
+const HEADING: Record<'crystal' | 'tree', string> = {
   crystal: 'Як ріс ваш кристал',
   tree: 'Як росло ваше дерево',
-  reef: 'Як ріс ваш вулкан',
 };
 
 const MONTHS = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень'];
@@ -125,8 +123,7 @@ function ChronicleBody() {
   const shownSubject = useMemo<ChronicleSubject>(() => {
     const at = { ...snapshot, asOf: shownDate };
     if (species === 'crystal') return { species, model: buildCrystalV2Model(at) };
-    if (species === 'tree') return { species, model: buildTreeV2Model(at), form: forms.tree };
-    return { species: 'reef', model: buildVolcanoModel(at) };
+    return { species, model: buildTreeV2Model(at), form: forms.tree };
   }, [snapshot, shownDate, species, forms.tree]);
 
   const titles = useChronicleTitles([snapshot.partners?.red, snapshot.partners?.blue]);

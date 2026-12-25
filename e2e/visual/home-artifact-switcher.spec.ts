@@ -24,7 +24,7 @@ async function login(page: Page, url: string) {
 test.describe('Home artifact switcher Pixel 8 Pro', () => {
   test.skip(!hasVisualCredentials, 'Visual preview credentials are required');
 
-  test('switches between the accepted Crystal, Tree and Reef renderers', async ({ page }) => {
+  test('switches between the accepted Crystal and Tree renderers', async ({ page }) => {
     test.slow();
     await login(page, '?artifact=crystal#/login');
 
@@ -49,35 +49,12 @@ test.describe('Home artifact switcher Pixel 8 Pro', () => {
       fullPage: true,
     });
 
-    /*
-     * РИФ ПЕРЕВІРЯЄТЬСЯ РІВНО НА ТЕ, ЩО ВІН ПУБЛІКУЄ СЬОГОДНІ.
-     *
-     * Тут стояло сорок перевірок старої підсистеми: `data-reef-fish-*`,
-     * `data-reef-material-pass`, `data-reef-foundation-*`,
-     * `data-reef-acceptance`, підпис збірки, бюджети вершин і колоній.
-     * Жодного з цих атрибутів новий світ рифа (`reef3d/world`) не
-     * виставляє — він публікує `data-reef-preview` і план колоній.
-     *
-     * Перевірки не «полагоджені», а ЗНЯТІ: код, який вони стерегли,
-     * видалено. Коли світ рифа доросте до власного приймального
-     * контракту, він дістане власну спеку — і це має бути свідомий крок,
-     * а не відновлення сорока рядків про рибу, якої немає.
-     */
-    await switcher.locator('button').nth(2).click();
-    await expect(home).toHaveAttribute('data-home-artifact', 'reef');
-    const reef = page.locator('[data-reef-preview="ready"]');
-    await expect(reef).toBeVisible({ timeout: 25_000 });
-    await expect(reef).toHaveAttribute('data-reef-years', /^[0-9]+$/);
-    await page.screenshot({
-      path: 'test-results/home-artifact-reef-pixel-8-pro.png',
-      fullPage: true,
-    });
-
     // Вибір артефакта переживає перезавантаження — це та частина, яка
-    // стосується перемикача, а не рифа, і вона лишається.
+    // стосується перемикача.
     await page.reload();
-    await expect(home).toHaveAttribute('data-home-artifact', 'reef');
-    await expect(page.locator('[data-reef-preview="ready"]')).toBeVisible({ timeout: 25_000 });
-    await expect(switcher.locator('button').nth(2)).toHaveAttribute('aria-pressed', 'true');
+    await expect(home).toHaveAttribute('data-home-artifact', 'tree');
+    await expect(tree).toBeVisible({ timeout: 25_000 });
+    await expect(switcher.getByRole('button', { name: 'Дерево', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(switcher.getByRole('button')).toHaveCount(2);
   });
 });

@@ -3,8 +3,7 @@
 // ------------------------------------------------------------
 // Кожен запис показує ТУ частину, яку він справді виростив за таблицею
 // ADR-0237 §3. Точки беруться з тих самих функцій геометрії, що малюють
-// об'єкт, а не вгадуються з екрана: плід чи квітка бажання — там, де вони,
-// тріщина лави плану — там, де вона на схилі.
+// об'єкт, а не вгадуються з екрана: плід чи квітка бажання — там, де вони.
 //
 // Одиниці: `object` — одиниці моделі виду, від землі під об'єктом (сцена
 // множить на масштаб кадру); `island` — частки радіуса острова (друзи
@@ -14,8 +13,6 @@ import type { ActivityKind, CrystalV2Model } from '@/engine/species/crystalV2/mo
 import type { ChronicleTrace } from '@/engine/species/grammar/chronicle';
 import { treeV2Ornaments, treeV2Roots, treeV2Skeleton, treeV2WishPoints, type TreeForm } from '@/engine/species/treeV2/geometry';
 import type { TreeV2Model } from '@/engine/species/treeV2/model';
-import { volcanoOrnaments, volcanoPlacements } from '@/engine/species/volcano/geometry';
-import { volcanoSlopeRadius, type VolcanoModel } from '@/engine/species/volcano/model';
 import { druseAt, druseOfDay } from '@/features/home/crystal3d/v2/crystalIsland';
 
 export type V3 = [number, number, number];
@@ -35,8 +32,7 @@ export interface ChronicleAnchor {
 /** Що хроніка знає про об'єкт: модель виду на показану дату. */
 export type ChronicleSubject =
   | { species: 'crystal'; model: CrystalV2Model }
-  | { species: 'tree'; model: TreeV2Model; form: TreeForm }
-  | { species: 'reef'; model: VolcanoModel };
+  | { species: 'tree'; model: TreeV2Model; form: TreeForm };
 
 const CLOSE = 0.5;
 const WHOLE = 0.78;
@@ -114,64 +110,17 @@ function treeAnchor(model: TreeV2Model, form: TreeForm, trace: ChronicleTrace): 
   }
 }
 
-// ── Вулкан ────────────────────────────────────────────────
-function volcanoAnchor(model: VolcanoModel, trace: ChronicleTrace): ChronicleAnchor {
-  const orn = volcanoOrnaments(model);
-  const crater: V3 = [0, model.height, 0];
-  const onSlope = (azDeg: number, y: number): V3 => {
-    const a = (azDeg * Math.PI) / 180;
-    const r = volcanoSlopeRadius(model, y);
-    return [Math.cos(a) * r, y, Math.sin(a) * r];
-  };
-  switch (trace.kind) {
-    case 'wishes': {
-      // Мешканець цього бажання — там, де він починає своє коло.
-      const c = model.creatures.find((x) => x.wishId === trace.id);
-      if (!c) return at(crater, WHOLE, 'object', 'Мешканців не більше тридцяти — це бажання серед них');
-      const a = (c.phase * Math.PI) / 180;
-      return at([Math.cos(a) * c.orbit, c.height, Math.sin(a) * c.orbit], c.kind === 'whale' ? WHOLE : 0.5);
-    }
-    case 'plans': return at(onSlope(0, model.height * 0.85), 0.6);
-    case 'memories': {
-      const colony = volcanoPlacements(model).find((p) => p.colony.year === trace.year);
-      return colony ? at(colony.base, 0.45) : at(crater, WHOLE);
-    }
-    case 'milestones': {
-      const clam = orn.clams[trace.index];
-      return clam ? at(clam, 0.45) : at(crater, WHOLE, 'object', 'Мушель — не більше восьми; ця серед них');
-    }
-    case 'places': {
-      const star = orn.starfish[trace.index % Math.max(1, orn.starfish.length)];
-      return star ? at(star.position, 0.5) : at(crater, WHOLE);
-    }
-    case 'media': {
-      const fish = orn.fish[trace.index % Math.max(1, orn.fish.length)];
-      return fish ? at([fish.orbit, fish.height, 0], 0.7) : at(crater, WHOLE);
-    }
-    case 'daysOff': {
-      const grass = orn.seagrass[trace.index % Math.max(1, orn.seagrass.length)];
-      return grass ? at(grass, 0.55) : at(crater, WHOLE);
-    }
-    case 'events': {
-      const layer = model.layers.find((l) => l.year === trace.year);
-      if (!layer) return at(crater, WHOLE);
-      return at(onSlope((trace.year * 137.5) % 360, layer.to), 0.55);
-    }
-  }
-}
-
 export function chronicleAnchor(subject: ChronicleSubject, trace: ChronicleTrace): ChronicleAnchor {
   if (subject.species === 'crystal') return crystalAnchor(subject.model, trace);
-  if (subject.species === 'tree') return treeAnchor(subject.model, subject.form, trace);
-  return volcanoAnchor(subject.model, trace);
+  return treeAnchor(subject.model, subject.form, trace);
 }
 
 /**
  * Що ростить модуль у виді (ADR-0237 §3) — підпис над списком записів.
- * Таблицею, рукою: видів три, модулів вісім, і кожен рядок має бути
+ * Таблицею, рукою: видів два, модулів вісім, і кожен рядок має бути
  * правдою про свій вид.
  */
-export const MODULE_TRACE: Record<'crystal' | 'tree' | 'reef', Record<ActivityKind, string>> = {
+export const MODULE_TRACE: Record<'crystal' | 'tree', Record<ActivityKind, string>> = {
   crystal: {
     memories: 'Спогади роблять головний кристал ширшим',
     plans: 'Виконані плани додають граней його вершині',
@@ -191,16 +140,6 @@ export const MODULE_TRACE: Record<'crystal' | 'tree' | 'reef', Record<ActivityKi
     places: 'Місця — коріння',
     media: 'Переглянуте — світлячки довкола крони',
     daysOff: 'Спільні вихідні — польові квіти на лузі',
-  },
-  reef: {
-    memories: 'Спогади — корали колонії свого року',
-    plans: 'Виконані плани — товщий шар року й жар кратера',
-    wishes: 'Виконані бажання — морські мешканці: рибка, медуза, устриця, риба, кит, дельфін, далі — кольорові рибки',
-    milestones: 'Віхи — мушлі з перлиною',
-    events: 'Події живлять шар свого року',
-    places: 'Місця — морські зірки',
-    media: 'Переглянуте — риби в зграї',
-    daysOff: 'Спільні вихідні — морська трава',
   },
 };
 

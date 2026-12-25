@@ -1,19 +1,27 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildCrystalV2Model } from '@/engine/species/crystalV2/model';
 import { buildTreeV2Model } from '@/engine/species/treeV2/model';
-import { buildReefV2Model } from '@/engine/species/reefV2/model';
 import { demoIslands, demoSnapshot } from './demoIslands';
 
 // ============================================================
 // Острівці на тлі входу (ADR-0228): «процедурно генеруються щоразу».
-// Тести тримають: є всі три види, різні зерна дають різні острівці, те
+// Тести тримають: є обидва види, різні зерна дають різні острівці, те
 // саме зерно — той самий, і кожна вигадана історія справді вирощує вид.
 // ============================================================
 
 describe('острівці на тлі входу', () => {
-  it('завжди три — кристал, дерево й риф, кожен по разу', () => {
+  it('у виборі виду кадр малюється й без анімації — інакше порядок не збігся б із кнопками (регресія)', () => {
+    // «Зменшення руху» вмикає `frameloop="demand"`: без прохання нового кадру
+    // нема, і острівці лишались на місцях тла — дерево там, де «Кристал».
+    const source = readFileSync(join(__dirname, 'AuthIslands.tsx'), 'utf8');
+    expect(source).toMatch(/useEffect\(\(\) => \{\s*invalidate\(\);\s*\}, \[view, viewport, invalidate\]\)/);
+  });
+
+  it('завжди два — кристал і дерево, кожен по разу', () => {
     for (const seed of ['a', 'b', 'c', 'd']) {
-      expect(demoIslands(seed, 2026).map((i) => i.species).sort()).toEqual(['crystal', 'reef', 'tree']);
+      expect(demoIslands(seed, 2026).map((i) => i.species).sort()).toEqual(['crystal', 'tree']);
     }
   });
 
@@ -34,7 +42,7 @@ describe('острівці на тлі входу', () => {
 
   it('кожна вигадана історія вирощує справжній вид тими самими моделями', () => {
     for (const island of demoIslands('grow', 2026)) {
-      const build = { crystal: buildCrystalV2Model, tree: buildTreeV2Model, reef: buildReefV2Model }[island.species];
+      const build = { crystal: buildCrystalV2Model, tree: buildTreeV2Model }[island.species];
       expect(() => build(island.snapshot as never)).not.toThrow();
     }
   });

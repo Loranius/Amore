@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildCrystalV2Model, type CrystalV2Snapshot } from '../crystalV2/model';
-import { buildVolcanoModel } from '../volcano/model';
 import { treeV2Skeleton } from '../treeV2/geometry';
 import { buildTreeV2Model } from '../treeV2/model';
 import { YEAR_BOOST_CAP, tierSize, tierSlot, yearBoost, yearElements, yearFertility } from './grammar';
@@ -38,10 +37,6 @@ const SPECIES: Record<string, (snapshot: CrystalV2Snapshot) => SpeciesView> = {
       return Math.hypot(b.end[0] - b.start[0], b.end[1] - b.start[1], b.end[2] - b.start[2]);
     };
     return { size: m.height, elements: new Map(m.yearBranches.map((b) => [b.year, length(`y${b.year}`)])) };
-  },
-  вулкан: (s) => {
-    const m = buildVolcanoModel(s);
-    return { size: m.height, elements: new Map(m.layers.map((l) => [l.year, l.thickness])) };
   },
 };
 

@@ -10,13 +10,13 @@ import {
   type EvolutionSandboxArtifact,
   type EvolutionSandboxValues,
 } from './evolutionSandbox';
+import type { HomeArtifact } from './homeArtifact';
 import { isEvolutionConstructorEnabled } from './evolutionConstructorFlag';
 import './evolutionConstructor.css';
 
-const ARTIFACT_LABEL: Record<EvolutionSandboxArtifact, string> = {
+const ARTIFACT_LABEL: Record<HomeArtifact, string> = {
   crystal: 'Кристал',
   tree: 'Дерево',
-  reef: 'Вулкан',
 };
 
 const CONTROL_DEFINITIONS: readonly {
@@ -33,7 +33,7 @@ const CONTROL_DEFINITIONS: readonly {
     hint: 'Календар / події, які потрапляють в Evolution Engine',
     max: 120,
     step: 1,
-    artifacts: ['crystal', 'tree', 'reef'],
+    artifacts: ['crystal', 'tree'],
   },
   {
     key: 'completedPlans',
@@ -41,7 +41,7 @@ const CONTROL_DEFINITIONS: readonly {
     hint: 'Завершені плани пари',
     max: 180,
     step: 1,
-    artifacts: ['crystal', 'tree', 'reef'],
+    artifacts: ['crystal', 'tree'],
   },
   {
     key: 'fulfilledWishes',
@@ -49,7 +49,7 @@ const CONTROL_DEFINITIONS: readonly {
     hint: 'Вішлист — виконані бажання',
     max: 240,
     step: 1,
-    artifacts: ['crystal', 'tree', 'reef'],
+    artifacts: ['crystal', 'tree'],
   },
   {
     key: 'visitedPlaces',
@@ -57,7 +57,7 @@ const CONTROL_DEFINITIONS: readonly {
     hint: 'Позначені як відвідані місця на мапі',
     max: 240,
     step: 1,
-    artifacts: ['crystal', 'tree', 'reef'],
+    artifacts: ['crystal', 'tree'],
   },
   {
     key: 'memories',
@@ -65,7 +65,7 @@ const CONTROL_DEFINITIONS: readonly {
     hint: 'Кількість записів у модулі спогадів',
     max: 1_000,
     step: 1,
-    artifacts: ['crystal', 'tree', 'reef'],
+    artifacts: ['crystal', 'tree'],
   },
   {
     key: 'finishedMedia',
@@ -73,7 +73,7 @@ const CONTROL_DEFINITIONS: readonly {
     hint: 'Фільми / серіали зі статусом «переглянуто»',
     max: 500,
     step: 1,
-    artifacts: ['crystal', 'tree', 'reef'],
+    artifacts: ['crystal', 'tree'],
   },
   {
     key: 'sharedDaysOff',
@@ -81,7 +81,7 @@ const CONTROL_DEFINITIONS: readonly {
     hint: 'Дні, коли обидва партнери мали вихідний',
     max: 1_500,
     step: 1,
-    artifacts: ['crystal', 'reef'],
+    artifacts: ['crystal'],
   },
 ];
 
@@ -129,7 +129,7 @@ export function EvolutionConstructor() {
   const sandbox = useEvolutionSandbox();
   const [open, setOpen] = useState(false);
 
-  const artifactKey = artifact as EvolutionSandboxArtifact;
+  const artifactKey: HomeArtifact = artifact;
   // Читається один раз за монтування: адресу конструктор не слухає, і
   // перечитувати її щокадру означало б лише зайву роботу.
   const [enabled] = useState(isEvolutionConstructorEnabled);

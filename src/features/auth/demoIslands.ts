@@ -7,7 +7,7 @@
 //
 // Острівці ростуть ТИМИ САМИМИ моделями, що й артефакт пари: вигадана
 // історія (дата початку, спогади, бажання, віхи) іде в `buildXxxModel`, і
-// кристал, дерево чи риф на тлі — справжній вид, а не картинка. Дані пари
+// кристал чи дерево на тлі — справжній вид, а не картинка. Дані пари
 // сюди не потрапляють: до входу їх і не видно (брама членства), і
 // показувати чужим людям не можна.
 //
@@ -17,7 +17,7 @@
 import { unit } from '@/engine/species/crystalV2/hash';
 import type { CrystalV2Snapshot } from '@/engine/species/crystalV2/model';
 
-export type DemoSpecies = 'crystal' | 'tree' | 'reef';
+export type DemoSpecies = 'crystal' | 'tree';
 
 export interface DemoIsland {
   species: DemoSpecies;
@@ -61,9 +61,9 @@ export function demoSnapshot(seed: string, asOfYear: number): CrystalV2Snapshot 
   };
 }
 
-/** Три острівці: кожен вид по разу, порядок і історії — із зерна. */
+/** Два острівці: кожен вид по разу, порядок і історії — із зерна. */
 export function demoIslands(seed: string, asOfYear: number): DemoIsland[] {
-  const order: DemoSpecies[] = ['crystal', 'tree', 'reef'];
+  const order: DemoSpecies[] = ['crystal', 'tree'];
   // Детермінований тасувальник Фішера — Єйтса на хеші зерна.
   for (let i = order.length - 1; i > 0; i -= 1) {
     const j = Math.floor(unit(seed, `order${i}`) * (i + 1));

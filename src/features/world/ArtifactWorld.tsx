@@ -45,9 +45,6 @@ import { useAuth } from '@/providers/AuthProvider';
 import './artifactWorld.css';
 
 const CrystalScene = lazy(() => import('../home/crystal3d/CrystalSceneEntry'));
-// Риф v2 (ADR-0219). Старий риф — його шлях відкату, вантажить його сама v2.
-// Місце рифу займає підводний вулкан (ADR-0235); риф v2 — його відкат.
-const ReefScene = lazy(() => import('../home/volcano3d/VolcanoScene'));
 
 /*
  * ТУТ ЖИЛИ `storedArtifact` І `persistArtifact` — читання й запис у
@@ -188,9 +185,7 @@ export function ArtifactWorld() {
             )}
           >
             <Suspense fallback={<CrystalPlaceholder />}>
-              {artifact === 'reef'
-                ? <ReefScene />
-                : <CrystalScene key={artifact} artifact={artifact} />}
+              <CrystalScene key={artifact} artifact={artifact} />
             </Suspense>
           </CrystalErrorBoundary>
         ) : webglFallback}

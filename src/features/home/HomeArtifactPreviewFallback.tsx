@@ -1,4 +1,4 @@
-import type { HomeArtifact } from './homeArtifact';
+import { HOME_ARTIFACT_LABELS, type HomeArtifact } from './homeArtifact';
 import type { SceneFailureReason } from './crystal3d/sceneFailure';
 
 /**
@@ -30,7 +30,7 @@ export function HomeArtifactWebglFallback({
   reason?: SceneFailureReason | 'webgl';
   onRetry?: () => void;
 }) {
-  const name = artifact === 'tree' ? 'Дерево' : artifact === 'reef' ? 'Вулкан' : 'Кристал';
+  const name = HOME_ARTIFACT_LABELS[artifact];
 
   const copy = reason === 'asset'
     ? {

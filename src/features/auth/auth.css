@@ -58,7 +58,7 @@
 /* Вибір із двох-трьох. */
 .user-select { display: grid; gap: 10px; }
 .auth-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.auth-species { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.auth-species { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .user-btn, .auth-species-btn { min-height: 56px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-title); font-weight: 600; cursor: pointer; }
 :is(.user-btn, .auth-species-btn):is([aria-pressed='true'], [aria-checked='true']) { background: var(--select); color: var(--on-select); }
 

@@ -33,42 +33,34 @@ export function ArtifactFormSection() {
     <>
       <section className="settings-section" aria-labelledby="artifact-form-title">
         <div className="settings-section-title" id="artifact-form-title">Вигляд</div>
-        {species === 'reef' ? (
-          <p className="settings-section-desc">
-            Вулкан один на всіх, зате з роками в його зграї з'являються нові риби — на п'ятий, десятий і двадцятий рік разом.
-          </p>
-        ) : (
-          <>
-            <div
-              className="segmented"
-              role="group"
-              aria-label={species === 'tree' ? 'Вигляд дерева' : 'Вигляд кристала'}
-            >
-              {species === 'tree'
-                ? (Object.keys(TREE_LABELS) as TreeForm[]).map((form) => (
-                  <button
-                    key={form}
-                    type="button"
-                    aria-pressed={forms.tree === form}
-                    onClick={() => void chooseTree(form)}
-                  >
-                    {TREE_LABELS[form]}
-                  </button>
-                ))
-                : (Object.keys(CRYSTAL_LABELS) as CrystalForm[]).map((form) => (
-                  <button
-                    key={form}
-                    type="button"
-                    aria-pressed={forms.crystal === form}
-                    onClick={() => void chooseCrystal(form)}
-                  >
-                    {CRYSTAL_LABELS[form]}
-                  </button>
-                ))}
-            </div>
-            <p className="settings-section-desc">Змінюється лише вигляд — усе, що виросло з вашої історії, лишається.</p>
-          </>
-        )}
+        <div
+          className="segmented"
+          role="group"
+          aria-label={species === 'tree' ? 'Вигляд дерева' : 'Вигляд кристала'}
+        >
+          {species === 'tree'
+            ? (Object.keys(TREE_LABELS) as TreeForm[]).map((form) => (
+              <button
+                key={form}
+                type="button"
+                aria-pressed={forms.tree === form}
+                onClick={() => void chooseTree(form)}
+              >
+                {TREE_LABELS[form]}
+              </button>
+            ))
+            : (Object.keys(CRYSTAL_LABELS) as CrystalForm[]).map((form) => (
+              <button
+                key={form}
+                type="button"
+                aria-pressed={forms.crystal === form}
+                onClick={() => void chooseCrystal(form)}
+              >
+                {CRYSTAL_LABELS[form]}
+              </button>
+            ))}
+        </div>
+        <p className="settings-section-desc">Змінюється лише вигляд — усе, що виросло з вашої історії, лишається.</p>
         {failed && <p className="partner-invite-problem" role="alert">Не вдалося зберегти вигляд. Спробуйте ще раз.</p>}
       </section>
     </>

@@ -25,7 +25,7 @@
 // ============================================================
 import { useEffect, useMemo, useState } from 'react';
 import { summariseGrowth, type GrowthEvent, type GrowthSummary } from './growthSinceLastVisit';
-import type { HomeArtifact } from './homeArtifact';
+import type { SceneSpecies } from './homeArtifact';
 
 /** Що пам'ятає кристал — ключ без суфікса, бо історія в ньому вже лежить. */
 export const GROWTH_SEEN_STORAGE_KEY = 'amore:evolutionSeenEventIds';
@@ -37,7 +37,7 @@ export const GROWTH_SEEN_STORAGE_KEY = 'amore:evolutionSeenEventIds';
  * містить саме його події: перейменувати означало б стерти парі пам'ять
  * про візити й показати їй одне зайве мовчання замість підпису.
  */
-export function growthSeenStorageKey(species: HomeArtifact): string {
+export function growthSeenStorageKey(species: SceneSpecies): string {
   return species === 'crystal'
     ? GROWTH_SEEN_STORAGE_KEY
     : `${GROWTH_SEEN_STORAGE_KEY}:${species}`;
@@ -102,7 +102,7 @@ function persistSeen(key: string, ids: readonly string[]): void {
  */
 export function useGrowthSinceLastVisit(
   events: readonly GrowthEvent[] | null,
-  species: HomeArtifact,
+  species: SceneSpecies,
 ): GrowthSummary | null {
   const key = growthSeenStorageKey(species);
   const [seen] = useState(() => readSeen(key));

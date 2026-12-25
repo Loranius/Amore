@@ -48,7 +48,7 @@ describe('небо порталу (ADR-0165)', () => {
      */
     const { portalBackdropColours } = await import('../../PortalBackdrop');
     const { DIORAMA_PALETTES } = await import('../../diorama/dioramaStyle');
-    for (const artifact of ['crystal', 'tree', 'reef'] as const) {
+    for (const artifact of ['crystal', 'tree'] as const) {
       for (const theme of ['light', 'dark'] as const) {
         const colours = portalBackdropColours(artifact, theme);
         expect(colours.top).toBe(DIORAMA_PALETTES[artifact][theme].top);

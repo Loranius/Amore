@@ -5,7 +5,6 @@ import { buildCrystalV2Model, type CrystalV2Snapshot } from '@/engine/species/cr
 import { chronicleTraces } from '@/engine/species/grammar/chronicle';
 import { treeV2Skeleton, treeV2WishPoints } from '@/engine/species/treeV2/geometry';
 import { buildTreeV2Model } from '@/engine/species/treeV2/model';
-import { buildVolcanoModel } from '@/engine/species/volcano/model';
 import { MODULE_TRACE, chronicleAnchor, type ChronicleSubject } from './anchors';
 
 // ============================================================
@@ -23,7 +22,6 @@ const subjects: ChronicleSubject[] = [
   { species: 'crystal', model: buildCrystalV2Model(BUSY) },
   { species: 'tree', model: buildTreeV2Model(BUSY), form: 'oak' },
   { species: 'tree', model: buildTreeV2Model(BUSY), form: 'spruce' },
-  { species: 'reef', model: buildVolcanoModel(BUSY) },
 ];
 
 describe('опорні точки хроніки', () => {
@@ -34,8 +32,8 @@ describe('опорні точки хроніки', () => {
       expect(anchor.zoom).toBeGreaterThan(0);
       expect(anchor.zoom).toBeLessThan(1);
     }
-    // Вулкан будує геометрію на кожен запис і в повільному контейнері
-    // переходив за типові 5 с — ліміт тут про час машини, не про логіку.
+    // Дерево будує геометрію на кожен запис і в повільному контейнері може
+    // перейти за типові 5 с — ліміт тут про час машини, не про логіку.
   }, 30_000);
 
   it('дерево: бажання — рівно до своєї квітки; план — до гілки верхівки', () => {
@@ -51,23 +49,13 @@ describe('опорні точки хроніки', () => {
     expect(limbEnds).toContainEqual(chronicleAnchor(subject, plan).point);
   });
 
-  it('вулкан: бажання — до свого морського мешканця; план — до кратера (тріщин більше немає)', () => {
-    const model = buildVolcanoModel(BUSY);
-    const wish = traces.filter((t) => t.kind === 'wishes').at(-1)!;
-    const c = model.creatures.find((x) => x.wishId === wish.id)!;
-    const a = (c.phase * Math.PI) / 180;
-    expect(chronicleAnchor({ species: 'reef', model }, wish).point).toEqual([Math.cos(a) * c.orbit, c.height, Math.sin(a) * c.orbit]);
-    const plan = { kind: 'plans' as const, id: 1, date: BUSY.asOf.slice(0, 10), year: 0, index: 0 };
-    expect(chronicleAnchor({ species: 'reef', model }, plan).point[1]).toBeCloseTo(model.height * 0.85, 6);
-  });
-
   it('кристал: вихідний — до своєї друзи на острові', () => {
     const day = { kind: 'daysOff' as const, id: '2024-05-05', date: '2024-05-05', year: 1, index: 0 };
     expect(chronicleAnchor(subjects[0]!, day).space).toBe('island');
   });
 
   it('кожен модуль у кожному виді має підпис, що він ростить', () => {
-    for (const species of ['crystal', 'tree', 'reef'] as const) {
+    for (const species of ['crystal', 'tree'] as const) {
       for (const text of Object.values(MODULE_TRACE[species])) expect(text.length).toBeGreaterThan(10);
     }
   });

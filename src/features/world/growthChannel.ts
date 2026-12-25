@@ -17,7 +17,7 @@
 // ============================================================
 import { createContext, useContext } from 'react';
 import type { GrowthSummary } from '../home/growthSinceLastVisit';
-import type { HomeArtifact } from '../home/homeArtifact';
+import type { SceneSpecies } from '../home/homeArtifact';
 
 /**
  * Звіт сцени: скільки виросло І В ЧОМУ.
@@ -35,7 +35,7 @@ import type { HomeArtifact } from '../home/homeArtifact';
  */
 export interface WorldGrowth {
   /** Хто звітує: той вид, що зараз намальований. */
-  species: HomeArtifact;
+  species: SceneSpecies;
   summary: GrowthSummary;
 }
 
