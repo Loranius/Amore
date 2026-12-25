@@ -1,0 +1,688 @@
+diff --git a/scene-lab.html b/scene-lab.html
+new file mode 100644
+index 00000000..d460d48a
+--- /dev/null
++++ b/scene-lab.html
+@@ -0,0 +1 @@
++<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,#root,.lab-stage{margin:0;height:100%}</style></head><body><div id="root"></div><script type="module" src="/src/labs/sceneLab.tsx"></script></body></html>
+diff --git a/src/features/home/crystal3d/treeV2/TreeIsland.tsx b/src/features/home/crystal3d/treeV2/TreeIsland.tsx
+index 4a29d1c5..be07d559 100644
+--- a/src/features/home/crystal3d/treeV2/TreeIsland.tsx
++++ b/src/features/home/crystal3d/treeV2/TreeIsland.tsx
+@@ -34,16 +34,17 @@ interface TreeIslandProps {
+   reduceMotion: boolean;
+   /** Лише острів, без неба довкола — острівець на тлі входу (ADR-0228). */
+   bare?: boolean;
++  paints?: readonly string[];
+ }
+ 
+-export function TreeIsland({ seed, theme, radius, groundY, reduceMotion, bare = false }: TreeIslandProps) {
++export function TreeIsland({ seed, theme, radius, groundY, reduceMotion, bare = false, paints }: TreeIslandProps) {
+   const built = useMemo(() => buildTreeIsland(seed, radius), [seed, radius]);
+   const island = useMemo(() => meshGeometry(built.island), [built]);
+   const debris = useMemo(() => meshGeometry(built.debris), [built]);
+   // Небо навколо острова на всі 360° (ADR-0224): хмари, море хмар унизу,
+   // летючі острівці з деревцями.
+   const sky = useMemo(() => meshGeometry(bare ? EMPTY_MESH : buildTreeSurround(seed)), [seed, bare]);
+-  const material = useMemo(() => createIslandMaterial(TREE_ISLAND_PAINTS[theme]), [theme]);
++  const material = useMemo(() => createIslandMaterial(paints ?? TREE_ISLAND_PAINTS[theme]), [paints, theme]);
+   const skyMaterial = useMemo(
+     () => createIslandMaterial(TREE_ISLAND_PAINTS[theme], { colour: SKY_AIR[theme], from: 12, to: 130, strength: 0.82, near: 30 }),
+     [theme],
+diff --git a/src/features/home/crystal3d/treeV2/TreeV2World.tsx b/src/features/home/crystal3d/treeV2/TreeV2World.tsx
+index 01dee396..730e2c80 100644
+--- a/src/features/home/crystal3d/treeV2/TreeV2World.tsx
++++ b/src/features/home/crystal3d/treeV2/TreeV2World.tsx
+@@ -8,6 +8,7 @@ import { PORTAL_GROUND_Y } from '../scene/portalScene';
+ import { Diorama } from '@/features/home/diorama/Diorama';
+ import { buildGrassTuft, clearGrassFromRoots, grassInstances, tuckGrassUnderCanopy } from './meadow';
+ import { TreeIsland } from './TreeIsland';
++import { ISLE_TREE_PAINTS, MOUNTAIN_TREE, MountainWorld, sceneKind } from '@/labs/sceneWorlds';
+ import { treeIslandBase, treeIslandGround } from './treeIsland';
+ import {
+   FLOWER_COLOURS,
+@@ -101,9 +102,10 @@ interface TreeV2WorldProps {
+  * правилами, що й кристал, і жест повороту той самий.
+  */
+ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island, bare = false, form = 'oak', treeEvents }: TreeV2WorldProps) {
++  const kind = bare ? null : sceneKind();
+   const palette = useMemo(
+-    () => (form === 'oak' ? TREE_PALETTES[theme] : { ...TREE_PALETTES[theme], ...TREE_FORM_LEAVES[form][theme] }),
+-    [form, theme],
++    () => (kind ? MOUNTAIN_TREE[theme] : form === 'oak' ? TREE_PALETTES[theme] : { ...TREE_PALETTES[theme], ...TREE_FORM_LEAVES[form][theme] }),
++    [form, theme, kind],
+   );
+ 
+   // ── Світ (не залежить від дерева) ────────────────────────
+@@ -212,8 +214,9 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
+ 
+   return (
+     <>
+-      {!bare && <Diorama species="tree" theme={theme} seed={seed} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} base={false} shadowLift={treeIslandBase(island)} />}
+-      <TreeIsland bare={bare} seed={seed} theme={theme} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} />
++      {kind && <MountainWorld kind={kind} species="tree" theme={theme} seed={seed} radius={island} groundY={PORTAL_GROUND_Y} glow={new THREE.Color('#ffd9a0')} height={1.6} reduceMotion={reduceMotion} />}
++      {!bare && !kind && <Diorama species="tree" theme={theme} seed={seed} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} base={false} shadowLift={treeIslandBase(island)} />}
++      {(!kind || kind === 'isle') && <TreeIsland {...(kind ? { paints: ISLE_TREE_PAINTS[theme] } : {})} bare={bare || !!kind} seed={seed} theme={theme} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} />}
+       <group position={[0, PORTAL_GROUND_Y, 0]}>
+         <instancedMesh ref={grassRef} args={[tuft, materials.grass, grass.length]} frustumCulled={false} />
+         {/* Дерево стоїть на пласкій середині купола, а не під нею (ADR-0222). */}
+diff --git a/src/features/home/crystal3d/v2/CrystalHomeWorld.tsx b/src/features/home/crystal3d/v2/CrystalHomeWorld.tsx
+index c79c2835..90c02610 100644
+--- a/src/features/home/crystal3d/v2/CrystalHomeWorld.tsx
++++ b/src/features/home/crystal3d/v2/CrystalHomeWorld.tsx
+@@ -6,6 +6,7 @@ import { seasonOf } from '@/engine/species/grammar/season';
+ import { CRYSTAL_GROUND_BASELINE } from '@/engine/renderer/three';
+ import { Diorama } from '@/features/home/diorama/Diorama';
+ import { CrystalIsland } from './CrystalIsland';
++import { ISLE_PAINTS, MountainWorld, sceneKind } from '@/labs/sceneWorlds';
+ import { CrystalV2Object } from './CrystalV2Object';
+ import { linearColour } from './crystalV2Material';
+ import type { CrystalV2Frame } from './crystalV2Frame';
+@@ -45,9 +46,11 @@ export function CrystalHomeWorld({ model, geometry, frame, island, theme, reduce
+   useEffect(() => {
+     if (shadows) gl.shadowMap.needsUpdate = true;
+   }, [gl, shadows, geometry]);
++  const kind = sceneKind();
+   return (
+     <>
+-      <Diorama
++      {kind && <MountainWorld kind={kind} species="crystal" theme={theme} seed={model.startDate} radius={island} groundY={CRYSTAL_GROUND_BASELINE} glow={linearColour(model.colour.rgb)} height={frame.height} reduceMotion={reduceMotion} shadows={shadows} druses={model.druses} />}
++      {!kind && <Diorama
+         species="crystal"
+         theme={theme}
+         seed={model.startDate}
+@@ -55,8 +58,9 @@ export function CrystalHomeWorld({ model, geometry, frame, island, theme, reduce
+         groundY={CRYSTAL_GROUND_BASELINE}
+         reduceMotion={reduceMotion}
+         base={false}
+-      />
+-      <CrystalIsland
++      />}
++      {(!kind || kind === 'isle') && <CrystalIsland
++        {...(kind ? { paints: ISLE_PAINTS[theme] } : {})}
+         seed={model.startDate}
+         theme={theme}
+         radius={island}
+@@ -67,7 +71,7 @@ export function CrystalHomeWorld({ model, geometry, frame, island, theme, reduce
+         druses={model.druses}
+         season={seasonOf(model.asOf)}
+         shadows={shadows}
+-      />
++      />}
+       <group {...tap}>
+         <CrystalV2Object
+           model={model}
+diff --git a/src/features/home/crystal3d/v2/CrystalIsland.tsx b/src/features/home/crystal3d/v2/CrystalIsland.tsx
+index 9e60547f..4a535099 100644
+--- a/src/features/home/crystal3d/v2/CrystalIsland.tsx
++++ b/src/features/home/crystal3d/v2/CrystalIsland.tsx
+@@ -422,9 +422,12 @@ interface CrystalIslandProps {
+    * де полотно створене з `shadows`, і не на слабкому профілі пристрою.
+    */
+   shadows?: boolean;
++  paints?: readonly string[];
+ }
+ 
+-export function CrystalIsland({ seed, theme, radius, groundY, glowColour, crystalHeight, reduceMotion, bare = false, druses = 0, season = 'summer', shadows = false }: CrystalIslandProps) {
++export function CrystalIsland({ paints, seed, theme, radius, groundY, glowColour, crystalHeight, reduceMotion, bare: bareProp = false, druses = 0, season = 'summer', shadows = false }: CrystalIslandProps) {
++  const bare = bareProp || !!paints;
++  const own = paints ?? ISLAND_PAINTS[theme];
+   const built = useMemo(() => buildCrystalIsland(seed, radius, druses, season), [seed, radius, druses, season]);
+   const island = useMemo(() => meshGeometry(built.island), [built]);
+   const debris = useMemo(() => meshGeometry(built.debris), [built]);
+@@ -437,7 +440,7 @@ export function CrystalIsland({ seed, theme, radius, groundY, glowColour, crysta
+   useEffect(() => () => grain?.dispose(), [grain]);
+   const materials = useMemo(() => {
+     // Земля кристала світиться його кольором, а не сталим рожевим самоцвітів.
+-    const groundPaints = ISLAND_PAINTS[theme].map((hex, i) => (i === PAINT.gem ? glowHex : hex));
++    const groundPaints = own.map((hex, i) => (i === PAINT.gem ? glowHex : hex));
+     const spill = {
+       colour: new THREE.Color(glowHex),
+       strength: theme === 'dark' ? 4.0 : 2.5,
+@@ -446,7 +449,7 @@ export function CrystalIsland({ seed, theme, radius, groundY, glowColour, crysta
+     };
+     const stone: IslandSurface = { grain, ground: groundY, shadows, mossyRuins: true, crystalSpill: spill };
+     return {
+-      island: createIslandMaterial(ISLAND_PAINTS[theme], undefined, stone),
++      island: createIslandMaterial(own, undefined, stone),
+       ground: createIslandMaterial(groundPaints, undefined, { shadows, crystalSpill: spill }),
+       // Далекий храм тоне в небі, а не в сталому кольорі (ADR-0242): ближні
+       // колони печери стояли яскравими смугами через увесь кадр і
+@@ -470,7 +473,7 @@ export function CrystalIsland({ seed, theme, radius, groundY, glowColour, crysta
+       // (власник, концепт 2026-11-10), але лишається біля самої землі.
+       core: createGlowMaterial(glowHex, theme === 'dark' ? 0.2 : 0.14),
+     };
+-  }, [theme, glowHex, grain, groundY, shadows, crystalHeight, radius]);
++  }, [own, theme, glowHex, grain, groundY, shadows, crystalHeight, radius]);
+   const debrisRef = useRef<THREE.Group>(null);
+ 
+ 
+diff --git a/src/labs/sceneLab.tsx b/src/labs/sceneLab.tsx
+new file mode 100644
+index 00000000..b4d3d570
+--- /dev/null
++++ b/src/labs/sceneLab.tsx
+@@ -0,0 +1,126 @@
++// ============================================================
++// Лабораторія Crystal Home — головна сцена кристала без входу.
++// ------------------------------------------------------------
++// Головна вимагає сесії Supabase, а пісочниця без ключів її не має; тоді
++// сцену не можна ні зняти, ні оглянути Three.js DevTools. Тут — ТА САМА
++// сцена: `PortalStage` із тими самими пропами камери й `CrystalHomeWorld`,
++// який монтує й портал. Відрізняються лише джерела: синтетична пара
++// (`labSnapshot`) замість бази.
++//
++//   /crystal-home-lab.html                    — 8 років, темна тема
++//   /crystal-home-lab.html?years=2&theme=light
++//   /crystal-home-lab.html?fill=12            — подій на рік
++//   /crystal-home-lab.html?noshadows          — без тіней (A/B, слабкий профіль)
++//   /crystal-home-lab.html?gift=shared        — колір колонії: red (типово) | blue | shared | none (власний тон пари)
++//   /crystal-home-lab.html?celebrate=memory,plan&at=2.4 — відгук на нове (ADR-0261); `at` зупиняє його на миті, с
++//
++// Сторінка не входить у збірку продукту: лише dev-сервер.
++// ============================================================
++import { useMemo } from 'react';
++import { createRoot } from 'react-dom/client';
++import { Canvas } from '@react-three/fiber';
++import { buildCrystalV2Geometry } from '@/engine/species/crystalV2/geometry';
++import { buildCrystalV2Model } from '@/engine/species/crystalV2/model';
++import { hash32 } from '@/engine/species/crystalV2/hash';
++import { PortalStage } from '@/features/home/crystal3d/scene/PortalStage';
++import { buildTreeV2Geometry } from '@/engine/species/treeV2/geometry';
++import { buildTreeV2Model } from '@/engine/species/treeV2/model';
++import { TreeV2World } from '@/features/home/crystal3d/treeV2/TreeV2World';
++import { treeV2Frame } from '@/features/home/crystal3d/treeV2/treeV2Frame';
++import { TREE_ISLAND_ROOT, treeIslandBase } from '@/features/home/crystal3d/treeV2/treeIsland';
++import { PORTAL_GROUND_Y } from '@/features/home/crystal3d/scene/portalScene';
++import { CrystalHomeWorld } from '@/features/home/crystal3d/v2/CrystalHomeWorld';
++import { crystalV2Frame } from '@/features/home/crystal3d/v2/crystalV2Frame';
++import { dioramaFrameHeight, dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
++import { labSnapshot, storySnapshot } from './labSnapshot';
++import '@/index.css';
++
++const NO_BEARINGS: readonly number[] = [];
++
++// Тема сторінки — раз, до рендера: у тілі компонента це був би побічний ефект.
++const THEME: 'light' | 'dark' = new URLSearchParams(window.location.search).get('theme') === 'light' ? 'light' : 'dark';
++document.documentElement.dataset.theme = THEME;
++
++function Lab() {
++  const params = new URLSearchParams(window.location.search);
++  const years = Math.max(0, Number(params.get('years') ?? 8));
++  const fill = Math.max(0, Number(params.get('fill') ?? 8));
++  const theme = THEME;
++  const built = useMemo(() => {
++    // Колір — від того, хто виконує бажання (ADR-0281): `?gift=` фарбує всі
++    // роки в один канал, `?story=` називає кожен рік окремо.
++    const story = params.get('story');
++    const base = labSnapshot(years, fill);
++    const gift = params.get('gift') ?? 'red';
++    const wishes = gift === 'shared' ? base.wishes : gift === 'none' ? [] : base.wishes?.map((wish) => ({
++      ...wish,
++      isShared: false,
++      ownerId: (gift === 'red' ? base.partners.blue : base.partners.red) ?? null,
++      fulfilledById: (gift === 'red' ? base.partners.red : base.partners.blue) ?? null,
++    }));
++    const model = buildCrystalV2Model(story ? storySnapshot(story) : wishes ? { ...base, wishes } : base);
++    const geometry = buildCrystalV2Geometry(model);
++    const frame = crystalV2Frame(geometry);
++    return { model, geometry, frame, island: dioramaIslandRadius(frame.reach * 1.3) };
++  }, [years, fill]);
++  const { model, geometry, frame, island } = built;
++  return (
++    <div className="lab-stage" data-evolution-preview="ready" data-evolution-runtime="ready">
++      <Canvas
++        dpr={[1, 2]}
++        camera={{ position: [0, 0.685, 7.1], fov: 42 }}
++        gl={{ alpha: false, antialias: true }}
++        shadows={params.has('noshadows') ? false : 'soft'}
++      >
++        <PortalStage
++          seed={hash32(model.startDate)}
++          theme={theme}
++          quality="high"
++          reduceMotion={params.has('still')}
++          artifactSceneRadius={Math.max(frame.reach, island * 0.95)}
++          crystalsSceneRadius={Math.max(frame.reach, island * 0.95)}
++          artifactSceneHeight={dioramaFrameHeight(frame.height)}
++          veinBearings={NO_BEARINGS}
++          veinReach={frame.geodeRadius}
++          allowOrbit
++          world="none"
++        >
++          <CrystalHomeWorld
++            model={model}
++            geometry={geometry}
++            frame={frame}
++            island={island}
++            theme={theme}
++            reduceMotion={params.has('still')}
++            shadows={!params.has('noshadows')}
++            {...(params.get('celebrate') ? { celebrate: params.get('celebrate')!.split(',') } : {})}
++            {...(params.get('at') !== null ? { celebrateAt: Number(params.get('at')) } : {})}
++          />
++        </PortalStage>
++      </Canvas>
++    </div>
++  );
++}
++
++
++function TreeLab() {
++  const params = new URLSearchParams(window.location.search);
++  const b = useMemo(() => {
++    const model = buildTreeV2Model(labSnapshot(Number(params.get('years') ?? 8), 8));
++    const geometry = buildTreeV2Geometry(model, 'oak');
++    const frame = treeV2Frame(geometry);
++    return { model, geometry, frame, island: dioramaIslandRadius(frame.reach * 0.9) };
++  }, []);
++  const r = Math.max(b.frame.drawnReach, b.island * 0.95);
++  return (
++    <div className="lab-stage">
++      <Canvas dpr={[1, 2]} camera={{ position: [0, 0.685, 7.1], fov: 42, far: 400 }} gl={{ alpha: false, antialias: true }}>
++        <PortalStage seed={hash32(b.model.startDate)} theme={THEME} quality="high" reduceMotion artifactSceneRadius={r} crystalsSceneRadius={r} artifactSceneHeight={dioramaFrameHeight(b.frame.height)} veinBearings={NO_BEARINGS} veinReach={0} allowOrbit world="none"
++          headroom={{ top: PORTAL_GROUND_Y + treeIslandBase(b.island) + b.frame.drawnTop, bottom: PORTAL_GROUND_Y - b.island * TREE_ISLAND_ROOT }}>
++          <TreeV2World seed={b.model.startDate} geometry={b.geometry} scale={b.frame.scale} theme={THEME} reduceMotion island={b.island} />
++        </PortalStage>
++      </Canvas>
++    </div>
++  );
++}
++createRoot(document.getElementById('root')!).render(new URLSearchParams(window.location.search).get('species') === 'tree' ? <TreeLab /> : <Lab />);
+diff --git a/src/labs/sceneWorlds.tsx b/src/labs/sceneWorlds.tsx
+new file mode 100644
+index 00000000..bb0bb250
+--- /dev/null
++++ b/src/labs/sceneWorlds.tsx
+@@ -0,0 +1,391 @@
++// ПРОБА сцени (не в продукті): три світи навколо кристала й дерева.
++import { useEffect, useMemo, useRef } from 'react';
++import { useFrame } from '@react-three/fiber';
++import * as THREE from 'three';
++import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
++import { unit } from '@/engine/species/crystalV2/hash';
++import { ShadowSun } from '@/features/home/diorama/shadowSun';
++import { softNormals, softScalar } from '@/features/home/diorama/softNormals';
++import { createIslandMaterial } from '@/features/home/crystal3d/v2/CrystalIsland';
++import { Painter, chunk, polar, type IslandMesh, type V3 } from '@/features/home/crystal3d/v2/crystalIsland';
++import { buildCrystalGround } from '@/features/home/crystal3d/v2/sanctuary/crystalGround';
++import { rockGrainTexture } from '@/features/home/crystal3d/scene/rockGrainTexture';
++import { treeIslandGround } from '@/features/home/crystal3d/treeV2/treeIsland';
++
++export type SceneKind = 'lake' | 'peak' | 'isle';
++export function sceneKind(): SceneKind | null {
++  const v = new URLSearchParams(window.location.search).get('scene') ?? window.localStorage.getItem('scene-proto');
++  return v === 'lake' || v === 'peak' || v === 'isle' ? v : null;
++}
++
++const KEY = new THREE.Vector3(-0.45, 0.8, 0.4).normalize();
++const TAU = Math.PI * 2;
++const END = `
++  #include <tonemapping_fragment>
++  #include <colorspace_fragment>
++`;
++
++type Theme = 'light' | 'dark';
++const SKY = {
++  dark: { zenith: '#05090e', mid: '#10283a', horizon: '#3f6880', warm: '#c79a78', warmK: 0.22, sun: [-0.1, 0.13, -1], orb: '#fff3dc', stars: 1, halo: 0.1 },
++  light: { zenith: '#3f86b4', mid: '#86bcd6', horizon: '#f7d3ae', warm: '#ff9f6a', warmK: 0.6, sun: [-0.12, 0.12, -1], orb: '#fff6e0', stars: 0, halo: 0.4 },
++} as const;
++const LAND = {
++  dark: { rock: '#48606f', rockLow: '#1c3236', snow: '#c3d6e2', deep: '#08131a', mist: '#56788a', cloud: '#7f9fb3', cloudDark: '#132836' },
++  light: { rock: '#6f8fa3', rockLow: '#4f7d6c', snow: '#fff6ea', deep: '#2f6a80', mist: '#ffead2', cloud: '#fdf3e6', cloudDark: '#5f93b4' },
++} as const;
++/** 0 камінь, 1 темний камінь, 2 осип, 3 ялина, 4 самоцвіт, 5 стовбур, 6 сніг, 7 мокрий камінь, 8 трава. */
++const KNOLL: Record<Theme, string[]> = {
++  dark: ['#5b6c77', '#33424c', '#4d5e68', '#2f5647', '#ffffff', '#4b3a30', '#9db4c4', '#27343a', '#4b6b4a'],
++  light: ['#b3b4ac', '#7f8a8c', '#a09f93', '#4f8560', '#ffffff', '#7c5b45', '#f3f1ec', '#5b6f75', '#93b56b'],
++};
++
++const AIR = /* glsl */ `
++  uniform vec3 uZenith; uniform vec3 uMid; uniform vec3 uHorizon; uniform vec3 uWarm; uniform float uWarmK; uniform vec3 uSun;
++  vec3 airAt(vec3 d) {
++    float e = max(d.y, 0.0);
++    vec3 c = mix(uHorizon, uMid, smoothstep(0.0, 0.2, e));
++    c = mix(c, uZenith, smoothstep(0.12, 0.6, e));
++    float s = max(0.0, dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), normalize(vec3(uSun.x, 0.0, uSun.z))));
++    return mix(c, uWarm, pow(s, 6.0) * exp(-e * 16.0) * uWarmK);
++  }
++  float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
++  float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
++    return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
++  float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }
++`;
++const airUniforms = (t: Theme) => ({
++  uZenith: { value: new THREE.Color(SKY[t].zenith) }, uMid: { value: new THREE.Color(SKY[t].mid) },
++  uHorizon: { value: new THREE.Color(SKY[t].horizon) }, uWarm: { value: new THREE.Color(SKY[t].warm) },
++  uWarmK: { value: SKY[t].warmK }, uSun: { value: new THREE.Vector3(...SKY[t].sun).normalize() },
++});
++
++function skyMaterial(t: Theme) {
++  return new THREE.ShaderMaterial({
++    side: THREE.BackSide, depthWrite: false,
++    uniforms: { ...airUniforms(t), uOrb: { value: new THREE.Color(SKY[t].orb) }, uStars: { value: SKY[t].stars }, uHalo: { value: SKY[t].halo }, uTime: { value: 0 } },
++    vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
++    fragmentShader: `varying vec3 vDir; uniform vec3 uOrb; uniform float uStars; uniform float uHalo; uniform float uTime; ${AIR}
++      void main(){
++        vec3 d = normalize(vDir); vec3 c = airAt(d);
++        float m = dot(d, uSun);
++        vec3 hc = mix(uOrb, vec3(0.45, 0.7, 0.95), uStars * 0.85); c += hc * (exp((m - 1.0) * 700.0) * uHalo + exp((m - 1.0) * 90.0) * uHalo * 0.3);
++        c = mix(c, uOrb * 1.25, smoothstep(0.99988, 0.99991, m) * step(0.5, uStars));
++        if (uStars > 0.5) {
++          vec2 sph = vec2(atan(d.z, d.x) * 46.0, d.y * 44.0); vec2 cell = floor(sph); float h = h21(cell);
++          vec2 at = vec2(h21(cell + 7.1), h21(cell + 3.7)) * 0.6 + 0.2;
++          float s = smoothstep(0.08, 0.0, length(fract(sph) - at)) * step(0.86, h);
++          c += vec3(1.0, 0.95, 0.9) * s * smoothstep(0.1, 0.35, d.y) * (0.35 + 0.65 * h21(cell + 1.3)) * (0.75 + 0.25 * sin(uTime * (0.6 + h) + h * 40.0));
++        }
++        gl_FragColor = vec4(c, 1.0); ${END}
++      }`,
++  });
++}
++
++/** Гірська гряда кільцем: вершина кожної гори — конус із відрогами. */
++function buildRange(seed: string, key: string, r: number, depth: number, height: number, peaks: number, base: number) {
++  const SEG = 460, ROWS = 17;
++  const list = Array.from({ length: peaks }, (_, k) => {
++    const a = ((k + 0.7 * unit(seed, `${key}:a${k}`)) / peaks) * TAU;
++    const rr = r + depth * (0.35 + 0.3 * unit(seed, `${key}:r${k}`));
++    const s = unit(seed, `${key}:s${k}`);
++    return { x: Math.cos(a) * rr, z: Math.sin(a) * rr, h: height * (0.3 + 0.7 * s * s + 0.1 * unit(seed, `${key}:h${k}`)), w: (TAU * r / peaks) * (1.15 + 1.0 * s), ph: unit(seed, `${key}:p${k}`) * TAU, n: 5 + Math.floor(unit(seed, `${key}:n${k}`) * 4) };
++  });
++  const at = (i: number, j: number): V3 => {
++    const jj = j % SEG;
++    const a = ((jj + (i % 2) * 0.5 + 0.5 * (unit(seed, `${key}:ja${i}:${jj}`) - 0.5)) / SEG) * TAU;
++    const rr = r + depth * ((i + 0.5 * (unit(seed, `${key}:jr${i}:${jj}`) - 0.5)) / (ROWS - 1));
++    const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
++    let y = 0;
++    for (const p of list) {
++      const dx = x - p.x, dz = z - p.z;
++      const d = Math.hypot(dx, dz) / p.w;
++      if (d > 1.4) continue;
++      const th = Math.atan2(dz, dx);
++      const spur = 1 + 0.22 * Math.sin(th * p.n + p.ph + d * 2.5) + 0.12 * Math.sin(th * (p.n * 2 + 1) + p.ph * 3);
++      y = Math.max(y, p.h * Math.pow(Math.max(0, 1 - d * spur), 1.18));
++    }
++    const edge = Math.min(1, (i / (ROWS - 1)) * 5);
++    return [x, base + y * edge + (unit(seed, `${key}:jy${i}:${jj}`) - 0.5) * height * 0.035 * edge, z];
++  };
++  const grid = Array.from({ length: ROWS }, (_, i) => Array.from({ length: SEG }, (_, j) => at(i, j)));
++  const pos: number[] = [];
++  for (let i = 0; i + 1 < ROWS; i += 1) for (let j = 0; j < SEG; j += 1) {
++    const k = (j + 1) % SEG;
++    const [A, B, C, D] = [grid[i]![j]!, grid[i]![k]!, grid[i + 1]![j]!, grid[i + 1]![k]!];
++    if (i % 2 === 0) pos.push(...A, ...B, ...C, ...B, ...D, ...C); else pos.push(...A, ...D, ...C, ...A, ...B, ...D);
++  }
++  const g = new THREE.BufferGeometry();
++  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
++  g.computeVertexNormals();
++  return g;
++}
++
++function rangeMaterial(t: Theme, height: number, base: number, haze: number, snow: number) {
++  const L = LAND[t];
++  return new THREE.ShaderMaterial({
++    side: THREE.DoubleSide,
++    uniforms: { ...airUniforms(t), uRock: { value: new THREE.Color(L.rock) }, uLow: { value: new THREE.Color(L.rockLow) }, uSnow: { value: new THREE.Color(L.snow) }, uMist: { value: new THREE.Color(L.mist) }, uKey: { value: KEY.clone() }, uH: { value: height }, uBase: { value: base }, uHaze: { value: haze }, uSnowAt: { value: snow } },
++    vertexShader: `varying vec3 vW; varying vec3 vN; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
++    fragmentShader: `varying vec3 vW; varying vec3 vN; uniform vec3 uRock,uLow,uSnow,uMist,uKey; uniform float uH,uBase,uHaze,uSnowAt; ${AIR}
++      void main(){
++        vec3 n = normalize(vN); if (n.y < 0.0) n = -n;
++        float h = (vW.y - uBase) / uH;
++        vec3 c = mix(uLow, uRock, smoothstep(0.12, 0.42, h));
++        float sn = smoothstep(uSnowAt, uSnowAt + 0.1, h + (n.y - 0.6) * 0.35);
++        c = mix(c, uSnow, sn);
++        vec3 sunFlat = normalize(vec3(uSun.x, 0.55, uSun.z));
++        float lit = max(0.0, dot(n, normalize(uKey + sunFlat * 0.8)));
++        c *= 0.42 + 0.85 * lit;
++        vec3 d = normalize(vW - cameraPosition);
++        vec3 air = airAt(vec3(d.x, 0.02, d.z));
++        c = mix(c, air, uHaze);
++        c = mix(c, mix(air, uMist, 0.35), (1.0 - smoothstep(0.0, 0.34, h)) * 0.8);
++        gl_FragColor = vec4(c, 1.0); ${END}
++      }`,
++  });
++}
++
++function createLake(t: Theme, glow: THREE.Color, y: number, R: number) {
++  const lake = new Reflector(new THREE.CircleGeometry(230, 96), {
++    textureWidth: 1024, textureHeight: 1024, clipBias: 0.001, multisample: 4,
++    shader: {
++      name: 'Lake',
++      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, ...airUniforms(t), uDeep: { value: new THREE.Color(LAND[t].deep) }, uGlow: { value: glow.clone() }, uGlowK: { value: t === 'dark' ? 1.0 : 0.55 }, uTime: { value: 0 }, uR: { value: R } },
++      vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv4; varying vec3 vW; void main(){ vUv4 = textureMatrix * vec4(position,1.0); vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
++      fragmentShader: `uniform sampler2D tDiffuse; varying vec4 vUv4; varying vec3 vW; uniform vec3 uDeep,uGlow; uniform float uGlowK,uTime,uR; ${AIR}
++        void main(){
++          vec3 v = cameraPosition - vW; float dist = length(v); v /= dist;
++          vec2 p = vW.xz; float rad = length(p);
++          float calm = 1.0 / (1.0 + dist * 0.05);
++          vec2 q = p * 2.4 + vec2(uTime * 0.12, uTime * 0.05);
++          float a = vn(q) - 0.5, b = vn(q * 2.3 + 17.0) - 0.5, wide = fbm(p * 0.09 + 3.0);
++          float ring = sin(rad * 9.0 / uR - uTime * 0.7) * exp(-(rad - uR * 1.2) * 0.9 / uR) * step(uR, rad);
++          float wind = smoothstep(0.3, 0.75, wide);
++          vec2 off = vec2(a * 0.012 + b * 0.006, a * 0.03 + b * 0.022 + ring * 0.006) * calm * (0.45 + 0.4 * wind);
++          vec2 uv = vUv4.xy / vUv4.w + off;
++          vec3 refl = texture2D(tDiffuse, uv).rgb;
++          float f = mix(0.5, 0.96, pow(1.0 - max(v.y, 0.0), 3.0));
++          vec3 c = mix(uDeep, refl, f);
++          float pool = exp(-max(rad - uR * 1.05, 0.0) * 1.5 / uR);
++          c += uGlow * pool * uGlowK * (0.22 + 0.5 * max(0.0, a + b * 0.8));
++          vec3 air = airAt(vec3(-v.x, 0.015, -v.z));
++          c = mix(c, air, smoothstep(35.0, 130.0, rad) * 0.75 );
++          gl_FragColor = vec4(c, 1.0); ${END}
++        }`,
++    },
++  });
++  lake.rotation.x = -Math.PI / 2;
++  lake.position.y = y;
++  return lake;
++}
++
++const PUFF = /* glsl */ `
++  uniform float uR; uniform float uTime; uniform float uHole;
++  vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 31.7)); }
++  float puffs(vec2 p) {
++    vec2 i = floor(p), f = fract(p); float m = 0.0;
++    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
++      vec2 g = vec2(float(x), float(y)); vec2 o = h22(i + g); vec2 d = g + 0.15 + o * 0.7 - f;
++      float r = 0.62 + 0.38 * h21(i + g + 5.3);
++      m = max(m, sqrt(max(0.0, r * r - dot(d, d))) * (0.55 + 0.45 * o.x));
++    }
++    return m;
++  }
++  float cloudH(vec2 w) {
++    float far = length(w); float grow = 1.0 + far * 0.018;
++    vec2 p = w / uR; p += (vec2(vn(p * 0.7), vn(p * 0.7 + 8.0)) - 0.5) * 1.1 + uTime * 0.004;
++    float big = puffs(p * 0.62), mid = puffs(p * 1.4 + 3.1), small = puffs(p * 3.0 + 7.7);
++    float bank = fbm(p * 0.16 + 2.0);
++    float h = big * 1.25 + mid * 0.5 * (0.35 + big) * exp(-far * 0.03) + small * 0.12 * (0.3 + mid) * exp(-far * 0.09) + (bank - 0.45) * 2.0 * smoothstep(0.0, 6.0, far);
++    return h * uR * 0.62 * min(grow, 2.6) - uR * uHole * exp(-pow(far / (uR * 2.0), 2.0));
++  }
++`;
++function cloudMaterial(t: Theme, R: number, glow: THREE.Color, hole: number) {
++  return new THREE.ShaderMaterial({
++    uniforms: { ...airUniforms(t), uTop: { value: new THREE.Color(LAND[t].cloud) }, uDark: { value: new THREE.Color(LAND[t].cloudDark) }, uTime: { value: 0 }, uR: { value: R }, uHole: { value: hole }, uGlow: { value: glow.clone() }, uGlowK: { value: t === 'dark' ? 0.55 : 0.18 } },
++    vertexShader: `varying vec3 vW; ${AIR} ${PUFF} void main(){ vec4 w = modelMatrix * vec4(position,1.0); w.y += cloudH(w.xz); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
++    fragmentShader: `varying vec3 vW; uniform vec3 uTop,uDark,uGlow; uniform float uGlowK; ${AIR} ${PUFF}
++      void main(){
++        vec2 w = vW.xz; float far = length(w); float e = uR * (0.035 + far * 0.0012);
++        float h = cloudH(w); vec3 n = normalize(vec3(h - cloudH(w + vec2(e, 0.0)), e * 1.25, h - cloudH(w + vec2(0.0, e))));
++        vec3 sunFlat = normalize(vec3(uSun.x, 0.35, uSun.z));
++        float lit = 0.5 + 0.5 * dot(n, normalize(vec3(-0.5, 0.75, 0.35)));
++        float hollow = smoothstep(-0.1, 1.05, h / uR);
++        vec3 c = mix(uDark, uTop, smoothstep(0.35, 0.98, lit) * (0.2 + 0.8 * hollow));
++        c += uWarm * pow(max(0.0, dot(n, sunFlat)), 3.0) * 0.16 * uWarmK * hollow;
++        c += uGlow * uGlowK * exp(-max(far - uR, 0.0) * 0.6 / uR) * (0.25 + 0.75 * lit);
++        vec3 v = normalize(vW - cameraPosition);
++        c = mix(c, airAt(vec3(v.x, 0.015, v.z)), smoothstep(12.0, 85.0, far) * 0.92);
++        gl_FragColor = vec4(c, 1.0); ${END}
++      }`,
++  });
++}
++/** Море хмар: диск, густий біля острова й рідкий удалині. */
++function buildClouds(y: number, m: THREE.ShaderMaterial) {
++  const A = 360, B = 200, pos: number[] = [], idx: number[] = [];
++  for (let i = 0; i <= B; i += 1) { const r = 0.05 + 210 * Math.pow(i / B, 2.6); for (let j = 0; j < A; j += 1) { const a = (j / A) * TAU; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); } }
++  for (let i = 0; i < B; i += 1) for (let j = 0; j < A; j += 1) { const k = (j + 1) % A, a = i * A + j, b = i * A + k, c = a + A, d = b + A; idx.push(a, b, c, b, d, c); }
++  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
++  const mesh = new THREE.Mesh(g, m); mesh.position.y = y; mesh.frustumCulled = false; mesh.renderOrder = -5;
++  return mesh;
++}
++
++function pine(p: Painter, seed: string, key: string, c: V3, h: number) {
++  const turn = unit(seed, `${key}:t`) * TAU; const lean = (unit(seed, `${key}:l`) - 0.5) * 0.06 * h;
++  const n = 6, tiers = 4;
++  const w = h * 0.2;
++  p.band(Array.from({ length: 4 }, (_, i): V3 => [c[0] + Math.cos(i * TAU / 4) * w * 0.16, c[1] - h * 0.08, c[2] + Math.sin(i * TAU / 4) * w * 0.16]), Array.from({ length: 4 }, (_, i): V3 => [c[0] + Math.cos(i * TAU / 4) * w * 0.12, c[1] + h * 0.25, c[2] + Math.sin(i * TAU / 4) * w * 0.12]), 5, () => 1);
++  for (let k = 0; k < tiers; k += 1) {
++    const y0 = c[1] + h * (0.14 + 0.2 * k), y1 = c[1] + h * Math.min(1, 0.46 + 0.19 * k), r = w * (1 - 0.23 * k);
++    const tip: V3 = [c[0] + lean * (k + 1) / tiers, y1, c[2]];
++    for (let i = 0; i < n; i += 1) {
++      const a0 = turn + k * 0.5 + i * TAU / n, a1 = a0 + TAU / n;
++      const r0 = r * (0.85 + 0.3 * unit(seed, `${key}:${k}:${i}`)), r1 = r * (0.85 + 0.3 * unit(seed, `${key}:${k}:${(i + 1) % n}`));
++      p.tri([c[0] + Math.cos(a0) * r0, y0, c[2] + Math.sin(a0) * r0], tip, [c[0] + Math.cos(a1) * r1, y0, c[2] + Math.sin(a1) * r1], 3, 0.8 + 0.1 * k + 0.2 * unit(seed, `${key}:f${k}:${i}`));
++    }
++  }
++}
++
++/** Земля під героєм: скелястий острівець на озері або вершина над хмарами. */
++function buildKnoll(kind: 'lake' | 'peak', species: 'crystal' | 'tree', seed: string, R: number) {
++  const p = new Painter();
++  const SEG = 40;
++  const peak = kind === 'peak';
++  const rs = peak ? [0, 0.3, 0.6, 0.85, 1, 1.12, 1.3, 1.5, 1.75, 2.05, 2.4, 2.9, 3.6, 4.6] : [0, 0.3, 0.6, 0.8, 0.92, 1.0, 1.08, 1.18, 1.32, 1.6];
++  const top = (r: number) => (species === 'tree' ? treeIslandGround(R, Math.min(r, R)) : 0);
++  const spur = (a: number) => 0.5 + 0.28 * Math.sin(a * 3 + unit(seed, 'kn:p1') * 6) + 0.22 * Math.sin(a * 5 + unit(seed, 'kn:p2') * 6);
++  const H = (t: number, a: number, key: string): number => {
++    const j = unit(seed, `kn:${key}:y`) - 0.5;
++    if (t <= 0.86) return top(t * R) + (t > 0.3 && species === 'crystal' ? j * 0.05 * R : 0);
++    const s = spur(a);
++    if (peak) { const d = t - 0.92; return top(R * 0.9) - R * (d <= 0 ? 0 : Math.pow(d, 0.86) * (2.0 - 1.35 * s)) + j * R * 0.24 * Math.min(1, d * 3 + 0.2); }
++    const d = Math.max(0, t - 0.84 - 0.2 * s);
++    return top(R * 0.86) - R * (d < 0.04 ? d : 0.04 + Math.min(d - 0.04, 0.09) * 2.1 + Math.max(0, d - 0.13) * 0.8) + j * R * 0.07;
++  };
++  const rows = rs.map((t, i) => Array.from({ length: SEG }, (_, j): V3 => {
++    const a = ((j + (i % 2) * 0.5 + 0.4 * (unit(seed, `kn:${i}:${j}:a`) - 0.5)) / SEG) * TAU;
++    const tt = t * (i > 2 ? 1 + 0.1 * (unit(seed, `kn:${i}:${j}:r`) - 0.5) : 1);
++    return polar(tt * R, a, H(tt, a, `${i}:${j}`));
++  }));
++  const face = (a: V3, b: V3, c: V3, key: string) => {
++    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
++    const nx = u[1]! * v[2]! - u[2]! * v[1]!, ny = u[2]! * v[0]! - u[0]! * v[2]!, nz = u[0]! * v[1]! - u[1]! * v[0]!;
++    const up = Math.abs(ny) / (Math.hypot(nx, ny, nz) || 1);
++    const y = (a[1] + b[1] + c[1]) / 3, r = Math.hypot((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3) / R;
++    const q = unit(seed, `kn:q${key}`);
++    let paint = up > 0.75 ? 2 : up > 0.45 ? 0 : 1;
++    if (species === 'tree' && r < 1.02) paint = 8;
++    else if (!peak && up > 0.8 && y > -0.12 * R && r > 0.62) paint = 8;
++    else if (peak && r > 0.5 && y > -2.4 * R && up > 0.66 + 0.1 * (q - 0.5)) paint = 6;
++    if (!peak && y < -0.17 * R) paint = 7;
++    p.tri(a, c, b, paint, paint === 6 ? 0.8 + 0.28 * q : 0.9 + 0.2 * q);
++  };
++  for (let i = 0; i + 1 < rows.length; i += 1) for (let j = 0; j < SEG; j += 1) {
++    const k = (j + 1) % SEG; const [A, B, C, D] = [rows[i]![j]!, rows[i]![k]!, rows[i + 1]![j]!, rows[i + 1]![k]!];
++    if (i % 2 === 0) { if (i > 0) face(A, B, C, `${i}:${j}a`); face(B, D, C, `${i}:${j}b`); } else { face(A, D, C, `${i}:${j}a`); face(A, B, D, `${i}:${j}b`); }
++  }
++  // Валуни й ялинки: ялинки дрібні — герой поруч читається велетенським.
++  const N = peak ? 16 : 26;
++  for (let k = 0; k < N; k += 1) {
++    const a = unit(seed, `kn:b${k}:a`) * TAU, t = (peak ? 0.95 : 0.98) + (peak ? 0.5 : 0.42) * unit(seed, `kn:b${k}:r`);
++    const s = R * (0.03 + 0.085 * unit(seed, `kn:b${k}:s`) ** 2);
++    chunk(p, seed, `kn:b${k}`, polar(t * R, a, H(t, a, `b${k}`) + s * 0.1), s, k % 3 === 0 ? 1 : 0, 0, 0.75);
++  }
++  if (species === 'crystal') for (let k = 0; k < 34; k += 1) {
++    const a = Math.PI * (1.02 + 0.96 * unit(seed, `kn:p${Math.floor(k / 5)}:g`)) + 0.5 * (unit(seed, `kn:p${k}:a`) - 0.5);
++    const t = 0.7 + 0.24 * unit(seed, `kn:p${k}:r`);
++    pine(p, seed, `kn:p${k}`, polar(t * R, a, H(t, a, `p${k}`)), R * (0.14 + 0.24 * unit(seed, `kn:p${k}:h`)));
++  }
++  return p.build();
++}
++
++/** Далекий ліс уздовж берега: темний зубчастий рядок над водою. */
++function buildShore(seed: string, r: number, y: number) {
++  const p = new Painter();
++  for (let k = 0; k < 420; k += 1) {
++    const g = unit(seed, `sh:${Math.floor(k / 7)}:g`);
++    const a = ((k + unit(seed, `sh:${k}:a`)) / 420) * TAU;
++    if (g < 0.22) continue;
++    pine(p, seed, `sh:${k}`, polar(r + 7 * unit(seed, `sh:${k}:r`), a, y), 1.3 + 2.4 * unit(seed, `sh:${k}:h`) * g);
++  }
++  return p.build();
++}
++
++function facet(mesh: IslandMesh, crease = 24) {
++  const g = new THREE.BufferGeometry();
++  g.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
++  g.setAttribute('paint', new THREE.BufferAttribute(mesh.paint, 1));
++  g.setAttribute('tone', new THREE.BufferAttribute(softScalar(mesh.positions, mesh.tone, crease), 1));
++  g.setAttribute('glow', new THREE.BufferAttribute(mesh.glow, 1));
++  g.setAttribute('normal', new THREE.BufferAttribute(softNormals(mesh.positions, crease), 3));
++  g.computeBoundingSphere();
++  return g;
++}
++
++interface Props { kind: SceneKind; species: 'crystal' | 'tree'; theme: Theme; seed: string; radius: number; groundY: number; glow: THREE.Color; height: number; reduceMotion: boolean; shadows?: boolean; druses?: number }
++
++export function MountainWorld({ kind, species, theme, seed, radius: R, groundY, glow, height, reduceMotion, shadows = false, druses = 0 }: Props) {
++  const glowHex = `#${glow.getHexString()}`;
++  const water = groundY - R * 0.2;
++  const w = useMemo(() => {
++    const colour = new THREE.Color(glowHex);
++    const lake = kind === 'lake';
++    const base = lake ? water - 0.5 : groundY - 12;
++    const near = { r: lake ? 94 : 84, d: 40, h: lake ? 15 : 24, n: 34 };
++    const far = { r: 150, d: 60, h: lake ? 31 : 40, n: 34 };
++    const spill = { colour, strength: theme === 'dark' ? 4 : 2.2, centre: new THREE.Vector3(0, groundY + height * 0.2, 0), reach: Math.max(R * 1.5, height) };
++    const grain = rockGrainTexture();
++    const paints = KNOLL[theme];
++    return {
++      sky: skyMaterial(theme),
++      near: buildRange(seed, 'near', near.r, near.d, near.h, near.n, base), nearM: rangeMaterial(theme, near.h, base, theme === 'dark' ? 0.16 : 0.2, 0.5),
++      far: buildRange(seed, 'far', far.r, far.d, far.h, far.n, base), farM: rangeMaterial(theme, far.h, base, theme === 'dark' ? 0.5 : 0.5, 0.42),
++      lake: lake ? createLake(theme, colour, water, R) : null,
++      shore: lake ? facet(buildShore(seed, 86, water), 30) : null,
++      shoreM: createIslandMaterial(paints, { colour: LAND[theme].mist, from: 60, to: 130, strength: theme === 'dark' ? 0.45 : 0.6 }),
++      knoll: kind === 'isle' ? null : facet(buildKnoll(kind, species, seed, R), kind === 'peak' ? 9 : 24),
++      knollM: createIslandMaterial(paints, undefined, { grain, shadows, stonePaints: [0, 1, 2, 7], ground: groundY, ...(species === 'crystal' ? { crystalSpill: spill } : {}) }),
++      gems: species === 'crystal' && kind !== 'isle' ? facet(buildCrystalGround(seed, R, druses), 55) : null,
++      gemM: createIslandMaterial(paints.map((h, i) => (i === 4 ? glowHex : h)), undefined, { shadows, crystalSpill: spill }),
++      clouds: lake ? null : buildClouds(groundY - R * (kind === 'peak' ? 2.0 : 2.55), cloudMaterial(theme, R, species === 'crystal' ? colour : new THREE.Color(0, 0, 0), kind === 'peak' ? 0.0 : 0.55)),
++    };
++  }, [kind, species, theme, seed, R, groundY, glowHex, height, shadows, druses, water]);
++  const skyRef = useRef<THREE.Mesh>(null);
++  useEffect(() => () => { for (const v of [w.near, w.far, w.shore, w.knoll, w.gems]) v?.dispose(); w.lake?.dispose(); }, [w]);
++  useFrame(({ clock }) => {
++    const t = reduceMotion ? 3 : clock.getElapsedTime();
++    w.sky.uniforms.uTime!.value = t; w.gemM.uniforms.uTime!.value = t;
++    if (w.lake) (w.lake.material as THREE.ShaderMaterial).uniforms.uTime!.value = t;
++    if (w.clouds) (w.clouds.material as THREE.ShaderMaterial).uniforms.uTime!.value = t;
++  });
++  return (
++    <>
++      <mesh ref={skyRef} material={w.sky} renderOrder={-10} frustumCulled={false}><sphereGeometry args={[80, 48, 32]} /></mesh>
++      <mesh geometry={w.far} material={w.farM} frustumCulled={false} renderOrder={-9} />
++      <mesh geometry={w.near} material={w.nearM} frustumCulled={false} renderOrder={-8} />
++      {w.shore && <mesh geometry={w.shore} material={w.shoreM} frustumCulled={false} />}
++      {w.lake && <primitive object={w.lake} />}
++      {w.clouds && <primitive object={w.clouds} />}
++      {shadows && w.knoll && <ShadowSun direction={KEY} radius={R} groundY={groundY} version={w} />}
++      <group position={[0, groundY, 0]}>
++        {w.knoll && <mesh geometry={w.knoll} material={w.knollM} castShadow receiveShadow />}
++        {w.gems && <mesh geometry={w.gems} material={w.gemM} receiveShadow />}
++      </group>
++    </>
++  );
++}
++
++/** «Острів»: теперішня геометрія, інші фарби. */
++export const ISLE_PAINTS: Record<Theme, readonly string[]> = {
++  light: ['#d2ccc0', '#7f8b8f', '#c4b8a4', '#6a9a5c', '#ffd9a0', '#77644f', '#ffffff', '#8b989c', '#f6d9a0', '#a2adaf'],
++  dark: ['#8f9290', '#3f4c54', '#8f8a80', '#4d7a55', '#f3c98a', '#4c4036', '#dfe8ee', '#2b363d', '#e9c48c', '#5f6f77'],
++};
++export const ISLE_TREE_PAINTS: Record<Theme, readonly string[]> = {
++  light: ['#93b56b', '#8f979a', '#b3b4ac', '#5f8f4e', '#ffe1a8', '#6e5744', '#ffffff', '#aab6ba'],
++  dark: ['#4f7350', '#47545b', '#6d7a80', '#3d6446', '#f3c98a', '#42352c', '#dfe8ee', '#3a474e'],
++};
++export const MOUNTAIN_TREE: Record<Theme, { bark: string; leaf: string; leafAutumn: string; grass: string; key: string; keyStrength: number; ambient: number; firefly: string; fireflyStrength: number }> = {
++  light: { bark: '#7d5b42', leaf: '#7fae4a', leafAutumn: '#e8a53a', grass: '#8fb862', key: '#ffe9c8', keyStrength: 1, ambient: 0.55, firefly: '#ffd98a', fireflyStrength: 0.45 },
++  dark: { bark: '#54433a', leaf: '#4c7a4c', leafAutumn: '#b9853a', grass: '#47704e', key: '#cfe2ee', keyStrength: 0.8, ambient: 0.46, firefly: '#ffdf9a', fireflyStrength: 1.5 },
++};
