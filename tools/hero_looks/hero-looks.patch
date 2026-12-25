@@ -1,0 +1,526 @@
+diff --git a/hero-lab.html b/hero-lab.html
+new file mode 100644
+index 00000000..42a613c3
+--- /dev/null
++++ b/hero-lab.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<html lang="uk" data-theme="dark">
++  <head>
++    <meta charset="UTF-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
++    <title>Герої: варіанти</title>
++    <style>html, body, #root { height: 100%; margin: 0; } .lab-stage { position: fixed; inset: 0; }</style>
++  </head>
++  <body><div id="root"></div><script type="module" src="/src/labs/heroes.tsx"></script></body>
++</html>
+diff --git a/src/labs/heroes.tsx b/src/labs/heroes.tsx
+new file mode 100644
+index 00000000..b450e8da
+--- /dev/null
++++ b/src/labs/heroes.tsx
+@@ -0,0 +1,504 @@
++// Прототип: три вигляди кристала й три вигляди дерева на озері (ADR-0282).
++//   /hero-lab.html?species=crystal|tree&look=now|1|2|3&theme=dark|light&years=8
++// Лише dev-сервер; моделі росту справжні, підмінюється тільки зображення.
++import { useMemo, useRef } from 'react';
++import { createRoot } from 'react-dom/client';
++import { Canvas, useFrame, useThree } from '@react-three/fiber';
++import * as THREE from 'three';
++import { buildCrystalV2Geometry, type CrystalV2Geometry } from '@/engine/species/crystalV2/geometry';
++import { buildCrystalV2Model, type CrystalV2Model } from '@/engine/species/crystalV2/model';
++import { hash32, unit } from '@/engine/species/crystalV2/hash';
++import { buildTreeV2Geometry, treeV2CrownMasses, treeV2Skeleton } from '@/engine/species/treeV2/geometry';
++import { buildTreeV2Model, type TreeV2Model } from '@/engine/species/treeV2/model';
++import { PortalStage } from '@/features/home/crystal3d/scene/PortalStage';
++import { PORTAL_GROUND_Y } from '@/features/home/crystal3d/scene/portalScene';
++import { TreeV2World } from '@/features/home/crystal3d/treeV2/TreeV2World';
++import { treeV2Frame } from '@/features/home/crystal3d/treeV2/treeV2Frame';
++import { treeIslandBase } from '@/features/home/crystal3d/treeV2/treeIsland';
++import { CrystalHomeWorld } from '@/features/home/crystal3d/v2/CrystalHomeWorld';
++import { crystalV2Frame } from '@/features/home/crystal3d/v2/crystalV2Frame';
++import { colonyTint } from '@/features/home/crystal3d/v2/crystalV2Material';
++import { LAKE_SHORE_ROOM } from '@/features/home/diorama/lake/lakeGeometry';
++import { LAKE_LAND, LAKE_SKY } from '@/features/home/diorama/lake/lakePalette';
++import { dioramaFrameHeight, dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
++import { labSnapshot, storySnapshot } from './labSnapshot';
++import '@/index.css';
++
++type V3 = [number, number, number];
++const params = new URLSearchParams(window.location.search);
++const THEME: 'light' | 'dark' = params.get('theme') === 'light' ? 'light' : 'dark';
++const NIGHT = THEME === 'dark';
++const LOOK = params.get('look') ?? 'now';
++document.documentElement.dataset.theme = THEME;
++const NONE: readonly number[] = [];
++const END = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
++const KEY = new THREE.Vector3(-0.5, 0.75, 0.45).normalize();
++const col = (hex: string) => new THREE.Color(hex);
++
++// ── Кристал ────────────────────────────────────────────────
++
++interface Bodies { positions: Float32Array; owner: Float32Array; tint: Float32Array; tone: Float32Array; edge: Float32Array; rise: Float32Array; count: number }
++
++/** Тіла колонії; `cluster` додає кожному кристалові менших супутників. */
++function crystalBodies(model: CrystalV2Model, g: CrystalV2Geometry, cluster: boolean): Bodies {
++  const src = g.crystals;
++  const tint = colonyTint(model, src.owner);
++  const out = { p: [] as number[], o: [] as number[], c: [] as number[], t: [] as number[], e: [] as number[], r: [] as number[] };
++  const n = Math.max(...src.owner) + 1;
++  let id = 0;
++  for (let b = 0; b < n; b += 1) {
++    const verts: number[] = [];
++    src.owner.forEach((o, v) => { if (o === b) verts.push(v); });
++    const at = (v: number): V3 => [src.positions[v * 3]!, src.positions[v * 3 + 1]!, src.positions[v * 3 + 2]!];
++    const top = verts.reduce((best, v) => (at(v)[1] > at(best)[1] ? v : best), verts[0]!);
++    const low = verts.map(at).filter((p) => p[1] < 0.02);
++    const foot: V3 = [low.reduce((s, p) => s + p[0], 0) / low.length, 0, low.reduce((s, p) => s + p[2], 0) / low.length];
++    const apex = at(top);
++    const radius = Math.max(...verts.map((v) => { const p = at(v); const k = p[1] / apex[1]; return Math.hypot(p[0] - foot[0] - (apex[0] - foot[0]) * k, p[2] - foot[2] - (apex[2] - foot[2]) * k); }));
++    const put = (map: (p: V3) => V3) => {
++      for (const v of verts) {
++        out.p.push(...map(at(v))); out.o.push(id);
++        out.c.push(tint[v * 3]!, tint[v * 3 + 1]!, tint[v * 3 + 2]!);
++        out.t.push(src.faceTone[v]!); out.e.push(src.edge[v * 3]!, src.edge[v * 3 + 1]!, src.edge[v * 3 + 2]!); out.r.push(src.rise[v]!);
++      }
++      id += 1;
++    };
++    if (!cluster) { put((p) => p); continue; }
++    const slim = b === 0 ? 0.74 : 0.7;
++    const axis = (p: V3): V3 => [foot[0] + ((apex[0] - foot[0]) * p[1]) / apex[1], p[1], foot[2] + ((apex[2] - foot[2]) * p[1]) / apex[1]];
++    put((p) => { const a = axis(p); return [a[0] + (p[0] - a[0]) * slim, p[1] * 1.02, a[2] + (p[2] - a[2]) * slim]; });
++    const mates = b === 0 ? 7 : 3;
++    for (let k = 0; k < mates; k += 1) {
++      const u = (tag: string) => unit(model.startDate, `mate${b}:${k}:${tag}`);
++      const a = ((k + 0.6 * u('a')) / mates) * Math.PI * 2 + b;
++      const h = (b === 0 ? 0.24 : 0.3) + 0.36 * u('h');
++      const w = 0.3 + 0.2 * u('w');
++      const d = radius * (0.78 + 0.35 * u('d'));
++      const lean = 0.1 + 0.32 * (1 - h) * u('l');
++      const turn = u('t') * 6.28;
++      put((p) => {
++        const c = axis(p);
++        const [x, z] = [(p[0] - c[0]) * w, (p[2] - c[2]) * w];
++        const y = p[1] * h;
++        return [c[0] * h + foot[0] * (1 - h) + Math.cos(a) * (d + lean * y) + x * Math.cos(turn) - z * Math.sin(turn), y, c[2] * h + foot[2] * (1 - h) + Math.sin(a) * (d + lean * y) + x * Math.sin(turn) + z * Math.cos(turn)];
++      });
++    }
++  }
++  return { positions: new Float32Array(out.p), owner: new Float32Array(out.o), tint: new Float32Array(out.c), tone: new Float32Array(out.t), edge: new Float32Array(out.e), rise: new Float32Array(out.r), count: id };
++}
++
++const MAX_PLANES = 56;
++
++/** Площини кожного тіла: у шейдері промінь шукає, об яку грань він вийде. */
++function planeTexture(b: Bodies): THREE.DataTexture {
++  const data = new Float32Array(MAX_PLANES * b.count * 4);
++  for (let i = 3; i < data.length; i += 4) data[i] = 1e3;
++  const lists: number[][] = Array.from({ length: b.count }, () => []);
++  b.owner.forEach((o, v) => { lists[o]!.push(v); });
++  lists.forEach((verts, body) => {
++    const pts = verts.map((v) => new THREE.Vector3().fromArray(b.positions, v * 3));
++    const mid = pts.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(pts.length);
++    const planes: { n: THREE.Vector3; w: number; area: number }[] = [];
++    for (let t = 0; t < pts.length; t += 3) {
++      const n = pts[t + 1]!.clone().sub(pts[t]!).cross(pts[t + 2]!.clone().sub(pts[t]!));
++      const area = n.length();
++      if (area < 1e-8) continue;
++      n.divideScalar(area);
++      if (n.dot(pts[t]!.clone().sub(mid)) < 0) n.negate();
++      // Опорна площина: усе тіло мусить лежати по один бік від неї.
++      const w = Math.max(...pts.map((p) => p.dot(n)));
++      const same = planes.find((q) => q.n.dot(n) > 0.9995);
++      if (same) same.area += area; else planes.push({ n, w, area });
++    }
++    // Низ схований у породі: площини там немає в сітці, а променеві вона потрібна.
++    planes.push({ n: new THREE.Vector3(0, -1, 0), w: 0.06, area: 1e9 });
++    // Внутрішні грані: промінь ламається частіше, ніж є граней зовні, — як у
++    // огранованому камені. Лежать трохи всередині опорної площини.
++    const axis = pts.reduce((best, p) => (p.y > best.y ? p : best), pts[0]!).clone().setY(0).sub(mid.clone().setY(0)).multiplyScalar(0.5);
++    for (let k = 0; k < 22; k += 1) {
++      const a = (k * 2.39996) + unit('gem', `${body}:${k}:a`) * 0.8;
++      const n = new THREE.Vector3(Math.cos(a), (unit('gem', `${body}:${k}:y`) - 0.35) * 1.1, Math.sin(a)).normalize();
++      const reach = Math.max(...pts.map((p) => p.dot(n)));
++      const inner = mid.clone().add(axis).dot(n);
++      planes.push({ n, w: inner + (reach - inner) * (0.62 + 0.3 * unit('gem', `${body}:${k}:w`)), area: 1e8 });
++    }
++    planes.sort((p, q) => q.area - p.area).slice(0, MAX_PLANES).forEach((p, i) => data.set([p.n.x, p.n.y, p.n.z, p.w], (body * MAX_PLANES + i) * 4));
++  });
++  const tex = new THREE.DataTexture(data, MAX_PLANES, b.count, THREE.RGBAFormat, THREE.FloatType);
++  tex.needsUpdate = true;
++  return tex;
++}
++
++const CRYSTAL_VERTEX = /* glsl */ `
++  attribute float owner; attribute vec3 tint; attribute float faceTone; attribute vec3 edge; attribute float rise;
++  varying vec3 vP; varying vec3 vEye; varying vec3 vTint; varying float vTone; varying vec3 vEdge; varying float vRise; flat varying int vBody;
++  void main() {
++    vP = position; vTint = tint; vTone = faceTone; vEdge = edge; vRise = rise; vBody = int(owner + 0.5);
++    vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
++    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
++  }`;
++const CRYSTAL_HEAD = /* glsl */ `
++  varying vec3 vP; varying vec3 vEye; varying vec3 vTint; varying float vTone; varying vec3 vEdge; varying float vRise; flat varying int vBody;
++  uniform vec3 uKey; uniform vec3 uZenith; uniform vec3 uMid; uniform vec3 uHorizon; uniform vec3 uDeep; uniform vec3 uSnow; uniform float uNight;
++  float rimOf(float px) {
++    vec3 w = max(fwidth(vEdge) * px, vec3(1e-5));
++    vec3 k = 1.0 - smoothstep(vec3(0.0), w, vEdge);
++    return max(k.x, max(k.y, k.z));
++  }
++  vec3 faceNormal(vec3 view) {
++    vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
++    return dot(n, view) < 0.0 ? -n : n;
++  }`;
++
++const GEM_FRAGMENT = /* glsl */ `
++  precision highp sampler2D;
++  uniform sampler2D uPlanes;
++  ${CRYSTAL_HEAD}
++  // Світ, який видно крізь камінь: небо, сніг гір, вода й світло двох вікон.
++  vec3 world(vec3 d) {
++    vec3 sky = mix(mix(uHorizon, uMid, smoothstep(0.0, 0.2, d.y)), uZenith, smoothstep(0.12, 0.6, d.y));
++    vec3 c = d.y > 0.0 ? sky : mix(uHorizon * 0.5, uDeep, smoothstep(0.0, 0.3, -d.y));
++    c = mix(c, uSnow, smoothstep(0.0, 0.03, d.y) * (1.0 - smoothstep(0.1, 0.16, d.y)) * 0.6);
++    float key = smoothstep(0.72, 0.86, dot(d, uKey));
++    float back = smoothstep(0.8, 0.93, dot(d, normalize(vec3(0.65, 0.3, -0.7))));
++    float side = smoothstep(0.86, 0.95, dot(d, normalize(vec3(0.85, 0.35, 0.4))));
++    c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))), 0.8) * mix(1.0, 2.6, uNight) + 0.05;
++    return c + vec3(1.0, 0.97, 0.92) * (key * 3.0 + back * 2.0 + side * 1.3);
++  }
++  float march(vec3 p, vec3 d, out vec3 n) {
++    float best = 1e3; n = -d;
++    for (int i = 0; i < ${MAX_PLANES}; i++) {
++      vec4 q = texelFetch(uPlanes, ivec2(i, vBody), 0);
++      if (q.w > 500.0) break;
++      float k = dot(q.xyz, d);
++      if (k < 1e-4) continue;
++      float t = (q.w - dot(q.xyz, p)) / k;
++      // Внутрішні грані ріжуть і саму поверхню: ті, що позаду точки, не рахуються.
++      if (t > 2e-3 && t < best) { best = t; n = q.xyz; }
++    }
++    return best > 900.0 ? 0.0 : best;
++  }
++  void main() {
++    vec3 view = normalize(vEye - vP);
++    vec3 n = faceNormal(view);
++    vec3 hue = vTint / max(vTint.r, max(vTint.g, vTint.b));
++    hue = pow(hue, vec3(1.12));
++    vec3 sigma = -log(clamp(hue, 0.02, 0.985)) * 2.1 + 0.12;
++    vec3 p = vP - n * 1e-3;
++    vec3 d = refract(-view, n, 1.0 / 1.5);
++    vec3 through = vec3(1.0);
++    vec3 c = vec3(0.0);
++    for (int b = 0; b < 4; b++) {
++      vec3 m;
++      float t = march(p, d, m);
++      vec3 fade = exp(-sigma * t);
++      // Камінь світиться сам — кольором пари, рівно крізь товщу.
++      c += through * (1.0 - exp(-t * 1.7)) * hue * mix(0.3, 0.34, uNight);
++      through *= fade;
++      p += d * t;
++      vec3 o = refract(d, -m, 1.5);
++      float f = 1.0;
++      if (dot(o, o) > 0.0) { float x = 1.0 - max(0.0, dot(o, m)); f = 0.05 + 0.95 * x * x * x * x * x; c += through * (1.0 - f) * world(o); }
++      through *= f;
++      d = reflect(d, m);
++      p -= m * 1e-3;
++    }
++    c += through * hue * 0.12;
++    float fres = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(n, view)), 5.0);
++    c = mix(c, world(reflect(-view, n)), min(fres, 0.6));
++    // Біля породи камінь каламутний, як справжній кварц.
++    float milk = 1.0 - smoothstep(0.0, 0.3, vRise);
++    c = mix(c, mix(vTint, vec3(1.0), 0.25) * (0.35 + 0.4 * max(0.0, dot(n, uKey))), milk * 0.55);
++    c += mix(vTint, vec3(1.0), 0.6) * rimOf(1.1) * 0.22;
++    gl_FragColor = vec4(c, 1.0);
++    ${END}
++  }`;
++
++const DRUSE_FRAGMENT = /* glsl */ `
++  ${CRYSTAL_HEAD}
++  void main() {
++    vec3 view = normalize(vEye - vP);
++    vec3 n = faceNormal(view);
++    float light = max(0.0, dot(n, uKey));
++    float back = max(0.0, dot(n, normalize(vec3(0.7, 0.2, -0.4))));
++    vec3 deep = pow(vTint, vec3(1.9));
++    // Знизу — іній, угорі — чистий колір; кінчик світиться.
++    float y = smoothstep(0.0, 0.42, vRise);
++    vec3 frost = mix(vec3(0.86, 0.92, 0.96), vTint, 0.28);
++    vec3 body = mix(frost * 0.8, mix(vTint, deep, 0.75), y);
++    vec3 c = body * (0.26 + 0.62 * light) * mix(1.0, pow(vTone, 1.3), 0.8);
++    c += uMid * body * (0.5 + 0.5 * n.y) * 0.5 + body * back * 0.15;
++    float facing = max(0.0, dot(n, view));
++    c += mix(vTint, deep, 0.7) * smoothstep(0.35, 1.0, vRise) * (0.3 + 0.5 * facing) * mix(0.3, 0.5, uNight);
++    float hv = max(0.0, dot(n, normalize(uKey + view)));
++    c += vec3(1.0, 0.98, 0.95) * (pow(hv, 90.0) * 1.3 + pow(hv, 14.0) * 0.18);
++    c = mix(c, mix(vTint, vec3(1.0), 0.6), pow(1.0 - facing, 4.0) * 0.5);
++    c += mix(vTint, vec3(1.0), 0.45) * rimOf(1.0) * 0.12;
++    gl_FragColor = vec4(c, 1.0);
++    ${END}
++  }`;
++
++const POLY_FRAGMENT = /* glsl */ `
++  ${CRYSTAL_HEAD}
++  void main() {
++    vec3 view = normalize(vEye - vP);
++    vec3 n = faceNormal(view);
++    // Три світла — три чисті тони; жодної лінії, жодного шуму.
++    float key = max(0.0, dot(n, uKey));
++    float fill = max(0.0, dot(n, normalize(vec3(0.9, 0.25, 0.35))));
++    vec3 full = pow(vTint, vec3(1.5)) * 0.9;
++    vec3 deep = pow(vTint, vec3(2.3)) * 0.38;
++    vec3 pale = mix(vTint, vec3(1.0, 0.97, 0.94), 0.35);
++    float k = clamp(key * 1.0 + 0.6 * (vTone - 1.0), 0.0, 1.0);
++    vec3 c = mix(deep, full, smoothstep(0.04, 0.5, k));
++    c = mix(c, pale, smoothstep(0.62, 1.0, k));
++    c += uMid * fill * 0.22;
++    c += full * (1.0 - smoothstep(0.0, 0.35, vRise)) * mix(0.05, 0.22, uNight);
++    c *= mix(0.95, 0.88, uNight);
++    gl_FragColor = vec4(c, 1.0);
++    ${END}
++  }`;
++
++function crystalLook(model: CrystalV2Model, geometry: CrystalV2Geometry, look: string) {
++  const b = crystalBodies(model, geometry, look === '2');
++  const g = new THREE.BufferGeometry();
++  g.setAttribute('position', new THREE.BufferAttribute(b.positions, 3));
++  g.setAttribute('owner', new THREE.BufferAttribute(b.owner, 1));
++  g.setAttribute('tint', new THREE.BufferAttribute(b.tint, 3));
++  g.setAttribute('faceTone', new THREE.BufferAttribute(b.tone, 1));
++  g.setAttribute('edge', new THREE.BufferAttribute(b.edge, 3));
++  g.setAttribute('rise', new THREE.BufferAttribute(b.rise, 1));
++  g.computeBoundingSphere();
++  const sky = LAKE_SKY[THEME];
++  const material = new THREE.ShaderMaterial({
++    vertexShader: CRYSTAL_VERTEX,
++    fragmentShader: look === '1' ? GEM_FRAGMENT : look === '2' ? DRUSE_FRAGMENT : POLY_FRAGMENT,
++    uniforms: {
++      uKey: { value: KEY }, uZenith: { value: col(sky.zenith) }, uMid: { value: col(sky.mid) }, uHorizon: { value: col(sky.horizon) },
++      uDeep: { value: col(LAKE_LAND[THEME].deep) }, uSnow: { value: col(LAKE_LAND[THEME].snow) }, uNight: { value: NIGHT ? 1 : 0 },
++      ...(look === '1' ? { uPlanes: { value: planeTexture(b) } } : {}),
++    },
++  });
++  return { geometry: g, material };
++}
++
++// ── Дерево ─────────────────────────────────────────────────
++
++const ICO = new THREE.IcosahedronGeometry(1, 0);
++const ICO1 = new THREE.IcosahedronGeometry(1, 1);
++
++class Leaves {
++  p: number[] = []; n: number[] = []; c: number[] = [];
++  tri(pts: V3[], normals: V3[], colour: THREE.Color) {
++    for (let i = 0; i < 3; i += 1) { this.p.push(...pts[i]!); this.n.push(...normals[i]!); this.c.push(colour.r, colour.g, colour.b); }
++  }
++  /** Гранчаста грудка: пласкі грані, кожна — свій тон. */
++  blob(seed: string, key: string, at: V3, s: V3, colour: (y: number, q: number) => THREE.Color, base = ICO) {
++    const pos = base.getAttribute('position');
++    const jit = new Map<string, number>();
++    const vert = (i: number): V3 => {
++      const id = `${pos.getX(i).toFixed(3)}:${pos.getY(i).toFixed(3)}:${pos.getZ(i).toFixed(3)}`;
++      if (!jit.has(id)) jit.set(id, 0.8 + 0.36 * unit(seed, `${key}:${id}`));
++      const k = jit.get(id)!;
++      return [at[0] + pos.getX(i) * s[0] * k, at[1] + pos.getY(i) * s[1] * k * (pos.getY(i) < 0 ? 0.6 : 1), at[2] + pos.getZ(i) * s[2] * k];
++    };
++    for (let i = 0; i < pos.count; i += 3) {
++      const [a, b, c] = [vert(i), vert(i + 1), vert(i + 2)];
++      const n = new THREE.Vector3().fromArray(b).sub(new THREE.Vector3().fromArray(a)).cross(new THREE.Vector3().fromArray(c).sub(new THREE.Vector3().fromArray(a))).normalize();
++      const f: V3 = [n.x, n.y, n.z];
++      this.tri([a, b, c], [f, f, f], colour((a[1] + b[1] + c[1]) / 3, unit(seed, `${key}:q${i}`)));
++    }
++  }
++  build() {
++    const g = new THREE.BufferGeometry();
++    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3));
++    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.n), 3));
++    g.setAttribute('colour', new THREE.BufferAttribute(new Float32Array(this.c), 3));
++    g.computeBoundingSphere();
++    return g;
++  }
++}
++
++const GREENS = {
++  '1': NIGHT ? ['#16322b', '#2f5f45', '#6d9a5c'] : ['#2f5d3a', '#5f9345', '#b4c964'],
++  '2': NIGHT ? ['#11291f', '#336245', '#7fa968'] : ['#29502c', '#5f9440', '#bcd069'],
++  '3': NIGHT ? ['#0f2a2b', '#1f4c48', '#4f8474'] : ['#1f4a40', '#37725a', '#86ad72'],
++} as const;
++
++function treeLook(model: TreeV2Model, look: '1' | '2' | '3') {
++  const { clusters } = treeV2Skeleton(model, 'oak');
++  const full = look === '2' ? 1.16 : 1.06;
++  const masses = treeV2CrownMasses(model, clusters).map((m) => ({ ...m, scale: m.scale.map((x) => x * full) as V3 }));
++  const seed = model.startDate;
++  const out = new Leaves();
++  const [dark, mid, lit] = GREENS[look].map(col) as [THREE.Color, THREE.Color, THREE.Color];
++  const low = Math.min(...masses.map((m) => m.centre[1] - m.scale[1]));
++  const high = Math.max(...masses.map((m) => m.centre[1] + m.scale[1]));
++  /** Затінено: точка сидить глибоко в сусідній купі. */
++  const buried = (p: V3, own: number) => masses.some((m, i) => i !== own && Math.hypot((p[0] - m.centre[0]) / m.scale[0], (p[1] - m.centre[1]) / m.scale[1], (p[2] - m.centre[2]) / m.scale[2]) < 0.72);
++  const shade = (t: number, q: number, k: number) => {
++    const v = Math.min(1, Math.max(0, t + (q - 0.5) * k));
++    return v < 0.5 ? dark.clone().lerp(mid, v * 2) : mid.clone().lerp(lit, v * 2 - 1);
++  };
++  masses.forEach((m, i) => {
++    const u = (tag: string) => unit(seed, `look:${m.key}:${tag}`);
++    const crown = (m.centre[1] - low) / (high - low);
++    const local = (y: number) => (y - (m.centre[1] - m.scale[1])) / (2 * m.scale[1]);
++    if (look === '1') {
++      // Дрібні гранчасті грудки по поверхні купи: силует рваний, між ними тінь.
++      const N = 13;
++      for (let k = 0; k < N; k += 1) {
++        const y = 1 - (1.72 * (k + 0.5)) / N;
++        const a = k * 2.39996 + u('a') * 6.28;
++        const r = Math.sqrt(Math.max(0, 1 - y * y));
++        const p: V3 = [m.centre[0] + Math.cos(a) * r * m.scale[0] * 0.78, m.centre[1] + y * m.scale[1] * 0.78, m.centre[2] + Math.sin(a) * r * m.scale[2] * 0.78];
++        if (buried(p, i)) continue;
++        const s = Math.min(...m.scale) * (0.4 + 0.24 * u(`s${k}`));
++        out.blob(seed, `${m.key}:b${k}`, p, [s * 1.12, s * 0.85, s * 1.12], (py, q) => shade(0.16 + 0.6 * local(py) + 0.14 * crown, q, 0.13));
++      }
++      out.blob(seed, `${m.key}:core`, m.centre, [m.scale[0] * 0.72, m.scale[1] * 0.72, m.scale[2] * 0.72], (_, q) => shade(0.02, q, 0.1));
++    } else if (look === '2') {
++      // Справжні листки: ромбик, зігнутий по жилці; нормаль — від купи, тож
++      // світло лягає на крону цілком, а не миготить на кожному листку.
++      out.blob(seed, `${m.key}:core`, m.centre, [m.scale[0] * 0.74, m.scale[1] * 0.74, m.scale[2] * 0.74], (y, q) => shade(0.05 + 0.18 * local(y), q, 0.1), ICO1);
++      const N = Math.round(330 * Math.min(1.6, (m.scale[0] * m.scale[2]) / 0.16));
++      for (let k = 0; k < N; k += 1) {
++        const y = 1 - (1.86 * (k + 0.5)) / N;
++        const a = k * 2.39996 + u('a') * 6.28;
++        const r = Math.sqrt(Math.max(0, 1 - y * y));
++        const lump = 1 + 0.16 * Math.sin(a * 3 + u('l') * 6.28) * Math.cos(y * 5 + u('m') * 6.28);
++        const depth = (0.76 + 0.34 * u(`d${k}`)) * lump;
++        const dir = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
++        const c = new THREE.Vector3(m.centre[0] + dir.x * m.scale[0] * depth, m.centre[1] + dir.y * m.scale[1] * depth * (y < 0 ? 0.8 : 1), m.centre[2] + dir.z * m.scale[2] * depth);
++        if (buried([c.x, c.y, c.z], i)) continue;
++        const nrm = dir.clone().multiplyScalar(0.8).add(new THREE.Vector3(u(`x${k}`) - 0.5, u(`y${k}`) - 0.2, u(`z${k}`) - 0.5)).normalize();
++        const along = new THREE.Vector3(u(`ax${k}`) - 0.5, -0.45, u(`az${k}`) - 0.5).addScaledVector(dir, 0.5).projectOnPlane(nrm).normalize();
++        const side = nrm.clone().cross(along);
++        const L = 0.066 * (0.75 + 0.6 * u(`s${k}`));
++        const at = (x: number, z: number, b: number): V3 => { const q = c.clone().addScaledVector(along, x * L).addScaledVector(side, z * L).addScaledVector(nrm, b * L); return [q.x, q.y, q.z]; };
++        const colour = shade(0.14 + 0.5 * local(c.y) + 0.14 * crown + (depth - 0.93) * 0.9, u(`q${k}`), 0.34);
++        const soft = dir.clone().lerp(nrm, 0.35).normalize();
++        const f: V3 = [soft.x, soft.y, soft.z];
++        const [A, B, C, D] = [at(-1, 0, 0), at(0, 0.56, 0.16), at(1.1, 0, -0.1), at(0, -0.56, 0.16)];
++        out.tri([A, B, C], [f, f, f], colour);
++        out.tri([A, C, D], [f, f, f], colour.clone().multiplyScalar(0.86));
++      }
++    } else {
++      // Гірська сосна: пласкі яруси хвої один над одним, між ними — повітря.
++      const layers = 2;
++      for (let l = 0; l < layers; l += 1) {
++        const k = 1 - 0.36 * l;
++        const [rx, rz] = [m.scale[0] * 1.42 * k, m.scale[2] * 1.42 * k];
++        const y0 = m.centre[1] - m.scale[1] * 0.32 + l * m.scale[1] * 0.44;
++        const cx = m.centre[0] + (u(`cx${l}`) - 0.5) * rx * 0.4;
++        const cz = m.centre[2] + (u(`cz${l}`) - 0.5) * rz * 0.4;
++        const SIDES = 22;
++        const thick = m.scale[1] * 0.42 * k;
++        const rim = (j: number, t: number, y: number): V3 => {
++          const jj = j % SIDES;
++          const a = (jj / SIDES) * 6.2832 + u(`t${l}`) * 6.28;
++          const spike = jj % 2 === 0 ? 1.06 + 0.16 * u(`r${l}:${jj}`) : 0.8 + 0.1 * u(`r${l}:${jj}`);
++          const e = 1 + (spike - 1) * t;
++          return [cx + Math.cos(a) * rx * t * e, y + (t > 0.9 ? (jj % 2 === 0 ? -0.1 : 0.12) * thick : 0), cz + Math.sin(a) * rz * t * e];
++        };
++        const topP: V3 = [cx, y0 + thick, cz];
++        const botP: V3 = [cx, y0 - thick * 0.25, cz];
++        const flat = (a: V3, b: V3, c: V3, colour: THREE.Color) => {
++          const n = new THREE.Vector3().fromArray(b).sub(new THREE.Vector3().fromArray(a)).cross(new THREE.Vector3().fromArray(c).sub(new THREE.Vector3().fromArray(a))).normalize();
++          const f: V3 = [n.x, n.y, n.z];
++          out.tri([a, b, c], [f, f, f], colour);
++        };
++        for (let j = 0; j < SIDES; j += 1) {
++          const q = u(`q${l}:${j}`);
++          const [i0, i1] = [rim(j, 0.58, y0 + thick * 0.72), rim(j + 1, 0.58, y0 + thick * 0.72)];
++          const [o0, o1] = [rim(j, 1, y0), rim(j + 1, 1, y0)];
++          const t = 0.42 + 0.14 * crown + 0.12 * l;
++          flat(topP, i1, i0, shade(t + 0.26, q, 0.16));
++          flat(i0, i1, o1, shade(t + 0.06, q, 0.2));
++          flat(i0, o1, o0, shade(t, 1 - q, 0.2));
++          flat(botP, o0, o1, shade(0.2, q, 0.12));
++        }
++      }
++    }
++  });
++  const material = new THREE.ShaderMaterial({
++    side: THREE.DoubleSide,
++    uniforms: { uKey: { value: KEY }, uKeyColour: { value: col(NIGHT ? '#d5e6f2' : '#ffe9c8') }, uSky: { value: col(NIGHT ? '#22485e' : '#9cc8dc') }, uNight: { value: NIGHT ? 1 : 0 }, uLeafy: { value: look === '2' ? 1 : 0 } },
++    vertexShader: /* glsl */ `
++      attribute vec3 colour; varying vec3 vC; varying vec3 vN; varying vec3 vW;
++      void main() { vC = colour; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
++    fragmentShader: /* glsl */ `
++      varying vec3 vC; varying vec3 vN; varying vec3 vW;
++      uniform vec3 uKey; uniform vec3 uKeyColour; uniform vec3 uSky; uniform float uNight; uniform float uLeafy;
++      void main() {
++        vec3 n = normalize(vN); vec3 view = normalize(cameraPosition - vW);
++        float wrap = max(0.0, (dot(n, uKey) + 0.3) / 1.3);
++        // Сонце чи місяць за деревом просвічує край крони.
++        float through = pow(max(0.0, dot(-view, normalize(vec3(0.2, 0.25, -1.0)))), 3.0) * pow(1.0 - abs(dot(n, view)), 2.0);
++        vec3 c = vC * (uKeyColour * wrap * mix(1.25, 1.75, uNight) + uSky * (0.5 + 0.5 * n.y) * 0.75 + 0.1);
++        c += vC * uKeyColour * through * mix(0.9, 0.7, uNight) * (0.5 + 0.7 * uLeafy);
++        gl_FragColor = vec4(c, 1.0);
++        ${END}
++      }`,
++  });
++  return { geometry: out.build(), material };
++}
++
++// ── Підміна у справжній сцені ──────────────────────────────
++
++function Swap({ attribute, make }: { attribute: string; make: () => { geometry: THREE.BufferGeometry; material: THREE.Material } }) {
++  const scene = useThree((s) => s.scene);
++  const done = useRef(false);
++  useFrame(() => {
++    if (done.current) return;
++    scene.traverse((o) => {
++      if (done.current || !(o instanceof THREE.Mesh) || !(o.geometry as THREE.BufferGeometry).getAttribute(attribute)) return;
++      done.current = true;
++      const next = make();
++      o.geometry = next.geometry;
++      o.material = next.material;
++      console.info('hero triangles', next.geometry.getAttribute('position').count / 3);
++    });
++  });
++  return null;
++}
++
++function CrystalLab() {
++  const b = useMemo(() => {
++    const story = params.get('story');
++    const model = buildCrystalV2Model(story ? storySnapshot(story) : labSnapshot(Number(params.get('years') ?? 8), 8));
++    const geometry = buildCrystalV2Geometry(model);
++    const frame = crystalV2Frame(geometry);
++    return { model, geometry, frame, island: dioramaIslandRadius(frame.reach * 1.3) };
++  }, []);
++  const r = Math.max(b.frame.reach, b.island * 0.95);
++  return (
++    <Canvas dpr={[1, 2]} camera={{ position: [0, 0.685, 7.1], fov: 42 }} gl={{ alpha: false, antialias: true }} shadows="soft">
++      <PortalStage seed={hash32(b.model.startDate)} theme={THEME} quality="high" reduceMotion artifactSceneRadius={r} crystalsSceneRadius={r} artifactSceneHeight={dioramaFrameHeight(b.frame.height)} veinBearings={NONE} veinReach={b.frame.geodeRadius} allowOrbit world="none">
++        <CrystalHomeWorld model={b.model} geometry={b.geometry} frame={b.frame} island={b.island} theme={THEME} quality="high" reduceMotion shadows />
++        {LOOK !== 'now' && <Swap attribute="faceTone" make={() => crystalLook(b.model, b.geometry, LOOK)} />}
++      </PortalStage>
++    </Canvas>
++  );
++}
++
++function TreeLab() {
++  const b = useMemo(() => {
++    const model = buildTreeV2Model(labSnapshot(Number(params.get('years') ?? 8), 8));
++    const geometry = buildTreeV2Geometry(model, 'oak');
++    const frame = treeV2Frame(geometry);
++    return { model, geometry, frame, island: dioramaIslandRadius(frame.reach * 0.9) };
++  }, []);
++  const r = Math.max(b.frame.drawnReach, b.island * 0.95);
++  return (
++    <Canvas dpr={[1, 2]} camera={{ position: [0, 0.685, 7.1], fov: 42, far: 400 }} gl={{ alpha: false, antialias: true }}>
++      <PortalStage seed={hash32(b.model.startDate)} theme={THEME} quality="high" reduceMotion artifactSceneRadius={r} crystalsSceneRadius={r} artifactSceneHeight={dioramaFrameHeight(b.frame.height)} veinBearings={NONE} veinReach={0} allowOrbit world="none"
++        headroom={{ top: PORTAL_GROUND_Y + treeIslandBase(b.island) + b.frame.drawnTop, bottom: PORTAL_GROUND_Y - b.island * LAKE_SHORE_ROOM }}>
++        <TreeV2World seed={b.model.startDate} geometry={b.geometry} scale={b.frame.scale} theme={THEME} reduceMotion island={b.island} quality="high" />
++        {LOOK !== 'now' && <Swap attribute="autumn" make={() => treeLook(b.model, LOOK as '1' | '2' | '3')} />}
++      </PortalStage>
++    </Canvas>
++  );
++}
++
++createRoot(document.getElementById('root')!).render(<div className="lab-stage">{params.get('species') === 'tree' ? <TreeLab /> : <CrystalLab />}</div>);
