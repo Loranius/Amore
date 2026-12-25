@@ -19,7 +19,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildArtifactFromSnapshot } from '@/engine/evolution/adapters';
 import { TREE_CROWN_HALF_WIDTH_SHARE } from '@/engine/species/tree';
-import { buildReefPlan } from '@/engine/species/reef';
 import { buildTreeLabPreviewFromArtifact } from '../treeLab/buildTreeLabPreview';
 import { buildCrystalPipelineStates } from './crystalPipeline';
 
@@ -221,42 +220,5 @@ describe('час — основна валюта росту', () => {
       expect(veteran.width).toBeGreaterThan(term.width);
       expect(veteran.bodies).toBeGreaterThan(term.bodies);
     }, 120_000);
-  });
-
-  describe('риф', () => {
-    it('додає колонію за кожен рік, порожній чи ні', () => {
-      let previousColonies = 0;
-      let previousBodies = 0;
-      for (const years of AGES) {
-        const plan = buildReefPlan({
-          relationshipStartedAt: START,
-          asOf: asOfAfter(years).slice(0, 10),
-          leapDayPolicy: 'feb-28',
-          seed: 4242, events: [], sharedDaysOff: [], theme: 'dark',
-        });
-        const bodies = plan.colonies.reduce((sum, colony) => sum + colony.bodies.length, 0);
-        expect({ years, lost: plan.colonies.length < previousColonies })
-          .toEqual({ years, lost: false });
-        expect({ years, lost: bodies < previousBodies }).toEqual({ years, lost: false });
-        previousColonies = plan.colonies.length;
-        previousBodies = bodies;
-      }
-      expect(previousColonies).toBeGreaterThanOrEqual(40);
-    });
-
-    /*
-     * Порожній рік — це НЕ нульовий рік. `EMPTY_YEAR_FLOOR` дає йому 0.3
-     * повного, і саме це число робить час валютою, а події — добривом.
-     */
-    it('дає порожньому рокові справжню, а не нульову наповненість', () => {
-      const plan = buildReefPlan({
-        relationshipStartedAt: START, asOf: asOfAfter(10).slice(0, 10),
-        leapDayPolicy: 'feb-28', seed: 4242, events: [], sharedDaysOff: [], theme: 'dark',
-      });
-      for (const colony of plan.colonies) {
-        if (!colony.complete) continue;
-        expect(colony.fill).toBeGreaterThan(0.25);
-      }
-    });
   });
 });

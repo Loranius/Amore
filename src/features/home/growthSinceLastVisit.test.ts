@@ -99,10 +99,8 @@ describe('пам’ять візитів на вид', () => {
    * ПЕРШИМ візитом, тобто мовчанням.
    */
   it('кожен вид пам’ятає свої події', () => {
-    const keys = ['crystal', 'tree', 'reef'].map((species) => (
-      growthSeenStorageKey(species as 'crystal' | 'tree' | 'reef')
-    ));
-    expect(new Set(keys).size).toBe(3);
+    const keys = (['crystal', 'tree'] as const).map(growthSeenStorageKey);
+    expect(new Set(keys).size).toBe(2);
   });
 
   it('кристал лишається на старому ключі', () => {
@@ -112,7 +110,7 @@ describe('пам’ять візитів на вид', () => {
      * коштувало б одного зайвого мовчання замість підпису.
      */
     expect(growthSeenStorageKey('crystal')).toBe(GROWTH_SEEN_STORAGE_KEY);
-    expect(growthSeenStorageKey('reef')).toBe(`${GROWTH_SEEN_STORAGE_KEY}:reef`);
+    expect(growthSeenStorageKey('tree')).toBe(`${GROWTH_SEEN_STORAGE_KEY}:tree`);
   });
 
   it('перший візит виду мовчить, а не рахує приростом увесь знімок', () => {

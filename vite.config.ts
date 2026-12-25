@@ -39,10 +39,6 @@ export default defineConfig({
           'assets/index-*.js',
           'assets/index-*.css',
         ],
-        globIgnores: [
-          '**/models/coral_reef_set_cc0.glb',
-          '**/textures/reef/*.webp',
-        ],
         navigateFallbackDenylist: [
           /game\.html/,
           /\.mp4$/,
@@ -64,15 +60,6 @@ export default defineConfig({
             options: {
               cacheName: 'app-lazy-chunks',
               expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            urlPattern: /\/(?:models\/coral_reef_set_cc0\.glb|textures\/reef\/[^/]+\.webp)$/,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'reef-visual-assets',
-              expiration: { maxEntries: 32, maxAgeSeconds: 60 * 60 * 24 * 30 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

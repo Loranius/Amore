@@ -33,8 +33,6 @@ const bare = (source: string) =>
 describe('модель року живе в одному місці', () => {
   it.each([
     ['кристал', '../crystal/growthModel.ts'],
-    ['риф', '../reef/reefAssembly.ts'],
-    ['риф: закон росту', '../reef/colonyFormations.ts'],
   ])('%s не має власної копії', (_species, path) => {
     const source = bare(read(path));
     for (const name of ['yearActivity', 'yearTogetherness', 'yearFill']) {
@@ -46,8 +44,6 @@ describe('модель року живе в одному місці', () => {
 
   it.each([
     ['кристал', '../crystal/growthModel.ts'],
-    ['риф', '../reef/reefAssembly.ts'],
-    ['риф: закон росту', '../reef/colonyFormations.ts'],
   ])('%s не тримає власних сталих року', (_species, path) => {
     /*
      * Числа були однакові в обох копіях — 12, 60, 0.5, 0.3 — і саме тому
@@ -69,8 +65,6 @@ describe('модель року живе в одному місці', () => {
   it.each([
     ['кристал', '../crystal/growthModel.ts'],
     ['кристал: формації', '../crystal/formations.ts'],
-    ['риф', '../reef/reefAssembly.ts'],
-    ['риф: закон росту', '../reef/colonyFormations.ts'],
   ])('%s не тримає власного СПИСКУ модулів', (_species, path) => {
     /*
      * Раніше тут звірялись два списки: `REEF_EVENT_SOURCE_MODULES` у

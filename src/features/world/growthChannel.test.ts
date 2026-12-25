@@ -82,64 +82,6 @@ describe('канал приросту', () => {
   });
 });
 
-describe('канал приросту: риф', () => {
-  /*
-   * ВИМОГА (ADR-0188): пара, яка обрала риф, бачить той самий рядок
-   * приросту, що й пара з кристалом.
-   *
-   * Доти `MODULE_STATUS.md` називав це межею: «приріст рифа рядком не
-   * звітує». Тобто на рифі не було ЖОДНОЇ відповіді на питання «чи
-   * змінилось наше життя з минулого разу» — а це те, заради чого
-   * артефакт і стоїть на головній.
-   *
-   * Перевірки тут ті самі, що в кристала, і з тієї самої причини: кожна
-   * з цих помилок тиха. Сцена без звіту виглядає робочою, а гак під
-   * раннім виходом дає «артефакт сьогодні чомусь простіший».
-   */
-  const scene = stripComments(read('home/reef3d/world/ReefWorldScene.tsx'));
-
-  it('сцена рифа звітує про приріст', () => {
-    // Вид передається В ГАК, бо він обирає ще й сховище бачених подій:
-    // у рифа воно своє (ADR-0188 — «різниця 107 не є приростом»).
-    expect(scene).toMatch(/useGrowthSinceLastVisit\(reef\.growthEvents \?\? null, 'reef'\)/);
-    expect(scene).toMatch(/reportGrowth\(growth === null \? null : \{ species: 'reef'/);
-  });
-
-  it('звіт рахується з подій РУШІЯ, а не з власного підрахунку', () => {
-    /*
-     * Друге визначення «що вважати подією пари» розійшлося б із рушієм
-     * тихо. Події беруться з того самого `artifact.events`, з якого
-     * рахує кристал, — план рифа їх лише переносить.
-     */
-    expect(scene).toMatch(/reef\.growthEvents/);
-    const plan = stripComments(read('home/reef3d/world/useReefPlan.ts'));
-    expect(plan).toMatch(/artifact\.events\.map/);
-    expect(plan).toMatch(/attribution\?\.actorId/);
-  });
-
-  it('гаки приросту стоять до ранніх виходів сцени', () => {
-    // Той самий регрес, що вже стався в кристала з `useWorldFrameloop`.
-    const hook = scene.indexOf('useGrowthSinceLastVisit(');
-    const reporter = scene.indexOf('useWorldGrowthReporter(');
-    const firstReturn = scene.indexOf('if (reef.isPending)');
-    expect(hook).toBeGreaterThan(-1);
-    expect(reporter).toBeGreaterThan(-1);
-    expect(firstReturn).toBeGreaterThan(-1);
-    expect(hook).toBeLessThan(firstReturn);
-    expect(reporter).toBeLessThan(firstReturn);
-  });
-
-  it('обидві сцени знімають за собою підпис', () => {
-    /*
-     * Перемикання виду не має лишати чужий рядок: кристал і риф
-     * монтуються по черзі, і той, що йде, мусить прибрати свій звіт.
-     */
-    const crystal = stripComments(read('home/crystal3d/evolution/EvolutionCrystalPreviewScene.tsx'));
-    expect(crystal).toMatch(/return \(\) => reportGrowth\(null\)/);
-    expect(scene).toMatch(/return \(\) => reportGrowth\(null\)/);
-  });
-});
-
 describe('канал приросту: дерево', () => {
   /*
    * ВИМОГА (ADR-0189): дерево було ОСТАННІМ видом, над яким пара не
@@ -171,10 +113,9 @@ describe('канал приросту: дерево', () => {
     expect(reporter).toBeLessThan(firstReturn);
   });
 
-  it('усі три види знімають за собою підпис', () => {
+  it('обидва види знімають за собою підпис', () => {
     const crystal = stripComments(read('home/crystal3d/evolution/EvolutionCrystalPreviewScene.tsx'));
-    const reef = stripComments(read('home/reef3d/world/ReefWorldScene.tsx'));
-    for (const source of [crystal, reef, scene]) {
+    for (const source of [crystal, scene]) {
       expect(source).toMatch(/return \(\) => reportGrowth\(null\)/);
     }
   });

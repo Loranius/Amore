@@ -1,4 +1,4 @@
-import type { SceneSpecies } from './homeArtifact';
+import type { HomeArtifact } from './homeArtifact';
 import {
   createContext,
   useCallback,
@@ -9,7 +9,7 @@ import {
 } from 'react';
 import type { EvolutionSourceSnapshot } from '@/engine/evolution/adapters';
 
-export type EvolutionSandboxArtifact = SceneSpecies;
+export type EvolutionSandboxArtifact = HomeArtifact;
 
 export interface EvolutionSandboxValues {
   relationshipDays: number;

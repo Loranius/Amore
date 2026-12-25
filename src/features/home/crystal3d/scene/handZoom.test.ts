@@ -60,7 +60,7 @@ describe('зум рукою', () => {
     expect(MANUAL_ZOOM_RANGE).toBe(5);
   });
 
-  it('усі три види беруть межу з ОДНІЄЇ функції', () => {
+  it('обидва види беруть межу з ОДНІЄЇ функції', () => {
     /*
      * **ВИМОГА ВЛАСНИКА (ADR-0193): «додай можливість зуму на риф і
      * дерево, як на кристалі».** Дослівно «як на кристалі» — тобто не
@@ -73,10 +73,6 @@ describe('зум рукою', () => {
     const sources = {
       кристал: read('PortalStage.tsx'),
       дерево: readFileSync(join(scene, '../treeScene/TreeTexturedStage.tsx'), 'utf8'),
-      риф: readFileSync(
-        join(scene, '../../reef3d/world/ReefWorld.tsx'),
-        'utf8',
-      ),
     };
     for (const [species, source] of Object.entries(sources)) {
       expect(source, species).toMatch(/portalHandZoomBounds\(/);

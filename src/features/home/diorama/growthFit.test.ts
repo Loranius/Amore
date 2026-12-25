@@ -5,26 +5,20 @@ import { buildCrystalV2Model, type CrystalV2Snapshot } from '@/engine/species/cr
 import { buildCrystalV2Geometry } from '@/engine/species/crystalV2/geometry';
 import { buildTreeV2Model } from '@/engine/species/treeV2/model';
 import { buildTreeV2Geometry, treeV2Roots } from '@/engine/species/treeV2/geometry';
-import { buildReefV2Model } from '@/engine/species/reefV2/model';
-import { buildReefV2Geometry, reefV2Placements } from '@/engine/species/reefV2/geometry';
 import { crystalV2Frame } from '../crystal3d/v2/crystalV2Frame';
 import { treeV2Frame } from '../crystal3d/treeV2/treeV2Frame';
 import { treeIslandBase, treeIslandGround } from '../crystal3d/treeV2/treeIsland';
-import { reefV2Frame } from '../reef3d/v2/reefV2Frame';
-import { buildReefIsland, inReefWater, reefIslandGround } from '../reef3d/v2/reefIsland';
 import { dioramaIslandRadius } from './dioramaStyle';
 
 // ============================================================
-// Ріст пари × острови (ADR-0222, ADR-0223, ADR-0224).
+// Ріст пари × острови (ADR-0222, ADR-0224).
 // ------------------------------------------------------------
 // Острови — оздоблення, а те, що на них росте, — дані пари. Ці тести
 // проганяють модель кожного виду від першого року до сорокового, на
 // порожній і на насиченій історії, і тримають одне: острів НЕ ховає й НЕ
-// перекриває зароблене. Обидві знайдені вади жили саме тут:
+// перекриває зароблене. Знайдена вада жила саме тут:
 //   * купол трави ховав коріння дерева (ефект «місць»): над травою не
-//     виходила жодна точка коріння;
-//   * лагуна й арка рифу стояли на сталих частках радіуса, а камінь рифу
-//     з роками росте — колонії старшого рифу стали б у воду й під арку.
+//     виходила жодна точка коріння.
 // Сцени рахують острів тими самими формулами, що й тут (`*Scene.tsx`).
 // ============================================================
 
@@ -35,7 +29,6 @@ describe('уламки довкола островів', () => {
     for (const mesh of [
       buildCrystalIsland('2022-12-26', 1.3).debris,
       buildTreeIsland('2022-12-26', 1.3).debris,
-      buildReefIsland('2022-12-26', 1.3).debris,
     ]) {
       // Кавалок сягає ~1.25 свого розміру вгору від центру (0.15R максимум).
       for (let v = 1; v < mesh.positions.length; v += 3) expect(mesh.positions[v]!).toBeLessThan(0.05);
@@ -70,26 +63,6 @@ describe.each(cases)('%s, %i', (history, year) => {
     }
     expect(total).toBeGreaterThan(0);
     expect(above / total).toBeGreaterThanOrEqual(0.7);
-  });
-
-  it('риф: вода й арка стоять за каменем, на якому ростуть колонії пари', () => {
-    const model = buildReefV2Model(snap);
-    const frame = reefV2Frame(buildReefV2Geometry(model));
-    const rock = model.radius * frame.scale;
-    const island = dioramaIslandRadius(Math.max(frame.reach * 1.1, rock * 1.55));
-    const { water } = buildReefIsland(model.startDate, island, rock);
-    expect(water.inner).toBeGreaterThan(rock);
-    // Жодна колонія років не стоїть основою у воді.
-    for (const place of reefV2Placements(model)) {
-      expect(inReefWater(water, place.base[0] * frame.scale, place.base[2] * frame.scale)).toBe(false);
-    }
-  });
-
-  it('риф: верхівка острова не вища за нуль моделі — зірки й молюски на ній, а не в ній (регресія)', () => {
-    const model = buildReefV2Model(snap);
-    const frame = reefV2Frame(buildReefV2Geometry(model));
-    const island = dioramaIslandRadius(Math.max(frame.reach * 1.1, model.radius * frame.scale * 1.55));
-    for (const t of [0, 0.3, 0.6, 0.9, 1]) expect(reefIslandGround(island, island * t)).toBeLessThan(0);
   });
 
   it('кристал: колонія не дотягується до руїн по краю острова', () => {

@@ -1,8 +1,5 @@
 export type HomeArtifact = 'crystal' | 'tree';
 
-/** Види сцени: до двох видів порталу — кораловий риф, що лишився в лабораторії. */
-export type SceneSpecies = HomeArtifact | 'reef';
-
 export const HOME_ARTIFACT_QUERY_KEY = 'artifact';
 export const HOME_ARTIFACT_STORAGE_KEY = 'amore:home-artifact';
 

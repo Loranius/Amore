@@ -530,8 +530,8 @@ npx playwright test e2e/visual/wishlist.visual.spec.ts
 # показує рядок над кристалом
 npm run live -- home --seed=amore:home-artifact=crystal "--seed=amore:evolutionSeenEventIds=[]"
 
-# над рифом НЕ показує нічого: у нього свій ключ
-npm run live -- home --seed=amore:home-artifact=reef "--seed=amore:evolutionSeenEventIds:reef=[]"
+# над деревом цей ключ НЕ показує нічого: у нього свій
+npm run live -- home --seed=amore:home-artifact=tree "--seed=amore:evolutionSeenEventIds:tree=[]"
 ```
 
 Ключі розділені навмисно (ADR-0188): види будувались із різних знімків

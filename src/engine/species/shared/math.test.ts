@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import * as shared from './math';
 import * as crystal from '../crystal/math';
 import * as tree from '../tree/math';
-import * as reef from '../reef/math';
 
 // ============================================================
 // Одна математика на всі види — і жодної другої копії.
@@ -13,7 +12,7 @@ import * as reef from '../reef/math';
 // вид, посів почне залежати від того, чию копію викликали.
 // ============================================================
 
-const SPECIES = { crystal, tree, reef } as const;
+const SPECIES = { crystal, tree } as const;
 
 describe('species math is one implementation', () => {
   for (const [name, mod] of Object.entries(SPECIES)) {
@@ -26,11 +25,10 @@ describe('species math is one implementation', () => {
     });
   }
 
-  it('keeps every species-wide helper the three species shared before', () => {
+  it('keeps every species-wide helper the species shared before', () => {
     for (const key of ['clamp01', 'round6', 'seededUnit', 'stableSeed', 'daysBetweenExplicit'] as const) {
       expect(crystal[key]).toBe(shared[key]);
       expect(tree[key]).toBe(shared[key]);
-      expect(reef[key]).toBe(shared[key]);
     }
   });
 

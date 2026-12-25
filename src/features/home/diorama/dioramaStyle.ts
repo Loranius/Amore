@@ -4,11 +4,11 @@
 // Еталон — Tap Tap Fish AbyssRium: пастельні пласкі грані, світло
 // «обгортає» предмет (half-Lambert) замість різкої тіні, ледь помітні
 // сходинки тону між гранями, м'яке сяйво по силуету, тло — градієнт із
-// сяйвом за предметом. Один шматок GLSL для всіх трьох видів, щоб кристал,
-// дерево й риф були з однієї гри.
+// сяйвом за предметом. Один шматок GLSL для обох видів, щоб кристал і
+// дерево були з однієї гри.
 // ============================================================
 
-export type DioramaSpecies = 'crystal' | 'tree' | 'reef';
+export type DioramaSpecies = 'crystal' | 'tree';
 
 export interface DioramaPalette {
   /** Тло: зеніт, низ, сяйво за предметом. */
@@ -25,7 +25,7 @@ export interface DioramaPalette {
   moteStrength: number;
   /**
    * Далекі зорі в тлі (ADR-0242), 0…1. Лише кристал — «святилище в
-   * магічному небі»; небо дерева денне, риф — під водою.
+   * магічному небі»; небо дерева денне.
    */
   stars?: number;
 }
@@ -45,10 +45,6 @@ export const DIORAMA_PALETTES: Record<DioramaSpecies, Record<'light' | 'dark', D
   tree: {
     light: { ...MORNING, ground: '#a3bf80', cliff: '#9a8a76', mote: '#ffffff', moteStrength: 0.35 },
     dark: { ...NIGHT, ground: '#435a3c', cliff: '#3a352f', mote: '#f3d3a2', moteStrength: 0.6, stars: 0.6 },
-  },
-  reef: {
-    light: { ...MORNING, ground: '#cfc4a6', cliff: '#94928c', mote: '#ffffff', moteStrength: 0.35 },
-    dark: { ...NIGHT, ground: '#46505a', cliff: '#30363c', mote: '#f3d3a2', moteStrength: 0.6 },
   },
 };
 

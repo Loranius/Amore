@@ -152,7 +152,6 @@ describe('Evolution real-data snapshot mapping', () => {
     const files = [
       'src/features/home/crystal3d/evolution/useEvolutionCrystalPipeline.ts',
       'src/features/home/crystal3d/treeLab/useTreeLabPortalPreview.ts',
-      'src/features/home/reef3d/world/useReefPlan.ts',
     ];
     for (const file of files) {
       const source = readFileSync(join(process.cwd(), file), 'utf8');
