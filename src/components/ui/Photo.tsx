@@ -1,37 +1,16 @@
 // ============================================================
-// <Photo> — знімок, який просить у сховища свій розмір.
+// <Photo> — знімок у тому розмірі, в якому він ляже на екран.
 // ------------------------------------------------------------
-// Обгортка над `<img>`, і вона існує заради двох рядків: запасного шляху,
-// коли мініатюри немає, і рятівного стиснення цього запасного шляху.
+// Місце каже ширину кадру в CSS-пікселях, а мініатюру робить сховище фото
+// порталу (`lib/photoStore.ts`): бере файл, зменшує й пам'ятає.
 //
-// **Знайдено виміром на живому порталі.** Supabase відмовляється
-// трансформувати надто великі оригінали:
-//
-//   {"error":"InvalidRequest","message":"The source image resolution is
-//    too large to process"}
-//
-// В архіві пари такий знімок є — 6144×8160, тобто 50 мегапікселів і
-// 11.4 МБ. Без запасного шляху мініатюра для нього віддає 400, і фото
-// зникає з галереї ЗОВСІМ: до мініатюр воно принаймні показувалось.
-//
-// **Другий вимір, знайдений так само виміром.** Сам запасний шлях —
-// `<img src="…оригінал">` — коштує не мережі, а декодуванню: браузер
-// розпаковує всі 50 мегапікселів у пам'ять, щоб намалювати кадр 96×96.
-// На живому екрані це один головний потік довжиною 554 мс, і саме він —
-// причина «заскоків» під час скролу галереї: картка з таким фото
-// потрапляє у в'юпорт, лінива загрузка стартує decode, і кадр застигає.
-// `createImageBitmap` із `resizeWidth`/`resizeHeight` просить браузер
-// декодувати ОДРАЗУ в потрібний розмір, не тримаючи повний растр —
-// це і є рятівне стиснення нижче.
-//
-// Запасний шлях спрацьовує один раз. Якщо не завантажився вже оригінал —
-// це справді бита адреса, і повторна спроба дала б нескінченний цикл
-// запитів.
+// `onError` тут означає одне: фото НЕ БУДЕ. Раніше він спрацьовував уже на
+// невдалу мініатюру, поки `<Photo>` ще тягнув повний файл, і бульбашки
+// вішліста, повіривши йому, лишались порожніми (ADR-0278).
 // ============================================================
-import { useEffect, useState, type ImgHTMLAttributes } from 'react';
-import { pixelRatio, thumbUrl, type ThumbOptions } from '@/lib/imageCdn';
+import type { ImgHTMLAttributes } from 'react';
+import { thumbUrl, type ThumbOptions } from '@/lib/imageCdn';
 import { StoredImage } from '@/components/ui/StoredImage';
-import { isOversizedPhoto, markOversizedPhoto, rescueOversizedOriginal } from '@/lib/photoRescue';
 
 interface PhotoProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
   /** Адреса оригіналу з бази. */
@@ -43,93 +22,16 @@ interface PhotoProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
 }
 
 export function Photo({ src, cssWidth, quality, ...rest }: PhotoProps) {
-  const original = src ?? '';
-  /*
-   * Знімок, для якого сховище вже відмовило в мініатюрі, рятується ОДРАЗУ
-   * (ADR-0212): інакше кожен візит спершу платить за гарантований 400 і
-   * лише потім починає рятунок.
-   */
-  const [failed, setFailed] = useState(() => isOversizedPhoto(original));
-  const [rescued, setRescued] = useState<string | null>(null);
-  // Рятунок не вдався (старий браузер без `createImageBitmap`, мережа
-  // підвела) — тоді краще повний оригінал, ніж вічно порожня рамка.
-  const [rescueFailed, setRescueFailed] = useState(false);
-
-  // Нова адреса — нова спроба. Без цього скидання картка, яка колись
-  // впала, лишалась би на оригіналі й після заміни фотографії.
-  useEffect(() => {
-    setFailed(isOversizedPhoto(original));
-    setRescued(null);
-    setRescueFailed(false);
-  }, [original]);
-
-  // Рятуємо ЛИШЕ після падіння мініатюри — для звичайного фото цей ефект
-  // не робить нічого зайвого, `fetch` тут не заводиться взагалі.
-  //
-  // Створений URL належить рівно цьому запуску ефекту: приберається він
-  // сам, своїм закриттям, а не спільним полем — інакше друге фото встигло
-  // б відкликати щойно створений URL першого до того, як `<img>` його
-  // намалює.
-  useEffect(() => {
-    if (!failed || !original) return undefined;
-    let cancelled = false;
-    let createdUrl: string | null = null;
-    const targetPx = Math.max(1, Math.round(cssWidth * pixelRatio(cssWidth)));
-    void rescueOversizedOriginal(original, targetPx)
-      .then((blob) => {
-        if (cancelled) return;
-        if (!blob) { setRescueFailed(true); return; }
-        /*
-         * Запам'ятовується лише ПІСЛЯ вдалого рятунку: мініатюра могла
-         * впасти й від обірваної мережі, а тоді оригінал теж не приїхав би.
-         * Позначити такий знімок «завеликим» назавжди означало б щоразу
-         * тягнути 11 МБ замість 30 КБ.
-         */
-        markOversizedPhoto(original);
-        createdUrl = URL.createObjectURL(blob);
-        setRescued(createdUrl);
-      })
-      .catch((e: unknown) => {
-        console.warn('[Photo] не вдалось стиснути завеликий оригінал:', e);
-        if (!cancelled) setRescueFailed(true);
-      });
-    return () => {
-      cancelled = true;
-      if (createdUrl) URL.revokeObjectURL(createdUrl);
-    };
-  }, [failed, original, cssWidth]);
-
-  // Поки рятівне стиснення не готове, показувати сирий оригінал напряму
-  // не можна — це та сама вада, яку рятунок і лагодить. Відсутній `src`
-  // чесніший за секундний застиг (і, на відміну від порожнього рядка, не
-  // змушує React попереджати про можливе перезавантаження сторінки). Але
-  // якщо рятунок сам не зміг (старий браузер, обірвана мережа) — краще
-  // показати оригінал, ніж лишити фото порожнім назавжди.
-  const wanted: string | undefined = rescued ?? (
-    failed
-      ? (rescueFailed ? original : undefined)
-      : thumbUrl(original, cssWidth, quality === undefined ? {} : { quality })
-  );
-
   return (
     <StoredImage
       /*
-       * `decoding="async"` ТИПОВЕ, а не за проханням кожного місця.
-       *
-       * Синхронне декодування тримає головний потік рівно тоді, коли
-       * картка в'їжджає у в'юпорт: виміряно 554 мс на одному великому
-       * знімку. Місця, які пам'ятали передати прапорець, від цього не
-       * страждали; місця, які забули, — страждали мовчки. Типове значення
-       * прибирає цілий клас забутих рядків, і будь-яке місце може його
-       * перевизначити, бо `rest` іде після.
+       * `decoding="async"` ТИПОВЕ, а не за проханням кожного місця: синхронне
+       * тримає головний потік рівно тоді, коли картка в'їжджає у в'юпорт.
+       * `rest` іде після, тож будь-яке місце може його перевизначити.
        */
       decoding="async"
       {...rest}
-      src={wanted}
-      onError={(event) => {
-        if (!failed && wanted !== original) setFailed(true);
-        rest.onError?.(event);
-      }}
+      src={src ? thumbUrl(src, cssWidth, quality === undefined ? {} : { quality }) : undefined}
     />
   );
 }

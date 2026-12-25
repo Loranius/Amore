@@ -7,7 +7,8 @@ import { createPhotoStore, signedInUrl, type PhotoStoreDeps } from './photoStore
 
 const BASE = 'https://ref.supabase.co';
 const FILE = `${BASE}/storage/v1/object/public/photo-calendar/c1/2026/a.jpg`;
-const THUMB = `${BASE}/storage/v1/render/image/public/photo-calendar/c1/2026/a.jpg?width=256&resize=contain`;
+const THUMB = `${BASE}/storage/v1/render/image/public/photo-calendar/c1/2026/a.jpg?width=256&quality=72`;
+const OWN_FILE = `${BASE}/storage/v1/object/authenticated/photo-calendar/c1/2026/a.jpg`;
 
 /** Cache Storage у пам'яті: рівно ті методи, якими користується сховище. */
 function memoryCaches() {
@@ -35,26 +36,31 @@ function setup(over: Partial<PhotoStoreDeps> = {}) {
   const fetchPhoto = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
     async () => new Response('jpeg', { headers: { 'content-type': 'image/jpeg' } }),
   );
+  const shrink = vi.fn<PhotoStoreDeps['shrink']>(async () => new Blob(['small'], { type: 'image/webp' }));
+  const shown: Blob[] = [];
   const deps: PhotoStoreDeps = {
     baseUrl: () => BASE,
     apiKey: () => 'sb_publishable_x',
     accessToken: async () => 'jwt',
     fetch: fetchPhoto as unknown as typeof fetch,
     caches: () => caches.storage,
-    createUrl: () => `blob:${(made += 1)}`,
+    createUrl: (blob) => { shown.push(blob); return `blob:${(made += 1)}`; },
+    shrink,
     revokeUrl: (url) => { revoked.push(url); },
     ...over,
   };
-  return { store: createPhotoStore(deps), fetchPhoto, caches, revoked };
+  return { store: createPhotoStore(deps), fetchPhoto, caches, revoked, shrink, shown };
 }
 
 describe('signedInUrl', () => {
   it('переводить публічну адресу свого сховища на адресу «для своїх»', () => {
-    expect(signedInUrl(FILE, BASE)).toBe(`${BASE}/storage/v1/object/authenticated/photo-calendar/c1/2026/a.jpg`);
-    expect(signedInUrl(THUMB, BASE)).toBe(
-      `${BASE}/storage/v1/render/image/authenticated/photo-calendar/c1/2026/a.jpg?width=256&resize=contain`,
-    );
+    expect(signedInUrl(FILE, BASE)).toBe(OWN_FILE);
     expect(signedInUrl(`${FILE}?v=5`, BASE)).toMatch(/a\.jpg\?v=5$/);
+  });
+
+  it('мініатюру просить цілим файлом: зменшувати сховище на цьому тарифі не вміє', () => {
+    expect(signedInUrl(THUMB, BASE)).toBe(OWN_FILE);
+    expect(signedInUrl(THUMB.replace('?', '?t=5&'), BASE)).toBe(`${OWN_FILE}?t=5`);
   });
 
   it('чужі адреси не чіпає: інакше токен людини поїхав би на чужий сайт', () => {
@@ -80,12 +86,10 @@ describe('сховище фото', () => {
     const { store, fetchPhoto } = setup();
     await expect(store.acquire(THUMB).ready).resolves.toBe('blob:1');
     const [url, init] = fetchPhoto.mock.calls[0]!;
-    expect(url).toContain('/render/image/authenticated/');
+    expect(url).toBe(OWN_FILE);
     const headers = new Headers(init?.headers);
     expect(headers.get('authorization')).toBe('Bearer jwt');
     expect(headers.get('apikey')).toBe('sb_publishable_x');
-    // Без цього `fetch` просить `*/*`, і сервер перестає віддавати WebP.
-    expect(headers.get('accept')).toContain('image/webp');
   });
 
   it('без входу запиту нема взагалі', async () => {
@@ -158,6 +162,62 @@ describe('сховище фото', () => {
     const { store } = setup({ caches: () => broken as unknown as CacheStorage });
     await expect(store.acquire(FILE).ready).resolves.toBe('blob:1');
     warn.mockRestore();
+  });
+});
+
+describe('мініатюра', () => {
+  // Власник, 2026-12-25: бульбашки вішліста порожні, а картка фото показує.
+  // Сховище відповідало на `render/image` відмовою 403 `FeatureNotEnabled`.
+  it('зменшує фото сам, до потрібної ширини', async () => {
+    const { store, shrink, shown } = setup();
+    await store.acquire(THUMB).ready;
+    expect(shrink).toHaveBeenCalledWith(expect.any(Blob), { width: 256, quality: 0.72 });
+    expect(await shown[0]!.text()).toBe('small');
+  });
+
+  it('цілий файл не зменшує', async () => {
+    const { store, shrink } = setup();
+    await store.acquire(FILE).ready;
+    expect(shrink).not.toHaveBeenCalled();
+  });
+
+  it('дві ширини одного фото водночас — один запит', async () => {
+    const { store, fetchPhoto, shrink } = setup();
+    await Promise.all([256, 768].map((w) => store.acquire(THUMB.replace('256', String(w))).ready));
+    expect(fetchPhoto).toHaveBeenCalledTimes(1);
+    expect(shrink).toHaveBeenCalledTimes(2);
+  });
+
+  it('другий візит бере готову мініатюру: ні мережі, ні зменшення', async () => {
+    const first = setup();
+    await first.store.acquire(THUMB).ready;
+    const second = setup({ caches: () => first.caches.storage });
+    await second.store.acquire(THUMB).ready;
+    expect(second.fetchPhoto).not.toHaveBeenCalled();
+    expect(second.shrink).not.toHaveBeenCalled();
+    expect(await second.shown[0]!.text()).toBe('small');
+  });
+
+  it('не вдалось зменшити — показує ціле фото, а не порожнє місце', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { store, shown, shrink } = setup();
+    shrink.mockRejectedValueOnce(new Error('decode'));
+    await expect(store.acquire(THUMB).ready).resolves.toMatch(/^blob:/);
+    expect(await shown[0]!.text()).toBe('jpeg');
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('фото, яке зменшувалось під час виходу, на екран і в кеш не лягає', async () => {
+    let finish: (blob: Blob) => void = () => {};
+    const { store, shrink, caches } = setup();
+    shrink.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const lease = store.acquire(THUMB);
+    await vi.waitFor(() => expect(shrink).toHaveBeenCalled());
+    await store.reset();
+    finish(new Blob(['small']));
+    await expect(lease.ready).rejects.toThrow('photo_session_ended');
+    expect([...caches.all.values()].every((entries) => entries.size === 0)).toBe(true);
   });
 });
 

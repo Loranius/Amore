@@ -16,7 +16,7 @@
 
 // ── Підтримка WebP через canvas ──────────────────────────────
 let webpSupport: boolean | null = null;
-function supportsWebp(): boolean {
+export function supportsWebp(): boolean {
   if (webpSupport !== null) return webpSupport;
   try {
     const c = document.createElement('canvas');
@@ -179,8 +179,8 @@ export function jpegEquivalent(webpQuality: number): number {
   return Math.min(JPEG_CEILING, safe + JPEG_OVER_WEBP);
 }
 
-/** Полотно потрібного розміру → блоб. Спільний хвіст обох шляхів. */
-function encode(
+/** Полотно потрібного розміру → блоб. Спільний хвіст усіх шляхів. */
+export function encode(
   draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
   w: number,
   h: number,

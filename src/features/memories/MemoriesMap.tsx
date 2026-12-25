@@ -21,9 +21,8 @@ import { createPortal } from 'react-dom';
 import { Map as MapLibreMap, Marker, setWorkerUrl, type MapMouseEvent } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { pixelRatio, thumbUrl } from '@/lib/imageCdn';
+import { thumbUrl } from '@/lib/imageCdn';
 import { storedPhotos } from '@/lib/storedPhotos';
-import { isOversizedPhoto, markOversizedPhoto, rescueOversizedOriginal } from '@/lib/photoRescue';
 import { Photo } from '@/components/ui/Photo';
 import { reverseGeocode } from '@/lib/geo';
 import { CloseIcon } from '@/components/icons/UiIcon';
@@ -250,40 +249,19 @@ export function MemoriesMap({
 
       if (pin.photoUrl) {
         const img = document.createElement('img');
-        const original = pin.photoUrl;
-        const target = Math.round(PIN_PHOTO_WIDTH * pixelRatio(PIN_PHOTO_WIDTH));
-        /*
-         * Мітка — сирий DOM, не React, тож <Photo> тут не стане. Той самий
-         * рятунок завеликого оригіналу (ADR-0212) — вручну: без нього знімок
-         * на 11.4 МБ лишав на карті биту мітку.
-         */
-        const rescue = () => {
-          img.onerror = null;
-          void rescueOversizedOriginal(original, target)
-            .then((blob) => {
-              if (!blob) { el.classList.add('is-blank'); img.remove(); return; }
-              markOversizedPhoto(original);
-              const url = URL.createObjectURL(blob);
-              pinPhotos.current.push(() => URL.revokeObjectURL(url));
-              img.src = url;
-            })
-            .catch((error: unknown) => {
-              console.warn('[MemoriesMap] мітку не вдалось урятувати:', error);
-              el.classList.add('is-blank');
-              img.remove();
-            });
-        };
-        if (isOversizedPhoto(original)) rescue();
-        else {
-          img.onerror = rescue;
-          const thumb = thumbUrl(original, PIN_PHOTO_WIDTH);
-          if (storedPhotos.isOwn(thumb)) {
-            // Сховище відкриває вхід людини, а не адреса (ADR-0277).
-            const lease = storedPhotos.acquire(thumb);
-            pinPhotos.current.push(lease.release);
-            lease.ready.then((src) => { img.src = src; }, rescue);
-          } else img.src = thumb;
-        }
+        const thumb = thumbUrl(pin.photoUrl, PIN_PHOTO_WIDTH);
+        const blank = () => { el.classList.add('is-blank'); img.remove(); };
+        img.onerror = blank;
+        // Мітка — сирий DOM, не React, тож <Photo> тут не стане: фото зі
+        // сховища беремо в нього самі (ADR-0277).
+        if (storedPhotos.isOwn(thumb)) {
+          const lease = storedPhotos.acquire(thumb);
+          pinPhotos.current.push(lease.release);
+          lease.ready.then((src) => { img.src = src; }, (error: unknown) => {
+            console.warn('[MemoriesMap] фото мітки не відкрилось:', error);
+            blank();
+          });
+        } else img.src = thumb;
         img.alt = '';
         img.loading = 'lazy';
         img.decoding = 'async';
