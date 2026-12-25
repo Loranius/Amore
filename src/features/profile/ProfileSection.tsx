@@ -20,7 +20,6 @@ import { useCurrentUser } from '@/providers/AuthProvider';
 import { usePeople } from '@/features/_shared/useUsers';
 import { CameraIcon } from '@/components/icons/NavIcon';
 import { Photo } from '@/components/ui/Photo';
-import { UserIcon } from '@/components/icons/UiIcon';
 import {
   DISPLAY_NAME_MAX,
   birthdayProblem,
@@ -47,17 +46,15 @@ export function ProfileSection() {
   return (
     <section className="settings-section profile-section">
       {people.length > 1 && (
-        <div className="chips profile-people" role="group" aria-label="Чий профіль">
+        <div className="segmented" role="group" aria-label="Чий профіль">
           {people.map((one) => (
             <button
               key={one.id}
               type="button"
-              className={`chip${one.id === editingId ? ' active' : ''}`}
-              aria-pressed={one.id === editingId}
+                            aria-pressed={one.id === editingId}
               onClick={() => setEditingId(one.id)}
             >
-              <UserIcon size={14} />
-              <span>{one.displayName}</span>
+              {one.displayName}
             </button>
           ))}
         </div>
@@ -141,7 +138,7 @@ function ProfileForm({ person }: { person: Person }) {
         <p className="profile-portrait-hint">
           {upload.isPending
             ? 'Готую фото…'
-            : 'Торкнись, щоб поставити фото. Воно стане кружечком поруч з ім’ям.'}
+            : 'Фото стоятиме поруч з іменем.'}
         </p>
         <input
           ref={fileInput}

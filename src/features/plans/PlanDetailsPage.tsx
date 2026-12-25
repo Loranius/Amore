@@ -1,161 +1,84 @@
 // ============================================================
-// Сторінка одного плану — карта з літаючих блоків.
+// Сторінка одного плану (ADR-0256, вигляд — ADR-0279).
 // ------------------------------------------------------------
-// Референс власника: окремі блоки висять у темряві, з'єднані світними
-// нитками. Головне, що змінює ця форма, — скрол. Аркуш зі згортками показував
-// перший екран і ховав решту: щоб побачити бюджет, треба було прокрутити й
-// розкрити. Карта показує все одразу, і саме тому в неї немає згорток —
-// розкривати нічого, коли блок і так видно.
-//
-// Плата за це — стелі вмісту (`planMapLayout.ts`). Блок не росте: чотири
-// пункти підготовки, два рядки назви, один рядок опису, далі «ще N». Що не
-// вміщається в блок, живе в аркуші, який блок відкриває, — тому кожен блок
-// клікабельний, і кожен веде в те саме, що було в його згортці.
-//
-// Нитки — не декор: від назви ростуть дві гілки, ліва про підготовку (дата →
-// кроки), права про забезпечення (бюджет → пов'язане), і обидві сходяться на
-// стані плану. Сходяться навмисно: стан — це те, чим обидві гілки разом
-// кінчаються, а не третій пункт правої.
-//
-// БЛОКІВ БУЛО СІМ, СТАЛО ШІСТЬ (ADR-0133). «Місця» й «Пов'язане» були одним
-// блоком, розділеним надвоє: обидва відкривали ТОЙ САМИЙ аркуш, а
-// «Пов'язане» вже містило рядок «Місця N» — те саме число, що показував
-// сусідній блок. Карта витрачала на одну річ два з семи блоків при запасі
-// висоти 12 px із 739.
-//
-// ШІСТЬ → ТРИ (ADR-0256). Власник: «модуль великий і важкий». Назва
-// більше не блок у рамці, а заголовок сторінки. Під нею одна нитка й три
-// блоки: «Коли» (дата, стан і ОДНА дія — «Дати дату» чи «Прожили»),
-// «Підготовка» (кроки й бюджет рядком) і «Пов'язане». Окремого блоку
-// «Статус» немає: станів три й вони випливають із дати (`planStage.ts`).
-// Світний обід, плавання й нерівні кути прибрано — блоки лежать спокійно.
+// Згори вниз: коли це буде й одна дія за станом, далі підготовка, далі
+// пов'язане. Кроки відмічаються просто тут. У прожитого плану місце
+// підготовки займають спогади: кроки вже нічого не значать, а план був
+// заради них. В аркушах лишилось те, що питає ввід: дата, бюджет, назва.
 // ============================================================
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { ModalClose } from '@/components/ui/ModalClose';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useConfirm } from '@/providers/ConfirmProvider';
-import {
-  CalendarIcon,
-  CheckIcon,
-  ChevronLeftIcon,
-  GiftIcon,
-  PencilIcon,
-  PlusIcon,
-  TrashIcon,
-} from '@/components/icons/UiIcon';
-import { CameraIcon, PiggyBankIcon } from '@/components/icons/NavIcon';
-import { MapPinIcon } from '@/components/icons/MapIcon';
+import { ChevronLeftIcon, PencilIcon, TrashIcon } from '@/components/icons/UiIcon';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ModalClose } from '@/components/ui/ModalClose';
+import { useModal } from '@/components/ui/useModal';
+import { capitalizeFirst } from '@/lib/utils';
 import { fmtMoney } from '@/lib/money';
-import {
-  PLAN_CATEGORIES,
-  PLAN_PRECISION_LABEL,
-} from './planConstants';
-import {
-  planCountdown,
-  planDateLabel,
-  readiness,
-} from './planModel';
-import { linksOfPlan } from './planLinkModel';
-import { PLAN_STAGE_LABEL, planStage } from './planStage';
-import { capped, VISIBLE_TASKS } from './planMapLayout';
-import { PlanMapThreads, type ThreadPair } from './PlanMapThreads';
-import { usePlanLinks } from './usePlanLinks';
-import { usePlanMutations, usePlans, usePlanTasks } from './usePlans';
+import { useConfirm } from '@/providers/ConfirmProvider';
+import { PLAN_PRECISION_LABEL } from './planConstants';
+import { planCountdown, planDateLabel } from './planModel';
+import { PLAN_STAGE_LABEL, planStage, planStep } from './planStage';
+import { usePlanMutations, usePlans } from './usePlans';
 import { PlanTasks } from './PlanTasks';
-import { PlanMoneyBlock } from './PlanMoneyBlock';
 import { PlanLinksBlock } from './PlanLinksBlock';
 import { PlanMemoriesBlock } from './PlanMemoriesBlock';
-import './plans.css';
-import './plansDetail.css';
-import './plansMemories.css';
-import type { PlanDatePrecision } from '@/types';
-import { useWorldVisibleRoute } from '@/features/world/useWorldVisibleRoute';
-import { useArtifactWorld } from '@/features/world/artifactWorldContext';
-import { useDimmedWorld } from '@/features/world/worldDim';
-import '@/features/world/worldDim.css';
-import './plansModule.css';
-import './plansMap.css';
-import { useModal } from '@/components/ui/useModal';
+import type { PlanDatePrecision, PlanRow } from '@/types';
+import './planDetail.css';
+import './planForm.css';
 
 const PRECISIONS: PlanDatePrecision[] = ['none', 'day', 'range', 'month', 'season', 'year'];
 
-/**
- * Порядок ниток — це порядок, у якому план заповнюють.
- *
- * Сусіди в одному ряду навмисно не з'єднані: між ними одинадцять пікселів, і
- * крива в такому вікні виходить закарлючкою (`planMapLayout.ts` її й не
- * малює). Ряд і так тримає їх поруч.
- */
-const PLAN_THREADS: readonly ThreadPair[] = [
-  ['when', 'tasks'], ['tasks', 'links'],
-];
+type Sheet = 'date' | 'money' | 'edit' | null;
 
-/** Який аркуш відкритий поверх карти. */
-type Sheet = 'date' | 'tasks' | 'money' | 'links' | 'memories' | 'edit' | null;
+const STEP_LABEL = { date: 'Обрати дату', lived: 'Прожили', undo: 'Ще не прожили' } as const;
+
+/** Стан одним рядком: коли це, відносно сьогодні, і де. */
+function planFacts(plan: PlanRow): string {
+  const stage = planStage(plan);
+  const place = plan.location_name?.trim() || null;
+  const state = stage === 'hidden' ? 'скасовано'
+    : stage === 'lived' ? 'прожито'
+      : stage === 'scheduled' ? planCountdown(plan)?.label ?? PLAN_STAGE_LABEL.scheduled.toLowerCase()
+        : plan.status === 'postponed' ? 'відкладено' : 'поки що задум';
+  return capitalizeFirst([state, place].filter(Boolean).join(' · '));
+}
 
 export function PlanDetailsPage() {
-  // Сторінка плану — той самий модуль, лише глибше: та сама сцена позаду й та
-  // сама палітра. Без сцени блоки світитись не можуть, і карта бере звичайні
-  // токени сторінки (`plansMap.css`).
-  const { webglSupported } = useArtifactWorld();
-  useWorldVisibleRoute();
-  useDimmedWorld(webglSupported);
-
   const { id } = useParams();
   const parsedPlanId = Number(id);
   const planId = Number.isSafeInteger(parsedPlanId) && parsedPlanId > 0 ? parsedPlanId : null;
   const navigate = useNavigate();
   const confirmDialog = useConfirm();
   const { data: plans = [], isPending } = usePlans();
-  const { data: tasks = [] } = usePlanTasks(planId);
-  const { data: allLinks = [] } = usePlanLinks();
-  const { updatePlan, setStatus, removePlan, toggleTask } = usePlanMutations();
+  const { updatePlan, setStatus, removePlan } = usePlanMutations();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [addingMemory, setAddingMemory] = useState(false);
-  // Полотно карти тримається станом, а не ref-ом: нитки міряють його в
-  // layout-ефекті, а ref до цього моменту ще не прив'язаний (див.
-  // `PlanMapThreads`).
-  const [mapEl, setMapEl] = useState<HTMLDivElement | null>(null);
 
   const plan = useMemo(
     () => (planId === null ? null : plans.find((item) => item.id === planId) ?? null),
     [plans, planId],
   );
+  const back = <Link className="plan-back" to="/plans"><ChevronLeftIcon size={20} /> Плани</Link>;
 
-  if (isPending) return <p className="empty-state">Завантаження…</p>;
+  if (isPending) return <section className="plan-page" aria-busy="true">{back}</section>;
   if (!plan) {
     return (
-      <section className="plan-page plan-detail-page">
-        <Link className="plan-back" to="/plans"><ChevronLeftIcon size={16} /> Плани</Link>
-        <p className="empty-state">Такого плану немає. Можливо, його видалили.</p>
+      <section className="plan-page">
+        {back}
+        <EmptyState title="Такого плану немає" hint="Можливо, його видалили." />
       </section>
     );
   }
 
-  const cat = PLAN_CATEGORIES[plan.category];
-  const date = planDateLabel(plan);
-  const countdown = planCountdown(plan);
   const stage = planStage(plan);
-  const done = stage === 'lived';
-  const ready = readiness(tasks);
-  const planLinks = linksOfPlan(plan, allLinks);
-  const wishCount = planLinks.filter((link) => link.target_type === 'wish').length;
-  const placeCount = planLinks.filter((link) => link.target_type === 'place').length;
-  const memoryCount = planLinks.filter((link) => link.target_type === 'memory').length;
+  const step = planStep(plan);
+  const date = planDateLabel(plan);
 
-  // Порядок підготовки той самий, що в аркуші: невиконане першим, бо саме воно
-  // і є «що робити далі».
-  const orderedTasks = [...tasks].sort((a, b) => (
-    Number(a.done) - Number(b.done)
-    || a.sort_order - b.sort_order
-    || a.id - b.id
-  ));
-  const visible = capped(orderedTasks, VISIBLE_TASKS);
-
-  const markLived = () => setStatus.mutate(
-    { id: plan.id, status: 'done' },
-    { onSuccess: () => { setAddingMemory(false); setSheet('memories'); } },
-  );
+  const act = () => {
+    if (step?.kind === 'date') setSheet('date');
+    else if (step?.kind === 'lived') setStatus.mutate({ id: plan.id, status: 'done' });
+    else setStatus.mutate({ id: plan.id, status: 'planning' });
+  };
 
   const remove = async () => {
     if (await confirmDialog(`Видалити план «${plan.title}» разом із завданнями?`)) {
@@ -163,167 +86,47 @@ export function PlanDetailsPage() {
     }
   };
 
-  const detailStyle = {
-    '--plan-detail-accent': cat.color,
-    '--plan-color': cat.color,
-  } as CSSProperties;
-
   return (
-    <section className="plan-page plan-detail-page plan-detail-page--map" style={detailStyle}>
-      <Link className="plan-back plan-detail-back" to="/plans">
-        <ChevronLeftIcon size={16} /> Плани
-      </Link>
-
-      <header className="pmap-head-page">
-        <span className="pmap-category"><cat.Icon size={14} /> {cat.label}</span>
-        <h1>{plan.title}</h1>
-        {plan.description && <p>{plan.description}</p>}
-        <button
-          type="button"
-          className="pmap-edit"
-          aria-label="Змінити назву й опис"
-          onClick={() => setSheet('edit')}
-        >
-          <PencilIcon size={15} />
+    <section className="plan-page">
+      <div className="plan-bar">
+        {back}
+        <button type="button" className="page-head__tool" aria-label="Змінити назву й опис" onClick={() => setSheet('edit')}>
+          <PencilIcon size={20} />
         </button>
-      </header>
-
-      <div className="plan-map" data-world={webglSupported ? 'true' : undefined} ref={setMapEl}>
-        {mapEl && (
-          <PlanMapThreads
-            map={mapEl}
-            pairs={PLAN_THREADS}
-            watch={`${plan.id}:${visible.shown.length}:${done}:${plan.title}:${plan.budget ?? ''}`}
-          />
-        )}
-
-        {/* «Коли»: дата, стан і рівно одна дія — та, що веде план далі. */}
-        <article className="pmap-block" data-map-block="when">
-          <button type="button" className="pmap-tap" onClick={() => setSheet('date')} aria-label="Змінити дату">
-            <span className="pmap-head">
-              <span className="pmap-icon" aria-hidden="true"><CalendarIcon size={18} /></span>
-              <span className="pmap-title">Коли</span>
-            </span>
-            {date === null
-              ? <span className="pmap-value pmap-value--empty">Ще без дати</span>
-              : <span className="pmap-value">{date}</span>}
-          </button>
-          <span className="pmap-stage" data-stage={stage}>
-            {stage === 'hidden' ? 'Скасовано' : PLAN_STAGE_LABEL[stage]}
-            {stage === 'scheduled' && countdown !== null && ` · ${countdown.label}`}
-            {stage === 'idea' && plan.status === 'postponed' && ' · відкладений'}
-          </span>
-          {stage === 'idea' && (
-            <button type="button" className="btn pmap-action" onClick={() => setSheet('date')}>
-              Дати дату
-            </button>
-          )}
-          {stage === 'scheduled' && (
-            <button
-              type="button"
-              className="btn btn-ghost pmap-action"
-              disabled={setStatus.isPending}
-              onClick={markLived}
-            >
-              <CheckIcon size={16} /> Прожили
-            </button>
-          )}
-          {stage === 'lived' && (
-            <button
-              type="button"
-              className="pmap-undo"
-              disabled={setStatus.isPending}
-              onClick={() => setStatus.mutate({ id: plan.id, status: 'planning' })}
-            >
-              Ще не прожили
-            </button>
-          )}
-        </article>
-
-        {done ? (
-          <MapBlock
-            id="tasks"
-            title="Спогади"
-            icon={<CameraIcon size={18} />}
-            count={memoryCount > 0 ? String(memoryCount) : undefined}
-            onOpen={() => { setAddingMemory(memoryCount === 0); setSheet('memories'); }}
-            label="Відкрити спогади"
-          >
-            {/* У прожитого плану підготовка більше нічого не значить: кроки
-                пройдені. Його місце займає те, заради чого план і був. */}
-            <span className="pmap-note">
-              {memoryCount > 0
-                ? `${memoryCount} фото прикріплено`
-                : 'Фото й підписи цього моменту'}
-            </span>
-            <span className="pmap-ghost"><PlusIcon size={14} /> Додати спогад</span>
-          </MapBlock>
-        ) : (
-          <article className="pmap-block" data-map-block="tasks">
-            <div className="pmap-head">
-              <span className="pmap-icon" aria-hidden="true"><CheckIcon size={18} /></span>
-              <span className="pmap-title">Підготовка</span>
-              {ready.total > 0 && (
-                <span className="pmap-count">{ready.done} з {ready.total}</span>
-              )}
-            </div>
-
-            {visible.shown.length === 0 ? (
-              <span className="pmap-note">Перший крок, який наблизить цей план.</span>
-            ) : (
-              <div className="pmap-list">
-                {visible.shown.map((task) => (
-                  // Крок перемикається просто на карті: заради «купити квіти
-                  // ✓» відкривати аркуш немає сенсу.
-                  <button
-                    key={task.id}
-                    type="button"
-                    className="pmap-line"
-                    data-done={task.done}
-                    aria-pressed={task.done}
-                    onClick={() => toggleTask.mutate({ task })}
-                  >
-                    <i className="pmap-check" aria-hidden="true" />
-                    <span>{task.title}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {visible.hidden > 0 && <span className="pmap-more">ще {visible.hidden}</span>}
-
-            <button type="button" className="pmap-ghost" onClick={() => setSheet('tasks')}>
-              <PlusIcon size={14} /> Додати крок
-            </button>
-
-            {/* Бюджет — рядок підготовки, а не окремий блок: одне число,
-                яке або є, або його ще не назвали. */}
-            <button type="button" className="pmap-budget" onClick={() => setSheet('money')}>
-              <span><PiggyBankIcon size={15} /> Бюджет</span>
-              <b>{plan.budget === null ? 'додати' : fmtMoney(plan.budget)}</b>
-            </button>
-          </article>
-        )}
-
-        <MapBlock
-          id="links"
-          title="Пов’язане"
-          icon={<GiftIcon size={18} />}
-          count={planLinks.length > 0 ? String(planLinks.length) : undefined}
-          onOpen={() => setSheet('links')}
-          label="Відкрити місця й пов’язане"
-        >
-          {/* Назва місця — найконкретніший факт плану, тому першим рядком. */}
-          {plan.location_name && (
-            <span className="pmap-value pmap-place">{plan.location_name}</span>
-          )}
-          <span className="pmap-chips">
-            <span className="pmap-chip"><GiftIcon size={14} /> Бажання <em>{wishCount || '—'}</em></span>
-            <span className="pmap-chip"><MapPinIcon size={14} /> Місця <em>{placeCount || '—'}</em></span>
-            <span className="pmap-chip"><CameraIcon size={14} /> Спогади <em>{memoryCount || '—'}</em></span>
-          </span>
-        </MapBlock>
       </div>
+
+      <h1 className="plan-title">{plan.title}</h1>
+      {plan.description && <p className="plan-note">{plan.description}</p>}
+
+      <div className="plan-when">
+        <button type="button" className="plan-when__date" onClick={() => setSheet('date')} aria-label={`Змінити дату: ${date ?? 'ще без дати'}`}>
+          <b>{date === null ? 'Ще без дати' : capitalizeFirst(date)}</b>
+          <small>{planFacts(plan)}</small>
+        </button>
+        {step && (
+          <button
+            type="button"
+            className={step.loud ? 'btn' : 'btn btn-secondary'}
+            disabled={setStatus.isPending}
+            onClick={act}
+          >
+            {STEP_LABEL[step.kind]}
+          </button>
+        )}
+      </div>
+
+      {stage === 'lived' ? (
+        <PlanMemoriesBlock plan={plan} adding={addingMemory} onAddingChange={setAddingMemory} />
+      ) : (
+        <PlanTasks planId={plan.id} />
+      )}
+
+      <button type="button" className="fold-row plan-budget" onClick={() => setSheet('money')}>
+        <span>Бюджет</span>
+        <b>{plan.budget === null ? 'Додати' : fmtMoney(plan.budget)}</b>
+      </button>
+
+      <PlanLinksBlock plan={plan} />
 
       {sheet === 'edit' && (
         <EditSheet
@@ -336,40 +139,17 @@ export function PlanDetailsPage() {
         />
       )}
 
-      {sheet === 'tasks' && (
-        <MapSheet title="Підготовка" copy="Кроки, які наближають цей план." onClose={() => setSheet(null)}>
-          <PlanTasks planId={plan.id} accent={cat.color} embedded />
-        </MapSheet>
-      )}
-
       {sheet === 'money' && (
-        <MapSheet title="Бюджет" copy="Скільки цей план може коштувати." onClose={() => setSheet(null)}>
-          <PlanMoneyBlock plan={plan} embedded />
-        </MapSheet>
-      )}
-
-      {sheet === 'links' && (
-        <MapSheet title="Пов’язане" copy="Бажання, місця, спогади й покупки цього плану." onClose={() => setSheet(null)}>
-          <PlanLinksBlock plan={plan} embedded />
-        </MapSheet>
-      )}
-
-      {sheet === 'memories' && (
-        <MapSheet title="Спогади про цей момент" copy="Фото й підписи, які лишаться після плану." onClose={() => setSheet(null)}>
-          <PlanMemoriesBlock
-            plan={plan}
-            adding={addingMemory}
-            onAddingChange={setAddingMemory}
-          />
-        </MapSheet>
+        <BudgetSheet
+          budget={plan.budget}
+          busy={updatePlan.isPending}
+          onSave={(budget) => { updatePlan.mutate({ id: plan.id, patch: { budget } }); setSheet(null); }}
+          onClose={() => setSheet(null)}
+        />
       )}
 
       {sheet === 'date' && (
-        <MapSheet
-          title="Коли це станеться?"
-          copy="Дата може бути точною або приблизною — карта збереже правильний порядок."
-          onClose={() => setSheet(null)}
-        >
+        <PlanSheet title="Коли це станеться?" onClose={() => setSheet(null)}>
           <label className="form-field">
             <span>Наскільки визначена дата</span>
             <select
@@ -424,80 +204,77 @@ export function PlanDetailsPage() {
             </label>
           )}
 
-          <button type="button" className="btn plan-detail-sheet-done" onClick={() => setSheet(null)}>
-            Готово
-          </button>
-        </MapSheet>
+          <div className="modal-actions">
+            <button type="button" className="btn" onClick={() => setSheet(null)}>Готово</button>
+          </div>
+        </PlanSheet>
       )}
 
     </section>
   );
 }
 
-/**
- * Блок карти, який відкриває свій аркуш.
- *
- * Кнопка, а не `<article>` з `onClick`: інакше блок не сфокусувати з
- * клавіатури й читалка не знає, що він клікабельний.
- */
-function MapBlock({ id, title, icon, count, onOpen, label, children }: {
-  id: string;
-  title: string;
-  icon: ReactNode;
-  count?: string | undefined;
-  onOpen: () => void;
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className="pmap-block"
-      data-map-block={id}
-      onClick={onOpen}
-      aria-label={label}
-    >
-      <span className="pmap-head">
-        <span className="pmap-icon" aria-hidden="true">{icon}</span>
-        <span className="pmap-title">{title}</span>
-        {count && <span className="pmap-count">{count}</span>}
-      </span>
-      {children}
-    </button>
-  );
-}
 
-/** Аркуш поверх карти: те, що не вміщається в блок. */
-function MapSheet({ title, copy, onClose, children }: {
+function PlanSheet({ title, onClose, children }: {
   title: string;
-  copy: string;
   onClose: () => void;
   children: ReactNode;
 }) {
   const { overlayProps, sheetRef } = useModal({ onClose });
   return (
-    <div
-      className="modal-overlay plan-detail-overlay"
-      {...overlayProps}
-    >
-      <div ref={sheetRef} className="modal-sheet plan-detail-sheet" role="dialog" aria-modal="true" aria-label={title}>
-        <span className="plan-detail-sheet-handle" aria-hidden="true" />
+    <div className="modal-overlay" {...overlayProps}>
+      <div ref={sheetRef} className="modal-sheet" role="dialog" aria-modal="true" aria-label={title}>
         <ModalClose onClose={onClose} />
         <h2 className="modal-title">{title}</h2>
-        <p className="plan-detail-sheet-copy">{copy}</p>
         {children}
       </div>
     </div>
   );
 }
 
-/**
- * Назва, опис і видалення.
- *
- * Видалення живе тут, а не на карті: на карті для нього немає рядка, який не
- * коштував би блока, і кнопка «видалити» під шістьма блоками — остання річ,
- * яку варто бачити щоразу, відкриваючи план.
- */
+function BudgetSheet({ budget, busy, onSave, onClose }: {
+  budget: number | null;
+  busy: boolean;
+  onSave: (budget: number | null) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState(budget === null ? '' : String(budget));
+  const raw = draft.trim();
+  const value = raw === '' ? null : Number(raw);
+  const valid = value === null || (Number.isFinite(value) && value >= 0);
+
+  return (
+    <PlanSheet title="Бюджет" onClose={onClose}>
+      <form
+        className="plan-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (valid) onSave(value);
+        }}
+      >
+        <label className="form-field">
+          <span>Скільки це може коштувати, ₴</span>
+          <input
+            name="budget"
+            type="number"
+            min="0"
+            step="any"
+            inputMode="decimal"
+            value={draft}
+            autoFocus
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </label>
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Скасувати</button>
+          <button type="submit" className="btn" disabled={busy || !valid}>Зберегти</button>
+        </div>
+      </form>
+    </PlanSheet>
+  );
+}
+
+/** Назва, опис і видалення: останнє не варто бачити щоразу, відкриваючи план. */
 function EditSheet({ title, description, busy, onSave, onDelete, onClose }: {
   title: string;
   description: string | null;
@@ -516,7 +293,7 @@ function EditSheet({ title, description, busy, onSave, onDelete, onClose }: {
   };
 
   return (
-    <MapSheet title="Назва плану" copy="Як він називається і що про нього варто памʼятати." onClose={onClose}>
+    <PlanSheet title="Назва й опис" onClose={onClose}>
       <label className="form-field">
         <span>Назва</span>
         <input
@@ -539,19 +316,13 @@ function EditSheet({ title, description, busy, onSave, onDelete, onClose }: {
         />
       </label>
 
-      <button
-        type="button"
-        className="btn plan-detail-sheet-done"
-        disabled={busy || draftTitle.trim() === ''}
-        onClick={save}
-      >
-        Зберегти
-      </button>
-
-      <button type="button" className="plan-detail-delete" onClick={onDelete}>
-        <TrashIcon size={15} /> Видалити план
-      </button>
-    </MapSheet>
+      <div className="modal-actions">
+        <button type="button" className="plan-delete" onClick={onDelete}><TrashIcon size={18} /> Видалити</button>
+        <button type="button" className="btn" disabled={busy || draftTitle.trim() === ''} onClick={save}>
+          Зберегти
+        </button>
+      </div>
+    </PlanSheet>
   );
 }
 

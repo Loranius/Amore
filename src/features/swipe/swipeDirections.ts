@@ -42,12 +42,12 @@ export interface SwipeVerdict {
 export type SwipeVerdictIcon = 'clock' | 'close' | 'check' | 'play';
 
 export const SWIPE_VERDICTS: readonly SwipeVerdict[] = [
-  { direction: 'left', label: 'В планах', icon: 'clock', colourVar: '--swipe-want' },
-  { direction: 'down', label: 'Пропустити', icon: 'close', colourVar: '--swipe-skip' },
+  { direction: 'left', label: 'В планах', icon: 'clock', colourVar: '--sched-him' },
+  { direction: 'down', label: 'Пропустити', icon: 'close', colourVar: '--muted' },
   // «Переглянуто», а не «Подивились»: так це називає власник, і так само
   // підписана кнопка. Один жест — одна назва.
-  { direction: 'up', label: 'Переглянуто', icon: 'check', colourVar: '--swipe-done' },
-  { direction: 'right', label: 'Дивимось', icon: 'play', colourVar: '--swipe-watching' },
+  { direction: 'up', label: 'Переглянуто', icon: 'check', colourVar: '--ok' },
+  { direction: 'right', label: 'Дивимось', icon: 'play', colourVar: '--accent' },
 ];
 
 export const VERDICT_BY_DIRECTION: Record<SwipeDirection, SwipeVerdict> =

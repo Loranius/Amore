@@ -12,7 +12,7 @@ import { hash32 } from '@/engine/species/crystalV2/hash';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWorldPose } from '@/features/world/useWorldPose';
 import { useWorldMotionMode } from '@/features/world/useWorldMotionMode';
-import { useWorldFrameloop } from '@/features/world/useImmersiveRoute';
+import { useWorldFrameloop } from '@/features/world/useWorldVisibleRoute';
 import { useCanvasRecovery } from '@/features/world/canvasRecovery';
 import { MODULE_SPIN_RATE } from '@/features/world/sceneDirector';
 import { useEvolutionSandbox } from '@/features/home/evolutionSandbox';

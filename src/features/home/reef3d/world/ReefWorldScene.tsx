@@ -18,7 +18,7 @@ import { crystalRenderScale, resolveCrystalRendererQuality } from '@/engine/rend
 import type { CrystalMaterialQuality } from '@/engine/material/types';
 import { REEF_CAMERA_FOV_DEG } from '@/engine/species/reef/reefStaging';
 import { reefSilhouetteProfile } from '@/engine/species/reef/reefProfile';
-import { useWorldFrameloop } from '@/features/world/useImmersiveRoute';
+import { useWorldFrameloop } from '@/features/world/useWorldVisibleRoute';
 import { useWorldGrowthReporter } from '@/features/world/growthChannel';
 import { useGrowthSinceLastVisit } from '@/features/home/useGrowthSinceLastVisit';
 import { CrystalPlaceholder } from '../../CrystalPlaceholder';

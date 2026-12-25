@@ -17,20 +17,15 @@
 // ============================================================
 import { generateArtifactDNA } from '@/features/home/artifact/artifactDNA';
 
-/** HSL hue базового `BASE_PALETTE.core[0]` (#6d4fa8) у crystalCluster.ts. */
-const CRYSTAL_CORE_BASE_HUE = 260.2247191011;
+/** Середина смуги: холодна синь ночі (ADR-0279; доти — фіолет кристала). */
+const JOURNEY_BASE_HUE = 205;
 
 /**
- * Наскільки ДНК пари може відхилити сузір'я від фіолетового порталу.
- *
- * Було: повний оберт (`hueRotation` — це rng()×360), тобто небо могло вийти
- * будь-якого кольору. Виміряно на живому екрані цієї пари — воно вийшло
- * салатовим посеред фіолетового світу. Відколи гама референсу стала базою
- * порталу, це не «своя барва», а чужа.
- *
- * Смуга лишає небо впізнавано їхнім, але всередині палітри.
+ * Наскільки ДНК пари може відхилити шлях від середини смуги. Повний оберт
+ * (`hueRotation`) колись дав салатове небо, тож воно лишається своїм, але
+ * всередині нічної палітри.
  */
-const JOURNEY_HUE_SPREAD = 34;
+const JOURNEY_HUE_SPREAD = 22;
 
 export interface JourneyPalette {
   /** Неон пари — колір шляху між подіями. */
@@ -40,11 +35,11 @@ export interface JourneyPalette {
 export function journeyHue(seed: string | null): number {
   const rotation = seed ? generateArtifactDNA(seed).hueRotation : 0;
   const shift = (rotation / 360) * (JOURNEY_HUE_SPREAD * 2) - JOURNEY_HUE_SPREAD;
-  return (CRYSTAL_CORE_BASE_HUE + shift + 360) % 360;
+  return (JOURNEY_BASE_HUE + shift + 360) % 360;
 }
 
 export function journeyPalette(seed: string | null): JourneyPalette {
-  return { path: `hsl(${journeyHue(seed).toFixed(1)} 88% 72%)` };
+  return { path: `hsl(${journeyHue(seed).toFixed(1)} 62% 72%)` };
 }
 
 /**

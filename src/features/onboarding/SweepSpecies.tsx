@@ -50,8 +50,8 @@ export function SweepSpecies({ yearCount }: SweepSpeciesProps) {
 
   if (!explorer) {
     return (
-      <section className="sweep-step">
-        <h2 className="sweep-question">У чому росте ваша історія</h2>
+      <section>
+        <h2 className="section-title">У чому росте ваша історія</h2>
         <p className="sweep-said">
           <strong>{HOME_ARTIFACT_LABELS[artifact]}.</strong> {SPECIES_SHAPE[artifact]}
         </p>
@@ -60,22 +60,12 @@ export function SweepSpecies({ yearCount }: SweepSpeciesProps) {
   }
 
   return (
-    <section className="sweep-step">
-      <h2 className="sweep-question">У чому ви хочете, щоб це росло?</h2>
+    <section>
+      <h2 className="section-title">У чому ви хочете, щоб це росло?</h2>
       <p className="sweep-hint">
-        {/*
-          * НЕ «у вас N років». Смуга вище навмисно каже «3 роки позаду ·
-          * іде 4-й», бо рік, який триває, ще не прожитий, — і перша
-          * редакція цього рядка приписала б парі зайвий рік рівно так,
-          * як це вже робила смуга (ADR-0077). Частин справді N: рушій
-          * робить одиницю на кожен рік, включно з поточним.
-          */}
         {yearCount > 0
-          ? `У вашій історії ${yearCount} ${partWord(yearCount)} — по одній на кожен рік,
-             разом із тим, що триває зараз. Кожна буде окремою, хай який вид ви оберете;
-             різниця в тому, як вони стоять разом.`
-          : `Кожен ваш рік стане окремою частиною артефакта — хай який вид ви оберете.
-             Різниця в тому, як вони стоять разом.`}
+          ? `У вашій історії вже ${yearCount} ${partWord(yearCount)}, по одній на рік. Вид вирішує, як вони стоять разом.`
+          : 'Кожен ваш рік стане окремою частиною. Вид вирішує, як вони стоять разом.'}
       </p>
 
       <HomeArtifactSwitcher value={artifact} onChange={selectArtifact} />
@@ -84,16 +74,7 @@ export function SweepSpecies({ yearCount }: SweepSpeciesProps) {
         <strong>{HOME_ARTIFACT_LABELS[artifact]}.</strong> {SPECIES_SHAPE[artifact]}
       </p>
 
-      <p className="sweep-hint">
-        {/*
-          * Сказано прямо, бо інакше вибір читався б як остаточний і
-          * страшний. Він не остаточний: той самий перемикач стоїть на
-          * головній, і історія від зміни виду не зникає — вона в
-          * порталі, а не в артефакті.
-          */}
-        Вибрати можна будь-коли — цей самий перемикач є на головній. Історія від
-        цього не змінюється: вона лежить у порталі, а артефакт лише читає її.
-      </p>
+      <p className="sweep-hint">Змінити можна будь-коли на головній: історія від цього не зникає.</p>
     </section>
   );
 }

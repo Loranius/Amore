@@ -12,9 +12,11 @@ import { useSwipeDeck } from './useSwipeDeck';
 import { SWIPE_VERDICTS } from './swipeDirections';
 import { useTmdbGenres } from '@/features/media/useTmdb';
 import type { SwipeType, SwipeCard, SwipeDirection } from '@/types';
+import { TabBar } from '@/components/ui/TabBar';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilmIcon } from '@/components/icons/NavIcon';
 import { VerdictIcon } from './VerdictIcon';
+import './swipe.css';
 
 const TYPE_TABS: { type: SwipeType; label: string }[] = [
   { type: 'movie', label: 'Фільми' },
@@ -61,27 +63,16 @@ export function SwipeDeck({ enabled }: { enabled: boolean }) {
 
   return (
     <div className="swipe">
-      <div className="swipe-type-tabs">
-        {TYPE_TABS.map((t) => (
-          <button
-            key={t.type}
-            type="button"
-            className={`swipe-type-btn${type === t.type ? ' active' : ''}`}
-            onClick={() => setType(t.type)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <TabBar<SwipeType> value={type} onChange={setType} items={TYPE_TABS.map((t) => ({ value: t.type, label: t.label }))} />
 
       {/* Фільтр жанрів. Ряд гортається вбік: жанрів у TMDB під два
           десятки, і вертикальний список з'їв би саму колоду. */}
       {genres.length > 0 && (
-        <div className="swipe-genres" role="group" aria-label="Фільтр за жанром">
+        <div className="chip-row" role="group" aria-label="Фільтр за жанром">
           {selectedGenres.length > 0 && (
             <button
               type="button"
-              className="swipe-genre swipe-genre--clear"
+              className="chip"
               onClick={() => setGenresByType((c) => ({ ...c, [type]: [] }))}
             >
               Усі жанри
@@ -93,7 +84,7 @@ export function SwipeDeck({ enabled }: { enabled: boolean }) {
               <button
                 key={genre.id}
                 type="button"
-                className={`swipe-genre${on ? ' active' : ''}`}
+                className="chip"
                 aria-pressed={on}
                 onClick={() => toggleGenre(genre.id)}
               >

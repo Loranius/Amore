@@ -1,0 +1,31 @@
+/* Аркуш одного бажання: фото вгорі, назва, дії внизу; гортається середина. */
+.wish-sheet { --sheet-pad: 0px; gap: 0; padding: 0; overflow: hidden; }
+.wish-sheet__scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.wish-sheet__photo { display: grid; place-items: center; width: 100%; height: min(44dvh, 330px); padding: 0; border: 0; overflow: hidden; background: var(--surface-2); color: var(--muted); cursor: zoom-in; }
+.wish-sheet__photo--empty { height: 132px; cursor: default; }
+.wish-sheet__photo > .wish-sheet__photo--empty { height: 100%; }
+.wish-sheet > .modal-close { background: var(--surface); color: var(--text); }
+.wish-sheet__body { display: grid; gap: 10px; padding: 20px 22px; }
+.wish-sheet__title { margin: 0; font-size: var(--fs-number); font-weight: 700; line-height: 1.15; letter-spacing: -0.025em; overflow-wrap: anywhere; text-wrap: balance; }
+.wish-sheet__facts { margin: -4px 0 0; color: var(--muted); font-size: var(--fs-label); }
+.wish-sheet__price { margin: 0; font-size: var(--fs-headline); font-weight: 600; }
+.wish-sheet__text, .wish-sheet__quote, .wish-sheet__note { margin: 0; font-size: var(--fs-body); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.wish-sheet__quote { font-size: var(--fs-title); font-weight: 500; }
+.wish-sheet__note { color: var(--muted); }
+.wish-sheet__link { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-top: 1px solid var(--border); color: var(--text); font-weight: 600; text-decoration: none; }
+.wish-sheet__link svg { color: var(--muted); }
+.wish-sheet__video { display: block; width: 100%; max-height: 50dvh; border-radius: var(--radius-sm); background: #000; }
+.wish-sheet__scroll > .wish-sheet__video { border-radius: 0; }
+
+.wish-sheet > .modal-actions { flex: none; margin: 0; padding: 12px 22px calc(18px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border); }
+.wish-sheet__more { display: grid; place-items: center; width: 48px; height: 48px; margin-right: auto; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.wish-sheet__menu { position: absolute; bottom: calc(100% - 4px); left: 22px; min-width: 210px; padding: 4px 16px; border-radius: var(--radius-md); background: var(--surface-3); box-shadow: var(--shadow-lg); }
+.wish-sheet__menu button, .wl-move-option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.wish-sheet__menu button + button, .wl-move-option { border-top: 1px solid var(--border); }
+.wish-sheet__menu .is-danger { color: var(--danger); }
+
+.wl-move-options { margin-top: 4px; border-bottom: 1px solid var(--border); }
+.wl-move-option { min-height: 56px; font-weight: 600; }
+.wl-move-option svg { color: var(--muted); }
+
+.wish-sheet :is(button, a):focus-visible, .wl-move-option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

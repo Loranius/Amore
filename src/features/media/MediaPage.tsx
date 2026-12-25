@@ -5,13 +5,11 @@
 // середній рейтинг, сітка карток і згортна панель свайпу. Модалки:
 // деталі, відгук, додати/редагувати, додати з пошуку.
 // ============================================================
-import { StarIcon } from '@/components/icons/UiIcon';
 import { StoredImage } from '@/components/ui/StoredImage';
 import { useMemo, useState } from 'react';
 import { useConfirm } from '@/providers/ConfirmProvider';
-import { useCurrentUser } from '@/providers/AuthProvider';
 import { TabBar } from '@/components/ui/TabBar';
-import { STATUS_CONFIG, STATUS_ORDER, MEDIA_TYPES, TYPE_LABELS } from './mediaConstants';
+import { STATUS_CONFIG, STATUS_ORDER, MEDIA_TYPES, TYPE_PLURAL } from './mediaConstants';
 import { useMediaItems, useMediaMutations, type ReviewWho } from './useMedia';
 import { useTmdbSearch } from './useTmdb';
 import { FilmIcon } from '@/components/icons/NavIcon';
@@ -19,19 +17,16 @@ import { MediaCard } from './MediaCard';
 import { MediaDetailModal } from './MediaDetailModal';
 import { ReviewPanel } from './ReviewPanel';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { ChevronDownIcon, SwapIcon } from '@/components/icons/UiIcon';
+import { CloseIcon, PlusIcon, StarIcon, SwapIcon } from '@/components/icons/UiIcon';
 import { MediaFormModal, AddFromSearchModal } from './MediaModals';
 import { SwipeDeck } from '@/features/swipe/SwipeDeck';
 import type { MediaItem, MediaType, MediaStatus, TmdbSearchResult } from '@/types';
-import { useWorldModule } from '@/features/world/useWorldModule';
+import './media.css';
 
 type Filter = 'all' | MediaStatus;
 type ReviewTarget = { item: MediaItem; who: ReviewWho };
 
 export function MediaPage() {
-  const me = useCurrentUser();
-  // Світ позаду, як у вішліста й планів (ADR-0215).
-  const worldVisible = useWorldModule();
   const [type, setType] = useState<MediaType>('movie');
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -73,50 +68,52 @@ export function MediaPage() {
   }, [items, filter]);
 
   const onDelete = async (id: number) => {
-    if (await confirmDialog('Видалити цей елемент?')) remove.mutate(id);
+    if (!(await confirmDialog('Видалити зі списку разом із відгуками?'))) return;
+    remove.mutate(id);
+    setDetail(null);
   };
 
   return (
-    <section className="media pink-page world-module" data-world={worldVisible ? 'true' : undefined}>
+    <section className="media">
       <PageHeader
         title="Вотчліст"
-        eyebrow="Фільми, серіали, книги"
-        /* Середній рейтинг стояв ОКРЕМОЮ карткою над сіткою — тобто
-           статистика займала цілий ряд там, де вже було чотири ряди
-           керування. Це не контрол: натиснути на нього не можна, а
-           змінити його можна лише переглянувши щось нове. Його місце —
-           у рядку стану заголовка, разом із лічильником. */
         meta={[
           `${counts.all} у списку`,
-          avgRating ? `${avgRating} середня` : null,
-        ].filter(Boolean).join(' · ')}
+          avgRating ? `середня оцінка ${avgRating}` : null,
+        ].filter(Boolean).join(', ')}
         action={(
-          <button type="button" className="btn" onClick={() => setForm({ item: null })}>
-            + Додати
+          <button
+            type="button"
+            className="page-head__tool"
+            onClick={() => setSwipeOpen((open) => !open)}
+            aria-label={swipeOpen ? 'Повернутись до списку' : 'Обирати свайпом'}
+            title={swipeOpen ? 'До списку' : 'Свайп'}
+          >
+            {swipeOpen ? <CloseIcon size={20} /> : <SwapIcon size={20} />}
           </button>
         )}
+        add={{ label: 'Додати до списку', onClick: () => setForm({ item: null }) }}
       />
 
-      {/* Вкладки типу */}
+      {/* Свайп забирає екран: TMDB не смикаємо, доки він закритий. */}
+      {swipeOpen ? <SwipeDeck enabled /> : (
+      <>
       <TabBar<MediaType>
         value={type}
         onChange={switchType}
-        items={MEDIA_TYPES.map((t) => ({ value: t, label: TYPE_LABELS[t] }))}
+        items={MEDIA_TYPES.map((t) => ({ value: t, label: TYPE_PLURAL[t] }))}
       />
 
-      {/* Пошук і свайп — один ряд: обидва відповідають на те саме
-          питання «що б додати», а стояли двома рядами один під одним.
-          Для книжок TMDB не працює, тож ряду немає зовсім — інакше
-          лишалась би порожня смуга. */}
+      {/* Для книжок TMDB не працює, тож поля немає. */}
       {type !== 'book' && (
-      <div className="media-find">
         <div className="media-search-wrap">
           <input
             id="media-search"
             name="search"
-            type="text"
+            type="search"
+            aria-label="Пошук фільму чи серіалу"
             className="media-search-inp"
-            placeholder="Пошук на TMDB…"
+            placeholder="Знайти фільм чи серіал"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -140,17 +137,14 @@ export function MediaPage() {
                         {r.year && <span>{r.year}</span>}
                         {r.rating && <span><StarIcon size={12} /> {r.rating}</span>}
                       </div>
-                      {r.overview && (
-                        <div className="media-search-overview">{r.overview.slice(0, 90)}</div>
-                      )}
                     </div>
                     <button
                       type="button"
                       className="media-search-add-btn"
                       onClick={() => setFromSearch(r)}
-                      aria-label="Додати"
+                      aria-label={`Додати «${r.title}»`}
                     >
-                      +
+                      <PlusIcon size={20} />
                     </button>
                   </div>
                 ))
@@ -158,64 +152,31 @@ export function MediaPage() {
             </div>
           )}
         </div>
-
-        {/* Свайп — згорнутий; TMDB не смикаємо, доки закрито. */}
-        <button
-          type="button"
-          className={`swipe-toggle-btn${swipeOpen ? ' open' : ''}`}
-          onClick={() => setSwipeOpen((v) => !v)}
-          aria-expanded={swipeOpen}
-        >
-          <SwapIcon size={17} />
-          <span>Свайп</span>
-          <ChevronDownIcon size={16} className={swipeOpen ? 'swipe-toggle-chev open' : 'swipe-toggle-chev'} />
-        </button>
-      </div>
-      )}
-      {swipeOpen && (
-        <div className="swipe-panel open">
-          <SwipeDeck enabled={swipeOpen} />
-        </div>
       )}
 
-      {/* Фільтри статусів */}
-      <div className="media-filters">
-        <button
-          type="button"
-          className={`media-filter-btn${filter === 'all' ? ' active' : ''}`}
-          onClick={() => setFilter('all')}
-        >
-          Всі ({counts.all})
-        </button>
-        {STATUS_ORDER.filter((s) => counts[s] > 0).map((s) => (
-          <button
-            key={s}
-            type="button"
-            className={`media-filter-btn${filter === s ? ' active' : ''}`}
-            onClick={() => setFilter(s)}
-          >
-            {STATUS_CONFIG[type][s]} ({counts[s]})
-          </button>
-        ))}
-      </div>
-
-      {/* Сітка */}
-      {isPending ? (
-        <p className="empty-state">Завантаження…</p>
-      ) : shown.length === 0 ? (
-        <p className="empty-state">Тут порожньо. Додай щось!</p>
-      ) : (
-        <div className="media-grid">
-          {shown.map((item) => (
-            <MediaCard
-              key={item.id}
-              item={item}
-              onOpen={setDetail}
-              onReview={(it) => setReview({ item: it, who: me.id })}
-              onDelete={onDelete}
-            />
+      {items.length > 0 && (
+        <div className="chip-row" role="group" aria-label="Статус">
+          {(['all', ...STATUS_ORDER] as Filter[]).filter((f) => f === 'all' || counts[f] > 0).map((f) => (
+            <button key={f} type="button" className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {f === 'all' ? 'Усі' : STATUS_CONFIG[type][f]}
+              <b>{counts[f]}</b>
+            </button>
           ))}
         </div>
+      )}
+
+      {isPending ? (
+        <p className="media-empty" role="status">Завантаження…</p>
+      ) : shown.length === 0 ? (
+        <p className="media-empty">
+          {type === 'book' ? 'Додайте книгу, яку хочете прочитати.' : 'Знайдіть щось у пошуку або погортайте добірку свайпом.'}
+        </p>
+      ) : (
+        <div className="media-grid">
+          {shown.map((item) => <MediaCard key={item.id} item={item} onOpen={setDetail} />)}
+        </div>
+      )}
+      </>
       )}
 
       {/* Модалки */}
@@ -223,6 +184,7 @@ export function MediaPage() {
         <MediaDetailModal
           item={detail}
           onClose={() => setDetail(null)}
+          onDelete={(id) => void onDelete(id)}
           onEdit={(it) => {
             setDetail(null);
             setForm({ item: it });

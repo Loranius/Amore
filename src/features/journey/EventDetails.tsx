@@ -22,9 +22,7 @@ import { plural } from '@/lib/plural';
 // почала прямо суперечити небу: зірка фіолетова, підпис жовтий. Тепер колір
 // приходить із того самого `starColour`, що фарбує зірку, і розійтись їм ніде.
 //
-// Акцент лишається ТОНКИМ: смужка, підпис рівня, значок «скільки минуло» й
-// ледь помітне світіння вгорі. Картка не фарбується цілком — вона мусить
-// читатись як частина порталу, а не як кольорова наліпка.
+// Колір лишається точкою біля рівня: картка належить порталу, а не події.
 // ============================================================
 
 const LEVEL_LABEL: Record<ConstellationLevel, string> = {
@@ -90,20 +88,20 @@ export function EventDetails({
       aria-label={`Подія «${event.title}»`}
     >
       <button type="button" className="jn-details-close" aria-label="Закрити подію" onClick={onClose}>
-        <CloseIcon size={16} />
+        <CloseIcon size={20} />
       </button>
 
       <p className="jn-details-level">{LEVEL_LABEL[level]}</p>
       <h2 className="jn-details-title">{event.title}</h2>
       <p className="jn-details-date">
         {longDate(event.date)}
-        {since && <span className="jn-details-since">{since}</span>}
+        {since && ` · ${since}`}
       </p>
 
       {event.description && <p className="jn-details-note">{event.description}</p>}
 
-      <button type="button" className="jn-details-edit" onClick={onEdit}>
-        <PencilIcon size={14} /> Редагувати
+      <button type="button" className="btn btn-secondary" onClick={onEdit}>
+        <PencilIcon size={18} /> Редагувати
       </button>
     </aside>
   );

@@ -9,8 +9,10 @@ import { useCurrentUser } from '@/providers/AuthProvider';
 import type { WishlistItemRow } from '@/types';
 import type { Person } from '@/features/profile/profileModel';
 import { TogetherIcon } from '@/components/icons/WishIcon';
-import { InboxIcon, SwapIcon, UserIcon } from '@/components/icons/UiIcon';
+import { InboxIcon, UserIcon } from '@/components/icons/UiIcon';
 import { useModal } from '@/components/ui/useModal';
+import { partnerGenitive } from './partnerLabel';
+import './wishSheet.css';
 
 interface MoveWishModalProps {
   item: WishlistItemRow;
@@ -35,16 +37,16 @@ export function MoveWishModal({ item, partner, saving, onClose, onMove }: MoveWi
 
 
   const allOptions = [
-    { key: 'me', label: 'Мені', Icon: InboxIcon, owner: me.id, isShared: false, possible: true },
+    { key: 'me', label: 'До моїх', Icon: InboxIcon, owner: me.id, isShared: false, possible: true },
     {
       key: 'partner',
-      label: `Для ${partner?.displayName ?? 'партнера'}`,
+      label: `До бажань ${partner ? partnerGenitive(partner.displayName) : 'партнера'}`,
       Icon: UserIcon,
       owner: partner?.id ?? me.id,
       isShared: false,
       possible: !!partner,
     },
-    { key: 'shared', label: 'Спільне', Icon: TogetherIcon, owner: item.owner, isShared: true, possible: true },
+    { key: 'shared', label: 'До спільних', Icon: TogetherIcon, owner: item.owner, isShared: true, possible: true },
   ] as const;
 
   const isCurrent = (opt: (typeof allOptions)[number]) =>
@@ -71,17 +73,14 @@ export function MoveWishModal({ item, partner, saving, onClose, onMove }: MoveWi
     >
       <div
         ref={sheetRef}
-        className="modal-sheet wl-move-sheet"
+        className="modal-sheet"
         role="dialog"
         aria-modal="true"
         aria-labelledby="move-wish-title"
         aria-busy={saving}
       >
         <ModalClose onClose={onClose} disabled={saving} />
-        <h2 id="move-wish-title" className="modal-title wl-move-title">
-          <SwapIcon size={18} /> Перенести «{item.title}»
-        </h2>
-        <p className="wl-move-sub">Куди перенести:</p>
+        <h2 id="move-wish-title" className="modal-title">Куди перенести «{item.title}»?</h2>
         <div className="wl-move-options">
           {options.map((opt) => (
             <button
@@ -91,7 +90,7 @@ export function MoveWishModal({ item, partner, saving, onClose, onMove }: MoveWi
               disabled={saving}
               onClick={() => void move(opt.owner, opt.isShared)}
             >
-              <span className="wl-move-option-icon" aria-hidden="true"><opt.Icon size={20} /></span>
+              <opt.Icon size={20} />
               {opt.label}
             </button>
           ))}

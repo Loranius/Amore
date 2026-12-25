@@ -1,3 +1,4 @@
+import { plural } from '@/lib/plural';
 import { useEffect, useMemo, useState } from 'react';
 import { daysInMonth, stepMonth, ymd } from '@/features/_shared/month';
 import type { Person } from '@/features/profile/profileModel';
@@ -21,7 +22,6 @@ import {
 import { ScheduleEditorControls } from './ScheduleEditorControls';
 import { ScheduleEditorCalendar } from './ScheduleEditorCalendar';
 import { ScheduleEditorTemplates } from './ScheduleEditorTemplates';
-import './scheduleEditor.css';
 
 export function ScheduleEditor({
   user,
@@ -49,10 +49,6 @@ export function ScheduleEditor({
   const singleMutation = useScheduleMutation(yr, mo);
   const batchMutation = useScheduleBatchMutation(yr, mo);
   const isPending = singleMutation.isPending || batchMutation.isPending;
-  const markedCount = useMemo(
-    () => Object.values(userMarks).filter((mark) => mark === 'Р' || mark === 'Х').length,
-    [userMarks],
-  );
   const missingDates = useMemo(
     () => Array.from({ length: total }, (_, index) => ymd(yr, mo, index + 1))
       .filter((date) => normalizeMark(userMarks[date]) === ''),
@@ -113,7 +109,7 @@ export function ScheduleEditor({
     const changes = [...selectedDates].map((date) => ({ userId: user.id, date, mark: selectedMark }));
     if (changes.length === 0 || isPending) return;
     batchMutation.mutate(
-      { changes, successMessage: `${markLabel(selectedMark)}: оновлено ${changes.length} дн.` },
+      { changes, successMessage: `${markLabel(selectedMark)}: оновлено ${changes.length} ${plural(changes.length, 'день', 'дні', 'днів')}` },
       { onSuccess: () => setSelectedDates(new Set()) },
     );
   };
@@ -158,8 +154,6 @@ export function ScheduleEditor({
         onToggleBulk={toggleBulkMode}
         onSelectMissing={selectMissingDates}
         onApplySelected={applySelected}
-        markedCount={markedCount}
-        total={total}
         isPending={isPending}
       />
       <ScheduleEditorCalendar

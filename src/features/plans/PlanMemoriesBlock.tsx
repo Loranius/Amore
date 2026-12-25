@@ -8,7 +8,6 @@
 import { Photo } from '@/components/ui/Photo';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CameraIcon } from '@/components/icons/NavIcon';
 import { CloseIcon, PlusIcon } from '@/components/icons/UiIcon';
 import { useCurrentUser } from '@/providers/AuthProvider';
 import { MemoryUploadModal } from '@/features/memories/MemoryUploadModal';
@@ -29,14 +28,8 @@ function memoryDateForPlan(plan: PlanRow): string {
     ?? new Date().toISOString().slice(0, 10);
 }
 
-/**
- * Ширина картки спогада в плані, у CSS-пікселях.
- *
- * Сітка блока кладе три-чотири картки в рядок телефона, тобто близько
- * 110 px. Число тут, а не в CSS, бо його читає `<Photo>`, щоб попросити
- * у сховища рівно цей розмір.
- */
-const PLAN_MEMORY_CSS_WIDTH = 128;
+/** Ширина картки спогада, CSS-пікселі: `Photo` просить у сховища саме стільки. */
+const PLAN_MEMORY_CSS_WIDTH = 180;
 
 export function PlanMemoriesBlock({
   plan,
@@ -71,60 +64,50 @@ export function PlanMemoriesBlock({
   const pending = linksPending || (memoryIds.length > 0 && linkedMemoriesPending);
 
   return (
-    <section className="plan-memories" aria-label="Спогади про виконаний план">
-      {pending ? (
-        <div className="plan-memories-skeleton" aria-hidden="true"><span /><span /><span /></div>
-      ) : memories.length === 0 ? (
-        <div className="plan-memories-empty">
-          <span className="plan-memories-empty-icon" aria-hidden="true"><CameraIcon size={24} /></span>
-          <strong>Збережіть цей момент</strong>
-          <p>Додайте фотографію та короткий підпис. Вона з’явиться і тут, і в загальному архіві «Спогади».</p>
-        </div>
-      ) : (
-        <div className="plan-memories-grid">
+    <section aria-label="Спогади про план">
+      <div className="plan-section-head">
+        <h2 className="section-title">Спогади</h2>
+        {memories.length > 0 && <Link to="/memories">Усі спогади</Link>}
+      </div>
+
+      {!pending && memories.length === 0 && (
+        <p className="plan-note">Додайте фото й кілька слів. Вони з’являться і тут, і в «Спогадах».</p>
+      )}
+      {memories.length > 0 && (
+        <ul className="plan-memories">
           {memories.map((memory) => (
-            <article key={memory.id} className="plan-memory-card">
-              <Link className="plan-memory-open" to="/memories" aria-label="Відкрити архів спогадів" />
-              {/*
-                * Через `<Photo>`, а не сирим `<img>`: картка тут дрібна, а
-                * `photo_url` — оригінал зі сховища, тобто в пари в
-                * середньому 416 КБ на знімок.
-                */}
-              <Photo
-                src={memory.photo_url}
-                cssWidth={PLAN_MEMORY_CSS_WIDTH}
-                alt={memory.caption ?? ''}
-                loading="lazy"
-                fetchPriority="low"
-              />
-              <div className="plan-memory-caption">
-                <strong>{memory.caption || 'Наш момент'}</strong>
+            <li key={memory.id}>
+              <Link to="/memories">
+                {/* Через `Photo`: `photo_url` — оригінал зі сховища, а картка дрібна. */}
+                <Photo
+                  src={memory.photo_url}
+                  cssWidth={PLAN_MEMORY_CSS_WIDTH}
+                  alt={memory.caption ?? 'Фото з плану'}
+                  loading="lazy"
+                  fetchPriority="low"
+                />
+                {memory.caption && <b>{memory.caption}</b>}
                 <small>{formatMemoryDate(memory.memory_date, memory.date_precision)}</small>
-              </div>
+              </Link>
               <button
                 type="button"
                 className="plan-memory-unlink"
                 aria-label="Відв’язати фото від плану"
                 disabled={unlink.isPending}
-                onClick={() => unlink.mutate({
-                  planId: plan.id,
-                  targetType: 'memory',
-                  targetId: memory.id,
-                })}
+                onClick={() => unlink.mutate({ planId: plan.id, targetType: 'memory', targetId: memory.id })}
               >
-                <CloseIcon size={13} />
+                <CloseIcon size={18} />
               </button>
-            </article>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
-      <div className="plan-memories-actions">
-        <button type="button" className="btn plan-memories-add" onClick={() => onAddingChange(true)}>
-          <PlusIcon size={15} /> {memories.length > 0 ? 'Додати ще фото' : 'Додати спогад'}
+      {!pending && (
+        <button type="button" className={memories.length > 0 ? 'btn btn-secondary' : 'btn'} onClick={() => onAddingChange(true)}>
+          <PlusIcon size={18} /> {memories.length > 0 ? 'Додати ще фото' : 'Додати спогад'}
         </button>
-        {memories.length > 0 && <Link to="/memories">Усі спогади</Link>}
-      </div>
+      )}
 
       {adding && (
         <MemoryUploadModal
@@ -132,8 +115,8 @@ export function PlanMemoriesBlock({
           busy={uploadForPlan.isPending}
           initialDate={memoryDateForPlan(plan)}
           title={`Спогад про «${plan.title}»`}
-          description="Фото збережеться в загальному архіві й автоматично прикріпиться до цієї точки маршруту."
-          submitLabel="Додати до моменту"
+          description="Фото буде і в «Спогадах», і в цьому плані."
+          submitLabel="Додати"
           onClose={() => {
             if (!uploadForPlan.isPending) onAddingChange(false);
           }}

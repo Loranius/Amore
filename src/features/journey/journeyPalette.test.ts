@@ -3,8 +3,8 @@ import { Color } from 'three';
 import { hslToRgb, journeyHue, journeyPalette } from './journeyPalette';
 
 describe('відтінок пари', () => {
-  it('без насіння небо лишається базовим фіолетовим порталу', () => {
-    expect(journeyHue(null)).toBeCloseTo(226.2247191011, 6);
+  it('без насіння шлях лежить на краю своєї смуги', () => {
+    expect(journeyHue(null)).toBe(183);
   });
 
   it('та сама пара — той самий відтінок', () => {
@@ -16,12 +16,12 @@ describe('відтінок пари', () => {
   });
 
   it('жодна пара не виходить за смугу палітри порталу', () => {
-    // Регрес: раніше відтінок був повним обертом, і на живому екрані небо
-    // цієї пари вийшло салатовим посеред фіолетового світу.
+    // Регрес: відтінок колись був повним обертом, і небо пари вийшло салатовим.
+    // Нічне небо холодне: від бірюзи до кобальту, без фіолету (ADR-0279).
     for (let index = 0; index < 400; index += 1) {
       const hue = journeyHue(`couple-${index}`);
-      const distance = Math.abs(((hue - 260.2247191011 + 540) % 360) - 180);
-      expect(distance).toBeLessThanOrEqual(34.0001);
+      const distance = Math.abs(((hue - 205 + 540) % 360) - 180);
+      expect(distance).toBeLessThanOrEqual(22.0001);
     }
   });
 });

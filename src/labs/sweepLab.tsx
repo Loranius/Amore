@@ -25,6 +25,7 @@ import { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthContext, type AuthContextValue } from '@/providers/AuthProvider';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { ArtifactWorldProvider } from '@/features/world/ArtifactWorld';
 import { HistorySweepView } from '@/features/onboarding/HistorySweepView';
@@ -175,6 +176,9 @@ function SweepLab() {
   );
 }
 
+/** Не власник: пара бачить свій вид без перемикача (ADR-0234). */
+const GUEST = { user: null, status: 'unauthenticated' } as unknown as AuthContextValue;
+
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
@@ -188,9 +192,11 @@ createRoot(document.getElementById('root')!).render(
       <ThemeProvider>
         {/* Перемикач видів у кроці «у чому ви хочете, щоб це росло» читає
             світ артефакта — без цього провайдера екран падає цілком. */}
-        <ArtifactWorldProvider>
-          <SweepLab />
-        </ArtifactWorldProvider>
+        <AuthContext.Provider value={GUEST}>
+          <ArtifactWorldProvider>
+            <SweepLab />
+          </ArtifactWorldProvider>
+        </AuthContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   </QueryClientProvider>,

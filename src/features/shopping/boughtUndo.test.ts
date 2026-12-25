@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ShoppingItemRow } from '@/types';
-import { createItemQueue, undoableItem } from './boughtUndo';
+import { createItemQueue, restoredRow, undoableItem } from './boughtUndo';
 
 const row = (id: number, bought: boolean): ShoppingItemRow => ({
   id, title: `Товар ${id}`, qty: null, category: 'Інше', bought, created_by: 1,
@@ -50,5 +50,21 @@ describe('черга записів одного товару', () => {
     const enqueue = createItemQueue();
     void enqueue(1, () => deferred().promise);
     await expect(enqueue(2, async () => {})).resolves.toBeUndefined();
+  });
+});
+
+describe('повернення видаленого (ADR-0279)', () => {
+  const removed = { id: 7, title: 'Сир', qty: '200 г', category: 'Інше', bought: false, created_by: 2, bought_by: null, bought_at: null, created_at: '2026-12-20T10:00:00Z' } as ShoppingItemRow;
+
+  it('повертає той самий товар, мовчки для Telegram', () => {
+    expect(restoredRow(removed, 1)).toEqual({
+      title: 'Сир', qty: '200 г', category: 'Інше', created_by: 1, notify: false,
+      bought: false, bought_by: null, bought_at: null, batch_id: null, batch_size: null,
+    });
+  });
+
+  it('видалене з «Куплено» повертається купленим', () => {
+    const bought = { ...removed, bought: true, bought_by: 2, bought_at: '2026-12-21T10:00:00Z' };
+    expect(restoredRow(bought, 1)).toMatchObject({ bought: true, bought_by: 2, bought_at: '2026-12-21T10:00:00Z' });
   });
 });

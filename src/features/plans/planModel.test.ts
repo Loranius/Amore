@@ -173,7 +173,7 @@ describe('planDateLabel', () => {
       planDateLabel(plan({ start_date: '2026-08-12', date_precision, ...over }));
 
     expect(at('day')).toBe('12 серпня 2026');
-    expect(at('month')).toBe('серпня 2026');
+    expect(at('month')).toBe('серпень 2026');
     expect(at('year')).toBe('2026');
     expect(at('season')).toBe('літо 2026');
   });

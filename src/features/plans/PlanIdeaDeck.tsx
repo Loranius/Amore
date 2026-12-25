@@ -79,7 +79,7 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
     id: number; startY: number; startX: number; lastY: number; lastT: number; velocity: number; dragging: boolean;
   } | null>(null);
   // Після свайпу дотик уже не клік: інакше відпускання над кнопкою
-  // «Запланувати» відкривало б календар посеред перегортання.
+  // «Вибрати дату» відкривало б календар посеред перегортання.
   const swallowClick = useRef(false);
   const timer = useRef<number | null>(null);
 
@@ -118,7 +118,6 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
   const position = index % count;
   const idea = ideas[position]!;
   const cat = PLAN_CATEGORIES[idea.category];
-  const behind = Math.min(2, count - 1);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (count < 2 || phase.kind === 'leave') return;
@@ -192,26 +191,15 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
 
   return (
     <section className="pf-deck" aria-label="Задуми без дати" aria-roledescription="карусель">
-      {/*
-        * Стос має ВЛАСНУ обгортку, і це не зайвий div. Нижні картки
-        * тягнуться `inset: 0`, тобто рівно по передній — а поки вони
-        * міряли всю секцію, вони накривали лічильник під нею. Побачив це
-        * живий знімок, не типізація.
-        */}
+      <header className="pf-deck-head">
+        <h2>Задуми без дати</h2>
+        <span aria-live="polite">{position + 1} з {count}</span>
+      </header>
       <div className="pf-deck-stack">
-      {/*
-        * Нижні картки — суто тло колоди, тому `aria-hidden`: вони нічого
-        * не називають, і озвучувати порожні картки означало б читати
-        * вголос тінь.
-        */}
-      {Array.from({ length: behind }, (_, layer) => (
-        <div key={layer} className={`pf-card pf-card--behind pf-card--l${layer + 1}`} aria-hidden="true" />
-      ))}
-
       <article
         ref={cardRef}
         className={`pf-card${count > 1 ? ' pf-card--swipe' : ''}`}
-        style={{ '--plan-color': cat.color, ...cardStyle } as React.CSSProperties}
+        style={cardStyle}
         tabIndex={count > 1 ? 0 : undefined}
         aria-label={count > 1 ? `${idea.title}. Свайп угору — наступний задум, униз — попередній.` : undefined}
         onPointerDown={onPointerDown}
@@ -230,42 +218,24 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
           if (event.key === 'ArrowUp') { event.preventDefault(); go('prev'); }
         }}
       >
-        <span className="pf-card-cat">
-          <cat.Icon size={13} /> {cat.label}
-        </span>
         <h3 className="pf-card-title">
           <Link to={`/plans/${idea.id}`}>{idea.title}</Link>
         </h3>
-        <p className="pf-card-why">Лежить без дати від {waitingSince(idea.created_at)}.</p>
-
-        {/*
-          * `.btn` — це і є головна дія порталу. Перша редакція написала
-          * `.btn-primary`, класу, якого в CSS немає ЖОДНОГО правила, і
-          * сторож `modalActions.test.ts` упіймав це одразу.
-          *
-          * «Далі» ПРИБРАНО (ADR-0213): гортає свайп, і кнопка лишилась би
-          * другою дорогою до того самого, що забирала пів рядка в головної.
-          */}
-        <div className="pf-card-acts">
-          <button
-            type="button"
-            className="btn pf-card-date"
-            disabled={busy}
-            onClick={() => {
-              const input = dateRef.current;
-              if (!input) return;
-              /*
-               * `showPicker` відкриває віджет одразу; там, де його немає,
-               * лишається звичайний фокус — поле стоїть поруч і видиме
-               * для клавіатури, а не сховане за `display: none`.
-               */
-              if (typeof input.showPicker === 'function') input.showPicker();
-              else input.focus();
-            }}
-          >
-            Запланувати
-          </button>
-        </div>
+        <p className="pf-card-why"><cat.Icon size={16} /> Чекає від {waitingSince(idea.created_at)}</p>
+        <button
+          type="button"
+          className="btn pf-card-date"
+          disabled={busy}
+          onClick={() => {
+            const input = dateRef.current;
+            if (!input) return;
+            // `showPicker` є не всюди; без нього лишається фокус на полі.
+            if (typeof input.showPicker === 'function') input.showPicker();
+            else input.focus();
+          }}
+        >
+          Запланувати
+        </button>
 
         <input
           key={idea.id}
@@ -280,10 +250,6 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
         />
       </article>
       </div>
-
-      <p className="pf-deck-count" aria-live="polite">
-        {position + 1} з {count}
-      </p>
     </section>
   );
 }

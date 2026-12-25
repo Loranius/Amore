@@ -4,14 +4,8 @@ import { mulberry32 } from '@/features/home/mulberry32';
 // Сузір'я бажань — просторова композиція вішліста.
 // ------------------------------------------------------------
 // **Чому не сітка.** Попередня редакція розкладала бажання рядами й колонками
-// навколо монарха, і власник назвав це прямо: «item item / monarch / item
-// item» треба прибрати повністю. Вішліст має власну просторову мову — сфери
+// і власник попросив це прибрати повністю. Вішліст має власну просторову мову — сфери
 // висять сузір'ям, а не стоять шеренгою.
-//
-// **Чому не рушій і не сцена.** Сфери — presentation layer самого модуля:
-// вони не дочірня геометрія монарха, не залежать від Growth Engine і не мають
-// його життєвого циклу. Монарх лишається фоном, який тримає Amore одним
-// світом, і нічого не вирішує про вішліст.
 //
 // **Чому не справжній random.** Позиція мусить бути стабільною між
 // перемальовуваннями: сфера, що стрибає на кожен rerender, — це не сузір'я, а
@@ -72,22 +66,12 @@ export function wishSphereCapacity(quality: WishSphereQuality): number {
   return 10;
 }
 
-/** Поля, у які сузір'я не заходить: угорі вкладки, внизу док і кнопка шарів. */
-const TOP_BAND = 0.16;
-const BOTTOM_BAND = 0.86;
-/** Відступ від бічних країв, у частках ширини. */
-const SIDE_MARGIN = 0.1;
-
-// Силует монарха більше не бере участі в розкладці.
-//
-// Власник: «кристал має стати фоном, а не активним об'єктом у модулі
-// вішліста». Заборонена зона під нього була саме тим, що робило його активним:
-// поле сфер мусило знати, де стоїть камінь у вікні, перераховувати його в свої
-// координати й обходити. Модуль залежав від пози камери маршруту — рівно та
-// залежність, від якої ADR-0028 його й звільняв.
-//
-// Тепер сузір'я розкладається по всьому полю, а фон відсувають назад
-// приглушення й розмиття — засобами презентації, а не геометрії.
+/** Місце під кулею на дві стрічки назви (ADR-0279), пікселі. */
+export const WISH_CAPTION_HEIGHT = 42;
+/** Скільки площі поля можуть зайняти кулі з підписами. */
+const FILL = 0.52;
+const DIAMETER_MIN = 70;
+const DIAMETER_MAX = 112;
 
 /**
  * Вага мрії — головний множник розміру.
@@ -117,9 +101,12 @@ const LAYER_SCALE: Readonly<Record<WishSphereLayer, number>> = {
 };
 
 /** Скільки місця сфера лишає навколо себе, у власних діаметрах. */
-const SPACING = 1.18;
+const SPACING = 1.1;
 /** Скільки детермінованих спроб дає кожній сфері розкладка. */
-const ATTEMPTS = 96;
+const ATTEMPTS = 160;
+/** Скільки разів розкладка пробує трохи менші кулі, якщо не стала. */
+const REFITS = 6;
+const REFIT_STEP = 0.93;
 
 function finite(value: number, fallback: number): number {
   return Number.isFinite(value) ? value : fallback;
@@ -132,25 +119,18 @@ function layerOf(unit: number): WishSphereLayer {
 }
 
 /**
- * Базовий діаметр сфери в пікселях — розмір «бажаного» на середньому шарі.
+ * Базовий діаметр — розмір «бажаного» на середньому шарі.
  *
- * Піднімався двічі, обидва рази з живого екрана. Спершу 52–57 → 58–66
- * («надто дрібні»), тепер іще на 20%: власник сказав, що всередині кулі погано
- * видно саме фото бажання, а не саму кулю. Пропорції ваги мрії (0.85…1.18) і
- * глибини (±5%) при цьому не рухались — росте вся шкала однаково, тож приємне
- * лишається помітно меншим за жадане.
- *
- * Виміряно на телефоні пари: було 53…73 px, стало 64…88.
- *
- * Стеля лишається: сто пікселів — це вже не бажання поруч із артефактом, а
- * другий артефакт. Найбільше, що взагалі можливо (жадане на ближньому шарі при
- * повному базовому діаметрі), — 98 px, і це тепер справді край: наступного
- * підняття без перегляду стелі не буде.
+ * Рахується від кількості: три бажання заповнюють екран великими кулями, а
+ * дюжина меншими, щоб кожна назва лишалась читабельною. Стала шкала 70…79 px
+ * трималась на тому, що позаду стояв кристал; тепер поле належить бажанням.
  */
-export function wishSphereBaseDiameter(field: WishSphereFieldSize): number {
-  const width = Math.max(1, finite(field.width, 360));
-  const height = Math.max(1, finite(field.height, 640));
-  return Math.min(79, Math.max(70, Math.min(width, height) * 0.186));
+export function wishSphereBaseDiameter(field: WishSphereFieldSize, count: number): number {
+  const area = Math.max(1, finite(field.width, 360)) * Math.max(1, finite(field.height, 640));
+  const each = (area * FILL) / Math.max(1, finite(count, 1));
+  // Площа однієї кулі з підписом: (k·d)·(k·d + підпис) = each.
+  const side = (Math.sqrt(WISH_CAPTION_HEIGHT ** 2 + 4 * each) - WISH_CAPTION_HEIGHT) / 2;
+  return Math.min(DIAMETER_MAX, Math.max(DIAMETER_MIN, side / SPACING));
 }
 
 export interface WishSphereFieldInput {
@@ -159,63 +139,90 @@ export interface WishSphereFieldInput {
   quality: WishSphereQuality;
 }
 
+interface Spot { x: number; y: number; diameter: number }
+
+/** Відстань від точки до підпису під кулею (0 — точка на підписі). */
+function captionDistance(owner: Spot, x: number, y: number): number {
+  const left = owner.x - owner.diameter / 2;
+  const top = owner.y + owner.diameter / 2;
+  const dx = Math.max(left - x, 0, x - (left + owner.diameter));
+  const dy = Math.max(top - y, 0, y - (top + WISH_CAPTION_HEIGHT));
+  return Math.hypot(dx, dy);
+}
+
+/** Скільки вільного місця між двома бажаннями: мінус — налягають. */
+function clearance(a: Spot, b: Spot): number {
+  const balls = Math.hypot(a.x - b.x, a.y - b.y) - ((a.diameter + b.diameter) / 2) * SPACING;
+  const captionOfA = captionDistance(a, b.x, b.y) - b.diameter / 2;
+  const captionOfB = captionDistance(b, a.x, a.y) - a.diameter / 2;
+  const captions = Math.max(
+    Math.abs(a.x - b.x) - (a.diameter + b.diameter) / 2,
+    Math.abs((a.y + a.diameter / 2) - (b.y + b.diameter / 2)) - WISH_CAPTION_HEIGHT,
+  );
+  return Math.min(balls, captionOfA, captionOfB, captions);
+}
+
 /**
  * Розкладає бажання сузір'ям.
  *
  * Кожна сфера отримує власний детермінований генератор, засіяний її id: місце,
- * шар, розмір і фаза дрейфу — усе звідти. Розкладка перебирає до `ATTEMPTS`
- * кандидатів і бере перший, що не наліг на сусіда й не виїхав за поля; якщо
- * жоден не підійшов, лишається найкращий із бачених. Перебір скінченний і
- * детермінований, тож результат той самий за тих самих вхідних даних.
- *
- * Єдина умова тут — сусіди. Силует монарха брав участь у виборі місця, поки
- * кристал вважався об'єктом модуля; тепер він фон, і поле належить бажанням
- * цілком.
+ * шар, розмір і фаза дрейфу виводяться звідти. Береться перше місце, де ані
+ * куля, ані її назва не налягли на сусіда; якщо комусь місця не лишилось,
+ * уся розкладка пробує трохи менші кулі. Перебір скінченний, тож результат
+ * той самий за тих самих вхідних даних.
  */
 export function buildWishSphereField(
   input: WishSphereFieldInput,
 ): readonly WishSpherePlacement[] {
-  const capacity = wishSphereCapacity(input.quality);
-  const subjects = input.subjects.slice(0, capacity);
+  const subjects = input.subjects.slice(0, wishSphereCapacity(input.quality));
   if (subjects.length === 0) return [];
 
-  const width = Math.max(1, finite(input.field.width, 360));
-  const height = Math.max(1, finite(input.field.height, 640));
-  const base = wishSphereBaseDiameter(input.field);
+  let base = wishSphereBaseDiameter(input.field, subjects.length);
+  let layout = placeAll(subjects, input.field, base);
+  for (let refit = 0; refit < REFITS && !layout.fits && base > DIAMETER_MIN; refit += 1) {
+    base = Math.max(DIAMETER_MIN, base * REFIT_STEP);
+    layout = placeAll(subjects, input.field, base);
+  }
+  return layout.placed;
+}
 
+function placeAll(
+  subjects: readonly WishSphereSubject[],
+  field: WishSphereFieldSize,
+  base: number,
+): { placed: WishSpherePlacement[]; fits: boolean } {
+  const width = Math.max(1, finite(field.width, 360));
+  const height = Math.max(1, finite(field.height, 640));
   const placed: WishSpherePlacement[] = [];
+  const spots: Spot[] = [];
+  let fits = true;
+
   for (const subject of subjects) {
     const random = mulberry32((Math.floor(finite(subject.id, 0)) >>> 0) ^ 0x9e3779b9);
     const layer = layerOf(random());
     const weight = subject.priority ? (PRIORITY_SCALE[subject.priority] ?? PRIORITY_DEFAULT) : PRIORITY_DEFAULT;
     const diameter = base * weight * LAYER_SCALE[layer];
-    // Півширина й піввисота сфери в частках поля — усе порівняння йде в них.
-    const halfX = (diameter / 2) / width;
-    const halfY = (diameter / 2) / height;
+    const radius = diameter / 2;
 
-    let best: { x: number; y: number; score: number } | null = null;
+    let best: { spot: Spot; score: number } | null = null;
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
-      const x = SIDE_MARGIN + halfX + random() * Math.max(0, 1 - 2 * (SIDE_MARGIN + halfX));
-      const y = TOP_BAND + halfY + random() * Math.max(0, BOTTOM_BAND - TOP_BAND - 2 * halfY);
-
-      // Скільки місця лишилось до найближчого сусіда: більше — вільніше стоїть.
-      let nearest = Infinity;
-      for (const other of placed) {
-        const wanted = ((diameter + other.diameter) / 2) * SPACING;
-        const dx = (x - other.x) * width;
-        const dy = (y - other.y) * height;
-        nearest = Math.min(nearest, Math.hypot(dx, dy) - wanted);
-      }
-      const score = nearest === Infinity ? width : nearest;
-      if (best === null || score > best.score) best = { x, y, score };
+      const spot: Spot = {
+        x: radius + random() * Math.max(0, width - diameter),
+        y: radius + random() * Math.max(0, height - diameter - WISH_CAPTION_HEIGHT),
+        diameter,
+      };
+      const score = spots.reduce((least, other) => Math.min(least, clearance(spot, other)), width);
+      if (best === null || score > best.score) best = { spot, score };
       if (score > 0) break;
     }
 
-    const spot = best ?? { x: 0.5, y: 0.5, score: 0 };
+    const { spot, score } = best!;
+    if (score <= 0) fits = false;
+    spots.push(spot);
     placed.push({
       id: subject.id,
-      x: spot.x,
-      y: spot.y,
+      x: spot.x / width,
+      y: spot.y / height,
       layer,
       diameter,
       // §11: дуже повільно й майже непомітно. Це не орбіта і не пульс.
@@ -226,5 +233,5 @@ export function buildWishSphereField(
     });
   }
 
-  return placed;
+  return { placed, fits };
 }

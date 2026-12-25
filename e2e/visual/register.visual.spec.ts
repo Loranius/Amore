@@ -95,7 +95,7 @@ test.describe('Реєстрація пари на Pixel 8 Pro', () => {
 
     // І двері назад ведуть на вхід, а не в нікуди.
     await page.locator('.reg-next').first().click();
-    await expect(page.locator('.auth-tabs')).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Вхід чи реєстрація' })).toBeVisible();
 
     expect(sent, 'зайнятий портал не сміє нічого надсилати').toBe(0);
     expect(unexpected, 'запити, про які специфікація не знає').toEqual([]);

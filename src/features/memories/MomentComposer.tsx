@@ -1,14 +1,9 @@
 // ============================================================
 // Композер спогаду — повноекранний «нотатник».
 // ------------------------------------------------------------
-// Форма навмисно не схожа на форму. Пара пише назву й кілька слів, а все,
-// що можна ДОДАТИ, ховається за однією круглою кнопкою-скріпкою внизу
-// справа: фото, кілька фото, місце, дата.
-//
-// Чому скріпка, а не чотири поля поспіль: поля змушують проходити повз
-// кожне, навіть коли потрібне лише одне. Половина спогадів — це знімок і
-// підпис; місце й дату пара чіпає рідко, і в розкладці вони мусять коштувати
-// нуль висоти, поки їх не покликали.
+// Форма навмисно не схожа на форму: пара пише назву й кілька слів, а
+// службове лежить одним рядом під пальцем — фото, дата, місце (ADR-0279).
+// Раніше воно ховалось за скріпкою з віялом, тобто за двома дотиками.
 //
 // Нічого не губиться мовчки (ADR-0251): хрестик і системне «назад»
 // питають, перш ніж викинути змінену чернетку, а збережене фото, яке
@@ -39,6 +34,7 @@ import { useEnsurePlacePin, useMomentMutations } from './useMoments';
 import type { PlaceCandidate } from './momentPlace';
 import type { Moment, MomentPlace, NewPhoto } from './useMoments';
 import type { MemoryRow } from '@/types';
+import './momentComposer.css';
 
 /** Знімок, доданий у чернетку, але ще не залитий у сховище. */
 interface StagedPhoto extends NewPhoto {
@@ -112,7 +108,6 @@ export function MomentComposer({
   /** Обкладинкою обрано ще не залите фото — його ключ у чернетці. */
   const [stagedCoverKey, setStagedCoverKey] = useState<string | null>(null);
 
-  const [menuOpen, setMenuOpen] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [exifPlace, setExifPlace] = useState<PlaceCandidate | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -178,7 +173,6 @@ export function MomentComposer({
    */
   async function requestClose() {
     if (saving) return;
-    if (menuOpen) { setMenuOpen(false); return; }
     if (sheet) { setSheet(null); return; }
     if (dirty) {
       const ok = await confirm(
@@ -193,7 +187,6 @@ export function MomentComposer({
 
   async function stageFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
-    setMenuOpen(false);
     const next: StagedPhoto[] = [];
     for (const [i, file] of [...files].entries()) {
       if (!file.type.startsWith('image/')) continue;
@@ -287,7 +280,7 @@ export function MomentComposer({
         // Прибрані фото йдуть зі сховища лише тепер, коли пара сказала «Готово».
         for (const photo of removed) await removePhoto.mutateAsync(photo);
         if (staged.length > 0) {
-          toast.show(`Кристал отримав ще ${staged.length} фото`, 'success');
+          toast.show(`Додано ще ${staged.length} фото`, 'success');
         }
         onSaved?.(moment.id);
       } else {
@@ -300,9 +293,7 @@ export function MomentComposer({
           draft, photos: ordered, userId,
           onProgress: (done, total) => setProgress({ done, total }),
         });
-        // Фото спогаду живлять кристал (ADR-0248) — і пара має це почути
-        // там, де сталась причина, а не здогадуватись на головній.
-        toast.show(`Спогад на нитці · кристал отримав ${ordered.length} фото`, 'success');
+        toast.show('Спогад на нитці', 'success');
         onSaved?.(created.id);
       }
       onClose();
@@ -333,7 +324,7 @@ export function MomentComposer({
   return createPortal(
     <div className="mm-composer" role="dialog" aria-modal="true" aria-label="Спогад">
       <header className="mm-comp-bar">
-        <button type="button" className="mm-icon-btn" onClick={() => void requestClose()} aria-label="Закрити" disabled={busy}>
+        <button type="button" className="page-head__tool" onClick={() => void requestClose()} aria-label="Закрити" disabled={busy}>
           <CloseIcon size={22} />
         </button>
         {/* «Готово» не вимикається через чернетку: тап пояснює, чого
@@ -341,7 +332,7 @@ export function MomentComposer({
             що спогаду бракує саме фото. */}
         <button
           type="button"
-          className="mm-save"
+          className="btn"
           onClick={() => void save()}
           disabled={busy}
           aria-disabled={issue !== null || undefined}
@@ -373,35 +364,7 @@ export function MomentComposer({
           rows={1}
         />
 
-        {/* Дата, місце й підказка стоять ВНИЗУ, під текстом.
-            ------------------------------------------------------------
-            Прохання власника, і воно правильне: у телефонному блокноті
-            зверху лежить те, що пишеш, а службове — знизу. Раніше дата
-            з підказкою займали місце одразу під назвою, тобто перше, що
-            бачила пара, було не полем для запису, а двома рядками про
-            те, як цим користуватись. */}
         <div className="mm-comp-foot">
-        <div className="mm-meta-rows">
-          <button type="button" className="mm-meta-row" onClick={openDatePicker}>
-            <CalendarIcon size={16} />
-            <span>{formatMemoryDate(memoryDate, 'day')}</span>
-          </button>
-          {place && (
-            <span className="mm-meta-row mm-meta-row--place">
-              <MapPinIcon size={16} />
-              <span>{placeLabel(place.value)}</span>
-              <button
-                type="button"
-                className="mm-meta-x"
-                aria-label="Прибрати місце"
-                onClick={() => { placeTouched.current = true; setPlace(null); }}
-              >
-                <CloseIcon size={14} />
-              </button>
-            </span>
-          )}
-        </div>
-
         {/* Де спогад ляже на нитці — рахується від дати, тож міняється
             разом із нею. Пара бачить спогад на своєму місці в історії ще
             до того, як натисне «Готово» (ADR-0250). */}
@@ -425,7 +388,7 @@ export function MomentComposer({
                     aria-pressed={coverId === photo.id && stagedCoverKey === null}
                     onClick={() => { setCoverId(photo.id); setStagedCoverKey(null); }}
                   >
-                    <StarIcon size={15} filled={coverId === photo.id && stagedCoverKey === null} />
+                    <StarIcon size={18} filled={coverId === photo.id && stagedCoverKey === null} />
                   </button>
                   <button
                     type="button"
@@ -436,7 +399,7 @@ export function MomentComposer({
                       if (coverId === photo.id) setCoverId(null);
                     }}
                   >
-                    <TrashIcon size={15} />
+                    <TrashIcon size={18} />
                   </button>
                 </figcaption>
               </figure>
@@ -454,10 +417,10 @@ export function MomentComposer({
                     aria-pressed={stagedCoverKey === photo.key}
                     onClick={() => setStagedCoverKey(photo.key)}
                   >
-                    <StarIcon size={15} filled={stagedCoverKey === photo.key} />
+                    <StarIcon size={18} filled={stagedCoverKey === photo.key} />
                   </button>
                   <button type="button" aria-label="Прибрати фото" onClick={() => dropStaged(photo.key)}>
-                    <TrashIcon size={15} />
+                    <TrashIcon size={18} />
                   </button>
                 </figcaption>
               </figure>
@@ -465,57 +428,18 @@ export function MomentComposer({
           </div>
         )}
 
-        {photoCount === 0 && (
-          <p className="mm-comp-hint">
-            Спершу фото — без нього спогад не ляже на нитку. Скріпка внизу праворуч.
-          </p>
-        )}
         </div>
       </div>
 
-      {/* ── Скріпка й віяло дій ───────────────────────────────── */}
-      {menuOpen && (
-        <button type="button" className="mm-clip-scrim" aria-label="Згорнути" onClick={() => setMenuOpen(false)} />
-      )}
-      <div className={`mm-clip${menuOpen ? ' is-open' : ''}`}>
-        <div className="mm-clip-menu" role="menu" aria-hidden={!menuOpen}>
-          {[
-            // Один пункт: вибір кількох уміє й одне. Два пункти поспіль
-            // змушували вирішувати, скільки фото, ще до того, як їх видно.
-            { icon: <ImageIcon size={19} />, label: 'Фото', run: () => manyRef.current?.click() },
-            { icon: <MapPinIcon size={19} />, label: 'Місце', run: () => { setMenuOpen(false); setSheet('place'); } },
-            {
-              icon: <CalendarIcon size={19} />,
-              label: 'Дата',
-              run: () => { setMenuOpen(false); openDatePicker(); },
-            },
-          ].map((item, i, all) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              className="mm-clip-item"
-              tabIndex={menuOpen ? 0 : -1}
-              // Затримка йде знизу вгору: найближча до скріпки з'являється
-              // першою, і віяло читається як розкриття, а не як спалах.
-              style={{ transitionDelay: `${(all.length - 1 - i) * 38}ms` }}
-              onClick={item.run}
-            >
-              <i>{item.icon}</i>
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="mm-clip-btn"
-          onClick={() => setMenuOpen((v) => !v)}
-          aria-expanded={menuOpen}
-          aria-label={menuOpen ? 'Згорнути' : 'Додати до спогаду'}
-        >
-          {/* Відкрите віяло закривається хрестиком, а не повернутою скріпкою:
-              нахилена скріпка не читається як «закрити». */}
-          {menuOpen ? <CloseIcon size={24} /> : <ClipIcon />}
+      <div className="mm-comp-tools">
+        <button type="button" onClick={() => manyRef.current?.click()}>
+          <ImageIcon size={20} /><span>{photoCount === 0 ? 'Додати фото' : 'Ще фото'}</span>
+        </button>
+        <button type="button" onClick={openDatePicker} aria-label={`Дата: ${formatMemoryDate(memoryDate, 'day')}`}>
+          <CalendarIcon size={20} /><span>{formatMemoryDate(memoryDate, 'day')}</span>
+        </button>
+        <button type="button" onClick={() => setSheet('place')} aria-label={place ? `Місце: ${placeLabel(place.value)}` : 'Додати місце'}>
+          <MapPinIcon size={20} /><span>{place ? placeLabel(place.value) : 'Місце'}</span>
         </button>
       </div>
 
@@ -546,15 +470,5 @@ export function MomentComposer({
       />
     </div>,
     document.body,
-  );
-}
-
-/** Скріпка. Власна, бо в наборі порталу її не було. */
-function ClipIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M21.44 11.05 12.25 20.24a5.5 5.5 0 0 1-7.78-7.78l9.19-9.19a3.67 3.67 0 0 1 5.19 5.19l-9.2 9.19a1.83 1.83 0 0 1-2.59-2.59l8.49-8.49" />
-    </svg>
   );
 }

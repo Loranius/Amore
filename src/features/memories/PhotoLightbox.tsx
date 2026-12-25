@@ -14,6 +14,7 @@ import { Photo } from '@/components/ui/Photo';
 import { CloseIcon } from '@/components/icons/UiIcon';
 import type { MemoryRow } from '@/types';
 import { useBackClose } from './useBackClose';
+import './moment.css';
 
 /** Скільки пікселів по горизонталі роблять рух свайпом. */
 const SWIPE_MIN_PX = 56;

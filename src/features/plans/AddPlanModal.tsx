@@ -11,18 +11,18 @@
 // без дати «Зберегти задум», з датою «Запланувати». Нотатка, місце,
 // бюджет і кроки — на сторінці плану.
 // ============================================================
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
+import { FilePickerButton } from '@/components/ui/FilePickerButton';
 import { ModalClose } from '@/components/ui/ModalClose';
+import { useModal } from '@/components/ui/useModal';
 import { CalendarIcon, CloseIcon } from '@/components/icons/UiIcon';
 import { CameraIcon } from '@/components/icons/NavIcon';
 import { PLAN_CATEGORIES, PLAN_CATEGORY_ORDER } from './planConstants';
-import './plansCreate.css';
-import './plansCreatePhoto.css';
+import './planForm.css';
 import type { NewPlanInput } from './usePlans';
 import type { PlanCategory } from '@/types';
 
 const PLAN_TYPES = PLAN_CATEGORY_ORDER.filter((key) => key !== 'holiday');
-const CLOSE_MOTION_MS = 150;
 
 type Panel = 'type' | 'date' | 'photo';
 
@@ -54,17 +54,10 @@ export function AddPlanModal({
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [closing, setClosing] = useState(false);
-  const closeTimer = useRef<number | null>(null);
+  const { overlayProps, sheetRef } = useModal({ onClose, disabled: busy });
 
   const selected = PLAN_CATEGORIES[category];
-  const style = { '--plan-create-accent': selected.color } as CSSProperties;
   const dated = start !== '';
-  const locked = busy || closing;
-
-  useEffect(() => () => {
-    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
-  }, []);
 
   useEffect(() => {
     if (!coverFile) {
@@ -76,17 +69,11 @@ export function AddPlanModal({
     return () => URL.revokeObjectURL(url);
   }, [coverFile]);
 
-  const requestClose = () => {
-    if (busy || closing) return;
-    setClosing(true);
-    closeTimer.current = window.setTimeout(onClose, CLOSE_MOTION_MS);
-  };
-
   const toggle = (next: Panel) => setPanel((current) => (current === next ? null : next));
 
   const save = () => {
     const cleanTitle = title.trim();
-    if (!cleanTitle || locked) return;
+    if (!cleanTitle || busy) return;
     onSubmit({
       title: cleanTitle,
       category,
@@ -97,74 +84,62 @@ export function AddPlanModal({
   };
 
   return (
-    <div
-      className={`modal-overlay plan-create-overlay${closing ? ' is-closing' : ''}`}
-      onClick={(event) => {
-        if (!busy && event.target === event.currentTarget) requestClose();
-      }}
-    >
-      <div
-        className={`modal-sheet plan-create-sheet${closing ? ' is-closing' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="plan-create-title"
-        style={style}
-      >
-        <ModalClose onClose={requestClose} disabled={busy} />
+    <div className="modal-overlay" {...overlayProps}>
+      <div ref={sheetRef} className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="plan-create-title">
+        <ModalClose onClose={onClose} disabled={busy} />
         <form
-          className="plan-create-form"
+          className="plan-form"
           onSubmit={(event) => {
             event.preventDefault();
             save();
           }}
         >
-          <h2 id="plan-create-title" className="plan-create-heading">Новий план</h2>
+          <h2 id="plan-create-title" className="modal-title">Новий план</h2>
 
-          <label className="plan-create-title-field">
-            <textarea
-              id="plan-title"
-              name="title"
-              aria-label="Що хочете зробити разом?"
-              rows={2}
-              maxLength={120}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Що хочете зробити разом?"
-              autoFocus
-              disabled={locked}
-            />
-          </label>
+          <textarea
+            className="plan-form-title"
+            id="plan-title"
+            name="title"
+            aria-label="Що хочете зробити разом?"
+            rows={2}
+            maxLength={120}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Що хочете зробити разом?"
+            autoFocus
+            disabled={busy}
+          />
 
-          <div className="plan-create-chips">
+          <div className="plan-form-chips">
             <button
               type="button"
-              className="plan-create-chip"
+              className="chip"
               aria-expanded={panel === 'type'}
               data-set={category !== 'other' ? 'true' : undefined}
               onClick={() => toggle('type')}
-              disabled={locked}
+              disabled={busy}
             >
               <selected.Icon size={16} />
               {category === 'other' ? 'Тип' : selected.label}
             </button>
             <button
               type="button"
-              className="plan-create-chip"
+              className="chip"
               aria-expanded={panel === 'date'}
               data-set={dated ? 'true' : undefined}
               onClick={() => toggle('date')}
-              disabled={locked}
+              disabled={busy}
             >
               <CalendarIcon size={16} />
               Дата
             </button>
             <button
               type="button"
-              className="plan-create-chip"
+              className="chip"
               aria-expanded={panel === 'photo'}
               data-set={coverFile ? 'true' : undefined}
               onClick={() => toggle('photo')}
-              disabled={locked}
+              disabled={busy}
             >
               <CameraIcon size={16} />
               Фото
@@ -172,7 +147,7 @@ export function AddPlanModal({
           </div>
 
           {panel === 'type' && (
-            <div className="plan-create-type-grid" role="group" aria-label="Тип плану">
+            <div className="plan-form-chips" role="group" aria-label="Тип плану">
               {PLAN_TYPES.map((key) => {
                 const item = PLAN_CATEGORIES[key];
                 const active = category === key;
@@ -180,13 +155,13 @@ export function AddPlanModal({
                   <button
                     key={key}
                     type="button"
-                    className="plan-create-type-option"
+                    className="chip"
                     aria-pressed={active}
                     onClick={() => {
                       setCategory(key);
                       setPanel(null);
                     }}
-                    disabled={locked}
+                    disabled={busy}
                   >
                     <item.Icon size={16} />
                     <span>{key === 'other' ? 'Без типу' : item.label}</span>
@@ -197,16 +172,16 @@ export function AddPlanModal({
           )}
 
           {panel === 'date' && (
-            <div className="plan-create-date">
-              <div className="plan-create-date-kind" role="group" aria-label="Скільки триває">
-                <button type="button" aria-pressed={!multiDay} onClick={() => setMultiDay(false)} disabled={locked}>
+            <div className="plan-form">
+              <div className="segmented" role="group" aria-label="Скільки триває">
+                <button type="button" aria-pressed={!multiDay} onClick={() => setMultiDay(false)} disabled={busy}>
                   Один день
                 </button>
-                <button type="button" aria-pressed={multiDay} onClick={() => setMultiDay(true)} disabled={locked}>
+                <button type="button" aria-pressed={multiDay} onClick={() => setMultiDay(true)} disabled={busy}>
                   Кілька днів
                 </button>
               </div>
-              <div className="plan-create-date-fields">
+              <div className="plan-form-dates">
                 <label className="form-field">
                   <span>{multiDay ? 'Від' : 'Коли'}</span>
                   <input
@@ -214,7 +189,7 @@ export function AddPlanModal({
                     type="date"
                     value={start}
                     onChange={(event) => setStart(event.target.value)}
-                    disabled={locked}
+                    disabled={busy}
                   />
                 </label>
                 {multiDay && (
@@ -226,56 +201,40 @@ export function AddPlanModal({
                       min={start || undefined}
                       value={end}
                       onChange={(event) => setEnd(event.target.value)}
-                      disabled={locked}
+                      disabled={busy}
                     />
                   </label>
                 )}
               </div>
               {dated && (
-                <button type="button" className="plan-create-date-clear" onClick={() => { setStart(''); setEnd(''); }} disabled={locked}>
-                  Без дати — лишити задумом
+                <button type="button" className="btn btn-secondary" onClick={() => { setStart(''); setEnd(''); }} disabled={busy}>
+                  Прибрати дату
                 </button>
               )}
             </div>
           )}
 
           {panel === 'photo' && (
-            <div className="plan-create-photo">
-              {coverPreview ? (
-                <div className="plan-create-photo-preview">
-                  <img src={coverPreview} alt="Обкладинка плану" />
-                  <button
-                    type="button"
-                    aria-label="Прибрати фото"
-                    onClick={() => setCoverFile(null)}
-                    disabled={locked}
-                  >
-                    <CloseIcon size={15} />
+            <div className="plan-form">
+              {coverPreview && <img className="plan-form-cover" src={coverPreview} alt="Обкладинка плану" />}
+              <div className="plan-form-chips">
+                <FilePickerButton id="plan-cover" className="btn btn-secondary" disabled={busy} onPick={setCoverFile}>
+                  <CameraIcon size={18} /> {coverPreview ? 'Змінити фото' : 'Обрати фото'}
+                </FilePickerButton>
+                {coverPreview && (
+                  <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setCoverFile(null)}>
+                    <CloseIcon size={16} /> Прибрати
                   </button>
-                </div>
-              ) : (
-                <label className="plan-create-photo-picker">
-                  <CameraIcon size={24} />
-                  <span>
-                    <strong>Вибрати фото</strong>
-                    <small>Воно стане обкладинкою плану</small>
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-                    onChange={(event) => setCoverFile(event.target.files?.[0] ?? null)}
-                    disabled={locked}
-                  />
-                </label>
-              )}
+                )}
+              </div>
             </div>
           )}
 
-          <div className="modal-actions plan-create-actions">
-            <button type="button" className="btn btn-ghost" onClick={requestClose} disabled={locked}>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
               Скасувати
             </button>
-            <button type="submit" className="btn" disabled={locked || !title.trim()}>
+            <button type="submit" className="btn" disabled={busy || !title.trim()}>
               {busy ? 'Зберігаю…' : dated ? 'Запланувати' : 'Зберегти задум'}
             </button>
           </div>

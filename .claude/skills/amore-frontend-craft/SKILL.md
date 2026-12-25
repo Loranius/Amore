@@ -18,8 +18,8 @@ Each item below is a check on what rendered, not on what you meant. Run them
 one render.
 
 - **Contrast.** Body and placeholder text ≥4.5:1, large text ≥3:1. On a coloured
-  surface, tint secondary text from that hue — never reach for grey. This portal
-  is dark violet everywhere; grey secondary text on violet reads as a bug.
+  surface, tint secondary text from that hue — never reach for grey. Here that
+  is `--muted`, and `src/theme.test.ts` measures every pair in both themes (ADR-0279).
 - **Depth.** A shadow carries an offset *and* a soft blur. A zero-offset coloured
   halo is decoration pretending to be depth.
 - **Spacing.** Tight inside a group, generous between groups, more space above a

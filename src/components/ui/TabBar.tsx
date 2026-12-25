@@ -1,18 +1,10 @@
 // ============================================================
-// TabBar — спільна "пігулка"-стрічка табів/фільтрів
+// TabBar — вибір одного з кількох для ЛОКАЛЬНОГО стану.
 // ------------------------------------------------------------
-// Шість фіч (Вішлист, Кулінарія, Вотчліст, Карта, Календар-фільтр,
-// Кулінарія-категорії) окремо переізобрітали той самий CSS-патерн
-// (999px пігулки, активна = --accent). Це для ЛОКАЛЬНОГО стану
-// (useState + onChange). Роут-табів більше немає: останній хаб
-// («Календар») розібрано, а «Графік» став власним розділом.
-//
-// variant="fill"   — рівна ширина, без скролу (мало пунктів: 2-3).
-// variant="scroll" — контент-ширина + горизонтальний скрол (багато
-//                    пунктів: категорії, фільтри).
+// variant="fill"   — рівна ширина, два-три пункти;
+// variant="scroll" — ряд, що гортається вбік: категорії, фільтри.
 // ============================================================
 import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
 
 export interface TabBarItem<T extends string = string> {
   value: T;
@@ -42,20 +34,20 @@ export function TabBar<T extends string>({
   variant?: 'fill' | 'scroll';
 }) {
   return (
-    <div className={cn('tab-bar', variant === 'scroll' && 'tab-bar--scroll')} role="tablist">
+    <div className={variant === 'scroll' ? 'chip-row' : 'segmented'} role="tablist">
       {items.map((it) => (
         <button
           key={it.value}
           type="button"
           role="tab"
           aria-selected={it.value === value}
-          className={cn('tab-bar-btn', it.value === value && 'active')}
+          className={variant === 'scroll' ? 'chip' : undefined}
           disabled={it.disabled}
           onClick={() => onChange(it.value)}
         >
           {it.icon && <span className="tab-icon" aria-hidden="true">{it.icon}</span>}
           {it.label}
-          {it.count !== undefined && <span className="tab-bar-count">{it.count}</span>}
+          {it.count !== undefined && <b>{it.count}</b>}
         </button>
       ))}
     </div>

@@ -1,69 +1,51 @@
-/* ============================================================
-   Двері модуля.
-   ------------------------------------------------------------
-   Розміри взяті не з голови, а з того, що вже було найближче до
-   правила: «Спогади» мали 25px, і саме 25px `DESIGN.md` називає
-   дисплейним рівнем.
-
-   Кегль стриманий навмисно: «Графік» колись мав 38px і через це
-   виглядав головнішим за головну. Родина не оголошується — вона одна на
-   портал (ADR-0052); колись тут стояла й Fredoka, яка не має кирилиці
-   й нічого в цьому продукті не малювала.
-   ============================================================ */
+/* Двері модуля: велика назва, тихий рядок стану, одна дія. */
 .page-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  margin: 6px 0 20px;
 }
-
-.page-head__text {
-  min-width: 0;
-}
-
-/* Надзаголовок — приналежність, не опис. Акцентом, бо це єдине місце
-   заголовка, де колір щось означає (Rare Colour Rule). */
-.page-head__eyebrow {
-  display: block;
-  margin-bottom: 3px;
-  color: var(--accent);
-  font-size: var(--fs-label);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
+.page-head__text { min-width: 0; }
 .page-head__title {
   margin: 0;
-  font-size: 25px;
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  font-size: var(--fs-display);
+  font-weight: 700;
+  line-height: 46px;
+  letter-spacing: -0.035em;
   color: var(--text);
 }
-
-/* Один рядок під назвою несе два дуже різні вантажі — лічильники
-   («37 · 61 фото · від 2023») і речення-опис. Тому `tabular-nums`: без
-   нього лічильник стрибає при кожній новій світлині. */
+/* `tabular-nums`: лічильник не стрибає при кожній новій світлині. */
 .page-head__meta {
-  margin: 3px 0 0;
+  margin: 2px 0 0;
   max-width: 52ch;
   color: var(--muted);
-  font-size: var(--fs-label);
-  line-height: 1.45;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-body);
+  line-height: 1.4;
 }
+.page-head__action { flex: none; display: flex; align-items: center; gap: 8px; }
 
-/* Дія не стискається й не переносить підпис: вона вужча за текст, і
-   поступатись шириною має саме текст. */
-.page-head__action {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* Квадрат дії в шапці. `__tool` — та сама форма, але тиха. */
+.page-head__add,
+.page-head__tool {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--action);
+  color: var(--on-action);
+  cursor: pointer;
 }
+.page-head__tool { background: var(--surface-2); color: var(--text); text-decoration: none; }
+.page-head__add:active,
+.page-head__tool:active { opacity: 0.82; }
+.page-head__add:focus-visible,
+.page-head__tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.page-head__add:disabled { background: var(--surface-2); color: var(--muted); cursor: default; }
 
 @media (max-width: 360px) {
-  .page-head__title { font-size: var(--fs-headline); }
+  .page-head__title { font-size: var(--fs-page); }
 }

@@ -1,0 +1,101 @@
+/* ============================================================
+   «Вотчліст» (ADR-0050, вигляд — ADR-0279): полиця постерів.
+   Дії з елементом живуть у деталях, а не на кожному постері.
+   ============================================================ */
+
+.media-search-wrap { position: relative; margin-top: 12px; }
+.media-search-inp {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-body);
+}
+.media-search-inp::placeholder { color: var(--muted); }
+.media-search-results {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: min(60dvh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-lg);
+}
+.media-search-empty { margin: 0; padding: 14px 0; color: var(--muted); }
+.media-search-card { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 12px; padding: 9px 0; }
+.media-search-card + .media-search-card { border-top: 1px solid var(--surface-3); }
+.media-search-poster, .media-search-poster-empty { width: 44px; aspect-ratio: 2 / 3; border-radius: var(--radius-xs); object-fit: cover; background: var(--surface-3); }
+.media-search-poster-empty { display: grid; place-items: center; color: var(--muted); }
+.media-search-title { font-size: var(--fs-body); font-weight: 600; line-height: 1.25; }
+.media-search-meta { display: flex; gap: 10px; color: var(--muted); font-size: var(--fs-label); }
+.media-search-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.media-search-add-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: var(--action); color: var(--on-action); cursor: pointer; }
+.media-search-modal-header { display: flex; align-items: center; gap: 14px; }
+.media-search-modal-poster { width: 64px; border-radius: var(--radius-xs); }
+.media-search-modal-title { font-size: var(--fs-headline); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+.media-search-modal-year { display: flex; gap: 10px; margin-top: 4px; color: var(--muted); font-size: var(--fs-label); }
+
+/* ── Полиця ──────────────────────────────────────────────── */
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 20px 12px; }
+@media (min-width: 900px) { .media-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 28px 18px; } }
+.media-card { display: grid; align-content: start; gap: 8px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.media-poster, .media-poster-placeholder { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: var(--radius-sm); object-fit: cover; background: var(--surface-2); }
+.media-poster-placeholder { display: grid; place-items: center; color: var(--muted); }
+.media-card-title { font-size: var(--fs-body); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.media-card-meta { color: var(--muted); font-size: var(--fs-label); line-height: 1.35; }
+.media-card-meta b { color: var(--text); font-weight: 600; white-space: nowrap; }
+.media-card:active :is(.media-poster, .media-poster-placeholder) { opacity: 0.8; }
+.media-empty { max-width: 34ch; margin: 24px 0; color: var(--muted); font-size: var(--fs-body); line-height: 1.5; }
+
+/* ── Оцінка ──────────────────────────────────────────────── */
+.rate-number-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.rate-num-btn { min-height: 46px; border: 0; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-title); font-weight: 600; cursor: pointer; }
+.rate-num-btn.active { background: var(--select); color: var(--on-select); }
+
+/* ── Деталі: тіло гортається, шапка й дії — ні ───────────── */
+.media-detail-modal { --sheet-pad: 0px; gap: 0; padding: 0; overflow: hidden; max-width: 520px; }
+.media-detail-backdrop { position: relative; }
+.media-detail-backdrop-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.22; }
+.media-detail-hero { position: relative; display: flex; align-items: flex-end; gap: 16px; padding: 24px 60px 18px 20px; }
+.media-detail-poster, .media-detail-poster-ph { flex: none; width: 92px; aspect-ratio: 2 / 3; border-radius: var(--radius-sm); object-fit: cover; background: var(--surface-3); }
+.media-detail-poster-ph { display: grid; place-items: center; color: var(--muted); }
+.media-detail-title { font-size: var(--fs-headline); font-weight: 700; line-height: 1.12; letter-spacing: -0.025em; }
+.media-detail-meta { margin-top: 6px; font-size: var(--fs-label); line-height: 1.45; }
+.media-detail-body { display: flex; flex-direction: column; gap: 18px; min-height: 0; padding: 4px 20px 18px; overflow-y: auto; overscroll-behavior: contain; }
+.media-detail-overview { margin: 0; font-size: var(--fs-body); line-height: 1.5; }
+.media-detail-trailer { position: relative; flex: none; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-sm); }
+.media-detail-trailer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.media-detail-trailer-loading { color: var(--muted); }
+.media-detail-review-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 20px;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.media-detail-review-who { display: grid; gap: 2px; font-size: var(--fs-body); font-weight: 600; }
+.media-detail-review-who small { color: var(--muted); font-size: var(--fs-label); font-weight: 400; line-height: 1.4; }
+.media-detail-review-rating { font-size: var(--fs-headline); font-weight: 700; }
+.media-detail-review-row svg { color: var(--muted); }
+.media-detail-modal .modal-actions { padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.media-delete { margin-right: auto; color: var(--danger); }
+
+.media :is(button, input):focus-visible, .media-detail-review-row:focus-visible, .rate-num-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

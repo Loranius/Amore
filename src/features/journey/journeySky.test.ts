@@ -120,6 +120,16 @@ describe('туманність', () => {
   });
 });
 
+describe('колір ночі (ADR-0279)', () => {
+  it('порожнеча й смуга — сині, а не фіолетові: зеленого не менше за червоне', () => {
+    for (const key of ['void', 'deep', 'cold', 'lavender'] as const) {
+      const [r, g, b] = hexToRgb(JOURNEY_SKY_COLOURS[key]);
+      expect(g, key).toBeGreaterThanOrEqual(r);
+      expect(b, key).toBeGreaterThanOrEqual(g);
+    }
+  });
+});
+
 describe('зірки', () => {
   const field = journeyStarField();
 

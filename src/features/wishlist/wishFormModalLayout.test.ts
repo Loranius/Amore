@@ -15,8 +15,7 @@ const FORM = RAW_FORM
   .replace(/\/\*[\s\S]*?\*\//g, (match) => match.replace(/[^\n]/g, ' '))
   .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, '')
   .replace(/(^|[^:])\/\/[^\n]*/g, (_m, lead) => lead);
-const STYLES = readFileSync(join(__dirname, 'wishlistFormSections.css'), 'utf8');
-const MOBILE_STYLES = readFileSync(join(__dirname, 'wishlistV3.mobile.css'), 'utf8');
+const STYLES = readFileSync(join(__dirname, 'wishForm.css'), 'utf8');
 
 describe('WishFormModal quick-create layout', () => {
   it('нове бажання починається з одного поля: посилання або назва (ADR-0255)', () => {
@@ -101,8 +100,6 @@ describe('WishFormModal quick-create layout', () => {
   });
 
   it('keeps accordion cards content-sized inside the scrollable flex modal', () => {
-    expect(MOBILE_STYLES).toMatch(
-      /\.wm-wish-editor\s*>\s*:is\(\.wm-photo-disclosure,\s*\.wm-details-disclosure\)\s*\{[^}]*flex:\s*0\s+0\s+auto/,
-    );
+    expect(STYLES).toMatch(/\.wm-panel\s*\{[^}]*flex:\s*0\s+0\s+auto/);
   });
 });

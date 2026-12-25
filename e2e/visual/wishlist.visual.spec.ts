@@ -37,30 +37,9 @@ test.describe('Amore mobile visual preview', () => {
       fullPage: true,
     });
 
-    const controls = page.locator('.wl-wishlist-controls');
-    await expect(controls).toBeVisible();
-    await controls.screenshot({
-      path: testInfo.outputPath('03-wishlist-controls-collapsed.png'),
-    });
-
-    const priorityToggle = page.locator('.wl-board-toolbar-toggle');
-    if (await priorityToggle.isVisible()) {
-      await priorityToggle.click();
-      await expect(page.locator('.wl-board-toolbar-panel')).toBeVisible();
-      await controls.screenshot({
-        path: testInfo.outputPath('04-wishlist-controls-expanded.png'),
-      });
-      await priorityToggle.click();
-    }
-
-    // ── Вішліст у світі: сфери ─────────────────────────────
+    // ── Бульбашки ─────────────────────────────
     //
-    // Тут стояла перевірка `.wishlist-grid` і бульбашкового вигляду з його
-    // псевдошарами. Обидва зникли з цього шляху: коли WebGL є, бажання
-    // показує власний шар сфер (ADR-0028), а бульбашки лишились запасним
-    // виглядом без WebGL — тобто в цьому середовищі недосяжним. Тест падав
-    // саме на `.wishlist-grid`, і це перше, що мав би сказати CI у день
-    // переходу; він мовчав, бо на push у main не запускався взагалі.
+    // Типовий вигляд — бульбашки (ADR-0028, вигляд — ADR-0279).
     const sphereField = page.locator('.wl-sphere-field');
     await expect(sphereField).toBeVisible();
 
@@ -96,51 +75,22 @@ test.describe('Amore mobile visual preview', () => {
     // Дотик по сфері відкриває той самий аркуш деталей, що й раніше: змінилось
     // подання, а не дані.
     await spheres.first().click();
-    const sphereSheet = page.locator('.wl-cloud-sheet');
+    const sphereSheet = page.locator('.wish-sheet');
     await expect(sphereSheet).toBeVisible();
-    await expect(sphereSheet.locator('.wl-cloud-sheet-title')).not.toBeEmpty();
+    await expect(sphereSheet.locator('.wish-sheet__title')).not.toBeEmpty();
     await sphereSheet.screenshot({
       path: testInfo.outputPath('05b-wishlist-sphere-details.png'),
     });
     await page.getByRole('button', { name: 'Закрити деталі мрії' }).click();
     await expect(sphereSheet).toBeHidden();
 
-    /*
-     * ВИГЛЯД ПЕРЕМИКАЄТЬСЯ В АКОРДЕОНІ ФІЛЬТРІВ, і селектори в нього
-     * інші, ніж були: `.wl-world-nav-toggle` і `.wl-world-sheet`
-     * перейменовані у `wl-top-filter-*`, коли аркуш переїхав порталом
-     * усередину `.wl-wishlist-controls` — саме щоб старі
-     * fixed/absolute правила не витягували його в кут екрана.
-     *
-     * Тест лишився на старих іменах і півтора місяця падав у CI по
-     * таймауту, чекаючи на кнопку, якої немає. Разом із ним мовчки
-     * помер і весь хвіст цього файлу.
-     */
-    const openFilters = async () => {
-      await page.locator('.wl-top-filter-toggle').click();
-      await expect(page.locator('.wl-top-filter-sheet')).toBeVisible();
-    };
-    const chooseView = async (label: string) => {
-      await openFilters();
-      const sheet = page.locator('.wl-top-filter-sheet');
-      await sheet.getByRole('radio', { name: label, exact: true }).click();
-      await page.locator('.wl-top-filter-toggle').click();
-      await expect(sheet).toBeHidden();
-    };
+    // Вигляд перемикає одна кнопка в заголовку (ADR-0279).
+    await page.getByRole('button', { name: 'Показати списком' }).click();
+    const grid = page.locator('.wl-grid');
+    await expect(grid).toBeVisible();
+    await grid.screenshot({ path: testInfo.outputPath('06-wishlist-grid.png') });
 
-    /*
-     * ВИДІВ ДВА, А НЕ ТРИ. Полароїдного вигляду у вішлісті більше немає:
-     * полароїд переїхав у «Спогади» (ADR-0181), і тест, який його тут
-     * шукав, стеріг би функцію, якої свідомо позбулись.
-     */
-    await chooseView('Список');
-    {
-      const grid = page.locator('.wl-grid-view');
-      await expect(grid).toBeVisible();
-      await grid.screenshot({ path: testInfo.outputPath('06-wishlist-grid.png') });
-    }
-
-    await chooseView('Бульбашки');
+    await page.getByRole('button', { name: 'Показати бульбашками' }).click();
     await expect(sphereField).toBeVisible();
   });
 });

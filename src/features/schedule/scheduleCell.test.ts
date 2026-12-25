@@ -43,3 +43,13 @@ describe('легенда планів', () => {
     expect(TSX).toMatch(/sched-key-swatch--plan" \/>\s*план запропоновано/);
   });
 });
+
+describe('дотик по дню', () => {
+  it('на екрані сказано, чий вихідний він міняє', () => {
+    expect(TSX).toMatch(/Дотик по дню міняє вихідний: <b>\{editor\.name\}<\/b>/);
+    expect(TSX).toMatch(/sched-lane[^\n]*\n\s*смужка — вихідний/);
+  });
+  it('крапка запропонованого плану не бурштинова: бурштин уже означає спільний день', () => {
+    expect(background('.sched-cell-plan-dot')).not.toMatch(/--(warn|select|sched-both)/);
+  });
+});

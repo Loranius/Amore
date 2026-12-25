@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { MoreIcon } from '@/components/icons/NavIcon';
+import { CloseIcon } from '@/components/icons/UiIcon';
 import { useArtifactWorld } from '@/features/world/artifactWorldContext';
 import {
   EVOLUTION_SANDBOX_DAYS_PER_YEAR,
@@ -189,9 +191,7 @@ export function EvolutionConstructor() {
           aria-label="Відкрити конструктор еволюції"
           aria-expanded={open}
         >
-          <span />
-          <span />
-          <span />
+          <MoreIcon size={22} />
         </button>
       )}
 
@@ -203,17 +203,14 @@ export function EvolutionConstructor() {
           aria-label="Конструктор еволюції"
         >
           <header className="evolution-constructor__header">
-            <div>
-              <p>Конструктор еволюції</p>
-              <h2>{ARTIFACT_LABEL[artifactKey]}</h2>
-            </div>
+            <h2>{ARTIFACT_LABEL[artifactKey]}</h2>
             <button
               type="button"
               className="evolution-constructor__close"
               onClick={() => setOpen(false)}
               aria-label="Закрити конструктор"
             >
-              ×
+              <CloseIcon size={22} />
             </button>
           </header>
 
@@ -291,7 +288,7 @@ export function EvolutionConstructor() {
           <footer className="evolution-constructor__footer">
             <button
               type="button"
-              className="evolution-constructor__reset"
+              className="btn btn-secondary"
               onClick={() => sandbox.reset(artifactKey)}
               disabled={!sandbox.enabled}
             >
@@ -299,7 +296,7 @@ export function EvolutionConstructor() {
             </button>
             <button
               type="button"
-              className="evolution-constructor__done"
+              className="btn"
               onClick={() => setOpen(false)}
             >
               Готово
@@ -320,7 +317,7 @@ export function EvolutionConstructor() {
             onClick={sandbox.exitFreeCamera}
             aria-label="Вийти з режиму вільної камери"
           >
-            ×
+            <CloseIcon size={22} />
           </button>
         </aside>
       )}

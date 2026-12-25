@@ -1,48 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { wishCardStatusChip } from './wishCardPresentation';
+import { wishCardStatusLabel } from './wishCardPresentation';
 
-describe('wishCardStatusChip', () => {
-  it('uses personal and shared context labels', () => {
-    expect(wishCardStatusChip({
-      context: 'me',
-      completionMode: 'gift',
-      status: 'visible',
-      reserved: false,
-      canManageReservation: false,
-    })?.label).toBe('Моя мрія');
+const base = {
+  completionMode: 'gift' as const,
+  status: 'visible' as const,
+  reserved: false,
+  canManageReservation: false,
+};
 
-    expect(wishCardStatusChip({
-      context: 'shared',
-      completionMode: 'shared',
-      status: 'visible',
-      reserved: false,
-      canManageReservation: false,
-    })?.label).toBe('Разом');
+describe('стан бажання словами', () => {
+  it('своє вільне бажання стану не має, спільне назване спільним', () => {
+    expect(wishCardStatusLabel({ ...base, context: 'me' })).toBeNull();
+    expect(wishCardStatusLabel({ ...base, context: 'shared', completionMode: 'shared' })).toBe('Спільне');
   });
 
-  it('distinguishes available, planned and purchased partner wishes', () => {
-    expect(wishCardStatusChip({
-      context: 'partner',
-      completionMode: 'gift',
-      status: 'visible',
-      reserved: false,
-      canManageReservation: false,
-    })?.label).toBe('Доступне');
-
-    expect(wishCardStatusChip({
-      context: 'partner',
-      completionMode: 'gift',
-      status: 'reserved',
-      reserved: true,
-      canManageReservation: true,
-    })?.label).toBe('Заплановано');
-
-    expect(wishCardStatusChip({
-      context: 'partner',
-      completionMode: 'gift',
-      status: 'purchased',
-      reserved: true,
-      canManageReservation: true,
-    })?.label).toBe('Куплено');
+  it('бажання партнера: доступне, моє в роботі, куплене', () => {
+    expect(wishCardStatusLabel({ ...base, context: 'partner' })).toBe('Доступне');
+    const mine = { ...base, context: 'partner' as const, reserved: true, canManageReservation: true };
+    expect(wishCardStatusLabel({ ...mine, status: 'reserved' })).toBe('Дарую я');
+    expect(wishCardStatusLabel({ ...mine, status: 'purchased' })).toBe('Куплено');
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  WISH_CAPTION_HEIGHT,
   buildWishSphereField,
   wishSphereBaseDiameter,
   wishSphereCapacity,
@@ -74,23 +75,50 @@ describe('wish sphere constellation', () => {
     expect(middle.some((sphere) => sphere.y > 0.55)).toBe(true);
   });
 
-  it('keeps every sphere inside the field, clear of the tabs and the dock', () => {
+  it('keeps every sphere and its caption inside the field', () => {
+    // Назва стоїть під кулею (ADR-0279), тож унизу поля лишається місце на неї.
     for (const field of [
       { width: 412, height: 915 },
-      { width: 360, height: 640 },
+      { width: 372, height: 560 },
       { width: 1280, height: 800 },
     ]) {
       const board = buildWishSphereField({ ...PHONE, subjects: subjects(12), field });
       for (const sphere of board) {
-        const halfX = (sphere.diameter / 2) / field.width;
-        const halfY = (sphere.diameter / 2) / field.height;
         const label = `${field.width}x${field.height}/${sphere.id}`;
-        expect(sphere.x - halfX, label).toBeGreaterThan(0);
-        expect(sphere.x + halfX, label).toBeLessThan(1);
-        expect(sphere.y - halfY, label).toBeGreaterThan(0.1);
-        expect(sphere.y + halfY, label).toBeLessThan(0.92);
+        const radius = sphere.diameter / 2;
+        expect(sphere.x * field.width - radius, label).toBeGreaterThanOrEqual(0);
+        expect(sphere.x * field.width + radius, label).toBeLessThanOrEqual(field.width);
+        expect(sphere.y * field.height - radius, label).toBeGreaterThanOrEqual(0);
+        expect(sphere.y * field.height + radius + WISH_CAPTION_HEIGHT, label)
+          .toBeLessThanOrEqual(field.height);
       }
     }
+  });
+
+  it('leaves every caption readable: no neighbour lies on it', () => {
+    const field = { width: 372, height: 560 };
+    for (let offset = 0; offset < 40; offset += 1) {
+      const board = buildWishSphereField({ ...PHONE, field, subjects: subjects(7, offset * 7) });
+      for (const a of board) {
+        for (const b of board) {
+          if (a === b) continue;
+          // Найближча до центра `b` точка підпису `a`.
+          const left = a.x * field.width - a.diameter / 2;
+          const top = a.y * field.height + a.diameter / 2;
+          const bx = b.x * field.width;
+          const by = b.y * field.height;
+          const nearX = Math.min(left + a.diameter, Math.max(left, bx));
+          const nearY = Math.min(top + WISH_CAPTION_HEIGHT, Math.max(top, by));
+          expect(Math.hypot(bx - nearX, by - nearY), `${offset}: ${a.id}~${b.id}`)
+            .toBeGreaterThanOrEqual(b.diameter / 2 - 1);
+        }
+      }
+    }
+  });
+
+  it('draws fewer wishes bigger', () => {
+    const field = { width: 372, height: 560 };
+    expect(wishSphereBaseDiameter(field, 3)).toBeGreaterThan(wishSphereBaseDiameter(field, 10));
   });
 
   it('never stacks two spheres in one place', () => {
@@ -129,41 +157,22 @@ describe('wish sphere constellation', () => {
     expect(of('high') / of('low')).toBeLessThan(1.6);
   });
 
-  it('is bigger again, and still nowhere near the monarch', () => {
-    // Розмір піднімався двічі, обидва рази з живого екрана: 44–64 → «занадто
-    // малий», далі → «погано видно саме фото бажання», ще на 20%.
-    //
-    // Міряються КРАЙНІ значення, а не випадковий набір із дванадцяти. Перша
-    // редакція цієї перевірки брала дванадцять бажань і питала, чи всі влізли
-    // в межі, — і коли базовий діаметр виріс на 20%, вона лишилась зеленою,
-    // хоч найбільша можлива куля межу перетнула: у той набір просто не
-    // потрапило жаданого бажання на ближньому шарі. Стеля, якої ніщо не
-    // торкається, нічого не стереже.
-    //
-    // Шар глибини виводиться з id, тож крайні випадки шукаються перебором id.
-    const of = (priority: 'high' | 'medium' | 'low', id: number) =>
-      buildWishSphereField({ ...PHONE, subjects: [{ id, priority }] })[0]!.diameter;
+  it('keeps the three weights apart at any depth, and never shrinks to a crumb', () => {
+    // Крайні випадки шукаються перебором id: шар глибини виводиться з нього.
     const across = (priority: 'high' | 'medium' | 'low') =>
-      Array.from({ length: 300 }, (_, index) => of(priority, index + 1));
-
-    const smallest = Math.min(...across('low'));
-    const biggest = Math.max(...across('high'));
-    // Найменша куля — приємне бажання на дальньому шарі. Раніше таких було 47.
-    expect(smallest).toBeGreaterThanOrEqual(58);
-    // Сто пікселів — це вже не бажання поруч із артефактом, а другий артефакт.
-    expect(biggest).toBeLessThan(100);
-    // Крок між сусідніми вагами лишається помітним оку, а не «на волосину».
+      Array.from({ length: 300 }, (_, index) =>
+        buildWishSphereField({ ...PHONE, subjects: [{ id: index + 1, priority }] })[0]!.diameter);
     expect(Math.min(...across('medium'))).toBeGreaterThan(Math.max(...across('low')));
     expect(Math.min(...across('high'))).toBeGreaterThan(Math.max(...across('medium')));
+    // Кристала позаду більше немає, тож стеля — ширина телефона: дві найбільші
+    // кулі мусять ставати поруч.
+    expect(Math.max(...across('high'))).toBeLessThan(140);
 
-    // І на широкому екрані теж: розмір іде за меншим боком поля, тож там межа
-    // впирається у власну стелю базового діаметра, а не в розмір екрана.
-    const wide = buildWishSphereField({
+    const crowd = buildWishSphereField({
       ...PHONE,
-      subjects: subjects(120).map((subject) => ({ ...subject, priority: 'high' as const })),
-      field: { width: 1600, height: 900 },
+      subjects: subjects(16).map((subject) => ({ ...subject, priority: 'low' as const })),
     });
-    for (const size of diameters(wide)) expect(size).toBeLessThan(100);
+    for (const size of diameters(crowd)) expect(size).toBeGreaterThanOrEqual(56);
   });
 
   it('spreads the wishes over three depth layers, delicately', () => {
@@ -213,6 +222,6 @@ describe('wish sphere constellation', () => {
         expect(Number.isFinite(value)).toBe(true);
       }
     }
-    expect(wishSphereBaseDiameter({ width: Number.NaN, height: Number.NaN })).toBeGreaterThan(0);
+    expect(wishSphereBaseDiameter({ width: Number.NaN, height: Number.NaN }, 1)).toBeGreaterThan(0);
   });
 });

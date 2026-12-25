@@ -17,6 +17,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { buildArtifactFromSnapshot } from '@/engine/evolution/adapters';
 import { buildTreeLabPreviewFromArtifact } from '@/features/home/crystal3d/treeLab/buildTreeLabPreview';
+import { useWorldVisibleRoute } from '@/features/world/useWorldVisibleRoute';
 import { TreeInWorld } from '@/features/home/crystal3d/evolution/TreeInWorld';
 import { applyEvolutionSandboxSources } from '@/features/home/evolutionSandbox';
 import '@/index.css';
@@ -126,9 +127,16 @@ function TreeLab() {
 
   return (
     <MemoryRouter>
+      <VisibleWorld />
       <TreeInWorld build={build} theme={theme} />
     </MemoryRouter>
   );
+}
+
+/** Стенд — не маршрут порталу, тож дозвіл показати сцену бере сам. */
+function VisibleWorld() {
+  useWorldVisibleRoute();
+  return null;
 }
 
 const host = document.getElementById('root');

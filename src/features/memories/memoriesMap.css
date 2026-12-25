@@ -1,0 +1,31 @@
+/* Карта спогадів — другий спосіб дивитись на той самий архів (ADR-0039). */
+.mm-map { position: fixed; inset: 0; z-index: 70; background: var(--bg); }
+/* Вага не зайва: `.maplibregl-map` ставить `position: relative`, і без неї
+   контейнер лишався заввишки нуль, а карта мовчки не просила тайлів. */
+.mm-map .mm-map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Підпис OpenStreetMap вимагає ліцензія ODbL: прибирати й накривати не можна,
+   тож на час аркуша він підіймається над ним. */
+.mm-map .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--bg) 80%, transparent); font-size: var(--fs-label); }
+.mm-map .maplibregl-ctrl-attrib a { color: var(--muted); }
+.mm-map:has(.mm-map-sheet) :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: calc(env(safe-area-inset-bottom, 0px) + 170px); }
+.mm-map:has(.mm-map-sheet-photo) :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: calc(env(safe-area-inset-bottom, 0px) + 320px); }
+
+.mm-map-bar { position: absolute; inset: calc(env(safe-area-inset-top, 0px) + 12px) 12px auto; z-index: 2; display: flex; justify-content: space-between; pointer-events: none; }
+.mm-map-bar > * { box-shadow: var(--shadow-lg); pointer-events: auto; }
+.mm-map-loading { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: var(--bg); color: var(--muted); font-size: var(--fs-body); }
+
+/* Нижній край мітки стоїть на координаті (`anchor: 'bottom'`). */
+.mm-map-pin { width: 46px; height: 46px; padding: 0; overflow: hidden; border: 3px solid var(--surface); border-radius: var(--radius-sm); background: var(--surface-3); box-shadow: var(--shadow-lg); cursor: pointer; }
+.mm-map-pin img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mm-map-pin.is-moment { border-color: var(--select); }
+.mm-map-draft { width: 24px; height: 24px; border: 4px solid #fff; border-radius: 50%; background: var(--select); box-shadow: var(--shadow-lg); animation: mm-draft 1.6s ease-in-out infinite; }
+@keyframes mm-draft { 50% { scale: 1.25; } }
+
+.mm-map-sheet { position: absolute; inset: auto 12px calc(env(safe-area-inset-bottom, 0px) + 12px); z-index: 3; max-width: 480px; margin-inline: auto; padding: 18px; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-lg); }
+.mm-map-sheet b { display: block; font-size: var(--fs-title); font-weight: 700; line-height: 1.3; }
+.mm-map-sheet p { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-label); }
+.mm-map-sheet-photo { display: block; width: 100%; height: 140px; margin-bottom: 14px; border-radius: var(--radius-sm); object-fit: cover; background: var(--surface-2); }
+.mm-map-sheet .modal-actions { position: static; margin: 16px 0 0; padding: 0; background: none; }
+.mm-map-pin:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .mm-map-draft { animation: none; } }

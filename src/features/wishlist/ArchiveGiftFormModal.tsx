@@ -10,14 +10,15 @@ import {
 } from './useWishlist';
 import { isAmbiguousWishlistTransportError } from './wishlistFailurePolicy';
 import type { ManualArchiveGiftPayload } from './wishlistArchiveMutations';
-import './wishlistArchiveManualGift.css';
-import { CloseIcon, GiftIcon, ImageIcon } from '@/components/icons/UiIcon';
-import { HeartIcon } from '@/components/icons/NavIcon';
+import { partnerGenitive } from './partnerLabel';
+import './wishForm.css';
+import { CloseIcon, ImageIcon } from '@/components/icons/UiIcon';
 import { uuidV4 } from '@/lib/entropy';
 import { useModal } from '@/components/ui/useModal';
 
 interface ArchiveGiftFormModalProps {
-  partnerName: string;
+  /** `null`, поки партнер не приєднався. */
+  partnerName: string | null;
   onClose: () => void;
   onSubmit: (payload: ManualArchiveGiftPayload) => Promise<void>;
 }
@@ -148,108 +149,77 @@ export function ArchiveGiftFormModal({
 
   return (
     <div
-      className="modal-overlay wl-archive-gift-overlay"
+      className="modal-overlay"
       {...overlayProps}
     >
       <div
         ref={sheetRef}
-        className="modal-sheet wm-form-modal wl-archive-gift-modal"
+        className="modal-sheet wm-editor"
         role="dialog"
         aria-modal="true"
         aria-labelledby="archive-gift-modal-title"
         aria-busy={saving}
       >
         <ModalClose onClose={onClose} disabled={saving} />
+        <h2 id="archive-gift-modal-title" className="modal-title">Давній подарунок</h2>
+        <p className="modal-sub">
+          Тобі{partnerName ? ` від ${partnerGenitive(partnerName)}` : ''}, ще до появи цього списку.
+        </p>
 
-        <div className="wm-form-heading wl-archive-gift-heading">
-          <span className="wm-form-eyebrow">Архів подарунків</span>
-          <h2 id="archive-gift-modal-title" className="modal-title">Додати давній подарунок</h2>
-          <p>Збережи подарунок, який був вручений ще до появи цього списку.</p>
+        {previewSrc && (
+          <div className="wm-sphere-preview">
+            <img src={previewSrc} alt={`Попередній перегляд: ${title || 'подарунок'}`} />
+          </div>
+        )}
+
+        <label className="form-field">
+          <span>Назва</span>
+          <input
+            type="text"
+            value={title}
+            maxLength={160}
+            disabled={saving}
+            autoFocus
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </label>
+
+        <label className="form-field">
+          <span>День, коли його подаровано</span>
+          <input
+            type="date"
+            value={giftedOn}
+            max={todayInputValue()}
+            disabled={saving}
+            onChange={(event) => setGiftedOn(event.target.value)}
+          />
+        </label>
+
+        <div className="wm-photo-actions">
+          <FilePickerButton
+            id="archive-gift-photo-file"
+            className="btn btn-secondary"
+            disabled={saving}
+            onPick={(file) => void pickFile(file)}
+          >
+            <ImageIcon size={18} /> {previewSrc ? 'Змінити фото' : 'Обрати фото'}
+          </FilePickerButton>
+          {previewSrc && (
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={clearPhoto}>
+              <CloseIcon size={16} /> Прибрати
+            </button>
+          )}
         </div>
 
-        <div className="wl-archive-gift-from">
-          <GiftIcon size={15} />
-          <div>
-            <small>Подарунок для тебе</small>
-            <strong>Від {partnerName}</strong>
-          </div>
-        </div>
-
-        <section className="wm-form-section" aria-labelledby="archive-gift-main-title">
-          <div className="wm-form-section-head">
-            <span className="wm-form-section-index" aria-hidden="true">1</span>
-            <div>
-              <h3 id="archive-gift-main-title">Основне</h3>
-              <p>Назва подарунка та дата вручення.</p>
-            </div>
-          </div>
-
+        {pendingFile === null && (
           <label className="form-field">
-            <span>Назва *</span>
-            <input
-              type="text"
-              value={title}
-              maxLength={160}
-              disabled={saving}
-              autoFocus
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </label>
-
-          <label className="form-field">
-            <span>Дата подарунка *</span>
-            <input
-              type="date"
-              value={giftedOn}
-              max={todayInputValue()}
-              disabled={saving}
-              onChange={(event) => setGiftedOn(event.target.value)}
-            />
-            <small className="wm-field-hint">Укажи день, коли {partnerName} подарував цей подарунок.</small>
-          </label>
-        </section>
-
-        <section className="wm-form-section" aria-labelledby="archive-gift-photo-title">
-          <div className="wm-form-section-head">
-            <span className="wm-form-section-index" aria-hidden="true">2</span>
-            <div>
-              <h3 id="archive-gift-photo-title">Фото</h3>
-              <p>Можна додати власне фото або пряме посилання.</p>
-            </div>
-          </div>
-
-          <div className="wm-photo-picker wl-archive-gift-photo-picker">
-            <div className="wm-photo-preview wl-archive-gift-photo-preview">
-              {previewSrc ? (
-                <img src={previewSrc} alt={`Попередній перегляд: ${title || 'подарунок'}`} />
-              ) : (
-                <span className="wm-photo-placeholder" aria-hidden="true"><HeartIcon size={34} /></span>
-              )}
-            </div>
-            <div className="wm-photo-actions">
-              <FilePickerButton
-                id="archive-gift-photo-file"
-                disabled={saving}
-                onPick={(file) => void pickFile(file)}
-              >
-                <ImageIcon size={15} /> Обрати з пристрою
-              </FilePickerButton>
-              {previewSrc && (
-                <button type="button" className="btn-secondary" disabled={saving} onClick={clearPhoto}>
-                  <CloseIcon size={14} /> Прибрати
-                </button>
-              )}
-            </div>
-          </div>
-
-          <label className="form-field">
-            <span>Посилання на фото</span>
+            <span>Або посилання на фото</span>
             <input
               type="url"
               inputMode="url"
               placeholder="https://…"
               value={imageUrl}
-              disabled={saving || pendingFile !== null}
+              disabled={saving}
               onChange={(event) => {
                 const value = event.target.value;
                 setImageUrl(value);
@@ -257,57 +227,45 @@ export function ArchiveGiftFormModal({
               }}
             />
           </label>
-        </section>
+        )}
 
-        <section className="wm-form-section" aria-labelledby="archive-gift-details-title">
-          <div className="wm-form-section-head">
-            <span className="wm-form-section-index" aria-hidden="true">3</span>
-            <div>
-              <h3 id="archive-gift-details-title">Деталі</h3>
-              <p>Необов’язкові ціна, опис і посилання.</p>
-            </div>
-          </div>
+        <label className="form-field">
+          <span>Чим запам’ятався</span>
+          <textarea
+            rows={3}
+            maxLength={1000}
+            value={description}
+            disabled={saving}
+            onChange={(event) => setDescription(event.target.value)}
+          />
+        </label>
 
-          <label className="form-field">
-            <span>Ціна</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              placeholder="₴"
-              value={price}
-              disabled={saving}
-              onChange={(event) => setPrice(event.target.value)}
-            />
-          </label>
+        <label className="form-field">
+          <span>Ціна, ₴</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            value={price}
+            disabled={saving}
+            onChange={(event) => setPrice(event.target.value)}
+          />
+        </label>
 
-          <label className="form-field">
-            <span>Опис або спогад</span>
-            <textarea
-              rows={4}
-              maxLength={1000}
-              value={description}
-              disabled={saving}
-              placeholder="Що це був за подарунок або чим він запам’ятався…"
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </label>
+        <label className="form-field">
+          <span>Посилання на подарунок</span>
+          <input
+            type="url"
+            inputMode="url"
+            placeholder="https://…"
+            value={link}
+            disabled={saving}
+            onChange={(event) => setLink(event.target.value)}
+          />
+        </label>
 
-          <label className="form-field">
-            <span>Посилання</span>
-            <input
-              type="url"
-              inputMode="url"
-              placeholder="https://…"
-              value={link}
-              disabled={saving}
-              onChange={(event) => setLink(event.target.value)}
-            />
-          </label>
-        </section>
-
-        <div className="modal-actions wl-archive-gift-actions">
+        <div className="modal-actions">
           <button type="button" className="btn btn-ghost" disabled={saving} onClick={onClose}>
             Скасувати
           </button>
@@ -317,7 +275,7 @@ export function ArchiveGiftFormModal({
             disabled={saving || !title.trim() || !giftedOn}
             onClick={() => void save()}
           >
-            {saving ? 'Зберігаємо…' : 'Додати до архіву'}
+            {saving ? 'Зберігаємо…' : 'Додати'}
           </button>
         </div>
       </div>

@@ -8,9 +8,8 @@
 import { chance, pickOne, randomFloat } from './entropy';
 
 const COLORS = [
-  '#C16BFF', '#bd82e8', '#985bc4', '#DFB3FF',
-  '#FFD700', '#CC85FF', '#E5C0FF', '#d7a8f9',
-  '#A8D8EA', '#FFE066',
+  '#f3efe8', '#e9a25a', '#f0c48c', '#7fb3c8',
+  '#dd9088', '#a5c08c', '#fff6e6',
 ];
 
 // Випадковість тут — сама суть ефекту, і саме тому вона береться з

@@ -57,21 +57,13 @@ export function SweepPlaces({ year, entries, isSaving, onAdd, onRemove }: SweepP
 
   return (
     <div className="sweep-part">
-      <h2 className="sweep-sub">Де ви були того року?</h2>
-      <p className="sweep-hint">
-        {/*
-          * Названо числом навмисно: пара має бачити, що це не «ще одне
-          * поле», а найдорожчий дотик на екрані.
-          */}
-        Місце важить більше за ще одну віху: план плюс одне місце піднімають
-        рік вище, ніж сім віх поспіль.
-      </p>
+      <h3 className="sweep-sub">Де ви були того року?</h3>
 
       <div className="sweep-search">
-        <SearchIcon size={16} />
+        <SearchIcon size={20} />
         <input
           type="text"
-          className="input sweep-search-input"
+          className="sweep-search-input"
           value={query}
           placeholder="Місто, вулиця, кав'ярня…"
           onChange={(event) => { setQuery(event.target.value); setSaid(''); }}
@@ -79,7 +71,7 @@ export function SweepPlaces({ year, entries, isSaving, onAdd, onRemove }: SweepP
         />
       </div>
 
-      {searching && <p className="sweep-hint">Шукаю…</p>}
+      {searching && <p className="sweep-hint">Шукаємо…</p>}
 
       {found.length > 0 && (
         <ul className="sweep-found">
@@ -91,7 +83,7 @@ export function SweepPlaces({ year, entries, isSaving, onAdd, onRemove }: SweepP
                 disabled={isSaving}
                 onClick={() => { void pick(place); }}
               >
-                <MapPinIcon size={16} />
+                <MapPinIcon size={20} />
                 <span className="sweep-found-name">{placeLabel(place)}</span>
               </button>
             </li>
@@ -112,7 +104,7 @@ export function SweepPlaces({ year, entries, isSaving, onAdd, onRemove }: SweepP
         isSaving={isSaving}
         onRemove={onRemove}
         removeVerb="Зняти дату"
-        empty="У цьому році ще немає жодного місця на карті."
+        empty="Поки що жодного місця."
       />
     </div>
   );

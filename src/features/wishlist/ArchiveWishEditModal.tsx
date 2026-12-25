@@ -52,10 +52,9 @@ export function ArchiveWishEditModal({
 
   if (query.isPending) {
     return (
-      <div className="modal-overlay wl-archive-edit-overlay" {...overlayProps}>
-        <div ref={sheetRef} className="modal-sheet wl-archive-edit-state" role="dialog" aria-modal="true" aria-busy="true" aria-label="Відкриваємо виконане бажання">
-          <strong>Відкриваємо виконане бажання…</strong>
-          <p>Завантажуємо актуальні дані перед редагуванням.</p>
+      <div className="modal-overlay" {...overlayProps}>
+        <div ref={sheetRef} className="modal-sheet" role="dialog" aria-modal="true" aria-busy="true" aria-label="Відкриваємо виконане бажання">
+          <p className="modal-title">Відкриваємо бажання…</p>
         </div>
       </div>
     );
@@ -64,14 +63,14 @@ export function ArchiveWishEditModal({
   if (query.isError || !query.data) {
     return (
       <div
-        className="modal-overlay wl-archive-edit-overlay"
+        className="modal-overlay"
         {...overlayProps}
       >
-        <div ref={sheetRef} className="modal-sheet wl-archive-edit-state" role="alertdialog" aria-modal="true" aria-label="Не вдалося відкрити бажання">
+        <div ref={sheetRef} className="modal-sheet" role="alertdialog" aria-modal="true" aria-label="Не вдалося відкрити бажання">
           <ModalClose onClose={onClose} />
-          <strong>Не вдалося відкрити бажання</strong>
-          <p>Онови архів і спробуй ще раз.</p>
-          <button type="button" className="btn-secondary" onClick={() => void query.refetch()}>
+          <p className="modal-title">Не вдалося відкрити бажання</p>
+          <p className="modal-sub">Перевірте з’єднання й спробуйте ще раз.</p>
+          <button type="button" className="btn btn-secondary" onClick={() => void query.refetch()}>
             Спробувати ще
           </button>
         </div>

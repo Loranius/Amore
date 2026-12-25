@@ -18,6 +18,7 @@
 // ============================================================
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { ChevronLeftIcon, CloseIcon } from '@/components/icons/UiIcon';
 import { useAuth, type LinkResult } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import type { PortalSeat } from '@/types';
@@ -36,8 +37,7 @@ import {
   normaliseEmail,
   passwordProblems,
 } from './accountRules';
-import './register.css';
-import './login.css';
+import './auth.css';
 
 const AuthIslands = lazy(() => import('./AuthIslands'));
 
@@ -80,13 +80,13 @@ export function LoginPage({ initialStep = { kind: 'form' } }: { initialStep?: St
       </Suspense>
       {step.kind === 'portal' && <PortalConfetti />}
       <div className="auth-card auth-card--account">
-        <div className="auth-kicker">Amore</div>
+        <div className="auth-brand">Amore</div>
         {step.kind === 'form' && (
-          <div className="auth-tabs" role="tablist" aria-label="Вхід чи реєстрація">
-            <button type="button" role="tab" aria-selected={tab === 'login'} className="auth-tab" onClick={() => switchTab('login')}>
+          <div className="segmented" role="tablist" aria-label="Вхід чи реєстрація">
+            <button type="button" role="tab" aria-selected={tab === 'login'} onClick={() => switchTab('login')}>
               Вхід
             </button>
-            <button type="button" role="tab" aria-selected={tab === 'register'} className="auth-tab" onClick={() => switchTab('register')}>
+            <button type="button" role="tab" aria-selected={tab === 'register'} onClick={() => switchTab('register')}>
               Реєстрація
             </button>
           </div>
@@ -180,7 +180,7 @@ function Flow({ tab, step, setStep, switchTab, onView }: FlowProps) {
       return (
         <>
           <div className="auth-success-heart" aria-hidden="true" />
-          <h1 className="auth-success-title">Портал відкрито{step.name ? `, ${step.name}` : ''} 💗</h1>
+          <h1 className="auth-success-title">Портал відкрито{step.name ? `, ${step.name}` : ''}</h1>
           <p className="auth-success-sub">Ласкаво просимо додому</p>
         </>
       );
@@ -216,7 +216,7 @@ function LoginForm({ follow, onForgot }: {
 
   return (
     <form className="auth-form" onSubmit={(e) => void submit(e)} noValidate>
-      <h1 className="auth-title">З поверненням 💗</h1>
+      <h1 className="auth-title">З поверненням</h1>
       <div className="reg-fields">
         <label className="reg-field">
           <span>Пошта</span>
@@ -494,9 +494,9 @@ function PinPad({ name, hint, onSubmit, onBack }: {
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
           <button key={d} type="button" className="pin-key" onClick={() => press(d)}>{d}</button>
         ))}
-        <button type="button" className="pin-key pin-key--dim" aria-label="Назад" onClick={onBack}>‹</button>
+        <button type="button" className="pin-key pin-key--dim" aria-label="Назад" onClick={onBack}><ChevronLeftIcon size={22} /></button>
         <button type="button" className="pin-key" onClick={() => press('0')}>0</button>
-        <button type="button" className="pin-key pin-key--dim" aria-label="Стерти" onClick={() => { setPin(''); setError(null); }}>✕</button>
+        <button type="button" className="pin-key pin-key--dim" aria-label="Стерти" onClick={() => { setPin(''); setError(null); }}><CloseIcon size={20} /></button>
       </div>
     </div>
   );

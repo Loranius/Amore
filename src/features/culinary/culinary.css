@@ -1,0 +1,77 @@
+/* ============================================================
+   «Кулінарія»: запитання по одному, страва, улюблені (вигляд — ADR-0279).
+   ============================================================ */
+
+.culinary { max-width: 640px; }
+
+/* ── Конструктор ─────────────────────────────────────────── */
+.cul-wizard { margin-top: 24px; }
+.cul-step-title { margin: 18px 0 4px; font-size: var(--fs-page); font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; }
+.cul-step-hint { max-width: 40ch; margin: 0 0 20px; color: var(--muted); font-size: var(--fs-body); line-height: 1.45; }
+.cul-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+.cul-chips .chip { font-size: var(--fs-body); }
+.cul-nav { display: flex; gap: 8px; }
+.cul-nav .btn { flex: 1; min-height: 52px; font-size: var(--fs-body); }
+.cul-nav .btn-ghost { flex: 0 0 auto; }
+
+/* ── Очікування й помилка ────────────────────────────────── */
+.cul-loading { padding: 32px 0; }
+.cul-loading-text { margin: 0 0 6px; font-size: var(--fs-number); font-weight: 700; line-height: 1.12; letter-spacing: -0.03em; }
+.cul-loading[aria-busy='true'] .cul-loading-text { animation: cul-wait 1.1s ease-in-out infinite alternate; }
+@keyframes cul-wait { to { opacity: 0.5; } }
+
+/* ── Страва ──────────────────────────────────────────────── */
+.discover-title { margin: 24px 0 6px; font-size: var(--fs-page); font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; }
+.discover-meta, .cul-tools { margin: 0 0 12px; color: var(--muted); font-size: var(--fs-label); }
+.cul-desc { margin: 0 0 12px; font-size: var(--fs-body); line-height: 1.5; }
+.discover-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 24px; }
+.discover-actions .btn { min-height: 50px; padding: 8px 12px; }
+.discover-actions .btn:first-child { grid-column: 1 / -1; }
+
+.rcp-view-subtitle { margin: 22px 0 4px; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.015em; }
+.rcp-servings-line { margin: 0; color: var(--muted); font-size: var(--fs-label); }
+.rcp-view-ing { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--border); font-size: var(--fs-body); }
+.rcp-view-ing-amount { flex: none; color: var(--muted); }
+.rcp-view-steps { display: grid; gap: 10px; margin: 8px 0 0; padding-left: 24px; font-size: var(--fs-body); line-height: 1.5; }
+.rcp-view-steps li::marker { color: var(--muted); font-weight: 700; }
+
+/* ── Улюблені ────────────────────────────────────────────── */
+.dish-roll { display: grid; gap: 14px; margin: 8px 0 24px; }
+.dish-result { min-height: 34px; margin: 0; font-size: var(--fs-page); font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance; }
+.dish-result--idle { color: var(--muted); }
+.dish-roll-actions { display: flex; gap: 8px; }
+.dish-roll-actions .btn { min-height: 52px; font-size: var(--fs-body); }
+.dish-roll-actions .btn:first-child { flex: 1; }
+.dish-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 54px; border-top: 1px solid var(--border); }
+.dish-title { min-height: 44px; margin: 0; padding: 8px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-title); font-weight: 600; line-height: 1.3; text-align: start; }
+button.dish-title { cursor: pointer; }
+p.dish-title { display: grid; align-content: center; }
+.dish-title small { display: block; color: var(--muted); font-size: var(--fs-label); font-weight: 400; }
+.dish-row-actions { display: flex; margin-right: -10px; }
+.dish-row-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
+
+/* ── Редактор рецепта ────────────────────────────────────── */
+.rcp-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 50px; padding: 8px 14px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-body); cursor: pointer; }
+.rcp-toggle-label { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+.rcp-toggle-label small { color: var(--muted); font-size: var(--fs-label); font-weight: 400; }
+.rcp-toggle-arrow { display: grid; color: var(--muted); transition: rotate 180ms ease-out; }
+.rcp-toggle-arrow.open { rotate: 180deg; }
+.rcp-editor { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.rcp-editor label { margin-top: 8px; color: var(--muted); font-size: var(--fs-label); }
+.rcp-servings-inp { width: 88px; }
+/* Назва — на всю ширину, кількість і одиниця — під нею: в один рядок на
+   телефоні лишалось 118 px, і список читався як «Свинина (вирі». */
+.rcp-ing-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.rcp-ing-row :is(input, select) { width: 100%; min-width: 0; }
+.rcp-ing-name { grid-column: 1 / 3; grid-row: 1; }
+.rcp-ing-amount { grid-column: 1; grid-row: 2; }
+.rcp-ing-unit { grid-column: 2; grid-row: 2; }
+.rcp-ing-del { grid-column: 3; grid-row: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.rcp-add-ing-btn { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.rcp-hint { font-weight: 400; }
+
+.culinary button:focus-visible, .rcp-modal-card button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .cul-loading[aria-busy='true'] .cul-loading-text { animation: none; }
+  .rcp-toggle-arrow { transition: none; }
+}

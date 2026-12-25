@@ -1,29 +1,26 @@
 // ============================================================
-// Hero — привітання + лічильник днів над артефактом
+// Hero — новина, дні разом і найближчий план навколо артефакта.
 // ------------------------------------------------------------
-// Компактніша версія видалених у попередній фазі Greeting/Counter
-// (HomeBlocks.tsx) — тепер ділить сторінку з артефактом, не займає
-// весь екран.
+// Заголовок Головної — те, що змінилось у житті пари (`homeNews.ts`,
+// ADR-0279). Лічильник днів стоїть у куті й лишається єдиним входом у
+// «Наш шлях» (ADR-0037): дотик по днях розгортає небо напряму.
 //
-// Рядок найближчого свята звідси прибрано: календар і так має власний
-// розділ, а на головній він відсував артефакт нижче — тобто головне на
-// цій сторінці поступалось місцем нагадуванню, яке його дублює.
-//
-// Лічильник — двері в «Наш шлях» (ADR-0037 §переїзд). Модуль планів мав
-// окрему вкладку «Події» з рядком-входом у це саме сузір'я; власник
-// попросив прибрати проміжну зупинку — дотик по днях розгортає небо
-// напряму. Це не рефакторинг, а зникнення другого шляху: після переїзду
-// «Наш шлях» відкривається ЛИШЕ звідси.
+// Текст живе тут, а не в сцені: `.artifact-world` має `aria-hidden` (§48).
 // ============================================================
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useCurrentUser } from '@/providers/AuthProvider';
 import { usePartner } from '@/features/_shared/useUsers';
-import { pickOne } from '@/lib/entropy';
+import { usePlans, usePlanTasks } from '@/features/plans/usePlans';
+import { nextPlan, planWhen, readiness } from '@/features/plans/planModel';
+import { openChronicle, useChronicle } from '@/features/chronicle/chronicleStore';
 import { useWorldGrowth } from '@/features/world/growthChannel';
+import { pickOne } from '@/lib/entropy';
+import { plural } from '@/lib/plural';
 import { useStartDate } from './useHome';
-import { growthCaption } from './growthSinceLastVisit';
-import { daysBetween, formatSinceDate, nextAnniversaryLabel } from './homeUtils';
+import { homeNews, newMemoryIds } from './homeNews';
+import { daysBetween, nextAnniversaryLabel } from './homeUtils';
+import { useNewMemoryDetails } from './useNewMemoryDetails';
 
 const COMMON = ['Хай, бубос 💛', 'Привіт, пупс 🌸', 'Шо ти там, крошка? 😏'];
 const PERSONAL: Record<string, string[]> = {
@@ -34,52 +31,61 @@ const PERSONAL: Record<string, string[]> = {
 export function Hero() {
   const me = useCurrentUser();
   const startDate = useStartDate();
-  const growth = useWorldGrowth();
+  const summary = useWorldGrowth()?.summary ?? null;
   const partner = usePartner();
+  const plansQuery = usePlans();
+  const plans = plansQuery.data ?? [];
+  const hasChronicle = useChronicle().subject !== null;
+  const today = useMemo(() => new Date(), []);
+  const days = startDate ? daysBetween(startDate) : null;
 
-  /*
-   * Рядок про приріст стоїть у ШАПЦІ, а не в сцені, і це вимога, а не
-   * смак: `.artifact-world` має `aria-hidden="true"` (§48), тож текст
-   * усередині полотна для читача просто не існує. Сцена рахує, шапка
-   * говорить — див. `growthChannel.ts`.
-   *
-   * `null` тут звичайний стан: перший візит, нічого нового, або
-   * артефакт, чий конвеєр іще не звітує. У всіх трьох випадках шапка
-   * мовчить, замість писати «+0».
-   *
-   * Вид беремо зі ЗВІТУ, а не з вибору артефакта поруч: іменник і число
-   * мусять приходити з одного джерела, інакше розійдуться тихо — саме
-   * так шапка над рифом одного разу написала «У кристалі» (ADR-0188).
-   */
-  const growthLine = growth === null
-    ? null
-    : growthCaption(growth.summary, partner, growth.species);
+  const memory = useNewMemoryDetails(useMemo(() => newMemoryIds(summary), [summary]));
+  const news = homeNews({ growth: summary, memory, partner, plans, days, today });
+  const plan = nextPlan(plans, today);
+  const ready = readiness(usePlanTasks(plan?.id ?? null).data ?? []);
 
   const greeting = useMemo(() => {
     const pool = [...COMMON, ...(PERSONAL[me.name] ?? [])];
-    // Випадковість тут — задум, а не недогляд: привітання щоразу інше.
-    // `MODULE_STATUS.md` називає це відомою межею — рядок доводиться
-    // виключати при попіксельному порівнянні знімків.
+    // Випадковість тут — задум: привітання щоразу інше.
     return pickOne(pool) ?? COMMON[0]!;
   }, [me.name]);
 
   return (
-    <section className="home-hero">
-      <p className="home-hero-greeting">{greeting}</p>
-      {startDate && (
-        <Link
-          to="/journey"
-          className="home-hero-counter"
-          aria-label="Відкрити «Наш шлях» — карту подій вашого стосунку"
-        >
-          <span className="home-hero-counter-number">
-            {daysBetween(startDate).toLocaleString('uk-UA')}
-          </span>
-          <span className="home-hero-counter-label">днів разом · з {formatSinceDate(startDate)}</span>
-          <span className="home-hero-anniversary">{nextAnniversaryLabel(startDate)}</span>
+    <>
+      <div className="home-top">
+        {days !== null && news.kind !== 'days' ? (
+          <Link
+            to="/journey"
+            className="home-days"
+            aria-label={`${days} ${plural(days, 'день', 'дні', 'днів')} разом. Відкрити «Наш шлях»`}
+          >
+            <b>{days.toLocaleString('uk-UA')}</b>
+            <span>{plural(days, 'день', 'дні', 'днів')} разом</span>
+          </Link>
+        ) : <span />}
+        {hasChronicle && (
+          <button type="button" className="home-chronicle" onClick={openChronicle}>Історія росту</button>
+        )}
+      </div>
+
+      <div className="home-news">
+        <p className="home-greeting">{greeting}</p>
+        <Link to={news.to} className="home-news-link">
+          <h1>{news.title}</h1>
+          {(news.detail ?? (news.kind === 'days' && startDate)) && (
+            <p>{news.detail ?? nextAnniversaryLabel(startDate!)}</p>
+          )}
         </Link>
-      )}
-      {growthLine && <p className="home-hero-growth">{growthLine}</p>}
-    </section>
+        {plan && news.kind !== 'plan' && (
+          <Link to={`/plans/${plan.id}`} className="home-next">
+            <span className="home-next-title">{plan.title}</span>
+            <span className="home-next-when">
+              {planWhen(plan, today).split(',')[0]}
+              {ready.total > 0 && ` · ${ready.done} з ${ready.total}`}
+            </span>
+          </Link>
+        )}
+      </div>
+    </>
   );
 }

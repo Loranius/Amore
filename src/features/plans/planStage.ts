@@ -21,7 +21,7 @@ import { byCodePoint } from '@/engine/ordering';
 import { ymd } from '@/features/_shared/month';
 import { dayInMonth } from '@/features/calendar/calendarMonth';
 import { planOccupiesDate } from '@/features/calendar/calendarPlans';
-import { daysUntilStart } from './planModel';
+import { daysUntilEnd, daysUntilStart, hasPreciseDate, planPhase } from './planModel';
 import type { EventRow, PlanRow } from '@/types';
 
 export type PlanStage = 'idea' | 'scheduled' | 'lived' | 'hidden';
@@ -58,6 +58,32 @@ export function stageScheduled(plans: readonly PlanRow[], today = new Date()): P
       const b = daysUntilStart(right, today) ?? Infinity;
       return a - b || left.id - right.id;
     });
+}
+
+/** Триваліше за це — тло життя (ремонт, курс), а не те, що сьогодні. */
+const LEAD_RUNNING_DAYS = 14;
+
+export interface PlanAgenda {
+  /** Один план, заради якого відкривають модуль. */
+  lead: PlanRow | null;
+  next: PlanRow[];
+  /** Дата минула, а «прожили» ніхто не сказав. */
+  past: PlanRow[];
+}
+
+/** Заплановане, розкладене за питанням «що далі», а не самою датою. */
+export function planAgenda(plans: readonly PlanRow[], today = new Date()): PlanAgenda {
+  const scheduled = stageScheduled(plans, today);
+  const past = scheduled.filter((plan) => hasPreciseDate(plan) && planPhase(plan, today) === 'past');
+  const live = scheduled.filter((plan) => !past.includes(plan));
+  const canLead = (plan: PlanRow): boolean => {
+    if (!plan.confirmed || !hasPreciseDate(plan)) return false;
+    if (planPhase(plan, today) !== 'running') return true;
+    const whole = (daysUntilEnd(plan, today) ?? 0) - (daysUntilStart(plan, today) ?? 0);
+    return whole <= LEAD_RUNNING_DAYS;
+  };
+  const lead = live.find(canLead) ?? null;
+  return { lead, next: live.filter((plan) => plan !== lead), past };
 }
 
 /** Прожите — найсвіжіше за датою зверху; без дати — за часом запису. */
@@ -116,4 +142,20 @@ export function weekDays(
       hasEvent: events.some((event) => dayInMonth(event, yr, mo) === day),
     };
   });
+}
+
+/**
+ * Єдина дія на сторінці плану. `loud` — вона головна на екрані: до дня плану
+ * відмічати «Прожили» зарано, і кнопка не має кликати до цього.
+ */
+export function planStep(
+  plan: PlanRow,
+  today = new Date(),
+): { kind: 'date' | 'lived' | 'undo'; loud: boolean } | null {
+  switch (planStage(plan)) {
+    case 'idea': return { kind: 'date', loud: true };
+    case 'scheduled': return { kind: 'lived', loud: (daysUntilStart(plan, today) ?? 1) <= 0 };
+    case 'lived': return { kind: 'undo', loud: false };
+    case 'hidden': return null;
+  }
 }

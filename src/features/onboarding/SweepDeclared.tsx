@@ -22,10 +22,8 @@
 import { useEffect, useState } from 'react';
 import { plural } from '@/lib/plural';
 import { DECLARED_MAX, type DeclaredKind } from './declaredCounts';
-import type { RelationshipYearFill } from './yearFills';
 
 interface SweepDeclaredProps {
-  year: RelationshipYearFill;
   /** Що вже сказано про цей рік. */
   counts: Partial<Record<DeclaredKind, number>>;
   /** Скільки зі сказаного ще не має справжнього рядка. */
@@ -110,7 +108,7 @@ function DeclaredField({
       <input
         type="number"
         inputMode="numeric"
-        className="input sweep-count-input"
+        className="sweep-count-input"
         min={0}
         max={DECLARED_MAX}
         step={1}
@@ -133,21 +131,11 @@ function DeclaredField({
   );
 }
 
-export function SweepDeclared({ year, counts, gaps, isSaving, onSet }: SweepDeclaredProps) {
+export function SweepDeclared({ counts, gaps, isSaving, onSet }: SweepDeclaredProps) {
   return (
     <div className="sweep-part">
-      <h2 className="sweep-sub">Не пригадуєте деталей? Скажіть числом</h2>
-      <p className="sweep-hint">
-        {/*
-          * Обіцянка сказана рівно та, яку код виконує: число ПІДНІМАЄ рік
-          * зараз і меншає само, коли з'являється справжній рядок. Обіцяти
-          * тут «ми створимо вам порожні картки» було б неправдою — жодного
-          * рядка в модулях від цього не з'являється.
-          */}
-        Приблизно — цього досить: {year.label} рік підніметься одразу. Назви
-        можна дописати колись потім у самих модулях, і тоді це число
-        зменшиться само, щоб не порахувати те саме двічі.
-      </p>
+      <h3 className="sweep-sub">Не пригадуєте деталей? Скажіть числом</h3>
+      <p className="sweep-hint">Приблизно, цього досить. Коли згодом додасте самі записи, число зменшиться саме.</p>
 
       <div className="sweep-counts">
         {FIELDS.map((field) => (

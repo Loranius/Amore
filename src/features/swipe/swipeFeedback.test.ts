@@ -140,7 +140,7 @@ describe('опис напрямів — один на модуль', () => {
 describe('вердикт заливає картку, а не край', () => {
   it('оверлей розтягнутий на всю картку й центрує підпис', () => {
     const css = readFileSync(
-      fileURLToPath(new URL('../../index.css', import.meta.url)),
+      fileURLToPath(new URL('./swipe.css', import.meta.url)),
       'utf8',
     );
     const at = css.indexOf('.swipe-verdict {');

@@ -98,8 +98,8 @@ describe('підпис доходить до екранів', () => {
     ['заголовок редактора графіка', ['features', 'schedule', 'ScheduleEditorCalendar.tsx'], 'user.displayName'],
     ['перемикач людей у «Замірах»', ['features', 'sizes', 'SizesPage.tsx'], 'one.displayName'],
     ['чий день народження в календарі', ['features', 'calendar', 'AddEventModal.tsx'], 'user.displayName'],
-    ['вкладки бажань', ['features', 'wishlist', 'WishlistPageBase.tsx'], 'partner.displayName'],
-    ['перенос бажання', ['features', 'wishlist', 'MoveWishModal.tsx'], 'partner?.displayName'],
+    ['вкладки бажань', ['features', 'wishlist', 'WishlistPage.tsx'], 'partner.displayName'],
+    ['перенос бажання', ['features', 'wishlist', 'MoveWishModal.tsx'], 'partner.displayName'],
   ];
 
   for (const [what, parts, needle] of displaySites) {

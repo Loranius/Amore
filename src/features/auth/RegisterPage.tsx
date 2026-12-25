@@ -1,11 +1,4 @@
 import { useMemo, useState } from 'react';
-/*
- * ЗНАЧКИ МАЛЬОВАНІ, А НЕ ЕМОДЗІ. Перша редакція взяла `‹` і `✕` — рівно
- * як на екрані входу поруч, — і сторож `noEmojiInControls.test.ts`
- * упіймав `✕`: цей файл у його список винятків не входить, і входити не
- * має. Вхід у ньому лише через 💗 у заголовку, а керування інтерфейсом
- * емодзі не робить ніде.
- */
 import { ChevronLeftIcon, CloseIcon } from '@/components/icons/UiIcon';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/providers/AuthProvider';
@@ -21,7 +14,7 @@ import {
   nameStepProblem,
   registrationProblem,
 } from './coupleRegistration';
-import './register.css';
+import './auth.css';
 import type { CoupleRegisterResponse } from '@/types';
 
 // ============================================================
@@ -364,8 +357,8 @@ export function RegisterPage() {
 function Shell({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
   return (
     <div className="auth-screen">
-      <div className="auth-card reg-card">
-        <div className="auth-kicker">Amore</div>
+      <div className="auth-card">
+        <div className="auth-brand">Amore</div>
         <h1 className="auth-title">{title}</h1>
         <p className="reg-hint">{hint}</p>
         {children}

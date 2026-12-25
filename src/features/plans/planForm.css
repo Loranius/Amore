@@ -1,0 +1,9 @@
+/* Форми планів: новий план, бюджет, покупки (ADR-0279). */
+.plan-form { display: grid; gap: 16px; }
+.plan-form-title { width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-headline); font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; resize: none; }
+.plan-form-title::placeholder { color: var(--muted); }
+.plan-form-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-form-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.plan-form-cover { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); object-fit: cover; }
+/* Смуга дій усередині форми лягає від краю до краю, як у решті аркушів. */
+.modal-sheet > .plan-form > .modal-actions { position: sticky; bottom: calc(-1 * var(--sheet-pad)); margin: 0 calc(-1 * var(--sheet-pad)) calc(-1 * var(--sheet-pad)); padding: 12px var(--sheet-pad) calc(var(--sheet-pad) + env(safe-area-inset-bottom, 0px)); border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: var(--surface); }

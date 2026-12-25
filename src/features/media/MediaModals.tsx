@@ -1,13 +1,14 @@
 // ============================================================
 // Модалки media: ручне додавання/редагування + додавання з пошуку
 // ============================================================
-import { StarIcon } from '@/components/icons/UiIcon';
 import { StoredImage } from '@/components/ui/StoredImage';
 import { useState } from 'react';
 import { ModalClose } from '@/components/ui/ModalClose';
-import { STATUS_CONFIG, TYPE_LABELS } from './mediaConstants';
+import { STATUS_CONFIG } from './mediaConstants';
 import type { MediaItemRow, MediaType, MediaStatus, TmdbSearchResult } from '@/types';
 import { useModal } from '@/components/ui/useModal';
+
+const ADD_TITLE: Record<MediaType, string> = { movie: 'Новий фільм', series: 'Новий серіал', book: 'Нова книга' };
 
 const statusEntries = (type: MediaType) =>
   Object.entries(STATUS_CONFIG[type]) as [MediaStatus, string][];
@@ -47,7 +48,7 @@ export function MediaFormModal({ type, item, onClose, onAdd, onEdit }: MediaForm
     <div className="modal-overlay" {...overlayProps}>
       <div ref={sheetRef} className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="media-form-title">
         <ModalClose onClose={onClose} />
-        <h2 id="media-form-title" className="modal-title">{isEdit ? 'Редагувати' : `Додати ${TYPE_LABELS[type]}`}</h2>
+        <h2 id="media-form-title" className="modal-title">{isEdit ? 'Редагувати' : ADD_TITLE[type]}</h2>
 
         <label className="form-field">
           <span>Назва</span>
@@ -55,7 +56,7 @@ export function MediaFormModal({ type, item, onClose, onAdd, onEdit }: MediaForm
         </label>
 
         {item?.poster_url && (
-          <StoredImage src={item.poster_url} alt="" style={{ width: 60, borderRadius: 8 }} />
+          <StoredImage src={item.poster_url} alt="" style={{ width: 60, borderRadius: 10 }} />
         )}
 
         <label className="form-field">
@@ -117,7 +118,7 @@ export function AddFromSearchModal({ type, item, onClose, onAdd }: AddFromSearch
             {item.year && (
               <div className="media-search-modal-year">
                 {item.year}
-                {item.rating && <> · <StarIcon size={12} /> {item.rating}</>}
+                {item.rating && <span>TMDB {item.rating}</span>}
               </div>
             )}
           </div>
@@ -130,7 +131,8 @@ export function AddFromSearchModal({ type, item, onClose, onAdd }: AddFromSearch
               <button
                 key={val}
                 type="button"
-                className={`chip${status === val ? ' active' : ''}`}
+                className="chip"
+                aria-pressed={status === val}
                 onClick={() => setStatus(val)}
               >
                 {label}
@@ -151,7 +153,7 @@ export function AddFromSearchModal({ type, item, onClose, onAdd }: AddFromSearch
               onClose();
             }}
           >
-            Додати до списку →
+            Додати
           </button>
         </div>
       </div>

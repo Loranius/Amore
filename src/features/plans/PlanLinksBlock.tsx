@@ -1,13 +1,11 @@
 // ============================================================
 // Зв'язки плану: бажання, місця карти, спогади — і покупки.
-// ------------------------------------------------------------
-// Важкі каталоги не завантажуються, доки згорнута секція не з'явиться у
-// viewport. Це прибирає запити до вішлиста, карти й архіву при звичайному
-// відкритті сторінки плану.
 // ============================================================
 import { Photo } from '@/components/ui/Photo';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { ModalClose } from '@/components/ui/ModalClose';
+import { useModal } from '@/components/ui/useModal';
 import { useCurrentUser } from '@/providers/AuthProvider';
 import { usePartner } from '@/features/_shared/useUsers';
 import { CloseIcon, GiftIcon, PlusIcon } from '@/components/icons/UiIcon';
@@ -21,23 +19,22 @@ import { useShoppingMutations } from '@/features/shopping/useShoppingItems';
 import { isLinked, linksOfPlan, resolveLinks, type LinkCatalog } from './planLinkModel';
 import { usePlanLinkMutations, usePlanLinks } from './usePlanLinks';
 import type { PlanLinkTarget, PlanRow } from '@/types';
-import './planLinksTiles.css';
 
 const TARGET_META: Record<PlanLinkTarget, {
   label: string;
-  description: string;
+  pick: string;
   to: string;
   Icon: typeof MapPinIcon;
 }> = {
   wish: {
     label: 'Бажання',
-    description: 'Пов’язати зі спільною або особистою мрією',
+    pick: 'Яке бажання?',
     to: '/wishlist',
     Icon: GiftIcon,
   },
   place: {
     label: 'Місце',
-    description: 'Додати точку з вашої карти',
+    pick: 'Яке місце?',
     // Карта більше не окремий розділ — вона другий вимір «Спогадів»
     // (ADR-0039), і відкривається значком ліворуч унизу галереї.
     to: '/memories',
@@ -45,7 +42,7 @@ const TARGET_META: Record<PlanLinkTarget, {
   },
   memory: {
     label: 'Спогад',
-    description: 'Прикріпити фото або вже прожитий момент',
+    pick: 'Який спогад?',
     to: '/memories',
     Icon: CameraIcon,
   },
@@ -53,51 +50,39 @@ const TARGET_META: Record<PlanLinkTarget, {
 
 const TABS: PlanLinkTarget[] = ['wish', 'place', 'memory'];
 
-export function PlanLinksBlock({ plan, embedded = false }: {
-  plan: PlanRow;
-  embedded?: boolean;
-}) {
+/**
+ * Каталоги (вішлист, карта, архів) важкі, тож вантажаться лише коли розділ
+ * з'являється у видимій частині сторінки.
+ */
+export function PlanLinksBlock({ plan }: { plan: PlanRow }) {
   const rootRef = useRef<HTMLElement>(null);
-  const [active, setActive] = useState(!embedded);
+  const [active, setActive] = useState(false);
 
   useEffect(() => {
-    if (active || !embedded) return;
+    if (active) return;
     const node = rootRef.current;
     if (!node) return;
-
     if (!('IntersectionObserver' in window)) {
       setActive(true);
       return;
     }
-
     const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setActive(true);
-          observer.disconnect();
-        }
-      },
+      (entries) => { if (entries.some((entry) => entry.isIntersecting)) setActive(true); },
       { rootMargin: '160px 0px' },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [active, embedded]);
+  }, [active]);
 
   return (
-    <section ref={rootRef} className={`plan-links${embedded ? ' plan-links--embedded' : ''}`}>
-      {active ? (
-        <PlanLinksContent plan={plan} embedded={embedded} />
-      ) : (
-        <div className="plan-links-deferred" aria-hidden="true">
-          <span />
-          <span />
-        </div>
-      )}
+    <section ref={rootRef} className="plan-links" aria-label="Пов’язане">
+      <h2 className="section-title">Пов’язане</h2>
+      {active && <PlanLinksContent plan={plan} />}
     </section>
   );
 }
 
-function PlanLinksContent({ plan, embedded }: { plan: PlanRow; embedded: boolean }) {
+function PlanLinksContent({ plan }: { plan: PlanRow }) {
   const me = useCurrentUser();
   const partner = usePartner();
   const { data: links = [] } = usePlanLinks();
@@ -109,9 +94,9 @@ function PlanLinksContent({ plan, embedded }: { plan: PlanRow; embedded: boolean
   const { data: pins = [] } = useMapPins();
   const { data: archive } = useMemories();
 
-  const [choosing, setChoosing] = useState(false);
-  const [picking, setPicking] = useState<PlanLinkTarget | null>(null);
-  const [shopping, setShopping] = useState(false);
+  // Аркуш додавання: спершу що саме, потім вибір або список покупок.
+  const [adding, setAdding] = useState<'kind' | PlanLinkTarget | 'shopping' | null>(null);
+  const picking = adding === 'kind' || adding === 'shopping' ? null : adding;
 
   const catalog = useMemo<LinkCatalog>(() => ({
     wish: new Map(
@@ -159,50 +144,25 @@ function PlanLinksContent({ plan, embedded }: { plan: PlanRow; embedded: boolean
       .map(([id, info]) => ({ id, ...info }));
   }, [picking, catalog, plan, links]);
 
-  const startPicking = (type: PlanLinkTarget) => {
-    setChoosing(false);
-    setShopping(false);
-    setPicking(type);
-  };
-
   return (
     <>
-      {!embedded && (
-        <header className="plan-links-head"><h3>Пов'язане</h3></header>
-      )}
-
-      {resolved.length === 0 ? (
-        <p className="plan-links-empty">Тут можна зібрати все, що стосується цього плану.</p>
-      ) : (
-        <ul className="plan-link-grid">
+      {resolved.length > 0 && (
+        <ul className="plan-link-list">
           {resolved.map((item) => {
             const meta = TARGET_META[item.type];
             return (
-              <li key={`${item.type}-${item.id}`} className="plan-link-card">
-                <Link
-                  className="plan-link-open"
-                  to={meta.to}
-                  aria-label={`Відкрити ${meta.label.toLowerCase()} «${item.title}»`}
-                >
-                  <LinkPreviewMedia imageUrl={item.imageUrl} Icon={meta.Icon} />
-                  <span className="plan-link-shade" aria-hidden="true" />
-                  <span className="plan-link-type"><meta.Icon size={13} /> {meta.label}</span>
-                  <span className="plan-link-copy">
-                    <b>{item.title}</b>
-                    {item.subtitle && <small>{item.subtitle}</small>}
-                  </span>
+              <li key={`${item.type}-${item.id}`}>
+                <Link to={meta.to} className="plan-link">
+                  <LinkThumb imageUrl={item.imageUrl} Icon={meta.Icon} />
+                  <span><b>{item.title}</b><small>{meta.label}</small></span>
                 </Link>
                 <button
                   type="button"
-                  className="plan-link-unlink"
+                  className="plan-row-tool"
                   aria-label={`Відв'язати «${item.title}»`}
-                  onClick={() => unlink.mutate({
-                    planId: plan.id,
-                    targetType: item.type,
-                    targetId: item.id,
-                  })}
+                  onClick={() => unlink.mutate({ planId: plan.id, targetType: item.type, targetId: item.id })}
                 >
-                  <CloseIcon size={14} />
+                  <CloseIcon size={18} />
                 </button>
               </li>
             );
@@ -210,98 +170,85 @@ function PlanLinksContent({ plan, embedded }: { plan: PlanRow; embedded: boolean
         </ul>
       )}
 
-      <div className="plan-links-actions">
-        <button
-          type="button"
-          className={`plan-links-action plan-links-action--primary${choosing ? ' active' : ''}`}
-          onClick={() => {
-            setChoosing((value) => !value);
-            setPicking(null);
-            setShopping(false);
-          }}
+      <button type="button" className="fold-row" onClick={() => setAdding('kind')}>
+        <span>Додати бажання, місце чи покупку</span>
+        <PlusIcon size={20} />
+      </button>
+
+      {adding !== null && (
+        <LinkSheet
+          title={adding === 'kind' ? 'Що додати до плану?' : adding === 'shopping' ? 'У покупки' : TARGET_META[adding].pick}
+          onClose={() => setAdding(null)}
         >
-          <PlusIcon size={15} /> Додати пов’язане
-        </button>
-      </div>
-
-      {choosing && (
-        <div className="plan-link-kind-picker" role="group" aria-label="Що додати до плану">
-          {TABS.map((type) => {
-            const meta = TARGET_META[type];
-            return (
-              <button key={type} type="button" onClick={() => startPicking(type)}>
-                <span className="plan-link-kind-icon"><meta.Icon size={20} /></span>
-                <span><b>{meta.label}</b><small>{meta.description}</small></span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => {
-              setChoosing(false);
-              setPicking(null);
-              setShopping(true);
-            }}
-          >
-            <span className="plan-link-kind-icon"><CartIcon size={20} /></span>
-            <span><b>У покупки</b><small>Додати потрібні речі до спільного списку</small></span>
-          </button>
-        </div>
-      )}
-
-      {picking !== null && (
-        options.length === 0 ? (
-          <p className="plan-links-empty">
-            {catalog[picking]?.size ? 'Усе з цього розділу вже пов’язане.' : 'У цьому розділі поки порожньо.'}
-          </p>
-        ) : (
-          <ul className="plan-link-picker">
-            {options.map((option) => {
-              const meta = TARGET_META[picking];
-              return (
-                <li key={option.id}>
-                  <button
-                    type="button"
-                    aria-label={`Додати «${option.title}»`}
-                    onClick={() => {
-                      link.mutate({ planId: plan.id, targetType: picking, targetId: option.id });
-                      setPicking(null);
-                    }}
-                  >
-                    <LinkPreviewMedia imageUrl={option.imageUrl} Icon={meta.Icon} />
-                    <span className="plan-link-picker-shade" aria-hidden="true" />
-                    <span className="plan-link-picker-add"><PlusIcon size={14} /></span>
-                    <span className="plan-link-picker-copy">
-                      <b>{option.title}</b>
-                      {option.subtitle && <small>{option.subtitle}</small>}
-                    </span>
+          {adding === 'kind' && (
+            <div className="plan-link-list">
+              {TABS.map((type) => {
+                const { Icon, label } = TARGET_META[type];
+                return (
+                  <button key={type} type="button" className="plan-link" onClick={() => setAdding(type)}>
+                    <LinkThumb Icon={Icon} /><b>{label}</b>
                   </button>
-                </li>
-              );
-            })}
-          </ul>
-        )
-      )}
+                );
+              })}
+              <button type="button" className="plan-link" onClick={() => setAdding('shopping')}>
+                <LinkThumb Icon={CartIcon} /><b>Покупка</b>
+              </button>
+            </div>
+          )}
 
-      {shopping && <ShoppingComposer plan={plan} onDone={() => setShopping(false)} />}
+          {picking !== null && options.length === 0 && (
+            <p className="modal-sub">
+              {catalog[picking]?.size ? 'Усе звідси вже додано.' : 'Тут поки порожньо.'}
+            </p>
+          )}
+          {picking !== null && options.length > 0 && (
+            <div className="plan-link-list">
+              {options.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className="plan-link"
+                  onClick={() => {
+                    link.mutate({ planId: plan.id, targetType: picking, targetId: option.id });
+                    setAdding(null);
+                  }}
+                >
+                  <LinkThumb imageUrl={option.imageUrl} Icon={TARGET_META[picking].Icon} />
+                  <span><b>{option.title}</b>{option.subtitle && <small>{option.subtitle}</small>}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {adding === 'shopping' && <ShoppingComposer plan={plan} onDone={() => setAdding(null)} />}
+        </LinkSheet>
+      )}
     </>
   );
 }
 
-function LinkPreviewMedia({ imageUrl, Icon }: {
-  imageUrl: string | null | undefined;
-  Icon: typeof MapPinIcon;
-}) {
+function LinkSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const { overlayProps, sheetRef } = useModal({ onClose });
   return (
-    <span className="plan-link-media" aria-hidden="true">
-      <span className="plan-link-media-fallback"><Icon size={30} /></span>
+    <div className="modal-overlay" {...overlayProps}>
+      <div ref={sheetRef} className="modal-sheet" role="dialog" aria-modal="true" aria-label={title}>
+        <ModalClose onClose={onClose} />
+        <h2 className="modal-title">{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function LinkThumb({ imageUrl, Icon }: { imageUrl?: string | null | undefined; Icon: typeof MapPinIcon }) {
+  return (
+    <span className="plan-link-thumb" aria-hidden="true">
+      <Icon size={20} />
       {imageUrl && (
-        // `imageUrl` тут — `wish.image_url`, `pin.photo_url` або
-        // `memory.photo_url`, тобто знімок пари зі сховища. Плитка
-        // посилання дрібна, а сирий `<img>` тягнув сюди оригінал.
+        // Знімок пари зі сховища: `Photo` просить дрібний розмір, а не оригінал.
         <Photo
           src={imageUrl}
-          cssWidth={128}
+          cssWidth={56}
           alt=""
           loading="lazy"
           onError={(event) => { event.currentTarget.hidden = true; }}
@@ -317,37 +264,36 @@ function ShoppingComposer({ plan, onDone }: { plan: PlanRow; onDone: () => void 
   const lines = text.split(/[,\n]/).map((line) => line.trim()).filter(Boolean);
 
   return (
-    <div className="plan-shopping">
+    <form
+      className="plan-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (lines.length === 0) return;
+        // Кілька товарів ідуть одним повідомленням списком (ADR-0262).
+        add.mutate(
+          { lines: lines.map((title) => ({ title, qty: null, category: 'Інше' as const })), notify: true },
+          { onSuccess: onDone },
+        );
+      }}
+    >
       <label className="form-field">
-        <span>Що купити для «{plan.title}»</span>
+        <span>Кожну річ з нового рядка або через кому</span>
         <textarea
-          id={`plan-shopping-${plan.id}`}
           name="shopping"
-          rows={3}
+          rows={4}
           value={text}
           placeholder="Термос, батарейки, сир"
+          autoFocus
           onChange={(event) => setText(event.target.value)}
         />
       </label>
-      <p className="plan-shopping-hint">Рядки підуть у спільний список покупок і житимуть там окремо від плану.</p>
-      <div className="plan-shopping-actions">
-        <button
-          type="button"
-          className="btn"
-          disabled={lines.length === 0 || add.isPending}
-          onClick={() => {
-            // З плану — як і раніше, зі сповіщенням; кілька товарів ідуть
-            // одним повідомленням списком (ADR-0262).
-            add.mutate(
-              { lines: lines.map((title) => ({ title, qty: null, category: 'Інше' as const })), notify: true },
-              { onSuccess: onDone },
-            );
-          }}
-        >
-          Додати {lines.length > 0 && `(${lines.length})`}
+      <p className="modal-sub">Потраплять у спільний список покупок і житимуть там окремо від плану «{plan.title}».</p>
+      <div className="modal-actions">
+        <button type="button" className="btn btn-ghost" onClick={onDone}>Скасувати</button>
+        <button type="submit" className="btn" disabled={lines.length === 0 || add.isPending}>
+          Додати{lines.length > 1 && ` ${lines.length}`}
         </button>
-        <button type="button" className="plan-money-cancel" onClick={onDone}>Скасувати</button>
       </div>
-    </div>
+    </form>
   );
 }

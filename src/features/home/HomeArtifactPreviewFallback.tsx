@@ -1,6 +1,5 @@
 import type { HomeArtifact } from './homeArtifact';
 import type { SceneFailureReason } from './crystal3d/sceneFailure';
-import './homeArtifactSwitcher.css';
 
 /**
  * Що бачить пара, коли артефакт не піднявся.
@@ -35,20 +34,17 @@ export function HomeArtifactWebglFallback({
 
   const copy = reason === 'asset'
     ? {
-      kicker: 'Сцена не доїхала',
       body: 'Файл сцени не завантажився — найчастіше через нестійкий зв’язок.'
         + ' Допомагає оновити сторінку.',
       action: 'Оновити сторінку',
     }
     : reason === 'scene'
       ? {
-        kicker: 'Сцена не піднялась',
         body: 'Щось завадило зібрати тривимірну сцену. Спробуйте оновити'
           + ' сторінку — решта порталу працює як завжди.',
         action: 'Оновити сторінку',
       }
       : {
-        kicker: 'Немає місця для 3D',
         body: 'Браузер не дав полотно для тривимірної сцени. Найчастіше через'
           + ' відкриті вкладки або режим економії заряду — тоді допомагає'
           + ' закрити зайві вкладки чи вимкнути економію.',
@@ -66,7 +62,6 @@ export function HomeArtifactWebglFallback({
       data-home-artifact-webgl={reason === 'webgl' ? 'unavailable' : reason}
     >
       <div className="home-artifact-preview-message">
-        <span className="home-artifact-preview-kicker">{copy.kicker}</span>
         <h2>{`${name} не вдалося відкрити`}</h2>
         <p>{copy.body}</p>
         {act && (

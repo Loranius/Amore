@@ -1,11 +1,7 @@
 // ============================================================
 // AddEventModal — форма події календаря й «Нашого шляху».
 // ------------------------------------------------------------
-// **Одна спокійна поверхня, а не форма з вкладеними картками.** До переробки
-// тут було три акордеони (тип, значення, нотатка), кожен у власній «скляній»
-// картці, і `textarea` на дві строки під назву. Власник назвав це прямо:
-// адміністративна форма посеред атмосферної сцени. Тепер усе видно одразу,
-// вибір іде сегментами, а поверхня одна.
+// Один рівний аркуш без вкладених карток: усі поля видно одразу (ADR-0279).
 //
 // **Модалка обслуговує ТРИ типи** — `anniversary` (подія шляху), `birthday`
 // і `holiday` (лише календар), — і кожен має свою гілку: вибір людини, вибір
@@ -25,8 +21,6 @@ import { ModalClose } from '@/components/ui/ModalClose';
 import type { ReactNode } from 'react';
 import { usePeople } from '@/features/_shared/useUsers';
 import { useEvents } from '@/features/_shared/events';
-import { EventIcon, SparkIcon } from '@/components/icons/EventIcon';
-import { HeartIcon } from '@/components/icons/NavIcon';
 import { levelOf } from '@/features/journey/constellationRules';
 import type { NewEventInput } from './useCalendar';
 import type { EventRow, EventSignificance, EventType } from '@/types';
@@ -44,7 +38,7 @@ function ModalShell({ children, onClose }: {
   const { overlayProps, sheetRef } = useModal({ onClose });
   return (
     <div
-      className="modal-overlay cal-entry-overlay"
+      className="modal-overlay"
       {...overlayProps}
     >
       <div
@@ -66,26 +60,6 @@ function entryType(event: EventRow | null, initialType: CalendarEntryType): Cale
     return event.type;
   }
   return initialType;
-}
-
-/** Сегмент вибору. Мова взята з `.pm-tabs` планів, але стилі свої. */
-function Segment({ active, onClick, icon, children }: {
-  active: boolean;
-  onClick: () => void;
-  icon: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className={`cal-entry-segment${active ? ' active' : ''}`}
-      aria-pressed={active}
-      onClick={onClick}
-    >
-      <span aria-hidden="true">{icon}</span>
-      {children}
-    </button>
-  );
 }
 
 export function AddEventModal({
@@ -157,7 +131,7 @@ export function AddEventModal({
       : 'Забронювати столик';
 
   /** Що заважає зберегти, або `null`. Порядок — згори вниз по формі. */
-  const blocker = !title.trim() ? 'Впиши назву' : !date ? 'Обери дату' : null;
+  const blocker = !title.trim() ? 'Впишіть назву' : !date ? 'Оберіть дату' : null;
 
   return (
     <ModalShell onClose={onClose}>
@@ -168,17 +142,12 @@ export function AddEventModal({
           save();
         }}
       >
-        <header className="cal-entry-head">
-          <h2 id="cal-entry-title">{event ? 'Редагувати подію' : 'Нова подія'}</h2>
-          {/*
-            Підзаголовок лишається контекстним: він єдине, що каже парі, чи
-            подія потрапить на шлях, чи залишиться позначкою в календарі.
-          */}
-          <p>{contextHint}</p>
-        </header>
+        <h2 className="modal-title" id="cal-entry-title">{event ? 'Редагувати подію' : 'Нова подія'}</h2>
+        {/* Єдине місце, де видно, чи подія потрапить на шлях, чи лишиться в календарі. */}
+        <p className="modal-sub">{contextHint}</p>
 
-        <label className="cal-entry-name">
-          <span className="cal-entry-field-label">Назва</span>
+        <label className="form-field">
+          <span>Назва</span>
           <input
             id="event-title"
             name="title"
@@ -189,7 +158,6 @@ export function AddEventModal({
             placeholder={titlePlaceholder}
             autoFocus
           />
-          <small>{title.trim().length}/120</small>
         </label>
 
         {/*
@@ -199,45 +167,25 @@ export function AddEventModal({
           в пари зірку.
         */}
         {!event && !relationshipEvent && (
-          <fieldset className="cal-entry-choice">
-            <legend className="cal-entry-field-label">Тип події</legend>
-            <div className="cal-entry-segments">
-              <Segment
-                active={type === 'holiday'}
-                onClick={() => selectCalendarType('holiday')}
-                icon={<EventIcon type="holiday" size={17} />}
-              >
-                Дата
-              </Segment>
-              <Segment
-                active={birthdayEvent}
-                onClick={() => selectCalendarType('birthday')}
-                icon={<EventIcon type="birthday" size={17} />}
-              >
-                День народження
-              </Segment>
-            </div>
-          </fieldset>
+          <div className="segmented" role="group" aria-label="Тип події">
+            <button type="button" aria-pressed={type === 'holiday'} onClick={() => selectCalendarType('holiday')}>
+              Дата
+            </button>
+            <button type="button" aria-pressed={birthdayEvent} onClick={() => selectCalendarType('birthday')}>
+              День народження
+            </button>
+          </div>
         )}
 
         {relationshipEvent && (
-          <fieldset className="cal-entry-choice">
-            <legend className="cal-entry-field-label">Значення</legend>
-            <div className="cal-entry-segments">
-              <Segment
-                active={significance === 'regular'}
-                onClick={() => setSignificance('regular')}
-                icon={<EventIcon type="anniversary" size={17} />}
-              >
+          <div className="cal-entry-group" role="group" aria-label="Вага події">
+            <div className="segmented">
+              <button type="button" aria-pressed={significance === 'regular'} onClick={() => setSignificance('regular')}>
                 Звичайна
-              </Segment>
-              <Segment
-                active={significance === 'important'}
-                onClick={() => setSignificance('important')}
-                icon={<SparkIcon size={17} />}
-              >
+              </button>
+              <button type="button" aria-pressed={significance === 'important'} onClick={() => setSignificance('important')}>
                 Важлива
-              </Segment>
+              </button>
             </div>
 
             {/*
@@ -254,7 +202,7 @@ export function AddEventModal({
                   <button
                     key={template.significance}
                     type="button"
-                    className={`cal-entry-key${active ? ' active' : ''}`}
+                    className="cal-entry-key"
                     aria-pressed={active}
                     disabled={taken}
                     onClick={() => {
@@ -262,16 +210,13 @@ export function AddEventModal({
                       if (!title.trim()) setTitle(template.title);
                     }}
                   >
-                    <HeartIcon size={15} />
-                    <span>
-                      <strong>{template.title}</strong>
-                      <small>{taken ? 'Вже є у вашій історії' : template.hint}</small>
-                    </span>
+                    <strong>{template.title}</strong>
+                    <small>{taken ? 'Вже є у вашій історії' : template.hint}</small>
                   </button>
                 );
               })}
             </div>
-          </fieldset>
+          </div>
         )}
 
         {relationshipEvent && (
@@ -291,14 +236,15 @@ export function AddEventModal({
         )}
 
         {birthdayEvent && users.length > 0 && (
-          <fieldset className="cal-entry-choice">
-            <legend className="cal-entry-field-label">Чий день народження</legend>
+          <fieldset className="cal-entry-group">
+            <legend>Чий день народження</legend>
             <div className="chips">
               {users.map((user) => (
                 <button
                   key={user.id}
                   type="button"
-                  className={`chip${personId === user.id ? ' active' : ''}`}
+                  className="chip"
+                  aria-pressed={personId === user.id}
                   onClick={() => setPersonId(personId === user.id ? null : user.id)}
                 >
                   {user.displayName}
@@ -306,7 +252,8 @@ export function AddEventModal({
               ))}
               <button
                 type="button"
-                className={`chip${personId === null ? ' active' : ''}`}
+                className="chip"
+                aria-pressed={personId === null}
                 onClick={() => setPersonId(null)}
               >
                 Родич або близька людина
@@ -315,8 +262,8 @@ export function AddEventModal({
           </fieldset>
         )}
 
-        <label className="cal-entry-date">
-          <span className="cal-entry-field-label">Дата</span>
+        <label className="form-field">
+          <span>Дата</span>
           <input
             id="event-date"
             name="date"
@@ -326,15 +273,8 @@ export function AddEventModal({
           />
         </label>
 
-        {/*
-          Нотатка видима завжди. Акордеон економив 90 пікселів і коштував
-          дотику й здогадки — а причина, з якої пара сюди прийшла, часто саме
-          в ній.
-        */}
-        <label className="cal-entry-note">
-          <span className="cal-entry-field-label">
-            Нотатка <em>необов’язково</em>
-          </span>
+        <label className="form-field">
+          <span>Нотатка (необов’язково)</span>
           <textarea
             id="event-description"
             name="description"
@@ -370,8 +310,8 @@ export function AddEventModal({
           * мусила здогадуватись, яке з полів її тримає. Той самий прийом,
           * що вже стоїть у композері спогадів (`ISSUE_HINT`).
           */}
-        <div className="modal-actions cal-entry-actions">
-          {blocker && <span className="cal-entry-blocker">{blocker}</span>}
+        <div className="modal-actions">
+          {blocker && <span className="modal-sub">{blocker}</span>}
           <button type="button" className="btn btn-ghost" onClick={onClose}>Скасувати</button>
           <button type="submit" className="btn" disabled={blocker !== null}>Зберегти</button>
         </div>

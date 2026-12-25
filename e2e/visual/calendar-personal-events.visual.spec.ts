@@ -60,7 +60,7 @@ test('Плани: календар і наш шлях на Pixel 8 Pro', async (
   });
 
   // Подія стосунку додається звідси ж, і форма та сама, що в календарі.
-  await page.locator('.journey-page .fab').click();
+  await page.locator('.journey-page').getByRole('button', { name: 'Додати подію' }).click();
   const relationshipForm = page.locator('.cal-entry-sheet');
   await expect(relationshipForm).toBeVisible();
   await expect(relationshipForm.getByRole('heading', { name: 'Нова подія' })).toBeVisible();

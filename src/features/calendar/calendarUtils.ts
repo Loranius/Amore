@@ -19,22 +19,12 @@ import type { EventRow, EnrichedEvent, EventType } from '@/types';
 // formatUaDate нижче його не побачив би.
 import { MONTHS_UA_GENITIVE as MONTHS } from '@/features/_shared/month';
 
-/**
- * Тип події → значок і дві фарби.
- *
- * `mark` малює смужку й крапку, `ink` — текст. Одним кольором обидві
- * ролі не закриваються: те, що добре видно крапкою, як 12-піксельний
- * текст на білому давало 1.9–2.7:1.
- *
- * Самі значення живуть у CSS-змінних (index.css), бо світла й темна
- * теми потребують РІЗНИХ міток: глибока вина річниці на темному тлі
- * зникає, а світлий корал на білому — навпаки.
- */
-export const TYPES: Record<EventType, { label: string; mark: string; ink: string }> = {
-  birthday: { label: 'День народження', mark: 'var(--ev-birthday)', ink: 'var(--ev-birthday-ink)' },
-  anniversary: { label: 'Річниця', mark: 'var(--ev-anniversary)', ink: 'var(--ev-anniversary-ink)' },
-  holiday: { label: 'Свято', mark: 'var(--ev-holiday)', ink: 'var(--ev-holiday-ink)' },
-  other: { label: 'Плани', mark: 'var(--ev-other)', ink: 'var(--ev-other-ink)' },
+/** Тип події → підпис і колір крапки; значення — токени `--ev-*`. */
+export const TYPES: Record<EventType, { label: string; mark: string }> = {
+  birthday: { label: 'День народження', mark: 'var(--ev-birthday)' },
+  anniversary: { label: 'Річниця', mark: 'var(--ev-anniversary)' },
+  holiday: { label: 'Свято', mark: 'var(--ev-holiday)' },
+  other: { label: 'Плани', mark: 'var(--ev-other)' },
 };
 
 // ── Дати ─────────────────────────────────────────────────────

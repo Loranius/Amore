@@ -371,8 +371,8 @@ export function NewCoupleFlow({ onView, onDone, invite = null }: NewCoupleFlowPr
 
     return (
       <>
-        <div className="auth-step-kicker">{span.range} · {step.index + 1} з {spans.length}</div>
         <h1 className="auth-title">{span.label}</h1>
+        <p className="reg-hint">{span.range} · {step.index + 1} з {spans.length}</p>
         <div className="past-rows">
           <Counter label="Подорожі й нові місця" value={answer.places} onChange={(places) => set({ places })} />
           <Counter label="Важливі події" value={answer.milestones} onChange={(milestones) => set({ milestones })} />

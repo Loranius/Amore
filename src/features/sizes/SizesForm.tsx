@@ -39,7 +39,7 @@ export function SizesForm({ userId, isFemale, sizes, onDone }: SizesFormProps) {
     <form className="sizes-sheet sizes-sheet--edit" onSubmit={submit}>
       {groups.map((group) => (
         <section className="sizes-block" key={group.title}>
-          <h2 className="sizes-block-title">{group.title}</h2>
+          <h2 className="section-title">{group.title}</h2>
           <div className="sizes-fields">
             {group.fields.map((field) => (
               <label className="sizes-field" key={field.key}>

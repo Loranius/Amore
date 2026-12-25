@@ -112,19 +112,9 @@ describe('колода задумів не накриває власний лі�
     expect(css).toMatch(/\.pf-deck-stack\s*\{[^}]*position:\s*relative/);
   });
 
-  it('тло колоди міряється передньою карткою, а не секцією', () => {
-    const rule = css.slice(css.indexOf('.pf-card--behind'));
-    const body = rule.slice(0, rule.indexOf('}'));
-    expect(body).toContain('inset: 0');
-    // Саме це поєднання і було вадою: висота у відсотках від секції.
-    expect(body).not.toMatch(/block-size:\s*100%/);
-  });
-
-  it('сторож справді дивиться в потрібне місце', () => {
-    // Без цього три зелені перевірки вище нічого не доводять: якби
-    // `read` повертав порожнє, вони б не впали лише на `not.toMatch`.
-    expect(css.length).toBeGreaterThan(500);
-    expect(css).toContain('.pf-card--behind');
+  it('намальованого тла колоди немає: наступну ідею називає лічильник', () => {
+    expect(css).not.toContain('pf-card--behind');
+    expect(deck).not.toContain('pf-card--behind');
   });
 });
 
@@ -218,13 +208,11 @@ describe('задуми без дати живуть лише в колоді (AD
 
 describe('кнопка «Сьогодні» в місяці не стискається до квадрата стрілки', () => {
   // Знімок власника: «Сьогодні» в квадраті 38×38 вилазило на стрілку вперед.
-  const css = read('plansModule.css');
-  const rule = css.slice(css.indexOf('*/\n.plans-module .cal-today-btn {'));
-  const body = rule.slice(0, rule.indexOf('}'));
-
   it('ширина — від слова, а не від стрілки', () => {
-    expect(body).toContain('width: auto');
-    expect(body).toContain('white-space: nowrap');
-    expect(body).toMatch(/padding: 0 \d+px/);
+    const css = read('plansModule.css');
+    const rules = [...css.matchAll(/([^{}]*cal-today-btn[^{}]*)\{([^}]*)\}/g)].map((match) => match[2]!).join('\n');
+    expect(rules).toMatch(/min-width: 44px/);
+    expect(rules).toMatch(/padding: 0 \d+px/);
+    expect(rules).not.toMatch(/(^|[\s;])width: \d/);
   });
 });

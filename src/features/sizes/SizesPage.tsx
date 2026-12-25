@@ -23,7 +23,7 @@
 import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { ListIcon, PencilIcon, UserIcon } from '@/components/icons/UiIcon';
+import { PencilIcon } from '@/components/icons/UiIcon';
 import { useCurrentUser } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePeople } from '@/features/_shared/useUsers';
@@ -39,11 +39,9 @@ import {
 import { useUserSizes } from './useSizes';
 import type { UserSizesRow } from '@/types';
 import './sizes.css';
-import { useWorldModule } from '@/features/world/useWorldModule';
 
 export function SizesPage() {
   // Світ позаду, як у вішліста й планів (ADR-0215).
-  const worldVisible = useWorldModule();
   const users = usePeople();
   const me = useCurrentUser();
   const [chosenId, setChosenId] = useState<number | null>(null);
@@ -69,7 +67,7 @@ export function SizesPage() {
   const { filled, total } = sizesFilled(sizes, isFemale);
 
   return (
-    <section className="sizes-page world-module" data-world={worldVisible ? 'true' : undefined}>
+    <section className="sizes-page">
       <PageHeader
         title="Заміри"
         meta={
@@ -78,28 +76,25 @@ export function SizesPage() {
             : <>Заповнено <b className="sizes-count">{filled}</b> із {total}</>
         }
         action={filled > 0 && !editing ? (
-          <button type="button" className="btn btn-ghost sizes-edit-open" onClick={() => setEditing(true)}>
-            <PencilIcon size={15} />
-            <span>Редагувати</span>
+          <button type="button" className="page-head__tool" aria-label="Редагувати заміри" onClick={() => setEditing(true)}>
+            <PencilIcon size={20} />
           </button>
         ) : undefined}
       />
 
       {users.length > 1 && (
-        <div className="chips sizes-people" role="group" aria-label="Чиї заміри">
+        <div className="segmented sizes-people" role="group" aria-label="Чиї заміри">
           {users.map((one) => (
             <button
               key={one.id}
               type="button"
-              className={`chip${one.id === activeId ? ' active' : ''}`}
               aria-pressed={one.id === activeId}
               onClick={() => {
                 setChosenId(one.id);
                 setEditing(false);
               }}
             >
-              <UserIcon size={14} />
-              <span>{one.displayName}</span>
+              {one.displayName}
             </button>
           ))}
         </div>
@@ -146,9 +141,8 @@ function SizesView({
   if (filled === 0) {
     return (
       <EmptyState
-        icon={<ListIcon size={26} />}
         title="Заміри ще не записані"
-        hint="Зріст, одяг, взуття й каблучки — щоб перед подарунком не питати одне в одного."
+        hint="Зріст, одяг, взуття й каблучки: щоб перед подарунком не питати одне в одного."
         action={(
           <button type="button" className="btn" onClick={onEdit}>
             Записати заміри
@@ -165,7 +159,7 @@ function SizesView({
         if (rows.length === 0) return null;
         return (
           <section className="sizes-block" key={group.title}>
-            <h2 className="sizes-block-title">{group.title}</h2>
+            <h2 className="section-title">{group.title}</h2>
             <ul className="sizes-list">
               {rows.map((field) => (
                 <SizeRow key={field.key} field={field} value={readSize(sizes, field.key)!} />

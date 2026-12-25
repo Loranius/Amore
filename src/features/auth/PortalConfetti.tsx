@@ -10,7 +10,7 @@
 // раз, коли пін зійшовся, і зникає само.
 // ============================================================
 
-const CONFETTI_COLORS = ['#d2a6f2', '#dcb8f6', '#c58feb', '#ecd6fb'];
+const CONFETTI_COLORS = ['var(--select)', 'var(--ok)', 'var(--action)'];
 const CONFETTI = Array.from({ length: 10 }, (_, i) => ({
   x: (i * 97) % 100,
   size: 8 + (i % 3) * 3,

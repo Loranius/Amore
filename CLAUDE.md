@@ -14,7 +14,7 @@ Before changing code:
 4. Read the current volume in `docs/02_VOLUMES/` and its checklist in `docs/03_CHECKLISTS/`.
 5. For Amore crystal work, read `docs/01_CONTRACTS/CRYSTAL_ATTACHMENT_INTEGRITY_PROFILE.md`.
 6. Before changing a product module, read `docs/MODULE_STATUS.md` — it states what each module's current state is, what "done" means, and which defects CI already knows about. Update it in the same change whenever a module's state changes; a status file nobody updates is worse than none.
-7. Before changing anything a couple sees, read `PRODUCT.md` and `DESIGN.md`. `PRODUCT.md` is the north star — who this is for, what "успіх" means on each screen, and what the owner has marked immutable. `DESIGN.md` is the committed visual world, and its named rules (Two Accents, Rare Colour, Fredoka Restraint, Shadow Is A Shadow, One Blur) are binding on new UI, not advisory. `.impeccable/design.json` is its machine-readable sidecar: keep the two in step, and never edit the sidecar alone.
+7. Before changing anything a couple sees, read `PRODUCT.md` and `DESIGN.md`. `PRODUCT.md` is the north star — who this is for, what "успіх" means on each screen, and what the owner has marked immutable. `DESIGN.md` is the committed visual world, and its named rules (Rare Colour, Two Roles, Fill Is Today, Eight Steps, Row, Shadow Is A Shadow, No Glass) are binding on new UI, not advisory. `.impeccable/design.json` is its machine-readable sidecar: keep the two in step, and never edit the sidecar alone.
 8. Read every upstream volume contract used by the task.
 
 Do not load every document without need. Read the index, then open only the relevant normative files.

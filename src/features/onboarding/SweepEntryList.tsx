@@ -75,7 +75,7 @@ export function SweepEntryList({
                   onClick={() => setConfirming(key)}
                   aria-label={`Прибрати «${entry.label}»`}
                 >
-                  <CloseIcon size={14} />
+                  <CloseIcon size={18} />
                 </button>
               )}
 
@@ -104,7 +104,7 @@ export function SweepEntryList({
       </ul>
 
       {hidden > 0 && (
-        <button type="button" className="sweep-more" onClick={() => setExpanded(true)}>
+        <button type="button" className="btn btn-secondary" onClick={() => setExpanded(true)}>
           Показати ще {hidden}
         </button>
       )}

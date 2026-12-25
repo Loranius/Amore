@@ -184,11 +184,11 @@ function ChronicleBody() {
           <button
             key={k}
             type="button"
-            className={`chronicle-kind${kind === k ? ' is-on' : ''}`}
+            className="chip"
             aria-pressed={kind === k}
             onClick={() => chooseKind(k)}
           >
-            {MODULE_TITLE[k]} <span className="chronicle-count">{counts.get(k)!.length}</span>
+            {MODULE_TITLE[k]} <b>{counts.get(k)!.length}</b>
           </button>
         ))}
         {visible.length === 0 && <p className="chronicle-empty">На цю дату ріс лише час — записів ще немає.</p>}
@@ -206,7 +206,8 @@ function ChronicleBody() {
                 <li key={key}>
                   <button
                     type="button"
-                    className={`chronicle-item${chronicle.focus?.key === key ? ' is-on' : ''}`}
+                    className="chronicle-item"
+                    aria-pressed={chronicle.focus?.key === key}
                     onClick={() => focus(trace)}
                   >
                     <span className="chronicle-item-title">{title}</span>
@@ -217,7 +218,7 @@ function ChronicleBody() {
             })}
           </ul>
           {list.length > limit && (
-            <button type="button" className="chronicle-more" onClick={() => setLimit((n) => n + 24)}>
+            <button type="button" className="btn btn-secondary" onClick={() => setLimit((n) => n + 24)}>
               Показати ще {Math.min(24, list.length - limit)}
             </button>
           )}

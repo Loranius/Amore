@@ -1,3 +1,4 @@
+import { plural } from '@/lib/plural';
 import type { ScheduleMark } from './useSchedule';
 import type { AppUser } from '@/types';
 import type { MarksMap } from './useSchedule';
@@ -72,7 +73,7 @@ export function countdownLabel(date: string, today: string): string {
   const days = Math.max(0, Math.round((target - current) / 86_400_000));
   if (days === 0) return 'Сьогодні';
   if (days === 1) return 'Завтра';
-  return `Через ${days} дн.`;
+  return `Через ${days} ${plural(days, 'день', 'дні', 'днів')}`;
 }
 
 /** Двоє членів пари, як їх зовуть — для рядка про стан дня. */

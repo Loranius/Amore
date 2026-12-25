@@ -92,11 +92,11 @@ test.describe('Plans mobile visual preview', () => {
     await page.evaluate(() => { window.location.hash = '/plans'; });
     await expect(page.locator('.cal-month')).toBeVisible();
 
-    await page.locator('.pf-week-toggle').click();
+    await page.getByRole('button', { name: 'Згорнути місяць' }).click();
     await expect(page.locator('.cal-month')).toHaveCount(0);
     await expect(page.locator('.pm-sheet')).toBeVisible();
 
-    const addButton = page.locator('.plans-module .fab');
+    const addButton = page.getByRole('button', { name: 'Додати план' });
     await expect(addButton).toBeVisible();
     const addBox = await addButton.boundingBox();
     expect(addBox).not.toBeNull();
@@ -121,13 +121,13 @@ test.describe('Plans mobile visual preview', () => {
      * Тест іще питав вибір і падав на заголовку «Що створюємо?».
      */
     await addButton.click();
-    const createSheet = page.locator('.plan-create-sheet');
+    const createSheet = page.getByRole('dialog', { name: 'Новий план' });
     await expect(createSheet).toBeVisible();
-    await expect(createSheet.getByRole('heading', { name: 'Що хочете зробити разом?' })).toBeVisible();
+    await expect(createSheet.getByRole('textbox', { name: 'Що хочете зробити разом?' })).toBeVisible();
     await createSheet.screenshot({ path: testInfo.outputPath('plans-create-composer.png') });
 
-    await createSheet.getByRole('button', { name: /Обкладинка плану/ }).click();
-    await expect(createSheet.locator('.plan-create-photo-picker')).toBeVisible();
+    await createSheet.getByRole('button', { name: 'Фото' }).click();
+    await expect(createSheet.locator('#plan-cover')).toBeAttached();
     await createSheet.screenshot({ path: testInfo.outputPath('plan-create-photo-picker.png') });
 
     await createSheet.getByRole('button', { name: 'Скасувати' }).click();

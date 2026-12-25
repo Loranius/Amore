@@ -17,7 +17,6 @@
 // помилка тут не падає, а тихо бреше парі про її ж історію.
 // ============================================================
 import { plural } from '@/lib/plural';
-import { HOME_ARTIFACT_LOCATIVE, type HomeArtifact } from './homeArtifact';
 
 /** Подія рушія, звужена до того, що потрібно для «виросло». */
 export interface GrowthEvent {
@@ -49,10 +48,12 @@ export interface GrowthSummary {
    * вид — як модель дає кожному модулю один ефект.
    */
   kinds: readonly string[];
+  /** Ключі самих нових подій — за ними Головна називає, що саме з'явилось. */
+  newIds: readonly string[];
 }
 
 /** Порожньо: ні приросту, ні авторів. */
-const NOTHING: GrowthSummary = { newCount: 0, actorIds: [], firstVisit: false, kinds: [] };
+const NOTHING: GrowthSummary = { newCount: 0, actorIds: [], firstVisit: false, kinds: [], newIds: [] };
 
 /**
  * Скільки подій з'явилось із минулого разу і хто їх приніс.
@@ -68,21 +69,22 @@ export function summariseGrowth(
 
   const actors = new Set<number>();
   const kinds = new Set<string>();
-  let newCount = 0;
+  const newIds: string[] = [];
   for (const event of events) {
     if (seen.has(event.id)) continue;
-    newCount += 1;
+    newIds.push(event.id);
     if (event.actorId !== null) actors.add(event.actorId);
     const colon = event.id.indexOf(':');
     if (colon > 0) kinds.add(event.id.slice(0, colon));
   }
-  if (newCount === 0) return NOTHING;
+  if (newIds.length === 0) return NOTHING;
 
   // Порядок авторів стабільний: множина ітерується в порядку вставки, а
   // він залежить від порядку подій. Сортування робить підпис однаковим
   // при однакових даних — тій самій вимозі, що й решта детермінізму.
   return {
-    newCount,
+    newCount: newIds.length,
+    newIds,
     actorIds: [...actors].sort((a, b) => a - b),
     firstVisit: false,
     // Порівняння за кодами символів, а не локаллю: однаково на кожному пристрої.
@@ -109,60 +111,4 @@ export function summariseGrowth(
  */
 export function momentPhrase(count: number): string {
   return plural(count, 'нова мить', 'нові миті', 'нових митей');
-}
-
-/**
- * Підпис під лічильником, або `null`, коли казати нічого.
- *
- * Форма «+2» без підмета була першою редакцією й платила за рядок
- * змістом: під числом днів разом вона читалась як ще одна метрика, а
- * підпис існує заради єдиного питання, яке `PRODUCT.md` ставить
- * головній — «чи змінилось наше життя?».
- *
- * Друга редакція, «Кристал виріс на N шарів», підмет повернула, але
- * збрехала числом — див. `momentPhrase`. Ця говорить про вміст, а не
- * про форму: в артефакті справді стало на N подій більше.
- *
- * Партнер іменується лише тоді, коли ВЕСЬ приріст приніс саме він.
- * Змішаний внесок лишається без імені навмисно: назвати Лєну під
- * подіями, половину яких додав Діма, — це неправда, сказана заради
- * теплоти, а такі неправди помічають найшвидше.
- *
- * **Ім'я стоїть у називному, і прийменника перед ним немає.** Перша
- * редакція писала «від {ім'я}» — і одразу дала «від Лєна» замість «від
- * Лєни»: «від» вимагає родового відмінка. Відмінювати довільне ім'я
- * надійно портал не вміє (Лєна→Лєни, але Настя→Насті, Олег→Олега), а
- * зіпсоване ім'я партнера — саме та дрібна неправильність, яка в
- * інтимному застосунку ріже найдужче. Тому крапка-роздільник замість
- * прийменника: працює з будь-яким іменем і в жодному не помиляється.
- *
- * Дієслів немає взагалі, і це теж не випадково: «додала»/«додав»
- * залежать від роду, а рід партнера портал не зберігає.
- *
- * Поле навмисно зветься `displayName`, а не `name`: шапка каже ПІДПИС
- * із профілю, а не ім'я-ключ із `users` (ADR-0180). Обидва рядки, і
- * якби поле звалось `name`, сюди роками ходило б не те — мовчки й
- * правильно на вигляд.
- *
- * **Вид називає той, хто звітував (ADR-0188).** Іменник тут був зашитий
- * — «У кристалі» — і це трималось рівно доти, доки звітував один вид.
- * Щойно риф під'єднали до каналу, живий кадр показав над рифом «У
- * кристалі 435 нових митей»: число правдиве, підмет чужий. Та сама
- * порода помилки, що й дві попередні редакції цього рядка (див. вище):
- * підпис називав те, чого на екрані немає.
- */
-export function growthCaption(
-  summary: GrowthSummary,
-  partner: { id: number; displayName: string } | null,
-  species: HomeArtifact,
-): string | null {
-  if (summary.firstVisit || summary.newCount === 0) return null;
-
-  const where = HOME_ARTIFACT_LOCATIVE[species];
-  const base = `У ${where} ${summary.newCount} ${momentPhrase(summary.newCount)}`;
-  const onlyPartner = partner !== null
-    && summary.actorIds.length === 1
-    && summary.actorIds[0] === partner.id;
-
-  return onlyPartner ? `${base} · ${partner.displayName}` : base;
 }

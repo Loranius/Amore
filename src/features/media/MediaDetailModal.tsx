@@ -4,12 +4,11 @@
 // TMDB-деталі тягне useTmdbDetails; трейлер вбудовується у <iframe>
 // лише за кліком (не автозавантаження). Відгуки — з рядка item.
 // ============================================================
-import { StarIcon } from '@/components/icons/UiIcon';
 import { StoredImage } from '@/components/ui/StoredImage';
 import { useState } from 'react';
 import { ModalClose } from '@/components/ui/ModalClose';
 import { FilmIcon } from '@/components/icons/NavIcon';
-import { PencilIcon, PlayIcon } from '@/components/icons/UiIcon';
+import { PencilIcon, PlayIcon, PlusIcon } from '@/components/icons/UiIcon';
 import { useTmdbDetails } from './useTmdb';
 import { usePeople } from '@/features/_shared/useUsers';
 import type { MediaItem } from '@/types';
@@ -20,10 +19,11 @@ interface MediaDetailModalProps {
   item: MediaItem;
   onClose: () => void;
   onEdit: (item: MediaItem) => void;
+  onDelete: (id: number) => void;
   onReview: (item: MediaItem, who: ReviewWho) => void;
 }
 
-export function MediaDetailModal({ item, onClose, onEdit, onReview }: MediaDetailModalProps) {
+export function MediaDetailModal({ item, onClose, onEdit, onDelete, onReview }: MediaDetailModalProps) {
   const { data: details, isPending } = useTmdbDetails(item);
   const people = usePeople();
   const [playTrailer, setPlayTrailer] = useState(false);
@@ -50,20 +50,12 @@ export function MediaDetailModal({ item, onClose, onEdit, onReview }: MediaDetai
             <div className="media-detail-hero-info">
               <div className="media-detail-title">{details?.title ?? item.title}</div>
               <div className="media-detail-meta">
-                {isPending ? (
-                  <span className="media-detail-badge">Завантаження…</span>
-                ) : details ? (
-                  <>
-                    {details.year && <span className="media-detail-badge">{details.year}</span>}
-                    {details.rating && <span className="media-detail-rating-star"><StarIcon size={13} /> {details.rating}</span>}
-                    {details.runtime && <span className="media-detail-badge">{details.runtime} хв</span>}
-                    {details.genres.map((g) => (
-                      <span key={g} className="media-detail-badge">
-                        {g}
-                      </span>
-                    ))}
-                  </>
-                ) : null}
+                {isPending ? 'Завантаження…' : details && [
+                  details.year,
+                  details.rating && `TMDB ${details.rating}`,
+                  details.runtime && `${details.runtime} хв`,
+                  ...details.genres,
+                ].filter(Boolean).join(', ')}
               </div>
             </div>
           </div>
@@ -84,7 +76,7 @@ export function MediaDetailModal({ item, onClose, onEdit, onReview }: MediaDetai
                   />
                 </div>
               ) : (
-                <button type="button" className="media-detail-trailer-btn" onClick={() => setPlayTrailer(true)}>
+                <button type="button" className="btn btn-ghost" onClick={() => setPlayTrailer(true)}>
                   <PlayIcon size={16} />
                   <span>Дивитись трейлер</span>
                 </button>
@@ -93,17 +85,8 @@ export function MediaDetailModal({ item, onClose, onEdit, onReview }: MediaDetai
               details === null && <div className="media-detail-trailer-loading">Не вдалось завантажити дані TMDB</div>
             ))}
 
+          {/* Увесь рядок — кнопка: олівець у кутку мав 17×21 px (ADR-0050). */}
           <div className="media-detail-reviews">
-            <div className="media-detail-reviews-title">Відгуки</div>
-            {/*
-              * Увесь рядок — кнопка, а не олівець у кутку.
-              *
-              * Виміряно на живому екрані: `.media-detail-review-edit`
-              * займав 17×21 px без жодного паддінга — учетверо менше за
-              * будь-який поріг дотику, — і був ЄДИНИМ способом лишити
-              * відгук із цієї модалки. Головна дія екрана деталей була
-              * найдрібнішою річчю на ньому.
-              */}
             {people.map((person) => {
               const review = reviewOf(item, person.id);
               const rating = review?.rating ?? null;
@@ -119,14 +102,12 @@ export function MediaDetailModal({ item, onClose, onEdit, onReview }: MediaDetai
                     ? `Змінити відгук: ${name}`
                     : `Додати відгук: ${name}`}
                 >
-                  <span className="media-detail-review-who">{name}</span>
-                  <span className="media-detail-review-rating">{rating ? <><StarIcon size={12} /> {rating}/10</> : '—'}</span>
-                  <span className="media-detail-review-comment">
-                    {comment || <i>Немає відгуку</i>}
+                  <span className="media-detail-review-who">
+                    {name}
+                    <small>{comment || (rating ? 'Без коментаря' : 'Ще без відгуку')}</small>
                   </span>
-                  <span className="media-detail-review-edit" aria-hidden="true">
-                    <PencilIcon size={15} />
-                  </span>
+                  <span className="media-detail-review-rating">{rating ?? ''}</span>
+                  {rating || comment ? <PencilIcon size={18} /> : <PlusIcon size={20} />}
                 </button>
               );
             })}
@@ -134,10 +115,10 @@ export function MediaDetailModal({ item, onClose, onEdit, onReview }: MediaDetai
         </div>
 
         <div className="modal-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Закрити
+          <button type="button" className="btn btn-ghost media-delete" onClick={() => onDelete(item.id)}>
+            Видалити
           </button>
-          <button type="button" className="btn" onClick={() => onEdit(item)}>
+          <button type="button" className="btn btn-ghost" onClick={() => onEdit(item)}>
             Редагувати
           </button>
         </div>

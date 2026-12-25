@@ -1,152 +1,62 @@
-/* ============================================================
-   Хроніка росту (ADR-0238) — шторка над доком.
-   Без розмиття (One Blur Rule): тло — щільна поверхня світу, тож об'єкт над
-   шторкою лишається чистим, а текст на ній читається завжди.
-   ============================================================ */
+/* Хроніка росту (ADR-0238, ADR-0279): шторка над доком. Об'єкт над нею
+   лишається чистим. */
 .chronicle {
   position: fixed;
-  /* Над круглою кнопкою світу в куті: шторка — те, з чим пара зараз говорить. */
   z-index: 12;
-  left: 12px;
-  right: 12px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--fab-lift, 92px));
-  max-height: min(46vh, 440px);
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 67px);
+  left: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 16px 14px;
-  border-radius: var(--radius-lg);
-  /* На головній `--surface` — м'яка напівпрозора поверхня світу; шторці,
-     де читають список, потрібна щільна. */
-  background: var(--world-surface-strong, var(--surface));
-  color: var(--text);
-  box-shadow: var(--glass-edge), 0 18px 40px rgb(0 0 0 / 0.22);
+  gap: 14px;
+  max-height: min(50vh, 460px);
+  padding: 18px var(--page-x) 14px;
   overflow: hidden;
-  /* Головна пропускає дотики крізь вміст до сцени (`artifactWorld.css`),
-     щоб об'єкт крутився пальцем; шторка — вміст, з яким говорять руками. */
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
+  color: var(--text);
+  /* Головна пропускає дотики крізь вміст до сцени (`artifactWorld.css`). */
   pointer-events: auto;
-  animation: chronicle-rise 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: chronicle-rise 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-@keyframes chronicle-rise {
-  from { transform: translateY(24px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-@media (min-width: 760px) {
-  .chronicle { left: auto; right: 24px; width: 420px; }
+@keyframes chronicle-rise { from { transform: translateY(24px); opacity: 0; } }
+@media (min-width: 900px) {
+  .chronicle { right: 24px; bottom: 24px; left: auto; width: 420px; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 }
 
-/* Заголовок, час і модулі не стискаються: місце віддає лише список. */
-.chronicle-head,
-.chronicle-time,
-.chronicle-kinds { flex: none; }
+/* Місце віддає лише список. */
+.chronicle-head, .chronicle-time, .chronicle-kinds { flex: none; }
 .chronicle-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-/* Хрестик стоїть у рядку заголовка, а не в куті шторки. `relative`, не
-   `static`: його невидиме поле дотику (`::before`, inset −3px) рахується від
-   найближчого позиційованого предка, і зі `static` цим предком ставала вся
-   шторка — хрестик ловив кожен дотик по модулях і записах (регресія). */
+/* `relative`, не `static`: невидиме поле дотику хрестика (`::before`)
+   рахується від найближчого позиційованого предка, і зі `static` ним ставала
+   вся шторка (регресія). */
 .chronicle-head .modal-close { position: relative; top: auto; right: auto; flex: none; }
-.chronicle-title { margin: 0; font-size: var(--fs-title); font-weight: 800; }
-.chronicle-when { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-label); }
+.chronicle-title { margin: 0; font-size: var(--fs-headline); font-weight: 700; letter-spacing: -0.025em; }
+.chronicle-when { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-label); }
 
-.chronicle-time { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
-.chronicle-range { width: 100%; accent-color: var(--accent); }
-.chronicle-edge {
-  appearance: none;
-  border: 0;
-  padding: 6px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--glass-1);
-  color: var(--muted);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.chronicle-edge[aria-pressed='true'] { color: var(--accent); }
+.chronicle-time { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+.chronicle-range { width: 100%; height: 44px; margin: 0; accent-color: var(--select); }
+.chronicle-edge { min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-label); cursor: pointer; }
+.chronicle-edge[aria-pressed='true'] { color: var(--text); font-weight: 600; }
 
-.chronicle-kinds {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin: 0 -16px;
-  padding: 0 16px 2px;
-}
+.chronicle-kinds { display: flex; gap: 8px; margin: 0 calc(-1 * var(--page-x)); padding: 3px var(--page-x); overflow-x: auto; scrollbar-width: none; }
 .chronicle-kinds::-webkit-scrollbar { display: none; }
-.chronicle-kind {
-  appearance: none;
-  border: 0;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  border-radius: var(--radius-pill);
-  background: var(--glass-1);
-  box-shadow: var(--glass-edge);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-}
-.chronicle-kind.is-on { background-color: var(--accent-strong); color: #fff; }
-.chronicle-count { font-weight: 600; opacity: 0.75; }
-.chronicle-empty { margin: 0; color: var(--muted); font-size: var(--fs-label); }
+.chronicle-kinds .chip { background: var(--surface-2); }
+.chronicle-kinds .chip[aria-pressed='true'] { background: var(--select); }
+.chronicle-empty { margin: 0; color: var(--muted); font-size: var(--fs-body); }
 
-.chronicle-list-wrap { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
-.chronicle-trace { margin: 0 0 6px; color: var(--muted); font-size: var(--fs-label); }
-.chronicle-note { margin: 0 0 6px; color: var(--accent); font-size: 12px; }
-.chronicle-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.chronicle-item {
-  appearance: none;
-  border: 0;
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  padding: 9px 10px;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.chronicle-item.is-on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.chronicle-item-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chronicle-item-date { flex: none; color: var(--muted); font-size: 12px; }
-.chronicle-more {
-  appearance: none;
-  border: 0;
-  margin-top: 6px;
-  padding: 8px;
-  width: 100%;
-  border-radius: var(--radius-md);
-  background: var(--glass-1);
-  color: var(--accent);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
+.chronicle-list-wrap { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.chronicle-trace, .chronicle-note { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-label); line-height: 1.4; }
+.chronicle-note { color: var(--text); }
+.chronicle-list { margin: 0; padding: 0; list-style: none; }
+.chronicle-list li + li { border-top: 1px solid var(--border); }
+.chronicle-item { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; width: 100%; min-height: 48px; padding: 12px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.chronicle-item-title { flex: 1; min-width: 0; font-size: var(--fs-body); overflow-wrap: anywhere; }
+.chronicle-item[aria-pressed='true'] .chronicle-item-title { color: var(--accent); font-weight: 600; }
+.chronicle-item-date { flex: none; color: var(--muted); font-size: var(--fs-label); }
+.chronicle-list-wrap .btn { width: 100%; margin: 8px 0; }
 
-.chronicle-edge:focus-visible,
-.chronicle-kind:focus-visible,
-.chronicle-item:focus-visible,
-.chronicle-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-/* Поки відкрита хроніка, назва виду не лежить на наближеному об'єкті. */
-.home-title { transition: opacity 0.3s ease; }
-.home[data-chronicle='open'] .home-title { opacity: 0; }
-
-/* Кнопка конструктора (лише власнику) стоїть у тому самому куті, що й
-   шторка; поки відкрита хроніка, вона їй не потрібна. */
+/* Кнопка конструктора (лише власнику) стоїть у тому самому куті. */
 body:has(.chronicle) .evolution-constructor-fab { visibility: hidden; }
 
-@media (prefers-reduced-motion: reduce) {
-  .chronicle { animation: none; }
-  .chronicle-kind,
-  .home-title { transition: none; }
-}
+@media (prefers-reduced-motion: reduce) { .chronicle { animation: none; } }

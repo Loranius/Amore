@@ -20,7 +20,6 @@ import { useMemo, useState, type KeyboardEvent } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useCurrentUser } from '@/providers/AuthProvider';
 import { usePeople } from '@/features/_shared/useUsers';
-import { useWorldModule } from '@/features/world/useWorldModule';
 import { ukrainianGenitive } from '@/lib/ukrainianGenitive';
 import type { Person } from '@/features/profile/profileModel';
 import {
@@ -37,7 +36,6 @@ import { useFavorites, useSaveFavorite } from './useFavorites';
 import './favorites.css';
 
 export function FavoritesPage() {
-  const worldVisible = useWorldModule();
   const people = usePeople();
   const me = useCurrentUser();
   const { data: rows = [], isPending } = useFavorites();
@@ -53,7 +51,7 @@ export function FavoritesPage() {
   const total = FAVORITE_KINDS.length;
 
   return (
-    <section className="fav-page world-module" data-world={worldVisible ? 'true' : undefined}>
+    <section className="fav-page">
       <PageHeader
         title="Улюблене"
         meta={

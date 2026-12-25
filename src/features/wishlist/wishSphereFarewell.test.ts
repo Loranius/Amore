@@ -83,7 +83,7 @@ describe('the wishes leave to the left', () => {
     // По-друге, поверх: політ живе на обгортці, бо в самої кулі власний
     // `transform` із її місцем у сузір'ї. Постав анімацію на кулю — і вона
     // полетить не звідти, де стояла, а з нуля координат.
-    const css = readFileSync(join(__dirname, 'wishlistSpheres.css'), 'utf8');
+    const css = readFileSync(join(__dirname, 'wishlist.css'), 'utf8');
     const frames = /@keyframes wl-sphere-away \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
     const destination = /to \{([^}]*)\}/.exec(frames)?.[1] ?? '';
     expect(destination, 'кадр «to» має існувати').not.toBe('');

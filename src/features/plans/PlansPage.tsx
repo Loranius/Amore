@@ -31,10 +31,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSettledPending } from '@/lib/useSettledPending';
-import { ChevronRightIcon, PlusIcon } from '@/components/icons/UiIcon';
-import { useWorldVisibleRoute } from '@/features/world/useWorldVisibleRoute';
-import { useArtifactWorld } from '@/features/world/artifactWorldContext';
-import { useDimmedWorld } from '@/features/world/worldDim';
+import { CalendarIcon, ChevronRightIcon } from '@/components/icons/UiIcon';
 import { currentYearMonth, stepMonth } from '@/features/_shared/month';
 import { useCalendarMutations, useEvents } from '@/features/calendar/useCalendar';
 import { enrichEvent, sortEnriched } from '@/features/calendar/calendarUtils';
@@ -42,13 +39,12 @@ import { CalendarMonthView } from '@/features/calendar/CalendarViews';
 import { AddEventModal } from '@/features/calendar/AddEventModal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { AddPlanModal } from './AddPlanModal';
+import { PlanLead } from './PlanLead';
 import { PlanIdeaDeck } from './PlanIdeaDeck';
 import { PlanStageList } from './PlanStageList';
 import { PlanWeekStrip } from './PlanWeekStrip';
-import { stageIdeas, stageLived, stageScheduled, weekDays } from './planStage';
+import { stageIdeas, stageLived, planAgenda, weekDays } from './planStage';
 import { usePlanMutations, usePlans } from './usePlans';
-import '@/features/world/worldDim.css';
-import './plans.css';
 import './plansModule.css';
 import './plansFocus.css';
 import type { EventRow, EventType, PlanRow } from '@/types';
@@ -67,12 +63,6 @@ type OpenSection = 'lived' | 'calendar';
 export function PlansPage() {
   const navigate = useNavigate();
   const [search] = useSearchParams();
-
-  // Модуль впускає світ, як вішліст: сцена лишається фоном, дотики — сторінці.
-  const { webglSupported } = useArtifactWorld();
-  const worldVisible = webglSupported;
-  useWorldVisibleRoute();
-  useDimmedWorld(worldVisible);
 
   const [{ yr, mo }, setYm] = useState(currentYearMonth);
   const [addingPlan, setAddingPlan] = useState(false);
@@ -127,7 +117,8 @@ export function PlansPage() {
   );
 
   const ideas = useMemo(() => stageIdeas(plans), [plans]);
-  const scheduled = useMemo(() => stageScheduled(plans), [plans]);
+  const today = useMemo(() => new Date(), []);
+  const agenda = useMemo(() => planAgenda(plans, today), [plans, today]);
   const lived = useMemo(() => stageLived(plans), [plans]);
   const week = useMemo(() => weekDays(plans, calendarEvents), [plans, calendarEvents]);
 
@@ -151,11 +142,6 @@ export function PlansPage() {
     setEventModal({ row: event, type });
   };
 
-  // Плюс означає рівно одну дію — новий план. Календарна подія
-  // створюється контекстно: другий тап по вже вибраному дню в сітці
-  // відкриває її модалку з датою (`onAddOn` нижче).
-  const openPlanComposer = () => setAddingPlan(true);
-
   const closeAddPlan = () => {
     if (addPlan.isPending) return;
     setAddingPlan(false);
@@ -172,9 +158,22 @@ export function PlansPage() {
   return (
     <section
       className="plans-module"
-      data-world={worldVisible ? 'true' : undefined}
     >
-      <PageHeader title="Плани" />
+      <PageHeader
+        title="Плани"
+        action={(
+          <button
+            type="button"
+            className="page-head__tool"
+            aria-label={open.has('calendar') ? 'Згорнути місяць' : 'Показати місяць'}
+            aria-expanded={open.has('calendar')}
+            onClick={() => toggle('calendar')}
+          >
+            <CalendarIcon size={22} />
+          </button>
+        )}
+        add={{ label: 'Додати план', onClick: () => setAddingPlan(true) }}
+      />
       {failed ? (
         <div className="empty-state pm-error" role="alert">
           <p>Не вдалося завантажити плани й події.</p>
@@ -191,10 +190,9 @@ export function PlansPage() {
         // не вийде мінімальний час показу (див. `useSettledPending`).
         <div className="pm-sheet pm-sheet--loading" aria-busy="true">
           <div className="pm-skeleton pm-skeleton--month" />
-          <div className="pm-tiles">
-            <div className="pm-skeleton pm-skeleton--tile" />
-            <div className="pm-skeleton pm-skeleton--tile" />
-          </div>
+          <div className="pm-skeleton pm-skeleton--lead" />
+          <div className="pm-skeleton pm-skeleton--row" />
+          <div className="pm-skeleton pm-skeleton--row" />
         </div>
       ) : busy ? null : (
         <div className="pm-sheet">
@@ -217,11 +215,23 @@ export function PlansPage() {
             />
           </PlanWeekStrip>
 
-          {ideas.length > 0 && (
+          {agenda.lead && <PlanLead plan={agenda.lead} today={today} />}
+
+          {agenda.next.length > 0 && (
             <>
-              <div className="pm-section-head">
-                <h2>Що наступне?</h2>
-              </div>
+              <h2 className="section-title">{agenda.lead ? 'Далі' : 'Заплановано'}</h2>
+              <PlanStageList plans={agenda.next} onConfirm={(id) => confirmPlan.mutate(id)} />
+            </>
+          )}
+
+          {agenda.past.length > 0 && (
+            <>
+              <h2 className="section-title">Дата минула. Прожили?</h2>
+              <PlanStageList plans={agenda.past} />
+            </>
+          )}
+
+          {ideas.length > 0 && (
               <PlanIdeaDeck
                 ideas={ideas}
                 busy={updatePlan.isPending}
@@ -245,23 +255,13 @@ export function PlansPage() {
                   },
                 })}
               />
-            </>
           )}
 
-          {scheduled.length > 0 && (
-            <>
-              <div className="pm-section-head">
-                <h2>Заплановано</h2>
-              </div>
-              <PlanStageList plans={scheduled} onConfirm={(id) => confirmPlan.mutate(id)} />
-            </>
-          )}
-
-          {ideas.length === 0 && scheduled.length === 0 && (
+          {ideas.length === 0 && !agenda.lead && agenda.next.length === 0 && agenda.past.length === 0 && (
             <p className="pf-empty">
               {lived.length > 0
-                ? 'Усе задумане прожите. Запишіть новий задум — кнопка «+» унизу.'
-                : 'Тут житимуть ваші задуми й плани. Почніть із першого — кнопка «+» унизу.'}
+                ? 'Усе задумане прожите. Запишіть новий задум кнопкою «+» угорі.'
+                : 'Тут житимуть ваші задуми й плани. Почніть із першого: кнопка «+» угорі.'}
             </p>
           )}
 
@@ -269,30 +269,19 @@ export function PlansPage() {
             <>
               <button
                 type="button"
-                className="pf-lived"
+                className="fold-row pf-lived"
                 aria-expanded={open.has('lived')}
                 onClick={() => toggle('lived')}
               >
                 <span>Прожито разом</span>
                 <b>{lived.length}</b>
-                <ChevronRightIcon size={15} />
+                <ChevronRightIcon size={18} />
               </button>
               {open.has('lived') && <PlanStageList plans={lived} lived />}
             </>
           )}
         </div>
       )}
-
-      {/* Плюс більше не питає «План чи подія?»: у модулі це завжди план.
-          Календарна подія створюється контекстно — другим тапом по даті. */}
-      <button
-        type="button"
-        className="fab"
-        aria-label="Додати план"
-        onClick={openPlanComposer}
-      >
-        <PlusIcon size={26} />
-      </button>
 
       {addingPlan && (
         <AddPlanModal

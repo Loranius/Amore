@@ -1,326 +1,122 @@
 /* ============================================================
-   Модуль «Плани» — вигляд за референсом власника.
+   Модуль «Плани»: екран, місяць і стан завантаження (ADR-0279).
    ------------------------------------------------------------
-   Один файл на весь модуль, і це головне, що тут змінилось. До цього стиль
-   планів жив у ВОСЬМИ файлах (`plansCrystalRefresh.css` і шість
-   `plansReference*.css`), підключених окремими рядками в `main.tsx`. Шість із
-   них оголошували той самий `.pm-tile::after` — саме тому кристалик у кутку
-   картки неможливо було просто прибрати: перемагав той, чий імпорт стояв
-   нижче, і жодна правка не знала, який саме. Тепер селектор оголошується один
-   раз, і `plansModule.test.ts` стереже, щоб їх знову не стало шість.
-
-   Кольори — токени порталу (`index.css`) і світу (`worldTheme.css`). Власні
-   літерали тут лише там, де потрібне скло: прозорість поверх сцени не
-   виражається токеном кольору.
-
-   Чого в модулі немає навмисно:
-   • «Кристального шляху» — власник: «прибери його взагалі»;
-   • кристала чи пісочного годинника в правому верхньому кутку картки —
-     «заміни не додавай їх».
+   Нічого не лежить у картках: групи тримає відступ, рядки — тонка лінія.
    ============================================================ */
+.plans-module { max-width: 760px; }
+.pm-sheet { animation: pm-sheet-in 220ms ease both; }
+/* Скелет не в'їжджає: інакше поява грає двічі поспіль, на двох розкладках. */
+.pm-sheet--loading { display: grid; gap: 20px; animation: none; }
+@keyframes pm-sheet-in { from { opacity: 0; } }
 
-.plans-module {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 100%;
-  padding: 0 0 96px;
-}
+.pm-skeleton { border-radius: var(--radius-md); background: var(--surface-2); animation: pm-pulse 1.4s ease-in-out infinite; }
+.pm-skeleton--month { height: 72px; }
+.pm-skeleton--lead { height: 180px; }
+.pm-skeleton--row { height: 56px; }
+@keyframes pm-pulse { 50% { opacity: 0.55; } }
 
-/* ── Аркуш ───────────────────────────────────────────────── */
 
-.plans-module .pm-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  /* Поява при завантаженні — той самий підхід, що в сузір'ї бажань (§17).
-     Раніше та сама анімація грала і при перемиканні вкладок «Події» /
-     «Календар»; вкладок більше немає (ADR-0037 §переїзд), сама поява
-     лишається. */
-  animation: pm-sheet-in 220ms ease both;
-}
-
-/* Скелет НЕ в'їжджає.
-   ------------------------------------------------------------
-   Він ділить клас `.pm-sheet` із справжнім аркушем заради тієї самої
-   розкладки — і разом із нею успадковував вхідну анімацію. Наслідок
-   виміряний на живому екрані: `pm-sheet-in` грав двічі поспіль (скелет,
-   потім вміст), на двох розкладках різної висоти. Власник назвав це
-   «плани просто тупим ривком завантажуються».
-
-   В'їжджає тепер лише те, що лишається на екрані. */
-.plans-module .pm-sheet--loading {
-  animation: none;
-}
-
-@keyframes pm-sheet-in {
-  from { opacity: 0; transform: translateY(6px); }
-}
-
-/* ── Заголовок секції ────────────────────────────────────
-   На референсі праворуч від назви стоїть не число, а вихід: «Дивитися всі ›»,
-   «Колись ›». Число нічого не додає — воно вже видно по картках. */
-
-.plans-module .pm-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 14px 4px 8px;
-}
-
-.plans-module .pm-section-head h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--text);
-}
-
-/* ── Сітка скелета: два стовпці ──────────────────────────── */
-
-.plans-module .pm-tiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-/* ── «Завершені» ─────────────────────────────────────────── */
-
-/* ── Одна кнопка дії ─────────────────────────────────────── */
-
-/* Кнопка додавання бере спільний `.fab` з `index.css`. Тут був четвертий
-   екземпляр того самого рецепта — і єдиний, що встиг розійтися: пігулка з
-   підписом замість кола. */
-
-/* ── Очікування й помилка ────────────────────────────────── */
-
-.plans-module .pm-skeleton {
-  border-radius: var(--radius-card);
-  background: var(--world-surface-soft);
-  animation: pm-pulse 1.4s ease-in-out infinite;
-}
-
-.plans-module .pm-skeleton--month { height: 320px; }
-.plans-module .pm-skeleton--tile { height: 92px; }
-
-@keyframes pm-pulse {
-  50% { opacity: 0.55; }
-}
-
-.plans-module .pm-error { color: var(--text); }
-
-/* ── Календар у мові модуля ──────────────────────────────
-   Перевизначаються ТОКЕНИ, а не перелік класів: обидва принесені компоненти
-   («Календар» і «Наш шлях») написані на `--text`, `--muted`, `--surface`, тож
-   одного блоку досить, щоб вони заговорили мовою модуля.
-
-   Перша спроба перелічувала класи, і живий портал показав, чому це не
-   працює: `.cal-day-event` брав `var(--surface)` і лишався БІЛИМ рядком
-   посеред темного модуля, бо в переліку його не було. */
-[data-portal-scene='true'] .plans-module,
-[data-portal-scene='true'] .plan-detail-page {
-  color: var(--world-text);
-  --text: var(--world-text);
-  --muted: var(--world-text-muted);
-  --surface: var(--world-surface-strong);
-  --surface-2: var(--world-surface);
-  --border: var(--world-border);
-  --accent: var(--world-accent);
-  --danger: var(--world-danger);
-  --ok: var(--world-success);
-  --warn: var(--world-warning);
-  --bg: var(--world-bg-deep);
-}
-
-.plans-module .cal-month {
-  padding: 14px 14px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  /* `--glass-read`, а не `--glass-2`: тут тридцять одне число, і контраст
-     не може залежати від того, яка частина кристала опинилась під панеллю.
-     Прозорість 88% — саме та межа, за якою розмиття перестає рятувати
-     читаність. */
-  background: var(--glass-read);
-  box-shadow: var(--glass-edge), var(--shadow-lg);
-}
-
-.plans-module .cal-month-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-  font-size: var(--fs-title);
-  font-weight: 800;
-}
-
-.plans-module .cal-nav-btn,
-.plans-module .cal-today-btn {
-  width: 38px;
-  height: 38px;
+/* ── Місяць ──────────────────────────────────────────────── */
+.cal-month-nav { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; font-size: var(--fs-title); }
+.cal-month-nav > :nth-child(2) { flex: 1; }
+.cal-nav-btn,
+.cal-today-btn {
+  min-width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background-color: var(--world-surface-soft);
-  background-image: var(--control-sheen);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
   color: var(--text);
-  box-shadow: var(--control-top), var(--control-lip-press), var(--control-cast-press);
-  transition: translate 90ms ease, box-shadow 90ms ease;
-}
-
-/* «Сьогодні» — слово, а не значок: квадрат 38×38 від стрілок був йому
-   вузький, і текст вилазив на стрілку вперед (знімок власника, вересень
-   2026). Та сама висота й поверхня, але ширина — від слова, форма —
-   пігулка, колір тексту — акцент: це дія «повернутись», а не крок. */
-.plans-module .cal-today-btn {
-  width: auto;
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding: 0 14px;
-  border-radius: var(--radius-pill);
-  color: var(--accent);
   font: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  white-space: nowrap;
   cursor: pointer;
 }
+.cal-nav-btn:first-child { margin-left: -12px; }
+.cal-nav-btn:last-child { margin-right: -12px; }
+.cal-today-btn { padding: 0 10px; color: var(--accent); font-size: var(--fs-label); font-weight: 600; }
+.cal-dow, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.cal-dow span { text-align: center; color: var(--muted); font-size: var(--fs-label); font-weight: 600; }
+.cal-grid { margin: 6px 0 14px; }
+.cal-cell {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.cal-cell--pad { cursor: default; pointer-events: none; }
+.cal-cell-n { font-size: var(--fs-body); font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.cal-cell--has .cal-cell-n { font-weight: 700; }
+/* «Сьогодні» — заливка, вибраний день — контур: ті самі знаки, що в смузі тижня. */
+.cal-cell--today { background: var(--select); color: var(--on-select); }
+.cal-cell--sel { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cal-cell--today.cal-cell--sel { outline-offset: 2px; }
+.cal-cell-dots { display: flex; gap: 3px; height: 5px; }
+.cal-cell-dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.6; }
+.cal-cell-dots i.cal-dot-plan { opacity: 1; }
+/* Місяць переказують крапки, а подробиці дня відкриває дотик. */
+.pf-week-month .cal-month > :is(.cal-month-list, .empty-state) { display: none; }
 
-.plans-module .cal-today-btn:focus-visible,
-.plans-module .cal-nav-btn:focus-visible {
+.cal-day-panel { display: grid; padding-top: 14px; border-top: 1px solid var(--border); }
+.cal-day-panel-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cal-day-panel-hd b { font-size: var(--fs-title); }
+.cal-day-panel-all {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cal-day-panel-empty { margin: 4px 0 12px; color: var(--muted); }
+.cal-day-panel-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cal-day-event {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cal-day-event-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cal-day-plan-tag, .cal-day-plan-span { flex: none; color: var(--muted); font-size: var(--fs-label); }
+.cal-muted { color: var(--muted); }
+:is(.cal-nav-btn, .cal-today-btn, .cal-cell, .cal-day-event, .cal-day-panel-all, .cal-day-panel-add):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.plans-module .cal-nav-btn:active,
-.plans-module .cal-today-btn:active {
-  translate: 0 1px;
-  box-shadow: var(--control-top);
-}
-
-/* Комірка дня — рамка, а не суцільна плитка: на референсі сітка читається
-   як огранене скло, і саме рамки роблять цей ефект. */
-.plans-module .cal-cell {
-  /* Рамка — від чорнила теми, а не біла: на світлій темі білі 3–5 % на
-     рожевому тлі не давали жодної сітки (ADR-0267). У темній --text майже
-     білий, тож там нічого не змінилось. */
-  border: 1px solid color-mix(in srgb, var(--text) 5%, transparent);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--text) 3.5%, transparent);
-  /* Те саме ребро, що на великих поверхнях, лише тихіше: без світла згори
-     тридцять одна комірка читалась як сітка намальованих прямокутників, а
-     не як огранене скло. Наплив тут не потрібен — на 46 px він займав би
-     половину комірки й з'їдав контраст числа. */
-  box-shadow: var(--glass-top);
-  color: var(--text);
-}
-
-/* Порожні комірки до першого числа місяця — місце, а не поверхня.
-   Світло згори, яке отримали всі комірки, домалювало їм верхнє ребро, і
-   в першому ряду серпня повисло пʼять світлих дуг без чисел. */
-.plans-module .cal-cell--pad {
-  border-color: transparent;
-  background: none;
-  box-shadow: none;
-}
-
-/* Список подій місяця під сіткою в картку не входить.
-   ------------------------------------------------------------
-   На референсі картка місяця закінчується одразу після числа 31, і це не
-   примха композиції: список, який дублює те, що вже показано крапками,
-   подвоює висоту картки й відсуває плани за межу екрана.
-
-   Нічого при цьому не втрачається — дотик по дню відкриває панель дня
-   (`.cal-day-panel`) рівно з тими самими подіями. Ховається переказ, а не
-   доступ до нього. */
-.plans-module .cal-month > .cal-month-list,
-.plans-module .cal-month > .empty-state {
-  display: none;
-}
-
-/* День, у якому щось є, не заливається кольором: на референсі про це кажуть
-   крапки під числом, і залитий фон сперечався б із ними. */
-.plans-module .cal-cell--has {
-  background: color-mix(in srgb, var(--text) 3.5%, transparent);
-}
-
-/* «Сьогодні» — бірюзова смужка під числом. Єдина бірюзова річ на екрані, і
-   вона означає рівно одне.
-
-   `box-shadow: none` тут не косметика: базовий `.cal-cell--today` в
-   `index.css` малює фіолетове кільце, а кільце на референсі означає ІНШЕ —
-   вибраний день. Два різні стани з однаковим кільцем не розрізнити. */
-.plans-module .cal-cell--today {
-  /* Було `#fff`. У темній темі це збігалося з `--text` до відтінку, тож
-     різниці не було видно; у світлій білі числа на світлій комірці зникли
-     повністю. Токен робить те саме, що літерал робив, і ще й у другій
-     темі. */
-  color: var(--text);
-  font-weight: 800;
-  box-shadow: none;
-}
-
-.plans-module .cal-cell--today::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 7px;
-  width: 16px;
-  height: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--today);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--today) 60%, transparent);
-  translate: -50% 0;
-}
-
-/* Вибраний день — фіолетовий контур. Не заливка: залита комірка сперечалася
-   б із кольоровими крапками подій усередині неї. */
-.plans-module .cal-cell--sel {
-  border-color: var(--accent);
-  /* Ореол замість власного числа сяйва: обраний день на референсі світить
-     на сусідні комірки, і саме це відрізняє його від «сьогодні» з
-     бірюзовою смужкою. Заливки як була дванадцятивідсоткова, так і
-     лишається — залита комірка сперечалася б із кольоровими крапками
-     подій усередині неї. */
-  box-shadow: inset 0 0 0 1px var(--accent), var(--glow-halo);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-.plans-module .cal-cell--today.cal-cell--sel::after { bottom: 5px; }
-
-.plans-module .cal-month-list,
-.plans-module .cal-day-block,
-.plans-module .cal-day-event { min-width: 0; max-width: 100%; }
-
-/* ── Поза світом ─────────────────────────────────────────── */
-
-/* Без WebGL сцени немає, і скло висіло б над порожнім фоном. Модуль тоді бере
-   звичайні токени порталу — структура та сама, шкіра інша. Гама та сама в
-   обох випадках, темна чи світла (ADR-0040): портал лишається одним світом
-   із двома шкірами, а не двома окремими темами. */
-.plans-module:not([data-world='true']) .cal-month {
-  background: var(--surface);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .plans-module .pm-sheet,
-  .plans-module .pm-skeleton { animation: none; }
-  /* Осідання кнопки лишається — воно і є відповіддю на дотик. Прибирається
-     лише його плавність. */
-  .plans-module .cal-nav-btn { transition-duration: 1ms; }
-}
-
-/* ── Сторінка плану — той самий модуль, лише глибше ──────
-   Токени вона бере з блоку вище — саме тому там два селектори, а не один. */
-
-[data-portal-scene='true'] .plan-detail-page {
-  background: none;
-}
-
-[data-portal-scene='true'] .plan-detail-page .plan-link-card {
-  border-color: var(--world-border);
-  background: var(--world-surface);
-  box-shadow: 0 12px 30px var(--world-shadow);
+  .pm-sheet, .pm-skeleton { animation: none; }
 }

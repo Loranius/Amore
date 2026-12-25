@@ -36,7 +36,6 @@ export function PartnerInviteSection() {
   return (
     <>
       <InviteBody />
-      <div className="settings-divider" />
     </>
   );
 }
@@ -108,10 +107,10 @@ function InviteBody() {
         Портал поки що лише твій. Дай партнерові код — з ним він чи вона приєднається до вашої пари з усім, що тут уже є.
       </p>
 
-      {active.isError && <p className="partner-invite-problem" role="alert">Не вдалося перевірити код. Спробуй пізніше.</p>}
+      {active.isError && <p className="partner-invite-problem" role="alert">Не вдалося перевірити код. Спробуйте пізніше.</p>}
 
       {shown !== null && invite !== null && (
-        <div className="partner-invite-card">
+        <div>
           <output className="partner-invite-code" aria-label={`Код запрошення ${shown}`}>{shown}</output>
           <span className="partner-invite-expiry">
             Діє {inviteExpiryText(invite.expires_at, COUPLE_TIME_ZONE)}, підходить один раз
@@ -119,7 +118,7 @@ function InviteBody() {
         </div>
       )}
 
-      {create.isError && <p className="partner-invite-problem" role="alert">Не вдалося створити код. Спробуй ще раз.</p>}
+      {create.isError && <p className="partner-invite-problem" role="alert">Не вдалося створити код. Спробуйте ще раз.</p>}
 
       <div className="partner-invite-actions">
         {shown !== null && (

@@ -6,25 +6,20 @@
 // квитки»), і додане останнім не мусить ставати першим.
 // ============================================================
 import { useState } from 'react';
-import { pluralUA } from '@/lib/utils';
-import { CheckIcon, ChevronDownIcon, PlusIcon, TrashIcon } from '@/components/icons/UiIcon';
+import { CheckIcon, PlusIcon, TrashIcon } from '@/components/icons/UiIcon';
+import { StepBar } from '@/components/ui/StepBar';
 import { usePlanMutations, usePlanTasks } from './usePlans';
 import { readiness } from './planModel';
 
-export function PlanTasks({ planId, accent, embedded = false }: {
-  planId: number;
-  accent: string;
-  /** Усередині disclosure заголовок секції вже намальований зовні. */
-  embedded?: boolean;
-}) {
+export function PlanTasks({ planId }: { planId: number }) {
   const { data: tasks = [], isPending } = usePlanTasks(planId);
   const { addTask, toggleTask, removeTask } = usePlanMutations();
   const [draft, setDraft] = useState('');
-  const [showDone, setShowDone] = useState(false);
   const ready = readiness(tasks);
-  const openTasks = tasks.filter((task) => !task.done);
-  const doneTasks = tasks.filter((task) => task.done);
-  const visibleTasks = showDone ? [...openTasks, ...doneTasks] : openTasks;
+  // Невиконане першим: саме воно і є «що робити далі».
+  const ordered = [...tasks].sort((a, b) => (
+    Number(a.done) - Number(b.done) || a.sort_order - b.sort_order || a.id - b.id
+  ));
 
   const add = () => {
     const title = draft.trim();
@@ -38,91 +33,59 @@ export function PlanTasks({ planId, accent, embedded = false }: {
   };
 
   return (
-    <section className={`plan-tasks${embedded ? ' plan-tasks--embedded' : ''}`}>
-      {(!embedded || ready.total > 0) && (
-        <header className="plan-tasks-head">
-          {!embedded && <h3>Підготовка</h3>}
-          {ready.total > 0 && (
-            <span className="plan-tasks-count">
-              {ready.done} з {ready.total} {pluralUA(ready.total, ['завдання', 'завдань', 'завдань'])}
-            </span>
-          )}
-        </header>
-      )}
+    <section aria-label="Підготовка">
+      <div className="plan-section-head">
+        <h2 className="section-title">Підготовка</h2>
+        {ready.total > 0 && <span>{ready.done} з {ready.total}</span>}
+      </div>
+      <StepBar done={ready.done} total={ready.total} />
 
-      {ready.total > 0 && (
-        <div className="plan-tasks-bar" aria-hidden="true">
-          <span style={{ width: `${ready.percent}%`, background: accent }} />
-        </div>
-      )}
-
-      {isPending ? (
-        <p className="plan-tasks-empty">Завантаження…</p>
-      ) : tasks.length === 0 ? (
-        <p className="plan-tasks-empty">Додай перший крок, який наблизить цей план.</p>
-      ) : (
-        <>
-          {visibleTasks.length > 0 && (
-            <ul className="plan-task-list">
-              {visibleTasks.map((task) => (
-                <li key={task.id} className={`plan-task${task.done ? ' plan-task--done' : ''}`}>
-                  <button
-                    type="button"
-                    className="plan-task-check"
-                    aria-pressed={task.done}
-                    aria-label={task.done ? `Зняти «${task.title}»` : `Виконано «${task.title}»`}
-                    onClick={() => toggleTask.mutate({ task })}
-                    style={task.done ? { background: accent, borderColor: accent } : undefined}
-                  >
-                    {task.done && <CheckIcon size={13} />}
-                  </button>
-                  <span className="plan-task-title">{task.title}</span>
-                  <button
-                    type="button"
-                    className="plan-task-del"
-                    aria-label={`Видалити «${task.title}»`}
-                    onClick={() => removeTask.mutate({ task })}
-                  >
-                    <TrashIcon size={14} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {openTasks.length === 0 && !showDone && (
-            <p className="plan-tasks-complete">Усі кроки готові. План можна здійснювати.</p>
-          )}
-
-          {doneTasks.length > 0 && (
+      <ul className="plan-tasks">
+        {ordered.map((task) => (
+          <li key={task.id} data-done={task.done || undefined}>
             <button
               type="button"
-              className={`plan-tasks-done-toggle${showDone ? ' active' : ''}`}
-              onClick={() => setShowDone((value) => !value)}
-              aria-expanded={showDone}
+              className="plan-task"
+              aria-pressed={task.done}
+              onClick={() => toggleTask.mutate({ task })}
             >
-              <CheckIcon size={14} />
-              {showDone ? 'Сховати виконані' : `${doneTasks.length} виконано`}
-              <ChevronDownIcon size={14} />
+              <i aria-hidden="true">{task.done && <CheckIcon size={18} />}</i>
+              <span>{task.title}</span>
             </button>
-          )}
-        </>
-      )}
+            <button
+              type="button"
+              className="plan-row-tool"
+              aria-label={`Видалити «${task.title}»`}
+              onClick={() => removeTask.mutate({ task })}
+            >
+              <TrashIcon size={18} />
+            </button>
+          </li>
+        ))}
+      </ul>
 
-      <div className="plan-task-add">
-        <input
-          id={`plan-task-new-${planId}`}
-          name="task"
-          type="text"
-          value={draft}
-          placeholder="Наступний крок…"
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => { if (event.key === 'Enter') add(); }}
-        />
-        <button type="button" className="btn" onClick={add} disabled={!draft.trim()} aria-label="Додати крок">
-          <PlusIcon size={15} />
-        </button>
-      </div>
+      {!isPending && (
+        <form
+          className="plan-task-add"
+          onSubmit={(event) => {
+            event.preventDefault();
+            add();
+          }}
+        >
+          <input
+            name="task"
+            type="text"
+            value={draft}
+            maxLength={200}
+            aria-label="Новий крок"
+            placeholder={tasks.length === 0 ? 'Перший крок' : 'Наступний крок'}
+            enterKeyHint="done"
+            autoComplete="off"
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <button type="submit" aria-label="Додати крок" disabled={!draft.trim()}><PlusIcon size={20} /></button>
+        </form>
+      )}
     </section>
   );
 }

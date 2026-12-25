@@ -24,6 +24,7 @@ import { ProfileSection } from '@/features/profile/ProfileSection';
 import { ArtifactFormSection } from './ArtifactFormSection';
 import { PartnerInviteSection } from './PartnerInviteSection';
 import { useModal } from '@/components/ui/useModal';
+import './settings.css';
 
 interface SettingsModalProps {
   open: boolean;
@@ -65,15 +66,7 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
         <ModalClose onClose={onClose} />
         <h2 className="modal-title">Налаштування</h2>
 
-        {/*
-          * Рядка «Профіль: Діма» тут більше немає: нижче стоїть сам
-          * профіль із іменем у полі вводу, тож підпис угорі повторював би
-          * те, що вже видно, і — після перейменування — суперечив би
-          * йому, бо брав ім'я-ключ.
-          */}
         <ProfileSection />
-
-        <div className="settings-divider" />
 
         {/*
           * Вхід у заповнення історії.
@@ -89,8 +82,6 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
             Заповнити минулі роки
           </Link>
         </section>
-
-        <div className="settings-divider" />
 
         {/* Вигляд об'єкта пари: форми обраного виду (ADR-0237). */}
         <ArtifactFormSection />
@@ -139,10 +130,9 @@ function ThemeSection() {
   return (
     <section className="settings-section">
       <div className="settings-section-title">Тема</div>
-      <div className="settings-switch" role="group" aria-label="Тема порталу">
+      <div className="segmented" role="group" aria-label="Тема порталу">
         <button
           type="button"
-          className={`settings-switch-btn${theme === 'light' ? ' is-on' : ''}`}
           aria-pressed={theme === 'light'}
           onClick={() => setTheme('light')}
         >
@@ -151,7 +141,6 @@ function ThemeSection() {
         </button>
         <button
           type="button"
-          className={`settings-switch-btn${theme === 'dark' ? ' is-on' : ''}`}
           aria-pressed={theme === 'dark'}
           onClick={() => setTheme('dark')}
         >

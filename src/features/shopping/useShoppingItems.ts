@@ -17,7 +17,7 @@ import { toShoppingCategory } from '@/lib/guards';
 import { useToast } from '@/providers/ToastProvider';
 import { useCurrentUser } from '@/providers/AuthProvider';
 import { uuidV4 } from '@/lib/entropy';
-import { createItemQueue } from './boughtUndo';
+import { createItemQueue, restoredRow } from './boughtUndo';
 import type {
   ShoppingItemRow,
   InsertRow,
@@ -147,7 +147,7 @@ export function useShoppingMutations() {
     },
     onError: (_e, _v, ctx) => {
       rollback(ctx?.prev);
-      toast.show('Не вдалось додати товар. Спробуй ще.');
+      toast.show('Не вдалось додати товар. Спробуйте ще.');
     },
     onSettled: settle, // підтягуємо реальні id
   });
@@ -190,7 +190,7 @@ export function useShoppingMutations() {
     },
     onError: (_e, _v, ctx) => {
       rollback(ctx?.prev);
-      toast.show('Не вдалось оновити товар. Спробуй ще.');
+      toast.show('Не вдалось оновити товар. Спробуйте ще.');
     },
     // Перечитує лише остання з відміток: відповідь бази між «куплено» й
     // «повернути» на мить сховала б щойно повернутий товар.
@@ -213,7 +213,26 @@ export function useShoppingMutations() {
     },
     onError: (_e, _v, ctx) => {
       rollback(ctx?.prev);
-      toast.show('Не вдалось видалити товар. Спробуй ще.');
+      toast.show('Не вдалось видалити товар. Спробуйте ще.');
+    },
+    onSettled: settle,
+  });
+
+  // ПОВЕРНЕННЯ видаленого.
+  const restore = useMutation({
+    mutationFn: async (item: ShoppingItemRow) => {
+      const { error } = await supabase.from('shopping_items').insert(restoredRow(item, user.id));
+      if (error) throw error;
+    },
+    onMutate: async (item) => {
+      await client.cancelQueries({ queryKey: key });
+      const prev = snapshot();
+      setItems((old) => (old.some((i) => i.id === item.id) ? old : [item, ...old]));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      rollback(ctx?.prev);
+      toast.show('Не вдалось повернути товар. Додайте його ще раз.');
     },
     onSettled: settle,
   });
@@ -246,5 +265,5 @@ export function useShoppingMutations() {
     onSettled: settle,
   });
 
-  return { add, toggleBought, remove, edit };
+  return { add, toggleBought, remove, restore, edit };
 }

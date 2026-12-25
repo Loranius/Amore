@@ -8,7 +8,7 @@ import {
 } from './useSettledPending';
 
 const PAGES = {
-  wishlist: '../features/wishlist/WishlistPageBase.tsx',
+  wishlist: '../features/wishlist/WishlistPage.tsx',
   plans: '../features/plans/PlansPage.tsx',
   memories: '../features/memories/MemoriesPage.tsx',
 } as const;
@@ -95,7 +95,6 @@ describe('скелет планів не в’їжджає вдруге', () => 
     // `pm-sheet-in` грав двічі поспіль (скелет, потім вміст) на двох
     // розкладках різної висоти: власник назвав це «тупим ривком».
     expect(source(PAGES.plans)).toContain('className="pm-sheet pm-sheet--loading"');
-    const css = source('../features/plans/plansModule.css');
-    expect(css).toMatch(/\.plans-module \.pm-sheet--loading \{\s*animation: none;\s*\}/);
+    expect(source('../features/plans/plansModule.css')).toMatch(/\.pm-sheet--loading \{[^}]*animation: none;/);
   });
 });

@@ -6,7 +6,7 @@
 // веде на сторінку плану цілком. Той самий рядок показує й прожите.
 // ============================================================
 import { Link } from 'react-router-dom';
-import { MONTHS_UA_GENITIVE } from '@/features/_shared/month';
+import { MONTHS_UA_SHORT } from '@/features/_shared/month';
 import { localDateFromISO } from '@/lib/utils';
 import { CalendarIcon } from '@/components/icons/UiIcon';
 import { PLAN_CATEGORIES } from './planConstants';
@@ -33,7 +33,7 @@ function DateMark({ plan }: { plan: PlanRow }) {
   return (
     <span className="pf-row-when" aria-hidden="true">
       <b>{d.getDate()}</b>
-      <i>{(MONTHS_UA_GENITIVE[d.getMonth()] ?? '').slice(0, 3)}</i>
+      <i>{MONTHS_UA_SHORT[d.getMonth()]}</i>
     </span>
   );
 }
@@ -51,7 +51,7 @@ export function PlanStageList({ plans, lived = false, onConfirm }: {
         const when = whenLine(plan, lived);
         const running = !lived && planCountdown(plan)?.phase === 'running';
         return (
-          <li key={plan.id} className="pf-row" style={{ '--plan-color': cat.color } as React.CSSProperties}>
+          <li key={plan.id} className="pf-row">
             <Link className="pf-row-open" to={`/plans/${plan.id}`} aria-label={`${plan.title}, ${when}`} />
             <DateMark plan={plan} />
             <span className="pf-row-text">
@@ -63,7 +63,7 @@ export function PlanStageList({ plans, lived = false, onConfirm }: {
                 Підтвердити
               </button>
             ) : (
-              <span className="pf-row-cat" aria-hidden="true" title={cat.label}><cat.Icon size={16} /></span>
+              <span className="pf-row-cat" aria-hidden="true" title={cat.label}><cat.Icon size={18} /></span>
             )}
           </li>
         );

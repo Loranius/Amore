@@ -1,8 +1,9 @@
-import { HeartIcon } from '@/components/icons/NavIcon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { usePeople } from '@/features/_shared/useUsers';
 import { currentYearMonth, daysInMonth, monthKeyOf, todayLocal, ymd } from '@/features/_shared/month';
+import { capitalizeFirst } from '@/lib/utils';
 import { useCurrentUser } from '@/providers/AuthProvider';
 import { useSchedule, useScheduleMutation } from './useSchedule';
 import { useScheduleReminder } from './useScheduleReminder';
@@ -18,8 +19,6 @@ import { ScheduleDayDetails } from './ScheduleDayDetails';
 import { countdownLabel, dayStatus, fmtLongDate, nextMark, type DayStatus } from './scheduleViewModel';
 import { normalizeMark } from './scheduleEditorModel';
 import './schedule.css';
-import './scheduleCompleteness.css';
-import './scheduleEditToggle.css';
 
 function yearMonthFromParam(value: string | null): { yr: number; mo: number } | null {
   if (!value || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return null;
@@ -30,12 +29,7 @@ function initialYearMonth(params: URLSearchParams): { yr: number; mo: number } {
   return yearMonthFromParam(params.get('month')) ?? currentYearMonth();
 }
 
-import { PageHeader } from '@/components/ui/PageHeader';
-import { useWorldModule } from '@/features/world/useWorldModule';
-
 export function SchedulePage() {
-  // Світ позаду, як у вішліста й планів (ADR-0215).
-  const worldVisible = useWorldModule();
   const [searchParams, setSearchParams] = useSearchParams();
   const users = usePeople();
   const me = useCurrentUser();
@@ -232,6 +226,7 @@ export function SchedulePage() {
   };
 
   const nextSharedDate = sharedDates[0];
+  const nextPlan = nextSharedDate ? plansOn(nextSharedDate)[0] : undefined;
 
   /*
    * Чию доріжку перемикає дотик. Типово — свою: саме свій графік
@@ -247,53 +242,44 @@ export function SchedulePage() {
   };
 
   return (
-    // Фон раніше приходив від обгортки хабу «Календар». Графік більше під
-    // ним не живе — це власний розділ, тож він несе його сам, як і решта
-    // розділів порталу.
-    <section className="sched pink-page world-module" data-world={worldVisible ? 'true' : undefined}>
-      <header className="sched-hero">
-        {/*
-          * «Заповнити місяць» — у слоті дії спільних дверей (ADR-0046).
-          *
-          * ПІДПИС ЗМІНИВСЯ РАЗОМ ІЗ РОЛЛЮ (ADR-0208). Кнопка вела в режим,
-          * без якого не можна було поставити жодної мітки; тепер день
-          * перемикається дотиком просто в сітці, а за цією кнопкою
-          * лишилось те, чого дотик не вміє: шаблони «2 через 2», «3 через
-          * 3», «Пн–Пт», копія з минулого місяця, очищення й вибір кількох
-          * днів одразу. Тобто не «редагувати», а «заповнити гуртом».
-          */}
-        <PageHeader
-          eyebrow="Календар пари"
-          title="Графік"
-          meta="Побачте, коли ви обоє вільні, та заплануйте час разом."
-          action={(
-            <button
-              type="button"
-              className={`sched-edit-compact${editMode ? ' is-active' : ''}`}
-              onClick={toggleEditMode}
-              aria-pressed={editMode}
-            >
-              {editMode ? 'Готово' : 'Заповнити місяць'}
-            </button>
+    <section className="sched">
+      {/* «Заповнити» — те, чого дотик по дню не вміє: шаблони, копія минулого
+          місяця, очищення й кілька днів одразу (ADR-0208). */}
+      <PageHeader
+        title="Графік"
+        action={(
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={toggleEditMode}
+            aria-pressed={editMode}
+            aria-label={editMode ? 'Завершити заповнення місяця' : 'Заповнити місяць гуртом'}
+          >
+            {editMode ? 'Готово' : 'Заповнити'}
+          </button>
+        )}
+      />
+
+      {!editMode && (
+        <section className="sched-lead" aria-label="Наступний спільний вихідний">
+          {nextSharedDate ? (
+            <>
+              <p>{countdownLabel(nextSharedDate, today)} ви обоє вільні</p>
+              <h2>{capitalizeFirst(fmtLongDate(nextSharedDate))}</h2>
+              {nextPlan
+                ? <Link className="btn btn-ghost" to={`/plans/${nextPlan.id}`}>{nextPlan.title}</Link>
+                : <button type="button" className="btn" onClick={openPlans}>Запланувати цей день</button>}
+            </>
+          ) : (
+            <>
+              <h2>Спільного вихідного поки немає</h2>
+              <p>Заповніть найближчі дні обоє, і перша вільна дата з’явиться тут.</p>
+            </>
           )}
-        />
-      </header>
+        </section>
+      )}
 
-      <section className={`sched-next-card${nextSharedDate ? '' : ' sched-next-card--empty'}`} aria-label="Наступний спільний вихідний">
-        <div className="sched-next-icon" aria-hidden="true">
-          <HeartIcon size={22} filled={nextSharedDate !== null} />
-        </div>
-        <div className="sched-next-copy">
-          <span>{nextSharedDate ? 'Наступний спільний вихідний' : 'Спільний вихідний ще не знайдено'}</span>
-          <strong>{nextSharedDate ? fmtLongDate(nextSharedDate) : 'Заповніть графік на найближчі дні'}</strong>
-          <small>{nextSharedDate ? countdownLabel(nextSharedDate, today) : 'Ми автоматично покажемо першу вільну дату.'}</small>
-        </div>
-        {nextSharedDate && <button type="button" className="sched-next-action" onClick={openPlans}>Запланувати</button>}
-      </section>
-
-      <div className="sched-month-toolbar">
-        <ScheduleMonthNav yr={yr} mo={mo} onChange={changeMonth} />
-      </div>
+      <ScheduleMonthNav yr={yr} mo={mo} onChange={changeMonth} />
 
       <ScheduleCompletionStatus
         users={users}
@@ -309,8 +295,12 @@ export function SchedulePage() {
 
       {editMode ? (
         <div className="sched-edit-panel">
-          <div className="sched-person-switcher" role="tablist" aria-label="Чий графік редагувати">
-            {users.map((user) => <button key={user.id} type="button" role="tab" aria-selected={activeEditUser?.id === user.id} className={activeEditUser?.id === user.id ? 'is-active' : ''} onClick={() => changeEditUser(user.id)}>{user.displayName}</button>)}
+          <div className="segmented" role="tablist" aria-label="Чий графік заповнювати">
+            {users.map((user) => (
+              <button key={user.id} type="button" role="tab" aria-selected={activeEditUser?.id === user.id} onClick={() => changeEditUser(user.id)}>
+                {user.displayName}
+              </button>
+            ))}
           </div>
           {activeEditUser && (
             <ScheduleEditor
@@ -350,7 +340,7 @@ export function SchedulePage() {
              */
             onSelectDate={(date) => { toggleDay(date); setSelectedDate(date); }}
           />
-          <ScheduleUpcoming sharedDates={sharedDates} plansOn={plansOn} onSelectDate={setSelectedDate} onPlan={openPlans} />
+          <ScheduleUpcoming sharedDates={sharedDates.slice(1)} plansOn={plansOn} onSelectDate={setSelectedDate} />
         </>
       )}
 

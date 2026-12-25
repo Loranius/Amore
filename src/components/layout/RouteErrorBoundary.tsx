@@ -25,7 +25,7 @@ export function RouteErrorBoundary() {
   const navigate = useNavigate();
 
   return (
-    <section className="pink-page route-error">
+    <section className="route-error">
       <div className="route-error-card" role="alert">
         <h1 className="route-error-title">Цей розділ не відкрився</h1>
         <p className="route-error-text">{describe(error)}</p>

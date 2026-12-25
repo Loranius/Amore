@@ -23,20 +23,6 @@ type PlanIconComponent = (props: IconProps) => ReactNode;
 export interface PlanCategoryDef {
   label: string;
   Icon: PlanIconComponent;
-  /**
-   * Колір смужки, крапки й підпису категорії — ТОКЕНОМ, а не числом.
-   *
-   * Тут стояли одинадцять шістнадцяткових чисел, і саме тому плани
-   * лишались рожево-фіолетовими в кожному світі: портал перевдягається
-   * у дерево й риф цілком, а ці числа не знали про це нічого. Власник
-   * побачив рівно це — бокові смужки з кристалічної гами на зеленому
-   * дереві.
-   *
-   * Значення живуть у `index.css` (кристал) і `artifactThemes.css`
-   * (дерево, риф — темні й світлі), як і решта токенів світу. Тут
-   * лишається лише ІМ'Я ролі.
-   */
-  color: string;
 }
 
 /**
@@ -46,17 +32,17 @@ export interface PlanCategoryDef {
  * заводить щотижня, «Навчання» й «Для дому» — кілька разів на рік.
  */
 export const PLAN_CATEGORIES: Record<PlanCategory, PlanCategoryDef> = {
-  date: { label: 'Побачення', Icon: GlassesIcon, color: 'var(--plan-cat-date)' },
-  trip: { label: 'Подорож', Icon: PlaneIcon, color: 'var(--plan-cat-trip)' },
-  ride: { label: 'Поїздка', Icon: CarIcon, color: 'var(--plan-cat-ride)' },
-  place: { label: 'Місце', Icon: MapPinIcon, color: 'var(--plan-cat-place)' },
-  event: { label: 'Захід', Icon: TicketIcon, color: 'var(--plan-cat-event)' },
-  activity: { label: 'Активність', Icon: ActivityIcon, color: 'var(--plan-cat-activity)' },
-  rest: { label: 'Відпочинок', Icon: MugIcon, color: 'var(--plan-cat-rest)' },
-  holiday: { label: 'Свято', Icon: SparkIcon, color: 'var(--plan-cat-holiday)' },
-  learning: { label: 'Навчання', Icon: BookIcon, color: 'var(--plan-cat-learning)' },
-  home: { label: 'Для дому', Icon: HouseIcon, color: 'var(--plan-cat-home)' },
-  other: { label: 'Інше', Icon: DotsIcon, color: 'var(--plan-cat-other)' },
+  date: { label: 'Побачення', Icon: GlassesIcon },
+  trip: { label: 'Подорож', Icon: PlaneIcon },
+  ride: { label: 'Поїздка', Icon: CarIcon },
+  place: { label: 'Місце', Icon: MapPinIcon },
+  event: { label: 'Захід', Icon: TicketIcon },
+  activity: { label: 'Активність', Icon: ActivityIcon },
+  rest: { label: 'Відпочинок', Icon: MugIcon },
+  holiday: { label: 'Свято', Icon: SparkIcon },
+  learning: { label: 'Навчання', Icon: BookIcon },
+  home: { label: 'Для дому', Icon: HouseIcon },
+  other: { label: 'Інше', Icon: DotsIcon },
 };
 
 export const PLAN_CATEGORY_ORDER: PlanCategory[] = [

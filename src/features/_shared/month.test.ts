@@ -7,7 +7,7 @@
 // «21 травня» в Нью-Йорку), тому регресія на пояси тут обов'язкова.
 // ============================================================
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { formatDateUA } from './month';
+import { DAYS_UA, formatDateUA } from './month';
 
 const originalTZ = process.env.TZ;
 beforeEach(() => { process.env.TZ = 'Europe/Kyiv'; });
@@ -52,4 +52,8 @@ describe('formatDateUA', () => {
     expect(formatDateUA('2024-02-29')).toBe('29 лютого 2024');
     expect(formatDateUA('2025-02-29')).toBe('');
   });
+});
+
+it('дні тижня — малими, як у смузі тижня (ADR-0279)', () => {
+  expect(DAYS_UA).toEqual(['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд']);
 });

@@ -37,7 +37,7 @@ export function SwipeDetailModal({ card, type, onClose }: Props) {
 
         <div className="detail-trailer">
           {isPending ? (
-            <p className="detail-no-trailer">⏳ Шукаємо трейлер…</p>
+            <p className="detail-no-trailer">Шукаємо трейлер…</p>
           ) : trailerKey ? (
             <div className="detail-player-wrap">
               <iframe

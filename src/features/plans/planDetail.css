@@ -1,0 +1,56 @@
+/* Сторінка плану (ADR-0256, вигляд — ADR-0279). */
+.plan-page { max-width: 760px; }
+.plan-bar { display: flex; align-items: center; justify-content: space-between; min-height: 46px; }
+.plan-back { display: inline-flex; align-items: center; gap: 4px; min-height: 46px; margin-left: -5px; color: var(--muted); font-weight: 600; text-decoration: none; }
+.plan-title { margin: 12px 0 0; font-size: var(--fs-page); font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; overflow-wrap: anywhere; text-wrap: balance; }
+.plan-note { max-width: 60ch; margin: 10px 0 0; color: var(--muted); font-size: var(--fs-body); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.plan-note + .btn { margin-top: 16px; }
+
+.plan-when { display: grid; gap: 14px; margin-top: 22px; }
+.plan-when__date { display: grid; gap: 3px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.plan-when__date b { font-size: var(--fs-headline); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
+.plan-when__date small { color: var(--accent); font-size: var(--fs-body); }
+
+.plan-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.plan-section-head > span { color: var(--muted); font-size: var(--fs-label); }
+.plan-section-head > a { color: var(--muted); font-size: var(--fs-label); }
+.plan-page .step-bar { margin: 4px 0 6px; }
+
+/* ── Рядки: кроки й пов'язане ────────────────────────────── */
+.plan-tasks, .plan-link-list, .plan-memories { margin: 0; padding: 0; list-style: none; }
+.plan-tasks li, .plan-link-list li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; border-bottom: 1px solid var(--border); }
+.plan-task, .plan-link { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-body); line-height: 1.3; text-align: start; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; }
+.plan-task i { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--muted); border-radius: 50%; color: var(--on-select); }
+[data-done] > .plan-task { color: var(--muted); text-decoration: line-through; }
+[data-done] > .plan-task i { border-color: var(--select); background: var(--select); }
+.plan-row-tool { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
+
+.plan-task-add { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 8px; margin-top: 12px; }
+.plan-task-add input { height: 48px; min-width: 0; padding: 0 14px; border: 0; border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-body); }
+.plan-task-add input::placeholder { color: var(--muted); }
+.plan-task-add button { display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--surface-3); color: var(--text); cursor: pointer; }
+.plan-task-add button:disabled { background: var(--surface); color: var(--muted); cursor: default; }
+
+.plan-budget { margin-top: 28px; }
+.plan-budget b { color: var(--text); }
+
+.plan-link { grid-template-columns: 48px minmax(0, 1fr); min-height: 64px; }
+.plan-link b { display: block; font-size: var(--fs-body); font-weight: 600; }
+.plan-link small { display: block; color: var(--muted); font-size: var(--fs-label); }
+.plan-link-list > .plan-link + .plan-link { border-top: 1px solid var(--border); }
+.plan-link-thumb { position: relative; display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); }
+.plan-link-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* ── Спогади ─────────────────────────────────────────────── */
+.plan-memories { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 12px; margin: 8px 0 16px; }
+.plan-memories li { position: relative; }
+.plan-memories a { display: grid; gap: 2px; color: var(--text); text-decoration: none; }
+.plan-memories img { width: 100%; aspect-ratio: 1; margin-bottom: 6px; border-radius: var(--radius-sm); object-fit: cover; background: var(--surface-2); }
+.plan-memories b { font-size: var(--fs-body); font-weight: 600; overflow-wrap: anywhere; }
+.plan-memories small { color: var(--muted); font-size: var(--fs-label); }
+.plan-memory-unlink { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: var(--surface); color: var(--text); cursor: pointer; }
+
+.plan-delete { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; margin-right: auto; padding: 0; border: 0; background: none; color: var(--danger); font: inherit; font-weight: 600; cursor: pointer; }
+
+.plan-page :is(button, a, input):focus-visible, .plan-link:focus-visible, .plan-delete:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plan-page .fold-row { grid-template-columns: minmax(0, 1fr) auto; }

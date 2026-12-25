@@ -44,8 +44,7 @@ import {
   type WishlistItemV3,
 } from './wishlistRpc';
 import type { WishlistImageDisplayMode } from './wishlistImageModes';
-import './wishlistFormSections.css';
-import './wishlistUnsavedChanges.css';
+import './wishForm.css';
 import {
   CloseIcon,
   ExternalLinkIcon,
@@ -535,7 +534,7 @@ export function WishFormModal({
     >
       <div
         ref={sheetRef}
-        className="modal-sheet wm-form-modal wm-wish-editor"
+        className="modal-sheet wm-editor"
         role="dialog"
         aria-modal="true"
         aria-labelledby="wish-modal-title"
@@ -667,12 +666,12 @@ export function WishFormModal({
           )}
           {linkPreviewStatus === 'empty' && (
             <small className="wm-link-status">
-              Магазин не віддав дані — назву напиши сам, фото можна додати нижче.
+              Магазин не віддав дані. Впишіть назву, фото можна додати нижче.
             </small>
           )}
           {linkPreviewStatus === 'error' && (
             <small className="wm-link-status wm-link-status--error">
-              Не вдалося відкрити сторінку. Перевір посилання або напиши назву сам.
+              Не вдалося відкрити сторінку. Перевір посилання або впиши назву.
             </small>
           )}
         </div>
@@ -683,7 +682,7 @@ export function WishFormModal({
           {!isEdit && scope === 'me' && (
             <button
               type="button"
-              className="wm-quick-chip"
+              className="chip"
               aria-pressed={isSecret}
               disabled={saving}
               onClick={() => setIsSecret((value) => !value)}
@@ -693,7 +692,7 @@ export function WishFormModal({
           )}
           <button
             type="button"
-            className="wm-quick-chip"
+            className="chip"
             aria-expanded={photoOpen}
             aria-controls="wish-photo-panel"
             disabled={saving}
@@ -703,7 +702,7 @@ export function WishFormModal({
           </button>
           <button
             type="button"
-            className="wm-quick-chip"
+            className="chip"
             aria-expanded={detailsOpen}
             aria-controls="wish-details-panel"
             disabled={saving}
@@ -714,44 +713,44 @@ export function WishFormModal({
         </div>
 
         {!isEdit && scope === 'me' && isSecret && (
-          <small className="wm-visibility-hint">Таємне бажання бачитимеш лише ти.</small>
+          <p className="wm-hint">Таємне бажання бачитимеш лише ти.</p>
         )}
 
         {isEdit && item.is_secret && (
-          <div className="wm-secret-status" role="status">
-            <LockIcon size={17} />
-            <span><strong>Таємне бажання</strong> — його бачиш лише ти.</span>
-          </div>
+          <p className="wm-hint" role="status">Таємне бажання: його бачиш лише ти.</p>
         )}
 
         {photoOpen && (
-          <div className="wm-photo-disclosure">
-            <div id="wish-photo-panel" className="wm-photo-panel">
+          <div className="wm-panel">
+            <div id="wish-photo-panel" className="wm-panel__body">
               <div className="wm-photo-actions">
                 <FilePickerButton
                   id="wish-photo-file"
-                  className="btn-secondary wm-photo-file-button"
+                  className="btn btn-secondary"
                   disabled={saving}
                   onPick={(file) => void pickFile(file)}
                 >
                   <ImageIcon size={15} /> {previewSrc ? 'Змінити фото' : 'Обрати фото'}
                 </FilePickerButton>
                 {previewSrc && (
-                  <button type="button" className="btn-secondary" onClick={clearPhoto} disabled={saving}>
+                  <button type="button" className="btn btn-secondary" onClick={clearPhoto} disabled={saving}>
                     <CloseIcon size={14} /> Прибрати
                   </button>
                 )}
               </div>
-              <input
-                id="wish-image-url"
-                name="imageUrl"
-                type="url"
-                inputMode="url"
-                placeholder="або встав пряме посилання на фото"
-                value={imgUrl}
-                disabled={saving}
-                onChange={(event) => onImageUrlChange(event.target.value)}
-              />
+              <label className="form-field">
+                <span>Або посилання на фото</span>
+                <input
+                  id="wish-image-url"
+                  name="imageUrl"
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://…"
+                  value={imgUrl}
+                  disabled={saving}
+                  onChange={(event) => onImageUrlChange(event.target.value)}
+                />
+              </label>
 
               {previewSrc && (
                 <WishlistImageModePicker
@@ -770,36 +769,34 @@ export function WishFormModal({
         )}
 
         {detailsOpen && (
-          <div className="wm-details-disclosure">
-            <div id="wish-details-panel" className="wm-details-panel">
-              <div className="wm-form-detail-grid">
-                <label className="form-field">
-                  <span>Орієнтовна ціна, ₴</span>
-                  <input
-                    id="wish-price"
-                    name="price"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="Ціна невідома"
-                    value={price}
-                    disabled={saving}
-                    onChange={(event) => setPrice(event.target.value)}
-                  />
-                </label>
+          <div className="wm-panel">
+            <div id="wish-details-panel" className="wm-panel__body">
+              <label className="form-field">
+                <span>Ціна, ₴</span>
+                <input
+                  id="wish-price"
+                  name="price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="Ціна невідома"
+                  value={price}
+                  disabled={saving}
+                  onChange={(event) => setPrice(event.target.value)}
+                />
+              </label>
 
-                <div className="form-field">
-                  <span>Пріоритет</span>
-                  <WishlistPriorityPicker
-                    value={priority}
-                    disabled={saving}
-                    onChange={setPriority}
-                  />
-                </div>
+              <div className="form-field">
+                <span>Наскільки хочеться</span>
+                <WishlistPriorityPicker
+                  value={priority}
+                  disabled={saving}
+                  onChange={setPriority}
+                />
               </div>
 
               <label className="form-field">
-                <span>Коментар / деталі</span>
+                <span>Деталі</span>
                 <textarea
                   id="wish-description"
                   name="description"
@@ -854,27 +851,20 @@ export function WishFormModal({
 function UnsavedPrompt({ onCancel, onDiscard }: { onCancel: () => void; onDiscard: () => void }) {
   const { overlayProps, sheetRef } = useModal({ onClose: onCancel });
   return (
-    <div className="wm-unsaved-overlay" {...overlayProps}>
+    <div className="modal-overlay" {...overlayProps}>
       <div
         ref={sheetRef}
-        className="wm-unsaved-dialog"
+        className="modal-sheet"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="wm-unsaved-title"
         aria-describedby="wm-unsaved-description"
       >
-        <span className="wm-unsaved-icon" aria-hidden="true">!</span>
-        <h3 id="wm-unsaved-title">Не зберігати зміни?</h3>
-        <p id="wm-unsaved-description">
-          У формі є незбережені зміни. Після виходу вони будуть втрачені.
-        </p>
-        <div className="wm-unsaved-actions">
-          <button type="button" className="btn btn-ghost" onClick={onCancel}>
-            Продовжити редагування
-          </button>
-          <button type="button" className="btn btn-danger" onClick={onDiscard} autoFocus>
-            Вийти без збереження
-          </button>
+        <h3 id="wm-unsaved-title" className="modal-title">Вийти без збереження?</h3>
+        <p id="wm-unsaved-description" className="modal-sub">Зміни у формі зникнуть.</p>
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" onClick={onCancel}>Редагувати далі</button>
+          <button type="button" className="btn btn-danger" onClick={onDiscard} autoFocus>Вийти</button>
         </div>
       </div>
     </div>

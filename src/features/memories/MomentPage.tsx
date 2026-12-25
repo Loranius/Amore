@@ -6,8 +6,8 @@
 // рядок «дата • місце», кілька слів; і лише потім альбом.
 //
 // Обкладинка не має рамки й не стоїть у картці. Вона ПЕРЕХОДИТЬ у сторінку
-// градієнтом: рамка зробила б із неї ще одну плитку в списку плиток, а
-// градієнт лишає відчуття, що сторінка — це сам спогад, а не запис про нього.
+// без країв: рамка зробила б із неї ще одну плитку в списку плиток, а
+// так лишається відчуття, що сторінка — це сам спогад, а не запис про нього.
 //
 // Альбом показує ВСІ знімки, включно з обкладинкою. Інакше з неї не можна
 // було б потрапити у повний екран свайпом із сусідніх кадрів.
@@ -36,7 +36,7 @@ import { thumbUrl } from '@/lib/imageCdn';
 import type { CSSProperties } from 'react';
 import { useMomentMutations, useMoments, type Moment } from './useMoments';
 import './memories.css';
-import { useWorldModule } from '@/features/world/useWorldModule';
+import './moment.css';
 
 /**
  * Скільки колонок в альбомі: дві на телефоні, три на широкому екрані.
@@ -75,7 +75,6 @@ function useAlbumLanes(): number {
 
 export function MomentPage() {
   // Світ позаду, як у вішліста й планів (ADR-0215).
-  const worldVisible = useWorldModule();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const me = useCurrentUser();
@@ -94,12 +93,12 @@ export function MomentPage() {
   );
 
   if (isPending) {
-    return <section className="memories world-module" data-world={worldVisible ? 'true' : undefined}><div className="mm-skeleton mm-skeleton--hero" /></section>;
+    return <section className="memories" aria-busy="true" />;
   }
 
   if (!moment) {
     return (
-      <section className="memories world-module" data-world={worldVisible ? 'true' : undefined}>
+      <section className="memories">
         <div className="empty-state">
           <p>Такого спогаду немає — можливо, його видалили.</p>
           <button type="button" className="btn" onClick={() => navigate('/memories')}>
@@ -114,7 +113,7 @@ export function MomentPage() {
   const album = albumColumns(moment.photos, lanes);
 
   return (
-    <section className="memories mm-page world-module" data-world={worldVisible ? 'true' : undefined}>
+    <section className="memories mm-page">
       <div className="mm-hero">
         {moment.cover && (
           // Обкладинка теж відкривається на повний екран: інакше спогад з
@@ -132,7 +131,6 @@ export function MomentPage() {
             <Photo src={moment.cover.photo_url} cssWidth={heroCssWidth()} alt="" decoding="async" />
           </button>
         )}
-        <div className="mm-hero-veil" aria-hidden="true" />
         <div className="mm-hero-bar">
           <button type="button" className="mm-round" onClick={() => navigate(-1)} aria-label="Назад">
             <ChevronLeftIcon size={22} />
@@ -175,15 +173,15 @@ export function MomentPage() {
         )}
       </div>
 
-      <header className="mm-page-head">
-        <h1>{moment.title.trim() || formatMemoryDate(moment.memory_date, 'day')}</h1>
+      <header>
+        <h1 className="mm-page-title">{moment.title.trim() || formatMemoryDate(moment.memory_date, 'day')}</h1>
         {/* Без назви дата вже стоїть заголовком — удруге її не друкуємо,
             як і на нитці. Рядок лишається лише заради місця. */}
         {(moment.title.trim() || place) && (
           <p className="mm-page-meta">
             {moment.title.trim() && <span>{formatMemoryDate(moment.memory_date, 'day')}</span>}
-            {moment.title.trim() && place && <em aria-hidden="true">•</em>}
-            {place && <span className="mm-page-place"><MapPinIcon size={14} />{place}</span>}
+            {moment.title.trim() && place && <span aria-hidden="true">·</span>}
+            {place && <span className="mm-page-place"><MapPinIcon size={16} />{place}</span>}
           </p>
         )}
         {moment.note && <p className="mm-page-note">{moment.note}</p>}

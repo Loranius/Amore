@@ -12,24 +12,6 @@ export const HOME_ARTIFACT_LABELS: Readonly<Record<HomeArtifact, string>> = {
   reef: 'Вулкан',
 };
 
-/**
- * Той самий вид у місцевому відмінку — «у кристалі», «у дереві», «у рифі».
- *
- * Таблицею, а не правилом. Портал уже має записану ціну спроби
- * відмінювати алгоритмом: підпис приросту писав «від Лєна» замість «від
- * Лєни» (див. `growthSinceLastVisit.ts`). Видів рівно три, вони
- * фіксовані типом, і кожен тут написаний рукою — тобто помилитись ніде.
- *
- * Прийменник сюди НЕ входить: його ставить те речення, яке цим словом
- * користується. `HOME_ARTIFACT_LABELS` лишається називним — це підпис
- * кнопки, а не частина фрази.
- */
-export const HOME_ARTIFACT_LOCATIVE: Readonly<Record<HomeArtifact, string>> = {
-  crystal: 'кристалі',
-  tree: 'дереві',
-  reef: 'вулкані',
-};
-
 export function parseHomeArtifact(value: string | null | undefined): HomeArtifact | null {
   return value && HOME_ARTIFACTS.has(value as HomeArtifact)
     ? value as HomeArtifact

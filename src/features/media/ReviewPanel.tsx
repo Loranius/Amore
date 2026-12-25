@@ -47,16 +47,17 @@ export function ReviewPanel({ item, preselect, onClose, onSave }: ReviewPanelPro
     >
       <div ref={sheetRef} className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="media-review-title">
         <ModalClose onClose={onClose} />
-        <h2 id="media-review-title" className="modal-title">Відгук — {item.title}</h2>
+        <h2 id="media-review-title" className="modal-title">{item.title}</h2>
 
         <div className="form-field">
-          <span>Хто залишає відгук</span>
+          <span>Чий відгук</span>
           <div className="chips">
             {people.map((person) => (
               <button
                 key={person.id}
                 type="button"
-                className={`chip${who === person.id ? ' active' : ''}`}
+                className="chip"
+                aria-pressed={who === person.id}
                 onClick={() => switchWho(person.id)}
               >
                 {person.displayName}
@@ -66,13 +67,14 @@ export function ReviewPanel({ item, preselect, onClose, onSave }: ReviewPanelPro
         </div>
 
         <div className="form-field">
-          <span>Оцінка (1–10)</span>
+          <span>Оцінка</span>
           <div className="rate-number-row">
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
               <button
                 key={n}
                 type="button"
                 className={`rate-num-btn${score === n ? ' active' : ''}`}
+                aria-pressed={score === n}
                 onClick={() => setScore(n)}
               >
                 {n}

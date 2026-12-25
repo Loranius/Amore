@@ -6,10 +6,8 @@ const PLANS_PAGE = readFileSync(join(__dirname, 'PlansPage.tsx'), 'utf8');
 const CALENDAR_VIEW = readFileSync(join(__dirname, '../calendar/CalendarViews.tsx'), 'utf8');
 
 describe('plans creation entry points', () => {
-  it('uses the floating plus only for a plan', () => {
-    expect(PLANS_PAGE).toContain('aria-label="Додати план"');
-    expect(PLANS_PAGE).toContain('onClick={openPlanComposer}');
-    expect(PLANS_PAGE).not.toContain('CalendarCreateChooser');
+  it('adds a plan from the header, without a chooser in between', () => {
+    expect(PLANS_PAGE).toMatch(/<PageHeader[\s\S]*?add=\{\{[^}]*план/i);
     expect(PLANS_PAGE).not.toContain('Що створюємо?');
   });
 

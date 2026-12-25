@@ -167,7 +167,7 @@ export function CalendarMonthView({
                         <i
                           key={`p${row.id}`}
                           className="cal-dot-plan"
-                          style={{ background: PLAN_CATEGORIES[row.category].color }}
+                          style={{ background: 'var(--accent)' }}
                         />
                       )
                       : <i key={`e${row.id}`} style={{ background: TYPES[row.type ?? 'other'].mark }} />
@@ -251,7 +251,7 @@ function PlanLine({ plan, span = 1, onOpen }: {
       className={`cal-day-event cal-day-plan${planMuted(plan) ? ' cal-muted' : ''}`}
       onClick={() => onOpen(plan.id)}
     >
-      <span style={{ color: cat.color, display: 'flex' }}>
+      <span style={{ color: 'var(--muted)', display: 'flex' }}>
         <cat.Icon size={19} />
       </span>
       <span className="cal-day-event-title">{plan.title}</span>

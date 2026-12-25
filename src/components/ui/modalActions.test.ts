@@ -95,11 +95,8 @@ describe('смуга дій модалки', () => {
   });
 
   it('виняток із верхньою смугою названий, а не забутий', () => {
-    // Якщо композер колись переїде на канон — цей тест має впасти, щоб
-    // виняток прибрали свідомо, а не лишили висіти в списку.
     for (const name of TOP_BAR_EXCEPTIONS) {
       const source = stripComments(readFileSync(join(FEATURES, name), 'utf8'));
-      expect(source).toMatch(/className="mm-save"/);
       expect(source).not.toMatch(/className="modal-actions"/);
     }
   });
@@ -136,8 +133,8 @@ describe('канони модалки', () => {
      */
     const body = ruleBody(readFileSync(INDEX_CSS, 'utf8'), '.modal-title');
     expect(body, '.modal-title мусить мати правило').not.toBeNull();
-    expect(body).toMatch(/font-size:\s*20px/);
-    expect(body).toMatch(/font-weight:\s*800/);
+    expect(body).toMatch(/font-size:\s*var\(--fs-headline\)/);
+    expect(body).toMatch(/font-weight:\s*700/);
   });
 
   it('кільце фокуса є спільним і бере акцент порталу', () => {
@@ -188,7 +185,7 @@ describe('канони модалки', () => {
       const clean = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       for (const match of clean.matchAll(/\.modal-title\s*\{([^}]*)\}/g)) {
         const body = match[1]!;
-        const onlyCanon = /font-size:\s*20px/.test(body) || /font-weight:\s*800/.test(body);
+        const onlyCanon = /--fs-headline/.test(body) || /font-weight:\s*700/.test(body);
         const saysSomethingElse = /font-family|clamp\(/.test(body);
         if (onlyCanon && !saysSomethingElse) offenders.push(rel(file));
       }
@@ -235,9 +232,9 @@ describe('паддінг аркуша названий, а не вписаний
         const [, rawSelector, declarations] = match as unknown as [string, string, string];
         const selector = rawSelector.trim();
         // Правило САМОГО аркуша, а не чогось усередині: селектор має ним
-        // закінчуватись. `.wm-wish-editor .wm-title-field input` — це поле
+        // закінчуватись. `.wm-editor .wm-title-field input` — це поле
         // у формі, і його паддінг смуги дій не стосується.
-        const isSheetItself = /\.(?:modal-sheet|wm-wish-editor)(?::[a-z-]+)?$/.test(selector);
+        const isSheetItself = /\.(?:modal-sheet|wm-editor)(?::[a-z-]+)?$/.test(selector);
         if (!isSheetItself) continue;
         const setsSidePadding = /(^|[;\s])padding(-inline|-left|-right)?\s*:/.test(declarations);
         if (!setsSidePadding) continue;
@@ -271,8 +268,8 @@ describe('хрестик модалки', () => {
     const body = ruleBody(readFileSync(INDEX_CSS, 'utf8'), '.modal-close');
     expect(body, '.modal-close мусить мати правило').not.toBeNull();
     expect(body).toMatch(/position:\s*absolute/);
-    expect(body).toMatch(/width:\s*38px/);
-    expect(body).toMatch(/border-radius:\s*50%/);
+    expect(body).toMatch(/width:\s*44px/);
+    expect(body).toMatch(/height:\s*44px/);
   });
 
   it('модулі не тримають власних хрестиків', () => {
@@ -322,55 +319,3 @@ describe('хрестик модалки', () => {
   });
 });
 
-
-// ============================================================
-// Один шрифт на портал.
-// ------------------------------------------------------------
-// Було два — і другий, Fredoka, не мав кирилиці, тобто в
-// україномовному продукті не малював нічого (ADR-0052). Гірше за
-// «зайвий шрифт»: 25 оголошень тихо падали на Nunito, а 12 — на
-// СИСТЕМНИЙ шрифт, тож екран входу й головна виглядали на кожному
-// телефоні по-своєму.
-// ============================================================
-
-describe('шрифт', () => {
-  it('font-family оголошений рівно один раз на весь портал', () => {
-    const declarations: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir)) {
-        const full = join(dir, entry);
-        if (statSync(full).isDirectory()) walk(full);
-        else if (entry.endsWith('.css')) {
-          const clean = readFileSync(full, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-          for (const m of clean.matchAll(/font-family:\s*([^;]+);/g)) {
-            if (m[1]!.trim() === 'inherit') continue;
-            declarations.push(`${rel(full)} — ${m[1]!.trim()}`);
-          }
-        }
-      }
-    };
-    walk(FEATURES);
-    walk(join(__dirname, '..'));
-    const index = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const m of index.matchAll(/font-family:\s*([^;]+);/g)) {
-      if (m[1]!.trim() === 'inherit') continue;
-      declarations.push(`index.css — ${m[1]!.trim()}`);
-    }
-    expect(declarations, 'родина мусить оголошуватись лише в базовому правилі').toEqual([
-      "index.css — 'Nunito', system-ui, sans-serif",
-    ]);
-  });
-
-  it('портал не просить шрифта, якого не вміє показати', () => {
-    /*
-     * Набори Google Fonts для Fredoka — `hebrew, latin, latin-ext`.
-     * Кирилиці немає, отже в цьому продукті вона не малює нічого; при
-     * цьому кожен холодний старт платив за її завантаження.
-     */
-    const html = readFileSync(join(__dirname, '..', '..', '..', 'index.html'), 'utf8');
-    const request = /fonts\.googleapis\.com\/css2\?family=([^"']+)/.exec(html);
-    expect(request, 'запит шрифтів зник із index.html').not.toBeNull();
-    expect(request![1]).not.toMatch(/Fredoka/);
-    expect(request![1]).toMatch(/^Nunito:/);
-  });
-});

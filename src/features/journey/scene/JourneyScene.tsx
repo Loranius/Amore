@@ -11,7 +11,7 @@ import {
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ACESFilmicToneMapping, SRGBColorSpace } from 'three';
 import { crystalRenderScale } from '@/engine/renderer';
-import { readWorldQuality } from '@/features/world/worldDim';
+import { readDeviceQuality } from '@/features/world/deviceQuality';
 import { buildConstellation3D } from '../constellation3d';
 import type { ConstellationEvent } from '../constellationRules';
 import {
@@ -294,7 +294,7 @@ export function JourneyScene({
   // Щільний екран оплачується масштабом рендера, а не оптикою — правило дому
   // (`quality.ts`). Тут воно важить більше, ніж деінде: скайбокс закриває кадр
   // цілком, тож кожен зайвий піксель платиться повною ціною заповнення.
-  const [quality] = useState(readWorldQuality);
+  const [quality] = useState(readDeviceQuality);
   const [pixelRatio] = useState(() => crystalRenderScale(
     quality,
     typeof window === 'undefined' ? 1 : window.devicePixelRatio,

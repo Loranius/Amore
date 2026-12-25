@@ -64,14 +64,13 @@ describe('аркуш мрії: одна головна дія, решта — у
     expect(source).toMatch(/editIsPrimary[\s\S]*Редагувати/);
   });
 
-  it('банера «Додано до твоєї хмари мрій» і ряду з чотирьох кнопок більше немає', () => {
+  it('банера «Додано до твоєї хмари мрій» і кнопки «Купити» немає', () => {
     expect(source).not.toContain('Додано до твоєї хмари мрій');
-    expect(source).not.toContain('wl-cloud-sheet-actions');
     expect(source).not.toContain('Купити');
   });
 
   it('перенести й видалити — лише в меню', () => {
-    const menu = source.slice(source.indexOf('className="wl-cloud-sheet-menu"'));
+    const menu = source.slice(source.indexOf('className="wish-sheet__menu"'));
     expect(menu).toContain('Перенести');
     expect(menu).toContain('Видалити');
     expect(source.match(/Перенести/g)).toHaveLength(1);

@@ -36,6 +36,7 @@ import {
 import { useImmersiveRoute } from '@/features/world/useImmersiveRoute';
 import { placeLabel, type PlaceCandidate } from './momentPlace';
 import type { Moment, MomentPlace } from './useMoments';
+import './memoriesMap.css';
 
 /*
  * Адреса воркера — вручну, і без неї карта не працює НІДЕ.
@@ -372,7 +373,7 @@ export function MemoriesMap({
         <div className="mm-map-sheet">
           <b>{draft.place ? placeLabel(draft.place) : 'Визначаю місце…'}</b>
           <p>Зберегти тут спогад?</p>
-          <div className="modal-actions mm-map-sheet-actions">
+          <div className="modal-actions">
             <button type="button" className="btn btn-ghost" onClick={() => setDraft(null)}>
               Скасувати
             </button>
@@ -404,7 +405,7 @@ export function MemoriesMap({
               ? openPin.moment.title.trim() || 'Тут уже є спогад'
               : 'Місце без спогаду'}
           </p>
-          <div className="modal-actions mm-map-sheet-actions">
+          <div className="modal-actions">
             <button type="button" className="btn btn-ghost" onClick={() => setOpenPin(null)}>
               Закрити
             </button>

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="uk" data-theme="light">
+<html lang="uk" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f0a19" />
+    <meta name="theme-color" content="#101417" />
 
     <!-- iOS: standalone-режим (без Safari-хрому) + назва під іконкою
          на Home Screen. Статус-бар — default (не translucent): без
@@ -18,41 +18,23 @@
 
     <link rel="icon" type="image/png" href="%BASE_URL%icons/icon-192.png" />
 
-    <!-- Один шрифт на весь портал — Nunito.
-         ------------------------------------------------------------
-         Тут просилась ще й Fredoka, «для заголовків». Виміряно двома
-         способами: набори Google Fonts для Fredoka — `hebrew, latin,
-         latin-ext`, БЕЗ кирилиці; і в рендері її три ваги на рядку
-         «Нове бажання» дають однакову щільність 6.15, тобто малює їх
-         запасний шрифт, а не вона. У латиниці ті самі ваги дають
-         9.11 / 10.84 / 12.24 — різні, як і належить.
-
-         Отже в україномовному порталі Fredoka не намалювала жодної
-         літери за весь час. Тридцять сім оголошень, названий розділ у
-         DESIGN.md і один зайвий шрифт у кожному холодному старті — усе
-         заради родини, яка не вміє мови продукту (ADR-0052). -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-
     <title>Amore</title>
 
-    <!-- Земля світу — інлайном, і саме тому, що інлайном.
-         §49 брифу забороняє помітний білий спалах при старті. Виміряно на
-         живому порталі: перший кадр давав середню яскравість 247.6 із 255 —
-         це не boot-екран і не сторінка, а порожній документ, який браузер
-         малює білим ДО того, як під'їде будь-який стиль. Правило в
-         `index.css` до нього не встигає за визначенням.
-
-         Літерал тут дублює `--world-bg-deep` — єдине місце в застосунку, де
-         це виправдано, бо змінна ще не існує. Тест `homeSurface.test.ts`
-         звіряє це значення з токеном, щоб дублікат не розійшовся. -->
+    <!-- Ґрунт порталу інлайном: порожній документ браузер малює білим ще до
+         першого стилю (§49 брифу). Числа дублюють `--bg` обох тем із
+         `index.css`, бо змінних тут ще немає; `theme.test.ts` звіряє їх. -->
     <style>
-      html { background: #0b0811; }
+      html { background: #101417; }
+      html[data-theme='light'] { background: #f5f8f9; }
     </style>
+    <script>
+      try {
+        if (localStorage.getItem('amore:theme') === 'light') {
+          document.documentElement.setAttribute('data-theme', 'light');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f5f8f9');
+        }
+      } catch (e) { /* сховище закрите — лишається ніч */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

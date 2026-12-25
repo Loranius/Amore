@@ -15,9 +15,8 @@
 // живлять фото самих спогадів, тож другий, безіменний шлях для фото став
 // зайвим.
 //
-// Знизу дві кнопки, дзеркально: «+» праворуч створює спогад із нуля,
-// значок карти ліворуч відкриває той самий архів у другому вимірі — на
-// мапі світу. Окремого модуля «Наша карта» більше немає (ADR-0039).
+// У шапці дві кнопки: «+» створює спогад із нуля, значок карти відкриває
+// той самий архів у другому вимірі — на мапі світу. Окремого модуля «Наша карта» більше немає (ADR-0039).
 //
 // Розподіл між сусідніми модулями, щоб ніхто не додав сюди зайвого:
 // «Спогади» — що вже було; «Наш шлях» — віхи; «Плани» — чого ще хочеться.
@@ -36,17 +35,14 @@ import {
 import { unseenFromPartner } from './memoryThread';
 import { useSeenSince } from './useSeenSince';
 import { useCurrentUser } from '@/providers/AuthProvider';
-import { PlusIcon } from '@/components/icons/UiIcon';
 import { FoldedMapIcon } from '@/components/icons/ViewIcon';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { CameraIcon } from '@/components/icons/NavIcon';
 import { MemoryThread } from './MemoryThread';
 import { MomentComposer } from './MomentComposer';
 import { useMoments } from './useMoments';
 import type { PlaceCandidate } from './momentPlace';
 import './memories.css';
-import { useWorldModule } from '@/features/world/useWorldModule';
 
 /*
  * Карта — окремий шматок збірки.
@@ -60,8 +56,6 @@ const MemoriesMap = lazy(() =>
 );
 
 export function MemoriesPage() {
-  // Світ позаду, як у вішліста й планів (ADR-0215).
-  const worldVisible = useWorldModule();
   const me = useCurrentUser();
   const navigate = useNavigate();
   const { data, isPending, isError, refetch, isFetching } = useMoments();
@@ -149,13 +143,13 @@ export function MemoriesPage() {
   // показує його, навіть якщо дані вже є.
   if (skeletonVisible) {
     return (
-      <section className="memories world-module" data-world={worldVisible ? 'true' : undefined}>
+      <section className="memories">
         <div className="mt-list mt-list--skeleton" aria-hidden="true">
           {(['left', 'right', 'left'] as const).map((side, i) => (
             <div key={i} className={`mt-node mt-node--${side}`}>
               <span className="mt-link">
                 <span className="mt-slot">
-                  <span className="mt-stack"><span className="mt-frame mm-skeleton" /></span>
+                  <span className="mt-stack"><span className="mt-frame" /></span>
                 </span>
                 <span className="mt-dot" />
               </span>
@@ -167,17 +161,20 @@ export function MemoriesPage() {
   }
 
   // Вікно очікування до порога: порожньо, але висота розділу вже своя.
-  if (isPending) return <section className="memories world-module" data-world={worldVisible ? 'true' : undefined} aria-busy="true" />;
+  if (isPending) return <section className="memories" aria-busy="true" />;
 
   if (isError) {
     return (
-      <section className="memories world-module" data-world={worldVisible ? 'true' : undefined}>
-        <div className="empty-state">
-          <p>Не вдалось завантажити спогади.</p>
+      <section className="memories">
+        <EmptyState
+          title="Не вдалось завантажити спогади"
+          hint="Перевірте звʼязок і спробуйте ще раз."
+          action={(
           <button type="button" className="btn" onClick={() => void refetch()} disabled={isFetching}>
             {isFetching ? 'Пробую…' : 'Спробувати ще раз'}
           </button>
-        </div>
+          )}
+        />
       </section>
     );
   }
@@ -186,19 +183,24 @@ export function MemoriesPage() {
   const earliest = moments[moments.length - 1]?.memory_date;
 
   return (
-    <section ref={sectionRef} className="memories world-module" data-world={worldVisible ? 'true' : undefined}>
+    <section ref={sectionRef} className="memories">
       <PageHeader
         title="Спогади"
         meta={moments.length === 0
           ? 'Тут буде ваш фотощоденник'
-          : `${moments.length} ${pluralUA(moments.length, ['спогад', 'спогади', 'спогадів'])} · ${data?.photoCount ?? 0} фото · від ${earliest?.slice(0, 4) ?? ''}`}
+          : `${moments.length} ${pluralUA(moments.length, ['спогад', 'спогади', 'спогадів'])}, ${data?.photoCount ?? 0} фото, від ${earliest?.slice(0, 4) ?? ''}`}
+        action={(
+          <button type="button" className="page-head__tool" onClick={() => setMapOpen(true)} aria-label="Карта спогадів">
+            <FoldedMapIcon size={22} />
+          </button>
+        )}
+        add={{ label: 'Новий спогад', onClick: () => { setFromMap(null); setComposing(true); } }}
       />
 
       {moments.length === 0 ? (
         <EmptyState
-          icon={<CameraIcon size={26} />}
           title="Ще жодного спогаду"
-          hint="Фото, дата й кілька слів — цього досить. Спогад ляже на нитку, а його фото живитимуть кристал на головній."
+          hint="Фото, дата й кілька слів, і спогад ляже на вашу нитку часу."
         />
       ) : (
         <>
@@ -216,26 +218,6 @@ export function MemoriesPage() {
           )}
         </>
       )}
-
-      <button
-        type="button"
-        className="fab fab--left"
-        onClick={() => setMapOpen(true)}
-        aria-label="Карта спогадів"
-      >
-        <FoldedMapIcon size={26} />
-      </button>
-
-      {/* Один вхід, а не меню «Спогад / Особливий день»: концепт просить
-          відкривати створення одразу, без проміжного вибору. */}
-      <button
-        type="button"
-        className="fab"
-        onClick={() => { setFromMap(null); setComposing(true); }}
-        aria-label="Новий спогад"
-      >
-        <PlusIcon size={26} />
-      </button>
 
       {mapOpen && (
         <Suspense fallback={null}>

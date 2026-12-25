@@ -40,7 +40,7 @@ export function ArtifactFormSection() {
         ) : (
           <>
             <div
-              className={`settings-switch${species === 'tree' ? ' settings-switch--3' : ''}`}
+              className="segmented"
               role="group"
               aria-label={species === 'tree' ? 'Вигляд дерева' : 'Вигляд кристала'}
             >
@@ -49,7 +49,6 @@ export function ArtifactFormSection() {
                   <button
                     key={form}
                     type="button"
-                    className={`settings-switch-btn${forms.tree === form ? ' is-on' : ''}`}
                     aria-pressed={forms.tree === form}
                     onClick={() => void chooseTree(form)}
                   >
@@ -60,7 +59,6 @@ export function ArtifactFormSection() {
                   <button
                     key={form}
                     type="button"
-                    className={`settings-switch-btn${forms.crystal === form ? ' is-on' : ''}`}
                     aria-pressed={forms.crystal === form}
                     onClick={() => void chooseCrystal(form)}
                   >
@@ -71,9 +69,8 @@ export function ArtifactFormSection() {
             <p className="settings-section-desc">Змінюється лише вигляд — усе, що виросло з вашої історії, лишається.</p>
           </>
         )}
-        {failed && <p className="partner-invite-problem" role="alert">Не вдалося зберегти вигляд. Спробуй ще раз.</p>}
+        {failed && <p className="partner-invite-problem" role="alert">Не вдалося зберегти вигляд. Спробуйте ще раз.</p>}
       </section>
-      <div className="settings-divider" />
     </>
   );
 }

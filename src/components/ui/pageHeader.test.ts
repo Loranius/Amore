@@ -20,10 +20,8 @@ const FEATURES = join(__dirname, '..', '..', 'features');
 /**
  * Модулі-документи — ті, що показують список або набір карток.
  *
- * Головна й «Вішліст» тут відсутні НАВМИСНО: вони малюють вміст поверх
- * тривимірної сцени, де заголовок з'їв би висоту в артефакта, заради
- * якого екран існує. У них свої двері — привітання з лічильником і
- * панель-пігулка. Виняток названий, а не забутий (ADR-0046).
+ * Головної тут немає навмисно: на ній заголовком стає сама новина поверх
+ * сцени (ADR-0279).
  */
 /* «Скарбничка» була дев'ятою в цьому списку; модуль видалено (ADR-0049). */
 const DOCUMENT_PAGES = [
@@ -34,9 +32,10 @@ const DOCUMENT_PAGES = [
   'plans/PlansPage.tsx',
   'whereto/WhereToPage.tsx',
   'culinary/CulinaryPage.tsx',
+  'wishlist/WishlistPage.tsx',
 ];
 
-const WORLD_PAGES = ['home/HomePage.tsx', 'wishlist/WishlistPage.tsx'];
+const WORLD_PAGES = ['home/HomePage.tsx'];
 
 function stripComments(source: string): string {
   return source

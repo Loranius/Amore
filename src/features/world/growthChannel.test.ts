@@ -68,35 +68,10 @@ describe('канал приросту', () => {
     expect(reporter).toBeLessThan(firstReturn);
   });
 
-  it('рядок малюється в шапці, а не всередині aria-hidden сцени', () => {
-    const hero = stripComments(read('home/Hero.tsx'));
-    const world = stripComments(read('world/ArtifactWorld.tsx'));
-    expect(hero).toMatch(/className="home-hero-growth"/);
-    expect(hero).toMatch(/useWorldGrowth\(\)/);
-    // Світ лишається без тексту: він `aria-hidden`, і рядок там був би
-    // невидимим для читача з екранним диктором.
-    expect(world).not.toMatch(/home-hero-growth/);
-    expect(world).toMatch(/aria-hidden="true"/);
-  });
-
-  it('іменник підпису приходить ЗІ ЗВІТУ, а не з другого джерела', () => {
-    /*
-     * **ВИМОГА (ADR-0188), знайдена живим кадром.** Першою редакцією цієї
-     * зміни риф до каналу під'єднали, і шапка над рифом написала
-     * «У кристалі 435 нових митей»: іменник був зашитий у підпис, бо доти
-     * звітував один вид.
-     *
-     * Вид можна було б узяти з вибору артефакта поруч — `ArtifactWorld`
-     * скидає приріст при зміні виду, тож зазвичай вони збігаються. Але
-     * тоді ІМЕНЕМ розпоряджався б один файл, а ЧИСЛОМ інший, і розійтись
-     * вони могли б тихо. Тут їх каже один звіт.
-     */
-    const hero = stripComments(read('home/Hero.tsx'));
-    expect(hero).toMatch(/growthCaption\(growth\.summary, partner, growth\.species\)/);
-
-    const rules = stripComments(read('home/growthSinceLastVisit.ts'));
-    expect(rules).not.toMatch(/У кристалі/);
-    expect(rules).toMatch(/HOME_ARTIFACT_LOCATIVE\[species\]/);
+  it('новину показує Головна, а не aria-hidden сцена', () => {
+    const home = stripComments(read('home/HomePage.tsx')) + stripComments(read('home/Hero.tsx'));
+    expect(home).toMatch(/useWorldGrowth\(\)/);
+    expect(stripComments(read('world/ArtifactWorld.tsx'))).toMatch(/aria-hidden="true"/);
   });
 
   it('зміна артефакта скидає підпис', () => {

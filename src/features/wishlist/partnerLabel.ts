@@ -17,7 +17,3 @@ import { ukrainianGenitive } from '@/lib/ukrainianGenitive';
 export function partnerGenitive(name: string): string {
   return ukrainianGenitive(name);
 }
-
-export function partnerWishlistTitle(name: string): string {
-  return `Бажання ${partnerGenitive(name)}`;
-}

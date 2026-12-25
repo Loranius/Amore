@@ -30,25 +30,25 @@ export interface DioramaPalette {
   stars?: number;
 }
 
+/*
+ * Небо одне на всі види (ADR-0279): ніч у горах і ранок у горах, ті самі дві
+ * теми, що й портал. Верх — під чорнилом шапки, низ сходить у ґрунт.
+ */
+const NIGHT = { top: '#0c1216', bottom: '#2a3a44', glow: '#5d5a52' };
+const MORNING = { top: '#cfe0e8', bottom: '#f3ece0', glow: '#fff6e4' };
+
 export const DIORAMA_PALETTES: Record<DioramaSpecies, Record<'light' | 'dark', DioramaPalette>> = {
   crystal: {
-    // Сутінковий фіолетовий грот референсу власника (ADR-0221). Верх темний:
-    // шапка головної над ним — білі літери.
-    light: { top: '#4f4596', bottom: '#b69ad8', glow: '#ffd6f2', ground: '#bfe6c8', cliff: '#a597d6', mote: '#ffe6f8', moteStrength: 0.7, stars: 0.35 },
-    dark: { top: '#15123a', bottom: '#3a2a6e', glow: '#ff8fd6', ground: '#4f6aa6', cliff: '#45427f', mote: '#ffc4f0', moteStrength: 0.9, stars: 0.8 },
+    light: { ...MORNING, ground: '#a9bd94', cliff: '#8d9aa0', mote: '#ffffff', moteStrength: 0.35 },
+    dark: { ...NIGHT, ground: '#3f5243', cliff: '#2b353b', mote: '#f3d3a2', moteStrength: 0.6, stars: 0.6 },
   },
   tree: {
-    // «Небесний сад» (власник, 2026-10-05): синє небо → молочні хмари →
-    // світлий золотий серпанок → ледь помітні частинки світла.
-    light: { top: '#7fc4ef', milk: '#eef5f6', bottom: '#f7e6bd', glow: '#fff8e6', ground: '#9fd66c', cliff: '#c19375', mote: '#fff6c8', moteStrength: 0.45 },
-    // Небо дерева ДЕННЕ в будь-якій темі (artifactThemes.css): чорнило шапки над
-    // ним темне в обох темах і виміряне проти #7fb8e6. Уночі — вечірня гама
-    // того ж світлого неба, а не ніч.
-    dark: { top: '#7fb8e6', milk: '#f0e4e0', bottom: '#f3c7a3', glow: '#ffe6b8', ground: '#86c865', cliff: '#b0836c', mote: '#fff0a0', moteStrength: 0.8 },
+    light: { ...MORNING, ground: '#a3bf80', cliff: '#9a8a76', mote: '#ffffff', moteStrength: 0.35 },
+    dark: { ...NIGHT, ground: '#435a3c', cliff: '#3a352f', mote: '#f3d3a2', moteStrength: 0.6, stars: 0.6 },
   },
   reef: {
-    light: { top: '#78e3ea', bottom: '#1c78b4', glow: '#d2fcff', ground: '#f4e3bb', cliff: '#caa0a8', mote: '#e8fdff', moteStrength: 0.55 },
-    dark: { top: '#0b2a5e', bottom: '#030920', glow: '#46eaff', ground: '#3c4d7c', cliff: '#403a6e', mote: '#8ff7ff', moteStrength: 1 },
+    light: { ...MORNING, ground: '#cfc4a6', cliff: '#94928c', mote: '#ffffff', moteStrength: 0.35 },
+    dark: { ...NIGHT, ground: '#46505a', cliff: '#30363c', mote: '#f3d3a2', moteStrength: 0.6 },
   },
 };
 

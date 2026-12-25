@@ -1,37 +1,16 @@
 // ============================================================
-// ShoppingPage — щоденний спільний список покупок.
+// ShoppingPage — спільний список покупок.
 // ------------------------------------------------------------
-// Логіка лишається простою: довільний ввід розбирається на товари й
-// категорії; активне — один щільний список, упорядкований за категоріями
-// (ADR-0272).
-// Цей компонент відповідає лише за людяну мобільну подачу.
-//
-// Третій модуль, який впускає світ. Власник: «модуль покупки… кристал на фоні
-// також розмитий і обертається на 45 градусів зліва на право і продовжує
-// повільно обертатись на фоні». Три хуки нижче — це весь механізм: маршрут
-// каже атласу, де стати камері (`provision` — дзеркало планів), а приглушення
-// відсуває сцену за модуль.
-//
-// РОЗКЛАДКА, як її описав власник: «зверху є шапка з найменуванням модуля —
-// його прибираємо. Поле вводу покупок переносимо в нижню частину модуля. Також
-// під полем додай кнопку шаблон».
-//
-// Звідси три речі, які варто пояснити один раз:
-//
-// - Шапки немає взагалі. Назву модуля вже каже док, а панель на 118 px
-//   забирала верх екрана в списку, заради якого сюди й заходять.
-// - Ввід стоїть унизу й лишається на місці при прокруті (`.shopping-dock`).
-//   Це не оздоблення: списком користуються в магазині однією рукою, і поле,
-//   яке треба догортати, — це поле, яким не користуються.
-// - Полиця шаблона відкривається НАД полем, хоч кнопка стоїть під ним. Інакше
-//   вона розкривалась би вниз, за нижній край екрана.
+// Активне — один щільний список, упорядкований за категоріями (ADR-0272).
+// Дотик по квадрату — «куплено», дотик по назві — змінити чи видалити; обидва
+// можна повернути. Поле вводу стоїть над доком і не їде з прокруткою:
+// списком користуються в магазині однією рукою.
 // ============================================================
 import {
   useEffect,
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from 'react';
 import { SHOPPING_CATEGORIES } from '@/app/constants';
@@ -41,9 +20,10 @@ import {
   BellOffIcon,
   BoxIcon,
   CheckIcon,
+  ArrowUpIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   LayersIcon,
-  PencilIcon,
   PlusIcon,
   RefreshIcon,
   StarIcon,
@@ -53,6 +33,7 @@ import {
   BottleIcon, DumbbellIcon, FishIcon, FruitIcon, LipstickIcon, MeatIcon,
   PenIcon, PlateIcon, ShoppingBagIcon, SpongeIcon, ToiletriesIcon, VegetableIcon,
 } from '@/components/icons/ShopIcon';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useUsersMap } from '@/features/_shared/useUsers';
 import {
   useShoppingItems,
@@ -69,13 +50,7 @@ import {
   type TemplateGroup,
   type TemplateItem,
 } from './shoppingTemplates';
-import { useWorldVisibleRoute } from '@/features/world/useWorldVisibleRoute';
-import { useArtifactWorld } from '@/features/world/artifactWorldContext';
-import { useDimmedWorld } from '@/features/world/worldDim';
-import '@/features/world/worldDim.css';
 import './shopping.css';
-import './shoppingWorld.css';
-import './shoppingList.css';
 import type { ShoppingItemRow, ShoppingCategory } from '@/types';
 
 /**
@@ -100,19 +75,19 @@ const TEMPLATE_GROUP_ICONS: Record<TemplateGroup['id'], ReactNode> = {
  * Набір власний (`ShopIcon`), а не позичений: «Посуд» —
  * тарілка, а не каструля з кулінарії (ADR-0054).
  */
-const CATEGORY_VISUALS: Record<string, { icon: ReactNode; color: string }> = {
-  Овочі: { icon: <VegetableIcon size={18} />, color: '#65a978' },
-  Фрукти: { icon: <FruitIcon size={18} />, color: '#d96f78' },
-  "М'ясо": { icon: <MeatIcon size={18} />, color: '#b96a68' },
-  Морепродукти: { icon: <FishIcon size={18} />, color: '#6299b5' },
-  Напої: { icon: <BottleIcon size={18} />, color: '#7b8ec1' },
-  Побут: { icon: <SpongeIcon size={18} />, color: '#c69754' },
-  Посуд: { icon: <PlateIcon size={18} />, color: '#9481a9' },
-  Гігієна: { icon: <ToiletriesIcon size={18} />, color: '#5fa8a0' },
-  Косметика: { icon: <LipstickIcon size={18} />, color: '#c774a2' },
-  Канцелярія: { icon: <PenIcon size={18} />, color: '#c48d4e' },
-  Спорт: { icon: <DumbbellIcon size={18} />, color: '#7394b0' },
-  Інше: { icon: <ShoppingBagIcon size={18} />, color: '#9a7d8a' },
+const CATEGORY_VISUALS: Record<string, { icon: ReactNode }> = {
+  Овочі: { icon: <VegetableIcon size={18} /> },
+  Фрукти: { icon: <FruitIcon size={18} /> },
+  "М'ясо": { icon: <MeatIcon size={18} /> },
+  Морепродукти: { icon: <FishIcon size={18} /> },
+  Напої: { icon: <BottleIcon size={18} /> },
+  Побут: { icon: <SpongeIcon size={18} /> },
+  Посуд: { icon: <PlateIcon size={18} /> },
+  Гігієна: { icon: <ToiletriesIcon size={18} /> },
+  Косметика: { icon: <LipstickIcon size={18} /> },
+  Канцелярія: { icon: <PenIcon size={18} /> },
+  Спорт: { icon: <DumbbellIcon size={18} /> },
+  Інше: { icon: <ShoppingBagIcon size={18} /> },
 };
 
 const COMPLETE_ANIMATION_MS = 430;
@@ -121,15 +96,7 @@ function categoryVisual(category: string) {
   return CATEGORY_VISUALS[category] ?? CATEGORY_VISUALS['Інше']!;
 }
 
-import { PageHeader } from '@/components/ui/PageHeader';
-
 export function ShoppingPage() {
-  // Світ позаду, як у вішліста й планів: сцена лишається фоном, дотики —
-  // сторінці.
-  const { webglSupported } = useArtifactWorld();
-  useWorldVisibleRoute();
-  useDimmedWorld(webglSupported);
-
   const {
     data: items = [],
     isPending,
@@ -137,7 +104,7 @@ export function ShoppingPage() {
     isFetching,
     refetch,
   } = useShoppingItems();
-  const { add, toggleBought, remove, edit } = useShoppingMutations();
+  const { add, toggleBought, remove, restore, edit } = useShoppingMutations();
   const usersMap = useUsersMap();
   const authorName = (id: number | null) => (id !== null && usersMap[id]) || 'Хтось';
 
@@ -159,12 +126,25 @@ export function ShoppingPage() {
   // Остання відмітка, яку ще можна повернути (ADR-0273). Об'єкт, а не id:
   // повторна відмітка того самого товару починає відлік заново.
   const [lastBought, setLastBought] = useState<{ id: number } | null>(null);
+  const [lastRemoved, setLastRemoved] = useState<ShoppingItemRow | null>(null);
 
   useEffect(() => {
     if (!lastBought) return;
     const timer = window.setTimeout(() => setLastBought(null), UNDO_MS);
     return () => window.clearTimeout(timer);
   }, [lastBought]);
+
+  useEffect(() => {
+    if (!lastRemoved) return;
+    const timer = window.setTimeout(() => setLastRemoved(null), UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [lastRemoved]);
+
+  const removeItem = (item: ShoppingItemRow) => {
+    remove.mutate(item.id);
+    setLastBought(null);
+    setLastRemoved(item);
+  };
 
   useEffect(() => () => {
     completionTimers.current.forEach((timer) => window.clearTimeout(timer));
@@ -237,6 +217,7 @@ export function ShoppingPage() {
         return next;
       });
       toggleBought.mutate({ item, notify });
+      setLastRemoved(null);
       setLastBought({ id: item.id });
     }, reduceMotion ? 40 : COMPLETE_ANIMATION_MS);
 
@@ -260,15 +241,30 @@ export function ShoppingPage() {
   };
 
   return (
-    <section className="shopping shopping-page" data-world={webglSupported ? 'true' : undefined}>
-      <PageHeader title="Покупки" eyebrow="Спільний список" />
+    <section className="shopping shopping-page">
+      <PageHeader
+        title="Покупки"
+        meta={isPending || isError ? undefined : active.length === 0 ? 'Усе куплено' : `${active.length} купити`}
+        action={(
+          // Вимкнено — партнер не отримає повідомлення ні про додане, ні про куплене (ADR-0262).
+          <button
+            type="button"
+            className="page-head__tool"
+            onClick={switchNotify}
+            aria-pressed={notify}
+            aria-label="Сповіщати партнера в Telegram"
+            title={notify ? 'Партнер отримує повідомлення в Telegram' : 'Без повідомлень у Telegram'}
+          >
+            {notify ? <BellIcon size={22} /> : <BellOffIcon size={22} />}
+          </button>
+        )}
+      />
 
       <div className="shopping-body">
       {isPending ? (
         <ShoppingSkeleton />
       ) : isError ? (
         <section className="shopping-state shopping-state--error" role="alert">
-          <span aria-hidden="true">!</span>
           <h2>Список не завантажився</h2>
           <p>Перевірте з’єднання та спробуйте ще раз.</p>
           <button type="button" className="btn" disabled={isFetching} onClick={() => void refetch()}>
@@ -278,109 +274,99 @@ export function ShoppingPage() {
         </section>
       ) : active.length === 0 ? (
         <section className="shopping-state shopping-state--empty">
-          <span aria-hidden="true"><CheckIcon size={30} /></span>
-          <h2>Список чистий</h2>
-          <p>Додайте наступну покупку в поле внизу — або візьміть готове з шаблону.</p>
+          <h2>Купувати нічого</h2>
+          <p>Напишіть покупки в полі внизу через кому або візьміть готові з полиці ліворуч від нього.</p>
         </section>
       ) : (
         <div className="shopping-list" role="group" aria-label="Потрібно купити">
           {grouped.map(({ category, rows }) => {
             const visual = categoryVisual(category);
-            const style = { '--shopping-category': visual.color } as CSSProperties;
             return (
-              <section key={category} className="shopping-group" style={style}>
-                {/* Назва категорії — для читалки з екрана й підказки мишею;
-                    очима її каже значок (ADR-0272). */}
-                <h2 className="shopping-group-mark" title={category}>
-                  <span aria-hidden="true">{visual.icon}</span>
-                  <span className="sr-only">{category}</span>
-                </h2>
-                <div>
-                  {rows.map((item) => (
-                    <ItemRow
-                      key={item.id}
-                      item={item}
-                      completing={completingIds.has(item.id)}
-                      authorName={authorName}
-                      onToggle={() => toggleItem(item)}
-                      onDelete={() => remove.mutate(item.id)}
-                      onEdit={() => setEditing(item)}
-                    />
-                  ))}
-                </div>
+              <section key={category} className="shopping-group">
+                <h2 className="sr-only">{category}</h2>
+                {rows.map((item, index) => (
+                  <ItemRow
+                    key={item.id}
+                    item={item}
+                    mark={index === 0 ? visual.icon : undefined}
+                    completing={completingIds.has(item.id)}
+                    authorName={authorName}
+                    onToggle={() => toggleItem(item)}
+                    onEdit={() => setEditing(item)}
+                  />
+                ))}
               </section>
             );
           })}
         </div>
       )}
 
-      <details
-        className="shopping-archive"
-        open={archiveOpen}
-        onToggle={(event) => setArchiveOpen(event.currentTarget.open)}
-      >
-        <summary>
-          <span className="shopping-archive-copy">
-            <small>Не заважають поточному списку</small>
-            <strong>Куплено</strong>
-          </span>
-          <span className="shopping-archive-tail">
+      {bought.length > 0 && (
+        <>
+          <button
+            type="button"
+            className="fold-row shopping-archive"
+            aria-expanded={archiveOpen}
+            onClick={() => setArchiveOpen((open) => !open)}
+          >
+            <span>Куплено</span>
             <b>{bought.length}</b>
-            <ChevronDownIcon size={18} />
-          </span>
-        </summary>
-
-        {archiveOpen && (
-          <div className="shopping-archive-list">
-            {bought.length === 0 ? (
-              <p className="shopping-archive-empty">Поки нічого не куплено.</p>
-            ) : (
-              bought.map((item) => (
-                <ItemRow
-                  key={item.id}
-                  item={item}
-                  bought
-                  authorName={authorName}
-                  onToggle={() => toggleItem(item)}
-                  onDelete={() => remove.mutate(item.id)}
-                />
-              ))
-            )}
-          </div>
-        )}
-      </details>
+            <ChevronRightIcon size={18} />
+          </button>
+          {archiveOpen && bought.map((item) => (
+            <ItemRow
+              key={item.id}
+              item={item}
+              bought
+              authorName={authorName}
+              onToggle={() => toggleItem(item)}
+              onDelete={() => removeItem(item)}
+            />
+          ))}
+        </>
+      )}
       </div>
 
-      {/* Нижня частина модуля: полиця шаблона, поле вводу, кнопка шаблона.
-          Полиця стоїть ПЕРЕД полем у розмітці навмисно — док притиснутий до
-          низу, тож усе, що після кнопки, розкривалось би за край екрана. */}
+      {/* Полиця стоїть ПЕРЕД полем: док притиснутий до низу, і нижче неї місця немає. */}
       <div className="shopping-dock">
-        {/* Обгортка стоїть завжди: читалка з екрана озвучує лише зміну
-            всередині вже наявної області `status`. */}
+        {/* Обгортка стоїть завжди: читалка озвучує лише зміну всередині вже наявної `status`. */}
         <div className="shopping-undo-slot" role="status">
           {undoable && (
-            <div key={undoable.id} className="shopping-undo">
-              <span>Куплено: <strong>{undoable.title}</strong></span>
-              <button type="button" onClick={() => undoBought(undoable)}>Повернути</button>
-            </div>
+            <UndoBar key={`b${undoable.id}`} label="Куплено" title={undoable.title} onUndo={() => undoBought(undoable)} />
+          )}
+          {lastRemoved && (
+            <UndoBar
+              key={`r${lastRemoved.id}`}
+              label="Видалено"
+              title={lastRemoved.title}
+              onUndo={() => { restore.mutate(lastRemoved); setLastRemoved(null); }}
+            />
           )}
         </div>
 
         {templateOpen && (
-          <TemplateShelf
-            listed={listed}
-            onPick={addFromTemplate}
-            onClose={() => setTemplateOpen(false)}
-          />
+          <TemplateShelf listed={listed} onPick={addFromTemplate} onClose={() => setTemplateOpen(false)} />
         )}
 
-        <div className="shopping-composer-row">
+        <div className="shopping-composer">
+          <button
+            type="button"
+            className="shopping-shelf-open"
+            onClick={() => setTemplateOpen((open) => !open)}
+            aria-expanded={templateOpen}
+            aria-controls="shopping-template-shelf"
+            aria-label="Базові покупки"
+            title="Базові покупки"
+          >
+            <LayersIcon size={22} />
+          </button>
           <textarea
             id="shopping-input"
             name="input"
             className="shopping-input"
             rows={1}
-            placeholder="Молоко, хліб, 2 яблука…"
+            aria-label="Що купити"
+            placeholder="Молоко, хліб, 2 яблука"
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
@@ -393,38 +379,12 @@ export function ShoppingPage() {
           />
           <button
             type="button"
-            className="shopping-add-button"
+            className="shopping-send"
             onClick={() => void submitAdd()}
             disabled={adding || !input.trim()}
+            aria-label={adding ? 'Розкладаю за категоріями' : 'Додати в список'}
           >
-            <span aria-hidden="true">{adding ? <DotsGlyph /> : <PlusIcon size={20} />}</span>
-            <strong>{adding ? 'Сортую' : 'Додати'}</strong>
-          </button>
-        </div>
-
-        <div className="shopping-dock-tools">
-          <button
-            type="button"
-            className={`shopping-template-toggle${templateOpen ? ' shopping-template-toggle--open' : ''}`}
-            onClick={() => setTemplateOpen((open) => !open)}
-            aria-expanded={templateOpen}
-            aria-controls="shopping-template-shelf"
-          >
-            <LayersIcon size={16} />
-            <strong>Шаблон</strong>
-            <ChevronDownIcon size={16} />
-          </button>
-          {/* Сповіщення в Telegram (ADR-0262): вимкнено — партнер не отримає
-              повідомлення ні про додане, ні про куплене, поки так стоїть. */}
-          <button
-            type="button"
-            className={`shopping-notify-toggle${notify ? '' : ' shopping-notify-toggle--off'}`}
-            onClick={switchNotify}
-            aria-pressed={notify}
-            aria-label={notify ? 'Сповіщення в Telegram увімкнені. Вимкнути' : 'Без сповіщення в Telegram. Увімкнути'}
-          >
-            {notify ? <BellIcon size={16} /> : <BellOffIcon size={16} />}
-            <strong>{notify ? 'Telegram' : 'Тихо'}</strong>
+            {adding ? <DotsGlyph /> : <ArrowUpIcon size={22} />}
           </button>
         </div>
       </div>
@@ -433,10 +393,20 @@ export function ShoppingPage() {
         <EditItemModal
           item={editing}
           onClose={() => setEditing(null)}
+          onDelete={() => removeItem(editing)}
           onSave={(patch) => edit.mutate(patch)}
         />
       )}
     </section>
+  );
+}
+
+function UndoBar({ label, title, onUndo }: { label: string; title: string; onUndo: () => void }) {
+  return (
+    <div className="shopping-undo">
+      <span>{label}: <strong>{title}</strong></span>
+      <button type="button" onClick={onUndo}>Повернути</button>
+    </div>
   );
 }
 
@@ -514,24 +484,23 @@ function TemplateShelf({ listed, onPick, onClose }: TemplateShelfProps) {
 
 interface ItemRowProps {
   item: ShoppingItemRow;
+  /** Значок категорії — лише біля першого товару своєї групи. */
+  mark?: ReactNode;
   bought?: boolean;
   completing?: boolean;
   authorName: (id: number | null) => string;
   onToggle: () => void;
-  onDelete: () => void;
   onEdit?: () => void;
+  onDelete?: () => void;
 }
 
-function ItemRow({
-  item,
-  bought = false,
-  completing = false,
-  authorName,
-  onToggle,
-  onDelete,
-  onEdit,
-}: ItemRowProps) {
-  const locked = completing;
+function ItemRow({ item, mark, bought = false, completing = false, authorName, onToggle, onEdit, onDelete }: ItemRowProps) {
+  const text = (
+    <>
+      <strong>{item.title}</strong>
+      {bought && <small>{authorName(item.bought_by)}</small>}
+    </>
+  );
   return (
     <article
       className={`shopping-item${bought ? ' shopping-item--bought' : ''}${completing ? ' shopping-item--completing' : ''}`}
@@ -539,36 +508,24 @@ function ItemRow({
     >
       <button
         type="button"
-        className={`shopping-check${bought || completing ? ' shopping-check--on' : ''}${completing ? ' shopping-check--pending' : ''}`}
+        className={`shopping-check${bought || completing ? ' shopping-check--on' : ''}`}
         onClick={onToggle}
-        disabled={locked}
-        aria-label={bought ? 'Повернути в список' : completing ? 'Переношу в куплене' : 'Позначити купленим'}
+        disabled={completing}
+        aria-label={bought ? `Повернути «${item.title}» в список` : `Куплено: «${item.title}»`}
       >
-        {(bought || completing) && <CheckIcon size={16} />}
+        {(bought || completing) && <CheckIcon size={18} />}
       </button>
-
-      <div className="shopping-item-info">
-        <strong>{item.title}</strong>
-        {item.qty && <span className="shopping-item-qty">{item.qty}</span>}
-        {bought && <small>Купив(ла) {authorName(item.bought_by)}</small>}
-      </div>
-
-      <div className="shopping-item-actions">
-        {onEdit && (
-          <button type="button" onClick={onEdit} disabled={locked} aria-label={`Редагувати «${item.title}»`}>
-            <PencilIcon size={15} />
-          </button>
-        )}
-        <button
-          type="button"
-          className="shopping-delete"
-          onClick={onDelete}
-          disabled={locked}
-          aria-label={`Видалити «${item.title}»`}
-        >
-          <TrashIcon size={15} />
+      {onEdit ? (
+        <button type="button" className="shopping-item-info" onClick={onEdit} disabled={completing} aria-label={`Змінити «${item.title}»`}>
+          {text}
         </button>
-      </div>
+      ) : <div className="shopping-item-info">{text}</div>}
+      <span className="shopping-item-qty">{item.qty}</span>
+      {onDelete ? (
+        <button type="button" className="shopping-delete" onClick={onDelete} aria-label={`Видалити «${item.title}»`}>
+          <TrashIcon size={18} />
+        </button>
+      ) : <span className="shopping-item-mark" aria-hidden="true">{mark}</span>}
     </article>
   );
 }

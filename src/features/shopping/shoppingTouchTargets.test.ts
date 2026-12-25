@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import postcss from 'postcss';
 import { describe, expect, it } from 'vitest';
 
-// Щільність списку впирається в поріг дотику 44px: рядок не вищий за нього, а
-// кружечок і дії — не менші (ADR-0271, ADR-0272).
+// Рядок щільний, а квадрат «куплено» й видалення ловлять палець (ADR-0272,
+// вигляд — ADR-0279).
 
 const sheets = readdirSync(__dirname).filter((name) => name.endsWith('.css'));
 
@@ -17,27 +17,26 @@ function values(file: string, selector: string, property: string): string[] {
 }
 
 describe('щільний список «Покупок»', () => {
-  it.each(['.shopping-check', '.shopping-item-actions button'])('%s ловить рівно 44×44', (selector) => {
-    expect(values('shoppingList.css', selector, 'width')).toEqual(['44px']);
-    expect(values('shoppingList.css', selector, 'height')).toEqual(['44px']);
+  it.each(['.shopping-check', '.shopping-delete'])('%s ловить рівно 44×44', (selector) => {
+    expect(values('shopping.css', selector, 'width')).toEqual(['44px']);
+    expect(values('shopping.css', selector, 'height')).toEqual(['44px']);
   });
 
-  it('рядок не вищий за поріг дотику', () => {
-    expect(values('shoppingList.css', '.shopping-list', '--shopping-row')).toEqual(['44px']);
-    expect(values('shoppingList.css', '.shopping-item', 'min-height')).toEqual(['var(--shopping-row)']);
+  it('рядок щільний, але дві сусідні цілі не зливаються', () => {
+    expect(values('shopping.css', '.shopping-item', 'min-height')).toEqual(['48px']);
   });
 
   it('назва товару переноситься, а не ріжеться', () => {
     for (const selector of ['.shopping-item-info', '.shopping-item-info strong']) {
       for (const property of ['text-overflow', 'white-space', '-webkit-line-clamp']) {
-        expect(values('shoppingList.css', selector, property), selector).toEqual([]);
+        expect(values('shopping.css', selector, property), selector).toEqual([]);
       }
     }
   });
 
-  it('«Повернути» ловить 44px і не зсуває список', () => {
-    expect(values('shoppingList.css', '.shopping-undo button', 'min-height')).toEqual(['44px']);
-    expect(values('shoppingList.css', '.shopping-undo-slot', 'position')).toEqual(['absolute']);
+  it('«Повернути» ловить палець і не зсуває список', () => {
+    expect(values('shopping.css', '.shopping-undo button', 'min-height')).toEqual(['48px']);
+    expect(values('shopping.css', '.shopping-undo-slot', 'position')).toEqual(['absolute']);
   });
 
   it('рядок і групу описує один файл', () => {
@@ -48,6 +47,6 @@ describe('щільний список «Покупок»', () => {
       });
       return hit;
     });
-    expect(owners).toEqual(['shoppingList.css']);
+    expect(owners).toEqual(['shopping.css']);
   });
 });

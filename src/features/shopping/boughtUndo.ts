@@ -1,7 +1,7 @@
 // ============================================================
 // Повернення щойно купленого (ADR-0273) — логіка без React.
 // ============================================================
-import type { ShoppingItemRow } from '@/types';
+import type { InsertRow, ShoppingItemRow } from '@/types';
 
 /** Скільки «Повернути» стоїть над панеллю. */
 export const UNDO_MS = 6000;
@@ -15,6 +15,25 @@ export function undoableItem(
   id: number | null,
 ): ShoppingItemRow | null {
   return items.find((item) => item.id === id && item.bought) ?? null;
+}
+
+/**
+ * Рядок, яким видалене повертається. Запис у базі вже стерто, тож це новий
+ * рядок із тим самим вмістом — і без повідомлення: партнер нічого не втрачав.
+ */
+export function restoredRow(item: ShoppingItemRow, userId: number): InsertRow<'shopping_items'> {
+  return {
+    title: item.title,
+    qty: item.qty,
+    category: item.category,
+    created_by: userId,
+    notify: false,
+    bought: item.bought,
+    bought_by: item.bought_by,
+    bought_at: item.bought_at,
+    batch_id: null,
+    batch_size: null,
+  };
 }
 
 /**

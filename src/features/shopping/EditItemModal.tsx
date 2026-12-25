@@ -14,10 +14,11 @@ import type { ShoppingItemRow, ShoppingCategory } from '@/types';
 interface EditItemModalProps {
   item: ShoppingItemRow;
   onClose: () => void;
+  onDelete: () => void;
   onSave: (patch: Pick<ShoppingItemRow, 'id' | 'title' | 'qty' | 'category'>) => void;
 }
 
-export function EditItemModal({ item, onClose, onSave }: EditItemModalProps) {
+export function EditItemModal({ item, onClose, onDelete, onSave }: EditItemModalProps) {
   const { overlayProps, sheetRef } = useModal<HTMLElement>({ onClose });
   const [title, setTitle] = useState(item.title);
   const [qty, setQty] = useState(item.qty ?? '');
@@ -36,32 +37,18 @@ export function EditItemModal({ item, onClose, onSave }: EditItemModalProps) {
 
   return (
     <div
-      className="modal-overlay shopping-edit-overlay"
+      className="modal-overlay"
       {...overlayProps}
     >
       <section
         ref={sheetRef}
-        className="modal-sheet shopping-edit-sheet"
+        className="modal-sheet"
         role="dialog"
         aria-modal="true"
         aria-labelledby="shopping-edit-title"
       >
-        {/*
-          * Хрестик переїхав у спільний компонент.
-          *
-          * Саме цей вигляд власник назвав зразком для всього порталу, тож
-          * рецепт тепер живе в `index.css`, а не в стилях покупок. Тут він
-          * лише виїхав із шапки в кут аркуша: у потоці він тримався
-          * `justify-content: space-between`, а повторити це в дванадцяти
-          * чужих розкладках було нічим.
-          */}
         <ModalClose onClose={onClose} />
-        <header className="shopping-edit-head">
-          <div>
-            <small>Покупка</small>
-            <h2 id="shopping-edit-title">Редагувати товар</h2>
-          </div>
-        </header>
+        <h2 id="shopping-edit-title">Товар</h2>
 
         <form
           className="shopping-edit-form"
@@ -111,11 +98,11 @@ export function EditItemModal({ item, onClose, onSave }: EditItemModalProps) {
           </label>
 
           <div className="modal-actions">
-            <button type="button" className="btn btn-ghost" onClick={onClose}>
-              Скасувати
+            <button type="button" className="btn btn-ghost shopping-remove" onClick={() => { onDelete(); onClose(); }}>
+              Видалити
             </button>
             <button type="submit" className="btn" disabled={!title.trim()}>
-              Зберегти зміни
+              Зберегти
             </button>
           </div>
         </form>

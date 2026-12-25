@@ -19,6 +19,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CloseIcon, PlusIcon } from '@/components/icons/UiIcon';
+import { pluralUA } from '@/lib/utils';
 import { useEvents } from '@/features/_shared/events';
 import { useCrystalSeed } from '@/features/home/useHome';
 import { useCalendarMutations } from '@/features/calendar/useCalendar';
@@ -97,11 +98,13 @@ export function JourneyPage() {
   return (
     <div
       className="journey-page"
+      // Тут завжди ніч: зірки видно лише на темному небі, в обох темах.
+      data-theme="dark"
       data-journey-layout={split ? 'split' : 'full'}
     >
       {moments.length === 0 ? (
         <section className="jn-empty">
-          <strong>Небо ще порожнє</strong>
+          <h2>Небо ще порожнє</h2>
           <p>Перша подія засвітить першу зірку, і шлях почнеться з неї.</p>
         </section>
       ) : (
@@ -126,13 +129,10 @@ export function JourneyPage() {
           // напряму, і повертатись логічно туди ж, а не в «Плани».
           onClick={() => (split ? dismiss() : navigate('/'))}
         >
-          <CloseIcon size={18} />
+          <CloseIcon size={22} />
         </button>
-        <span className="jn-title">
-          <small>Карта подій стосунків</small>
-          <strong>Наш шлях</strong>
-        </span>
-        <span className="jn-count">{moments.length}</span>
+        <h1>Наш шлях</h1>
+        <span>{moments.length} {pluralUA(moments.length, ['подія', 'події', 'подій'])}</span>
       </header>
 
       {split && focused ? (
@@ -143,12 +143,10 @@ export function JourneyPage() {
         />
       ) : (
         <footer className="jn-foot">
-          <p>Торкніться зірки, щоб відкрити подію.</p>
-          {/* Коло, як у «Спогадах». На зануреному маршруті дока немає, і
-              кнопка сідає нижче — про це знає сам `.fab`. */}
+          <p>{moments.length > 0 && 'Торкніться зірки, щоб відкрити подію'}</p>
           <button
             type="button"
-            className="fab"
+            className="jn-add"
             aria-label="Додати подію"
             onClick={() => setCreating(true)}
           >

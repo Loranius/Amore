@@ -39,7 +39,6 @@ export function RecipeModal({
               {ings.map((i, idx) => (
                 <div key={idx} className="rcp-view-ing">
                   <span className="rcp-view-ing-name">{i.name}</span>
-                  <span className="rcp-view-ing-dots" />
                   <span className="rcp-view-ing-amount">
                     {[i.amount, i.unit].filter(Boolean).join(' ')}
                   </span>
@@ -74,7 +73,7 @@ export function RecipeModal({
               }}
             >
               <CartIcon size={16} />
-              <span>В покупки</span>
+              <span>Інгредієнти в покупки</span>
             </button>
           )}
         </div>
@@ -142,7 +141,7 @@ export function DishModal({ dish, onClose, onAdd, onEdit }: DishModalProps) {
     : [
         filled > 0 ? `${filled} ${filled === 1 ? 'інгредієнт' : filled < 5 ? 'інгредієнти' : 'інгредієнтів'}` : '',
         stepCount > 0 ? `${stepCount} ${stepCount === 1 ? 'крок' : stepCount < 5 ? 'кроки' : 'кроків'}` : '',
-      ].filter(Boolean).join(' · ');
+      ].filter(Boolean).join(', ');
 
   const { overlayProps, sheetRef } = useModal({ onClose });
 
@@ -193,8 +192,8 @@ export function DishModal({ dish, onClose, onAdd, onEdit }: DishModalProps) {
                 <button
                   key={key}
                   type="button"
-                  className={`chip${active ? ' active' : ''}`}
-                  style={active ? { background: cat.color, color: '#fff', borderColor: 'transparent' } : undefined}
+                  className="chip"
+                  aria-pressed={active}
                   onClick={() => setCategory(key)}
                 >
                   {cat.label}
@@ -299,7 +298,7 @@ export function DishModal({ dish, onClose, onAdd, onEdit }: DishModalProps) {
               </button>
 
               <label htmlFor="dish-steps">
-                Приготування <span className="rcp-hint">— один крок на рядок</span>
+                Приготування <span className="rcp-hint">(один крок на рядок)</span>
               </label>
               <textarea
                 id="dish-steps"

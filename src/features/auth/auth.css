@@ -1,0 +1,117 @@
+/* Вхід і реєстрація (ADR-0228, ADR-0230, ADR-0232, ADR-0279).
+   Угорі живе сцена з острівцями, внизу суцільна картка: на телефоні вона
+   лежить на нижньому краї, на широкому екрані стоїть посередині. */
+
+/* `fixed` + `inset`, а не `100dvh`: вбудований браузер Telegram віддає `dvh`
+   висотою напіврозгорнутої шторки й не оновлює його. */
+.auth-screen { position: fixed; inset: 0; display: flex; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }
+.auth-card {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  /* `auto`, а не `flex-end`: вищу за вікно картку він не обріже згори. */
+  margin-top: auto;
+  padding: 24px 20px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
+}
+.auth-card .segmented { background: var(--surface-2); }
+.auth-brand { font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.02em; }
+.auth-form { display: flex; flex-direction: column; gap: 16px; }
+.auth-title { margin: 0; font-size: var(--fs-number); font-weight: 700; line-height: 1.12; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+@media (min-width: 700px) {
+  .auth-card { width: 420px; margin: auto; padding: 32px; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+}
+
+/* Поки попереду питання, острівців нема: дивитись треба на картку. */
+.auth-islands { position: absolute; inset: 0; pointer-events: none; transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1); }
+.auth-islands.is-defocused { opacity: 0; }
+
+.reg-hint { margin: -8px 0 0; color: var(--muted); font-size: var(--fs-body); line-height: 1.45; }
+.reg-problem, .pin-error { margin: 0; color: var(--danger); font-size: var(--fs-body); line-height: 1.4; }
+.reg-fields { display: grid; gap: 14px; }
+.reg-field { display: grid; gap: 6px; color: var(--muted); font-size: var(--fs-label); }
+/* Не менше 16px: менший кегль змушує Safari на iOS збільшувати сторінку. */
+.reg-input { box-sizing: border-box; width: 100%; min-height: 52px; padding: 0 14px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: inherit; font-size: var(--fs-body); }
+.reg-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.reg-input[aria-invalid='true'] { outline: 2px solid var(--danger); }
+/* Код із листа й код запрошення переписують по знаку. */
+.reg-input--code { font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.auth-code { min-height: 64px; font-size: var(--fs-page); font-weight: 700; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
+.auth-email { color: var(--text); font-weight: 600; word-break: break-all; }
+.reg-next, .reg-back { width: 100%; min-height: 52px; }
+.auth-links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.auth-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-body); font-weight: 600; text-align: start; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 4px; cursor: pointer; }
+.auth-link:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+
+/* Правила пароля: порожнє кільце стає повним, тож стан видно й без кольору. */
+.auth-rules { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-label); }
+.auth-rules li { display: flex; align-items: center; gap: 10px; }
+.auth-rules li::before { content: ''; flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid currentColor; border-radius: 50%; }
+.auth-rules li.is-ok { color: var(--ok); }
+.auth-rules li.is-ok::before { background: currentColor; }
+
+/* Вибір із двох-трьох. */
+.user-select { display: grid; gap: 10px; }
+.auth-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.auth-species { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.user-btn, .auth-species-btn { min-height: 56px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-title); font-weight: 600; cursor: pointer; }
+:is(.user-btn, .auth-species-btn):is([aria-pressed='true'], [aria-checked='true']) { background: var(--select); color: var(--on-select); }
+
+/* PIN: одноразове підтвердження місця. */
+.auth-pin { display: grid; gap: 18px; }
+.auth-pin.shake { animation: shakeX 400ms ease; }
+.pin-dots { display: flex; gap: 12px; }
+.pin-dot { width: 14px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--text) 26%, transparent); }
+.pin-dot.filled { background: var(--text); }
+.pin-dot.error { background: var(--danger); }
+.reg-pin-stage { margin: 0; font-size: var(--fs-body); font-weight: 600; }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pin-key { display: grid; place-items: center; min-height: 58px; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-headline); font-weight: 600; cursor: pointer; }
+.pin-key:active { background: var(--surface-3); }
+.pin-key--dim { background: none; color: var(--muted); }
+
+.reg-days { margin: 0; color: var(--muted); font-size: var(--fs-body); }
+.reg-days b { color: var(--text); font-size: var(--fs-display); font-weight: 700; letter-spacing: -0.035em; }
+
+/* Минулі роки пари: лічильники й насиченість. */
+.past-rows { display: grid; }
+.past-row, .past-fullness { padding: 10px 0; border-top: 1px solid var(--border); }
+.past-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.past-label { font-size: var(--fs-body); font-weight: 600; }
+.past-stepper { display: flex; align-items: center; gap: 4px; }
+.past-step { width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-headline); font-weight: 600; cursor: pointer; }
+.past-step:disabled { color: var(--muted); cursor: default; }
+.past-value { min-width: 2ch; font-size: var(--fs-headline); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.past-scale { display: flex; margin-left: -10px; }
+.past-dot { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.past-dot::before { content: ''; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid var(--muted); border-radius: 50%; }
+.past-dot[aria-pressed='true']::before { border-color: var(--select); background: var(--select); }
+.past-said { color: var(--muted); font-size: var(--fs-label); }
+
+/* «Портал відкрито». Конфеті не шпалери, а мить: лише на цьому екрані. */
+.auth-success-heart { position: relative; width: 44px; height: 44px; margin: 22px 0 8px 10px; background: var(--select); rotate: 45deg; animation: portalIn 600ms ease both; }
+.auth-success-heart::before, .auth-success-heart::after, .auth-confetti-piece::before, .auth-confetti-piece::after { content: ''; position: absolute; width: 100%; height: 100%; border-radius: 50%; background: inherit; }
+.auth-success-heart::before, .auth-confetti-piece::before { top: -50%; left: 0; }
+.auth-success-heart::after, .auth-confetti-piece::after { top: 0; left: -50%; }
+.auth-success-title { margin: 0; font-size: var(--fs-page); font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
+.auth-success-sub { margin: 0; color: var(--muted); font-size: var(--fs-body); }
+.auth-confetti-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.auth-confetti-piece { position: absolute; top: 0; width: var(--size); height: var(--size); background: var(--piece-color); animation: confettiFall var(--dur) linear var(--delay) infinite; }
+
+@keyframes shakeX { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+@keyframes portalIn { from { scale: 0; opacity: 0.3; } }
+@keyframes confettiFall {
+  from { transform: translateY(-10vh) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  to { transform: translateY(110vh) rotate(400deg); opacity: 0.9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-islands { transition: none; }
+  .auth-pin.shake, .auth-success-heart { animation: none; }
+  .auth-confetti-piece { display: none; }
+}

@@ -31,17 +31,16 @@ export function ScheduleEditorCalendar({
   const offset = firstMondayOffset(yr, mo);
 
   return (
-    <div className="card sched-board sched-board--editing">
-      <h3 className="sched-board-title">Графік: {user.displayName}</h3>
+    <div className="sched-board">
       <p className="sched-editor-hint">
         {bulkMode
-          ? `Обери дні, потім застосуй стан «${markLabel(selectedMark)}».`
-          : `Торкнися дня, щоб встановити стан «${markLabel(selectedMark)}».`}
+          ? `Оберіть дні, потім застосуйте стан «${markLabel(selectedMark)}».`
+          : `Торкніться дня, щоб поставити стан «${markLabel(selectedMark)}».`}
       </p>
-      <div className="sched-grid">
-        {DAYS_UA.map((dayName) => <div key={dayName} className="pcal-dow">{dayName}</div>)}
+      <div className="sched-grid" role="group" aria-label={`Графік: ${user.displayName}`}>
+        {DAYS_UA.map((dayName) => <div key={dayName} className="sched-dow">{dayName}</div>)}
         {Array.from({ length: offset }).map((_, index) => (
-          <div key={`empty-${index}`} className="sched-cell sched-cell--empty" />
+          <span key={`empty-${index}`} />
         ))}
         {Array.from({ length: total }).map((_, index) => {
           const day = index + 1;
@@ -65,7 +64,7 @@ export function ScheduleEditorCalendar({
               aria-label={`${day}. ${markLabel(mark)}${isSelected ? '. Обрано' : ''}`}
             >
               <span className="sched-cell-num">{day}</span>
-              <span className="sched-cell-letter">{mark}</span>
+              <span className="sched-cell-letter">{mark === 'Х' ? 'вих' : mark === 'Р' ? 'роб' : ''}</span>
               {isSelected && <span className="sched-editor-check" aria-hidden="true"><CheckIcon size={11} /></span>}
             </button>
           );

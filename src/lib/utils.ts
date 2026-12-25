@@ -54,3 +54,8 @@ export function localDateFromISO(iso: string): Date {
   if (!match) return new Date(iso);
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
+
+/** Велика літера на початку — за українськими правилами регістру. */
+export function capitalizeFirst(text: string): string {
+  return text.charAt(0).toLocaleUpperCase('uk') + text.slice(1);
+}

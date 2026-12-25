@@ -29,7 +29,7 @@
 // ============================================================
 import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { CloseIcon } from '@/components/icons/UiIcon';
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '@/components/icons/UiIcon';
 import { formatSinceDate } from '@/features/home/homeUtils';
 import { ANNIVERSARY_SUGGESTIONS, type HistorySweep } from './useHistorySweep';
 import { YEAR_MILESTONES, quietestYearIndex } from './sweepModel';
@@ -48,8 +48,8 @@ function todayInput(): string {
 }
 
 export function HistorySweepView({
-  sweep, onDone, world = false,
-}: { sweep: HistorySweep; onDone: () => void; world?: boolean }) {
+  sweep, onDone,
+}: { sweep: HistorySweep; onDone: () => void }) {
   const [startDraft, setStartDraft] = useState('');
   const [title, setTitle] = useState(ANNIVERSARY_SUGGESTIONS[0]!);
   const [date, setDate] = useState('');
@@ -73,24 +73,21 @@ export function HistorySweepView({
   ].some((item) => !item.removable);
 
   return (
-    <div className="page sweep-page world-module" data-world={world ? 'true' : undefined}>
-      <PageHeader eyebrow="Наші роки" title="Наша історія" />
+    <div className="page sweep-page">
+      <PageHeader title="Наша історія" />
 
       {sweep.error && (
         <p className="sweep-error">Не вдалось прочитати історію: {sweep.error.message}</p>
       )}
 
       {sweep.step === 'date' && (
-        <section className="sweep-step">
-          <h2 className="sweep-question">З якого дня ви разом?</h2>
-          <p className="sweep-hint">
-            Це єдина дата, на якій тримається все інше: від неї рахуються ваші роки,
-            і з неї ж артефакт бере свій колір і свою форму.
-          </p>
+        <section>
+          <h2 className="section-title">З якого дня ви разом?</h2>
+          <p className="sweep-hint">Від неї рахуються ваші роки, з неї ж росте артефакт.</p>
           <div className="sweep-row">
             <input
               type="date"
-              className="input sweep-input"
+              className="sweep-input"
               value={startDraft}
               max={today}
               onChange={(event) => setStartDraft(event.target.value)}
@@ -109,18 +106,9 @@ export function HistorySweepView({
       )}
 
       {sweep.step !== 'date' && (
-        <section className="sweep-step">
-          <h2 className="sweep-question">Які дати ви святкуєте?</h2>
-          <p className="sweep-hint">
-            {/*
-              * Найдешевша дія в усьому екрані, і варто сказати чому:
-              * щорічна дата піднімає КОЖЕН минулий рік, а не той, у
-              * який вона потрапила. Пара має розуміти, що чотири дотики
-              * тут вартують більше за годину спогадів.
-              */}
-            Кожна така дата повторюється щороку — тож одна відповідь піднімає
-            всі ваші роки одразу, а не лише той, у який вона трапилась.
-          </p>
+        <section>
+          <h2 className="section-title">Які дати ви святкуєте?</h2>
+          <p className="sweep-hint">Вони повторюються щороку, тож кожна додасть росту всім вашим рокам одразу.</p>
 
           {sweep.yearlyAnniversaries.length > 0 && (
             <ul className="sweep-entries">
@@ -165,7 +153,7 @@ export function HistorySweepView({
                       onClick={() => setDropping(entry.id)}
                       aria-label={`Прибрати «${entry.title || formatSinceDate(entry.date)}»`}
                     >
-                      <CloseIcon size={14} />
+                      <CloseIcon size={18} />
                     </button>
                   )}
                 </li>
@@ -173,12 +161,13 @@ export function HistorySweepView({
             </ul>
           )}
 
-          <div className="sweep-chips">
+          <div className="chips">
             {ANNIVERSARY_SUGGESTIONS.map((suggestion) => (
               <button
                 type="button"
                 key={suggestion}
-                className={`sweep-chip${title === suggestion ? ' sweep-chip--on' : ''}`}
+                className="chip"
+                aria-pressed={title === suggestion}
                 onClick={() => setTitle(suggestion)}
               >
                 {suggestion}
@@ -189,14 +178,14 @@ export function HistorySweepView({
           <div className="sweep-row">
             <input
               type="text"
-              className="input sweep-input"
+              className="sweep-input"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               aria-label="Назва дати"
             />
             <input
               type="date"
-              className="input sweep-input"
+              className="sweep-input"
               value={date}
               max={today}
               onChange={(event) => setDate(event.target.value)}
@@ -204,7 +193,7 @@ export function HistorySweepView({
             />
             <button
               type="button"
-              className="btn"
+              className="btn btn-secondary"
               disabled={!canAdd}
               onClick={() => {
                 void sweep.addAnniversary({ title, date }).then(() => setDate(''));
@@ -237,7 +226,7 @@ export function HistorySweepView({
               onClick={() => setPicked(Math.max(0, activeIndex - 1))}
               aria-label="Попередній рік"
             >
-              ‹
+              <ChevronLeftIcon size={20} />
             </button>
             <span className="sweep-year-name">
               {active.label} — {active.label + 1}
@@ -250,29 +239,20 @@ export function HistorySweepView({
               onClick={() => setPicked(Math.min(years.length - 1, activeIndex + 1))}
               aria-label="Наступний рік"
             >
-              ›
+              <ChevronRightIcon size={20} />
             </button>
           </header>
 
           <div className="sweep-part">
-            <h2 className="sweep-sub">Що було того року?</h2>
-            <p className="sweep-hint">
-              {/*
-                * Названо прямо, бо це не дрібниця: фішка вибирає не лише
-                * подію, а й КАНАЛ росту. Пара має розуміти, що рік
-                * подорожей і рік переїздів дадуть різні артефакти.
-                */}
-              Кожен дотик — це виконана справа того року. Подорож росте
-              дослідженням, переїзд — сталістю, весілля — значущістю: рік
-              складеться з того, чим він насправді був.
-            </p>
+            <h3 className="sweep-sub">Що було того року?</h3>
+            <p className="sweep-hint">Торкніться всього, що було. Рік виросте з цього.</p>
 
-            <div className="sweep-chips">
+            <div className="chips">
               {YEAR_MILESTONES.map((milestone) => (
                 <button
                   type="button"
                   key={milestone.label}
-                  className="sweep-chip"
+                  className="chip"
                   disabled={sweep.isSaving}
                   onClick={() => void sweep.addMilestone({ milestone, year: active })}
                 >
@@ -299,7 +279,7 @@ export function HistorySweepView({
               isSaving={sweep.isSaving}
               onRemove={(entry) => void sweep.removeEntry(entry)}
               removeVerb="Прибрати"
-              empty="Поки що цей рік порожній — такий самий, як усі роки, яких портал не бачив."
+              empty="Поки що нічого."
             />
           </div>
 
@@ -336,7 +316,6 @@ export function HistorySweepView({
             * коли пара цього не пригадала, він питає скільки.
             */}
           <SweepDeclared
-            year={active}
             counts={sweep.declared[active.startsAt] ?? {}}
             gaps={sweep.declaredGapFor(active)}
             isSaving={sweep.isSaving}

@@ -8,7 +8,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ModalClose } from '@/components/ui/ModalClose';
 import { OBLASTS, readWhereToCache, writeWhereToCache } from './whereToConstants';
 import { useWhereToLocation, useSaveLocation, useEventsSearch } from './useWhereTo';
-import { Card } from '@/components/ui/Card';
 import { geocodeCities, type UkraineCity } from '@/lib/geo';
 import type { WhereToLocation, WhereToEvent } from '@/types';
 
@@ -17,16 +16,12 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { MapPinIcon } from '@/components/icons/MapIcon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import {
-  CalendarIcon, CloseIcon, ExternalLinkIcon, RefreshIcon, SearchIcon,
+  CloseIcon, ExternalLinkIcon,
 } from '@/components/icons/UiIcon';
-import { TicketIcon } from '@/components/icons/NavIcon';
-import { CompassIcon } from '@/components/icons/MapIcon';
-import { useWorldModule } from '@/features/world/useWorldModule';
 import { useModal } from '@/components/ui/useModal';
+import './whereto.css';
 
 export function WhereToPage() {
-  // Світ позаду, як у вішліста й планів (ADR-0215).
-  const worldVisible = useWorldModule();
   const { data: location } = useWhereToLocation();
   const saveLoc = useSaveLocation();
   const searchMut = useEventsSearch();
@@ -78,56 +73,46 @@ export function WhereToPage() {
   };
 
   return (
-    <section className="whereto pink-page world-module" data-world={worldVisible ? 'true' : undefined}>
+    <section className="whereto">
       <PageHeader
         title="Куди піти"
-        eyebrow="Події поруч"
-        meta="Концерти, вистави й місця у вашому місті."
+        meta={location ? location.city : 'Концерти, вистави й місця у вашому місті'}
+        action={location ? (
+          <button type="button" className="page-head__tool" onClick={() => setCityModal(true)} aria-label={`Змінити місто, зараз ${location.city}`} title="Змінити місто">
+            <MapPinIcon size={20} />
+          </button>
+        ) : undefined}
       />
-      <div className="wt-head">
-        <button type="button" className="wt-city-btn" onClick={() => setCityModal(true)}>
-          <MapPinIcon size={16} />
-          <span>{location ? `${location.city} · змінити` : 'Обрати місто'}</span>
+      {location && results.length === 0 && (
+        <button type="button" className="btn wt-search-btn" onClick={() => runSearch(false)} disabled={searchMut.isPending}>
+          {searchMut.isPending ? 'Шукаю…' : 'Знайти події'}
         </button>
-        <button
-          type="button"
-          className="btn wt-search-btn"
-          onClick={() => runSearch(false)}
-          disabled={searchMut.isPending}
-        >
-          <SearchIcon size={17} />
-          <span>{searchMut.isPending ? 'Шукаю…' : 'Пошук подій'}</span>
-        </button>
-      </div>
+      )}
 
       <div className="wt-results">
         {searchMut.isPending ? (
-          <Card className="cul-loading">
-            <div className="cul-loading-emoji" aria-hidden="true"><CompassIcon size={30} /></div>
-            <p className="cul-loading-text">Клод моніторить {location?.city}…</p>
-            <p className="cul-step-hint">Шукаю події й цікаві місця на найближчі дні</p>
-          </Card>
+          <div className="empty-block" role="status">
+            <p className="empty-block__title">Клод шукає, куди піти</p>
+            <p className="empty-block__hint">Події й цікаві місця на найближчі дні.</p>
+          </div>
         ) : searchMut.isError ? (
-          <Card className="cul-loading">
-            <div className="cul-loading-emoji cul-loading-emoji--sad" aria-hidden="true"><CompassIcon size={30} /></div>
-            <p className="cul-loading-text">Не вдалось знайти події</p>
-            <p className="cul-step-hint">
-              {searchMut.error instanceof Error ? searchMut.error.message : 'Спробуй ще раз за хвилину'}
+          <div className="empty-block" role="alert">
+            <p className="empty-block__title">Не вдалось знайти події</p>
+            <p className="empty-block__hint">
+              {searchMut.error instanceof Error ? searchMut.error.message : 'Спробуйте ще раз за хвилину.'}
             </p>
-          </Card>
+          </div>
         ) : results.length > 0 ? (
           <>
             {results.map((ev, i) => (
               <EventCard key={i} ev={ev} onOpen={() => setEmbed(ev)} />
             ))}
             <button type="button" className="btn btn-ghost wt-more-btn" onClick={() => runSearch(true)}>
-              <RefreshIcon size={16} />
-              <span>Ще варіанти</span>
+              Ще варіанти
             </button>
           </>
         ) : (
           <EmptyState
-            icon={location ? <SearchIcon size={26} /> : <MapPinIcon size={26} />}
             title={location ? 'Ще нічого не шукали' : 'Місто не обране'}
             /* Місто в підказці НЕ згадується, і це не забудькуватість.
                Перша редакція писала «у ${location.city}» і дала «у
@@ -160,33 +145,22 @@ export function WhereToPage() {
 }
 
 function EventCard({ ev, onOpen }: { ev: WhereToEvent; onOpen: () => void }) {
-  const meta = [ev.when, ev.place].filter(Boolean).join(' · ');
   return (
-    <div className="card wt-card">
-      <div className="wt-card-head">
-        {ev.kind === 'місце' ? (
-          <span className="wt-badge wt-badge--place"><MapPinIcon size={13} /> місце</span>
-        ) : (
-          <span className="wt-badge wt-badge--event"><TicketIcon size={13} /> подія</span>
-        )}
+    <article className="wt-card">
+      <p className="wt-when">
+        <span>{ev.when || (ev.kind === 'місце' ? 'Будь-коли' : 'Дату уточніть на сайті')}</span>
         {ev.price && <span className="wt-price">{ev.price}</span>}
-      </div>
-      <p className="wt-title">{ev.title}</p>
-      {meta && <p className="wt-meta">{meta}</p>}
-      {ev.off_note && (
-        <p className="wt-offnote">
-          <CalendarIcon size={14} />
-          <span>{ev.off_note}</span>
-        </p>
-      )}
+      </p>
+      <h2 className="wt-title">{ev.title}</h2>
+      {ev.place && <p className="wt-meta">{ev.place}</p>}
+      {ev.off_note && <p className="wt-offnote">{ev.off_note}</p>}
       {ev.description && <p className="wt-desc">{ev.description}</p>}
       {ev.url && (
-        <button type="button" className="btn wt-open-btn" onClick={onOpen}>
-          <ExternalLinkIcon size={16} />
-          <span>Прийняти й відкрити</span>
+        <button type="button" className="btn btn-ghost wt-open-btn" onClick={onOpen}>
+          Відкрити сайт
         </button>
       )}
-    </div>
+    </article>
   );
 }
 
@@ -351,7 +325,7 @@ function CityModal({
         <label className="form-field">
           <span>Область <small className="wt-city-auto">заповнюється сама</small></span>
           <select id="wt-region" name="region" value={region} onChange={(e) => setRegion(e.target.value)}>
-            <option value="">— не вказано —</option>
+            <option value="">Не вказано</option>
             {OBLASTS.map((o) => (
               <option key={o} value={o}>
                 {o}
@@ -390,7 +364,7 @@ function EmbedModal({ ev, onClose }: { ev: WhereToEvent; onClose: () => void }) 
           </button>
         </div>
         <p className="wt-embed-hint">
-          Якщо нижче порожньо — сайт заборонив вбудовування, тисни «У браузері»
+          Якщо нижче порожньо, сайт не дає показати себе тут. Відкрийте його «У браузері».
         </p>
         {ev.url && <iframe className="wt-embed-frame" src={ev.url} referrerPolicy="no-referrer" title={ev.title} />}
       </div>

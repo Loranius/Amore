@@ -4,12 +4,10 @@
 // Стан цілком у useCulinaryConstructor. Дії результату: в улюблені,
 // в покупки, інший варіант, спочатку.
 // ============================================================
-import { ChevronLeftIcon, ChevronRightIcon, RefreshIcon } from '@/components/icons/UiIcon';
-import { CartIcon, ClockIcon, HeartIcon, PotIcon } from '@/components/icons/NavIcon';
-import { SparkIcon } from '@/components/icons/EventIcon';
+import { CartIcon } from '@/components/icons/NavIcon';
 import { useCulinaryConstructor } from './useCulinaryConstructor';
 import { useDishMutations } from './useDishes';
-import { Card } from '@/components/ui/Card';
+import { StepBar } from '@/components/ui/StepBar';
 
 export function Constructor() {
   const c = useCulinaryConstructor();
@@ -17,24 +15,22 @@ export function Constructor() {
 
   if (c.status === 'loading') {
     return (
-      <Card className="cul-loading">
-        <div className="cul-loading-emoji" aria-hidden="true"><PotIcon size={30} /></div>
-        <p className="cul-loading-text">Клод вигадує вам страву…</p>
-        <p className="cul-step-hint">Аналізую смаки, підбираю інгредієнти з АТБ і Сільпо</p>
-      </Card>
+      <div className="cul-loading" role="status" aria-busy="true">
+        <p className="cul-loading-text">Клод вигадує вам страву</p>
+        <p className="cul-step-hint">Підбирає інгредієнти, які є в АТБ і Сільпо.</p>
+      </div>
     );
   }
 
   if (c.status === 'error') {
     return (
-      <Card className="cul-loading">
-        <div className="cul-loading-emoji cul-loading-emoji--sad" aria-hidden="true"><PotIcon size={30} /></div>
+      <div className="cul-loading" role="alert">
         <p className="cul-loading-text">Не вийшло приготувати ідею</p>
-        <p className="cul-step-hint">{c.error ?? 'Спробуй ще раз за хвилину'}</p>
+        <p className="cul-step-hint">{c.error ?? 'Спробуйте ще раз за хвилину.'}</p>
         <button type="button" className="btn" onClick={c.generate}>
           Спробувати ще
         </button>
-      </Card>
+      </div>
     );
   }
 
@@ -42,20 +38,18 @@ export function Constructor() {
     const d = c.dish;
     const meta = [d.cuisine, d.time_minutes ? `${d.time_minutes} хв` : '', d.difficulty]
       .filter(Boolean)
-      .join(' · ');
+      .join(', ');
     return (
-      <Card>
-        <p className="discover-title">{d.title}</p>
+      <div className="cul-wizard">
+        <h2 className="discover-title">{d.title}</h2>
         {meta && (
           <p className="discover-meta">
-            {d.time_minutes ? <ClockIcon size={14} /> : null}
             <span>{meta}</span>
           </p>
         )}
         {d.description && <p className="cul-desc">{d.description}</p>}
         {d.tools && d.tools.length > 0 && (
           <p className="cul-tools">
-            <PotIcon size={15} />
             <span>{d.tools.join(', ')}</span>
           </p>
         )}
@@ -67,7 +61,6 @@ export function Constructor() {
           {d.ingredients.map((i, idx) => (
             <div key={idx} className="rcp-view-ing">
               <span className="rcp-view-ing-name">{i.name}</span>
-              <span className="rcp-view-ing-dots" />
               <span className="rcp-view-ing-amount">{[i.amount, i.unit].filter(Boolean).join(' ')}</span>
             </div>
           ))}
@@ -80,50 +73,32 @@ export function Constructor() {
           ))}
         </ol>
 
-        {/* `.btn btn-ghost` замість `.btn-secondary`: той самий словник
-            тихої дії, що й у решті порталу (ADR-0048). */}
         <div className="discover-actions">
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => saveFavorite.mutate({ dish: d, answers: c.answers })}
-          >
-            <HeartIcon size={16} />
-            <span>В улюблені</span>
+          <button type="button" className="btn" onClick={() => toShopping.mutate(d.ingredients)}>
+            <CartIcon size={18} />
+            <span>Інгредієнти в покупки</span>
           </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => toShopping.mutate(d.ingredients)}
-          >
-            <CartIcon size={16} />
-            <span>В покупки</span>
+          <button type="button" className="btn btn-ghost" onClick={() => saveFavorite.mutate({ dish: d, answers: c.answers })}>
+            В улюблені
           </button>
-        </div>
-        <div className="discover-actions">
           <button type="button" className="btn btn-ghost" onClick={c.generate}>
-            <RefreshIcon size={16} />
-            <span>Інший варіант</span>
+            Інша страва
           </button>
           <button type="button" className="btn btn-ghost" onClick={c.reset}>
-            <SparkIcon size={16} />
-            <span>Спочатку</span>
+            Відповісти заново
           </button>
         </div>
-      </Card>
+      </div>
     );
   }
 
   // status === 'wizard'
   const step = c.current;
   return (
-    <Card>
-      <div className="cul-progress">
-        {c.steps.map((_, i) => (
-          <span key={i} className={`cul-progress-dot${i <= c.step ? ' filled' : ''}`} />
-        ))}
-      </div>
-      <p className="cul-step-title">{step.title}</p>
+    <div className="cul-wizard">
+      <span className="sr-only">Крок {c.step + 1} з {c.steps.length}</span>
+      <StepBar done={c.step + 1} total={c.steps.length} />
+      <h2 className="cul-step-title">{step.title}</h2>
       <p className="cul-step-hint">{step.hint}</p>
 
       <div className="cul-chips">
@@ -131,7 +106,8 @@ export function Constructor() {
           <button
             key={o}
             type="button"
-            className={`cul-chip${c.chosen.includes(o) ? ' active' : ''}`}
+            className="chip"
+            aria-pressed={c.chosen.includes(o)}
             onClick={() => c.select(o)}
           >
             {o}
@@ -142,8 +118,7 @@ export function Constructor() {
       <div className="cul-nav">
         {c.step > 0 && (
           <button type="button" className="btn btn-ghost" onClick={c.back}>
-            <ChevronLeftIcon size={16} />
-            <span>Назад</span>
+            Назад
           </button>
         )}
         <button
@@ -152,19 +127,9 @@ export function Constructor() {
           disabled={!c.canNext}
           onClick={() => (c.isLast ? c.generate() : c.next())}
         >
-          {c.isLast ? (
-            <>
-              <SparkIcon size={16} />
-              <span>Створити страву</span>
-            </>
-          ) : (
-            <>
-              <span>Далі</span>
-              <ChevronRightIcon size={16} />
-            </>
-          )}
+          {c.isLast ? 'Створити страву' : 'Далі'}
         </button>
       </div>
-    </Card>
+    </div>
   );
 }

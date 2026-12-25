@@ -21,6 +21,7 @@ import {
   type WishlistImageProcessingStatus,
 } from './wishlistImageProcessingState';
 import { runWishlistImageProcessing } from './wishlistImageProcessingRunner';
+import './wishlistProductVisual.css';
 import {
   currentWishlistImageProcessingEnvironment,
   wishlistImageProcessingEnvironmentReady,

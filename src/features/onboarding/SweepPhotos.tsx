@@ -72,28 +72,13 @@ export function SweepPhotos({ years, asOf, isSaving, onImport }: SweepPhotosProp
   }
 
   return (
-    <section className="sweep-step">
-      <h2 className="sweep-question">Світлини минулих років</h2>
+    <section>
+      <h2 className="section-title">Світлини минулих років</h2>
       <p className="sweep-hint">
-        Виберіть скільки завгодно — я прочитаю дату зйомки з кожної й зроблю
-        по спогаду на кожен день. Світлини без дати в метаданих пропущу й скажу,
-        скільки їх було.
+        Оберіть скільки завгодно: дата зйомки береться з кожної, і на кожен день зʼявиться спогад.
+        Нема файлів під рукою? Вкажіть кількість у панелі року вище.
       </p>
 
-      {/*
-        * ДРУГИЙ ШЛЯХ НАЗВАНИЙ ТУТ, А НЕ ЛИШЕ ТАМ, ДЕ ВІН ЖИВЕ (ADR-0110).
-        *
-        * Власник: «дати лінивим людям вибір або додавати самі світлини, або
-        * вказати приблизну кількість». Пара, яка не має файлів під рукою,
-        * дивиться саме на цю картку — і мусить побачити, що вибір є, перш
-        * ніж закриє екран. Саме поле стоїть у панелі року: число належить
-        * рокові, а ця картка одна на всі роки.
-        */}
-      <p className="sweep-hint">
-        Не маєте файлів під рукою? Тоді просто скажіть, скільки памʼятних
-        знімків було в кожному році — поле стоїть у самій панелі року, під
-        питаннями.
-      </p>
 
       <input
         ref={input}
@@ -110,15 +95,15 @@ export function SweepPhotos({ years, asOf, isSaving, onImport }: SweepPhotosProp
 
       {stage.kind === 'idle' && (
         <div className="sweep-actions sweep-actions--start">
-          <button type="button" className="btn" onClick={() => input.current?.click()}>
-            Вибрати світлини
+          <button type="button" className="btn btn-secondary" onClick={() => input.current?.click()}>
+            Обрати світлини
           </button>
         </div>
       )}
 
       {stage.kind === 'scanning' && (
         <p className="sweep-said">
-          Читаю метадані: {stage.done} з {stage.total}.
+          Перевіряємо дати: {stage.done} з {stage.total}.
         </p>
       )}
 
@@ -126,7 +111,7 @@ export function SweepPhotos({ years, asOf, isSaving, onImport }: SweepPhotosProp
 
       {stage.kind === 'importing' && (
         <p className="sweep-said">
-          Створюю спогади: {stage.progress.days} з {stage.progress.totalDays} {dayWord(stage.progress.totalDays)},
+          Створюємо спогади: {stage.progress.days} з {stage.progress.totalDays} {dayWord(stage.progress.totalDays)},
           {' '}світлин {stage.progress.photos} з {stage.progress.totalPhotos}.
         </p>
       )}
@@ -148,7 +133,7 @@ export function SweepPhotos({ years, asOf, isSaving, onImport }: SweepPhotosProp
               className="btn btn-ghost"
               onClick={() => setStage({ kind: 'idle' })}
             >
-              Вибрати ще
+              Обрати ще
             </button>
           </div>
         </>
@@ -181,8 +166,8 @@ function ImportPlanView({
       ) : (
         <>
           <p className="sweep-said">
-            Знайшла {plan.photoCount} світлин за {plan.days.length} {dayWord(plan.days.length)}.
-            {plan.undated > 0 && ` Без дати: ${plan.undated} — їх пропущу.`}
+            Знайдено світлин: {plan.photoCount}, за {plan.days.length} {dayWord(plan.days.length)}.
+            {plan.undated > 0 && ` Без дати: ${plan.undated}, їх пропустимо.`}
             {plan.outside > 0 && ` Поза вашою історією: ${plan.outside}.`}
           </p>
 

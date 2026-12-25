@@ -6,9 +6,9 @@
 // найближчим і як назвати неточну дату. Саме її й покривають тести:
 // решта модуля — розкладка навколо цих відповідей.
 // ============================================================
-import { localDateFromISO } from '@/lib/utils';
+import { capitalizeFirst, localDateFromISO } from '@/lib/utils';
 import { daysLabel } from '@/features/calendar/calendarUtils';
-import { MONTHS_UA_GENITIVE } from '@/features/_shared/month';
+import { MONTHS_UA, MONTHS_UA_GENITIVE } from '@/features/_shared/month';
 import { PLAN_STATUSES, PLAN_STATUS_ORDER } from './planConstants';
 import type { PlanRow, PlanStatus, PlanTaskRow } from '@/types';
 import { byCodePoint } from '@/engine/ordering';
@@ -272,7 +272,8 @@ export function planDateLabel(plan: PlanRow): string | null {
       return `${d.getDate()} ${month} – ${e.getDate()} ${em} ${e.getFullYear()}`;
     }
     case 'month':
-      return `${month} ${d.getFullYear()}`;
+      // Без числа місяць стоїть у називному: «серпень 2026».
+      return `${MONTHS_UA[d.getMonth()]?.toLocaleLowerCase('uk') ?? ''} ${d.getFullYear()}`;
     case 'season':
       return `${seasonOf(d.getMonth())} ${d.getFullYear()}`;
     case 'year':
@@ -280,4 +281,12 @@ export function planDateLabel(plan: PlanRow): string | null {
     case 'none':
       return null;
   }
+}
+
+/** «Завтра, 26–28 грудня»: день поруч із датою, рік — лише коли він не цей. */
+export function planWhen(plan: PlanRow, today: Date): string {
+  const days = daysUntilStart(plan, today);
+  const near = days === 0 ? 'Сьогодні' : days === 1 ? 'Завтра' : capitalizeFirst(planCountdown(plan, today)?.label ?? '');
+  const date = (planDateLabel(plan) ?? '').replace(` ${today.getFullYear()}`, '');
+  return [near, date].filter(Boolean).join(', ');
 }

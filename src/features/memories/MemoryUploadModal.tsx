@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { ModalClose } from '@/components/ui/ModalClose';
 import { todayISO } from '@/lib/utils';
 import { normalizeMemoryDate, formatMemoryDate } from './memoriesDate';
+import './momentComposer.css';
 import type { UploadMemoryInput } from './useMemories';
 import type { MemoryPrecision } from '@/types';
 import { useModal } from '@/components/ui/useModal';
@@ -81,7 +82,7 @@ export function MemoryUploadModal({
       <div ref={sheetRef} className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="memory-upload-title">
         <ModalClose onClose={close} disabled={busy} />
         <h2 id="memory-upload-title" className="modal-title">{title}</h2>
-        {description && <p className="mem-upload-context">{description}</p>}
+        {description && <p className="modal-sub">{description}</p>}
 
         <label className="form-field">
           <span>Фотографія</span>
@@ -102,7 +103,8 @@ export function MemoryUploadModal({
               <button
                 key={p.value}
                 type="button"
-                className={`chip${precision === p.value ? ' active' : ''}`}
+                className="chip"
+                aria-pressed={precision === p.value}
                 onClick={() => setPrecision(p.value)}
                 disabled={busy}
               >
@@ -119,7 +121,7 @@ export function MemoryUploadModal({
 
         {/* Показуємо, як спогад справді підпишеться: при точності «місяць»
             число з поля не має значення, і краще це побачити до збереження. */}
-        <p className="mem-upload-hint">
+        <p className="modal-sub">
           У хронології: <b>{formatMemoryDate(normalizeMemoryDate(date, precision), precision)}</b>
         </p>
 

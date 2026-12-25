@@ -33,15 +33,15 @@ test.describe('Home artifact switcher Pixel 8 Pro', () => {
     await expect(home).toHaveAttribute('data-home-artifact', 'crystal');
     await expect(switcher).toBeVisible();
     await expect(page.locator('[data-evolution-preview="ready"]')).toBeVisible({ timeout: 25_000 });
-    await expect(page.getByRole('heading', { name: 'Кристал Amore' })).toBeVisible();
+    // Найбільший текст головної — новина пари, а не назва виду (ADR-0279).
+    await expect(home.getByRole('heading', { level: 1 })).not.toBeEmpty();
     await page.screenshot({
       path: 'test-results/home-artifact-crystal-pixel-8-pro.png',
       fullPage: true,
     });
 
-    await page.getByRole('tab', { name: 'Дерево', exact: true }).click();
+    await switcher.getByRole('button', { name: 'Дерево', exact: true }).click();
     await expect(home).toHaveAttribute('data-home-artifact', 'tree');
-    await expect(page.getByRole('heading', { name: 'Дерево Amore' })).toBeVisible();
     const tree = page.locator('[data-evolution-preview="ready"][data-evolution-species="tree"]');
     await expect(tree).toBeVisible({ timeout: 25_000 });
     await page.screenshot({
@@ -63,9 +63,8 @@ test.describe('Home artifact switcher Pixel 8 Pro', () => {
      * контракту, він дістане власну спеку — і це має бути свідомий крок,
      * а не відновлення сорока рядків про рибу, якої немає.
      */
-    await page.getByRole('tab', { name: /Риф/ }).click();
+    await switcher.locator('button').nth(2).click();
     await expect(home).toHaveAttribute('data-home-artifact', 'reef');
-    await expect(page.getByRole('heading', { name: 'Риф Amore' })).toBeVisible();
     const reef = page.locator('[data-reef-preview="ready"]');
     await expect(reef).toBeVisible({ timeout: 25_000 });
     await expect(reef).toHaveAttribute('data-reef-years', /^[0-9]+$/);
@@ -79,6 +78,6 @@ test.describe('Home artifact switcher Pixel 8 Pro', () => {
     await page.reload();
     await expect(home).toHaveAttribute('data-home-artifact', 'reef');
     await expect(page.locator('[data-reef-preview="ready"]')).toBeVisible({ timeout: 25_000 });
-    await expect(page.getByRole('tab', { name: /Риф/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(switcher.locator('button').nth(2)).toHaveAttribute('aria-pressed', 'true');
   });
 });

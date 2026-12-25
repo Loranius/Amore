@@ -3,7 +3,7 @@
 // Дата заморожена: 12 жовтня 2026 — понеділок, день, коли знімалась чернетка.
 // ============================================================
 import { describe, expect, it } from 'vitest';
-import { planStage, stageIdeas, stageLived, stageScheduled, weekDays } from './planStage';
+import { planAgenda, planStage, planStep, stageIdeas, stageLived, stageScheduled, weekDays } from './planStage';
 import type { EventRow, PlanRow } from '@/types';
 
 const TODAY = new Date(2026, 9, 12);
@@ -88,5 +88,63 @@ describe('смуга тижня', () => {
   it('щорічна подія ставить крапку в цьому році', () => {
     const days = weekDays([], [event({ date: '1998-10-15', yearly: true, type: 'birthday' })], TODAY);
     expect(days.filter((d) => d.hasEvent).map((d) => d.day)).toEqual([15]);
+  });
+});
+
+describe('порядок запланованого (ADR-0279)', () => {
+  const day = (id: number, start_date: string, over: Partial<PlanRow> = {}) => plan({ id, start_date, date_precision: 'day', ...over });
+
+  it('великим стоїть найближчий, решта — далі, минуле не розчиняється в них', () => {
+    const agenda = planAgenda([day(1, '2026-10-10'), day(2, '2026-10-20'), day(3, '2026-10-14')], TODAY);
+    expect(agenda.lead?.id).toBe(3);
+    expect(agenda.next.map((p) => p.id)).toEqual([2]);
+    expect(agenda.past.map((p) => p.id)).toEqual([1]);
+  });
+
+  it('те, що триває сьогодні, важливіше за завтрашнє', () => {
+    const agenda = planAgenda([
+      day(1, '2026-10-13'),
+      plan({ id: 2, start_date: '2026-10-11', end_date: '2026-10-15', date_precision: 'range' }),
+    ], TODAY);
+    expect(agenda.lead?.id).toBe(2);
+    expect(agenda.past).toEqual([]);
+  });
+
+  it('роками триваючий план не затуляє завтрашнього', () => {
+    const agenda = planAgenda([
+      day(1, '2026-10-13'),
+      plan({ id: 2, start_date: '2026-07-01', end_date: '2028-01-01', date_precision: 'range' }),
+    ], TODAY);
+    expect(agenda.lead?.id).toBe(1);
+    expect(agenda.next.map((p) => p.id)).toEqual([2]);
+  });
+
+  it('непідтверджене й неточне великим не стає: там немає відповіді партнера чи дня', () => {
+    const agenda = planAgenda([
+      day(1, '2026-10-13', { confirmed: false }),
+      plan({ id: 2, start_date: '2026-11-01', date_precision: 'month' }),
+    ], TODAY);
+    expect(agenda.lead).toBeNull();
+    expect(agenda.next.map((p) => p.id)).toEqual([1, 2]);
+  });
+});
+
+describe('що далі з планом', () => {
+  const now = new Date(2026, 11, 25);
+  const at = (patch: Partial<PlanRow>) => planStep(plan({ start_date: null, ...patch }), now);
+
+  it('задуму потрібна дата', () => {
+    expect(at({})).toEqual({ kind: 'date', loud: true });
+  });
+
+  it('до дня плану «Прожили» тихе, від цього дня — головна дія', () => {
+    expect(at({ start_date: '2026-12-26' })).toEqual({ kind: 'lived', loud: false });
+    expect(at({ start_date: '2026-12-25' })).toEqual({ kind: 'lived', loud: true });
+    expect(at({ start_date: '2026-12-20' })).toEqual({ kind: 'lived', loud: true });
+  });
+
+  it('прожитий можна лише повернути, скасований — нічого', () => {
+    expect(at({ start_date: '2026-12-20', status: 'done' })).toEqual({ kind: 'undo', loud: false });
+    expect(at({ status: 'cancelled' })).toBeNull();
   });
 });

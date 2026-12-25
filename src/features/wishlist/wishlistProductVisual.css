@@ -1,0 +1,14 @@
+/* Фото товару: рівний кадр або вирізаний предмет на поверхні. */
+.wl-product-visual {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.wl-product-visual[role='button'] { cursor: zoom-in; }
+.wl-product-visual > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wl-product-visual:is([data-image-mode='product-cutout'], [data-image-mode='cutout']) > img { padding: 10%; object-fit: contain; }
+.wl-product-visual[data-image-mode='portrait-cutout'] > img { padding: 6% 6% 0; object-fit: contain; object-position: center bottom; }
+.wl-product-visual[role='button']:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

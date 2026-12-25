@@ -1,352 +1,43 @@
-/* ============================================================
-   «Наш шлях» на весь екран.
-   ------------------------------------------------------------
-   Небо тепер малює WebGL, і CSS до нього не має жодного стосунку. Тут
-   лишився лише хром поверх сцени: вихід, назва, лічильник, кнопка події.
-
-   Що звідси пішло разом із переходом у 3D: шар глибини, шар туманностей,
-   дрейф двох плям, фонові зірки й мерехтіння. Тримати їх «про запас» під
-   скайбоксом було б гірше за відсутність — два неба світились би одне крізь
-   одне, а слабкий профіль платив би за обидва.
-   ============================================================ */
-
-/*
- * Сторінка — `fixed`, а не `absolute`: `.content` прокручується й обрізає
- * переповнення, а сцена мусить лежати від краю до краю.
- *
- * `transform` тут ЗАБОРОНЕНИЙ. Він зробив би цей елемент контейнером для
- * вкладених `position: fixed` — та сама пастка, що описана на `.page-fade`
- * (`index.css`), де через неї полотно вийшло 380 px у кадрі 412 px.
- */
-.journey-page {
-  /*
-   * Екран пінує чорнило до нічного, і решта файлу цього не помічає.
-   *
-   * «Наш шлях» — нічне небо в обох темах: сузір'я і є вміст, а зірки видно
-   * вночі. Коли токени світу пішли за світлою темою, весь хром цього
-   * екрана — заголовок, підказка, лічильник — став темно-рожевим на
-   * темно-фіолетовій туманності й зник.
-   *
-   * Перевизначення локальні навмисно: так усі шістнадцять правил нижче,
-   * які беруть `--world-text`, лишились без жодної правки, а знання «тут
-   * завжди ніч» живе в одному місці.
-   */
-  --world-text: var(--night-ink);
-  --world-text-muted: var(--night-ink-muted);
-  --world-accent: var(--night-ink-accent);
-  --world-primary: var(--night-primary);
-  --world-border: var(--night-border);
-  --world-bg-deep: var(--night-bg);
-
-  position: fixed;
-  display: flex;
-  overflow: hidden;
-  flex-direction: column;
-  background: var(--world-bg-deep);
-  color: var(--world-text);
-  inset: 0;
-}
-
-/*
- * Полотно лежить під хромом і займає весь кадр.
- *
- * Пропорцію більше ніхто не тримає — і це не недогляд. Пласке сузір'я
- * рахувалось під кадр 100×168, тож розтягнути його означало б показати інше
- * сузір'я; у просторі кадр задає лише поле зору камери, а сама розкладка від
- * форми екрана не залежить взагалі.
- */
-.journey-scene {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-}
+/* «Наш шлях»: небо малює WebGL, тут лише хром поверх нього (ADR-0214, ADR-0279).
+   `transform` на сторінці заборонений: він став би контейнером для вкладених
+   `position: fixed`, і полотно виходило 380 px у кадрі 412 px. */
+.journey-page { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: #04070c; color: var(--text); }
+.journey-scene { position: absolute; inset: 0; z-index: 0; }
 .journey-scene canvas { display: block; touch-action: none; }
 
-/* ------------------------------------------------------------
-   Хром: вихід, назва, лічильник. Нічого зайвого — сцена належить небу.
-   ------------------------------------------------------------ */
-.jn-chrome {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: calc(env(safe-area-inset-top, 0) + 14px) 16px 6px;
-  /* Хром не має ловити обертання: дотик повз кнопку належить сцені. */
-  pointer-events: none;
-}
-.jn-chrome > * { pointer-events: auto; }
-.jn-exit {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid var(--world-border, rgba(198, 160, 255, .14));
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--world-bg-deep, #0b0811) 62%, transparent);
-  color: var(--world-text, var(--text));
-  cursor: pointer;
-}
-.jn-title { display: grid; flex: 1 1 auto; gap: 1px; text-shadow: 0 1px 12px rgba(0, 0, 0, .55); }
-.jn-title small { color: var(--world-text-muted, var(--muted)); font-size: var(--fs-label); }
-.jn-title strong { font-size: 16px; }
-/* Лічильник подій лежить на ЖИВОМУ небі, а не на приглушеному тлі
-   модуля: «Наш шлях» має власну сцену, і `worldDim` її не накриває.
-   Тло тут було 16% бузку плюс розмиття — і коли розмиття пішло,
-   бузкове число опинилось просто на туманності, де воно не читається.
-   Виміряно на знімку: у правому верхньому куті під ним якраз яскрава
-   ділянка зоряного поля. Тепер тло темне й непрозоре, як у кнопки
-   виходу поруч. */
-.jn-count {
-  display: grid;
-  min-width: 29px;
-  height: 29px;
-  place-items: center;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--world-bg-deep, #0b0811) 76%, transparent);
-  border: 1px solid color-mix(in srgb, var(--world-primary, #b06bff) 34%, transparent);
-  color: var(--world-accent, #d3a6ff);
-  font-size: var(--fs-label);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
+/* Дотик повз кнопку належить сцені. */
+.jn-chrome, .jn-foot { position: relative; z-index: 2; display: flex; align-items: center; gap: 14px; pointer-events: none; }
+.jn-chrome > *, .jn-foot > * { pointer-events: auto; }
+.jn-chrome { padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 6px; }
+.jn-chrome h1 { flex: 1; margin: 0; font-size: var(--fs-headline); font-weight: 700; letter-spacing: -0.02em; }
+.jn-chrome span { font-size: var(--fs-body); }
+.jn-exit { display: grid; flex: none; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); cursor: pointer; }
 
-.jn-empty {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  flex: 1 1 auto;
-  align-content: center;
-  justify-items: center;
-  gap: 6px;
-  padding: 24px;
-  text-align: center;
-}
-.jn-empty strong { font-size: var(--fs-title); }
-.jn-empty p { max-width: 30ch; margin: 0; color: var(--world-text-muted, var(--muted)); font-size: 12px; line-height: 1.45; }
+.jn-empty { position: relative; z-index: 1; display: grid; flex: 1; align-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; }
+.jn-empty h2 { margin: 0; font-size: var(--fs-headline); letter-spacing: -0.02em; }
+.jn-empty p { max-width: 32ch; margin: 0; color: var(--muted); font-size: var(--fs-body); line-height: 1.5; }
 
-.jn-foot {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: auto;
-  padding: 8px 16px calc(env(safe-area-inset-bottom, 0) + 16px);
-  pointer-events: none;
-}
-.jn-foot > * { pointer-events: auto; }
-.jn-foot p {
-  margin: 0;
-  /* Кнопка вийшла з потоку (`.fab` — `position: fixed`), тож підказка
-     лишилась у футері сама. Праворуч від неї тепер порожньо рівно там, де
-     висить коло: без цього відступу текст ішов би під нього. */
-  margin-right: 74px;
-  flex: 1 1 auto;
-  color: var(--world-text-muted, var(--muted));
-  font-size: var(--fs-label);
-  line-height: 1.4;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, .55);
-}
-/* Кнопка додавання переїхала на спільний `.fab` (`index.css`): власник
-   попросив коло з плюсом усюди, як у «Спогадах». */
+.jn-foot { justify-content: space-between; margin-top: auto; padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 16px); }
+.jn-foot p { margin: 0; font-size: var(--fs-body); }
+.jn-add { display: grid; flex: none; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--action); color: var(--on-action); cursor: pointer; }
 
-/* ============================================================
-   Деталі розкритої події.
-   ------------------------------------------------------------
-   Панель, а не модалка. Подія відкрита, поки камера стоїть біля її зірки, і
-   накрити цю зірку затемненням означало б сховати те, заради чого пара сюди
-   летіла. Тому фон панелі напівпрозорий.
+/* Панель, а не модалка: подія відкрита, поки камера стоїть біля її зірки, і
+   місце під панель звільняє камера (`SPLIT_SHIFT`), а не полотно. */
+.jn-details { position: relative; z-index: 2; display: grid; gap: 8px; margin-top: auto; padding: 22px 20px calc(env(safe-area-inset-bottom, 0px) + 20px); border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--surface); }
+.jn-details-close { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
+.jn-details-level { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: var(--fs-label); }
+/* Той самий колір, що в зірки: його ставить компонент (`starColour`). */
+.jn-details-level::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--jn-level); }
+.jn-details-title { margin: 0; padding-right: 40px; font-size: var(--fs-number); font-weight: 700; line-height: 1.15; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.jn-details-date { margin: 0; color: var(--muted); font-size: var(--fs-body); }
+.jn-details-note { max-width: 65ch; margin: 4px 0 0; font-size: var(--fs-body); line-height: 1.5; white-space: pre-line; }
+.jn-details .btn { justify-self: start; margin-top: 8px; }
 
-   Розмиття під нею БУЛО й пішло. Воно коштувало найдорожче з усіх у
-   порталі: єдина поверхня над полотном, яке малюється безперервно, тож
-   браузер перераховував розмиття щокадру, поки панель відкрита. Замість
-   нього — щільніша заливка: 92% замість 84%. Зорі під панеллю все одно
-   не видно (їх ховала й розмита версія), а рахунок за кадр зник.
-
-   Полотно при цьому НЕ стискається. Місце під панель звільняє камера — вона
-   цілиться повз подію (`SPLIT_SHIFT` у `JourneyCameraRig`). Стиснути полотно
-   було б простіше описати, але кожен крок такої анімації перевиділяє буфер
-   малювання, і на телефоні це ривок посеред переходу.
-   ============================================================ */
-.jn-details {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  margin-top: auto;
-  padding: 22px 18px calc(env(safe-area-inset-bottom, 0) + 20px);
-  border-top: 1px solid color-mix(in srgb, var(--jn-level, var(--world-primary, #b06bff)) 26%, var(--world-border, rgba(198, 160, 255, .16)));
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  /*
-   * Колір зірки заходить у панель ДВІЧІ й обидва рази ледь-ледь: тонкою
-   * смужкою по верхньому краю й розмитим світінням під нею. Пофарбувати
-   * поверхню цілком було б простіше, але тоді картка перестала б належати
-   * порталу — вона стала б наліпкою кольору події.
-   */
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--jn-level, var(--world-primary, #b06bff)) 9%, transparent),
-      transparent 120px
-    ),
-    color-mix(in srgb, var(--world-bg-deep, #0b0811) 92%, transparent);
-  gap: 6px;
-}
-
-/*
- * Смужка кольору зірки — рівно те, що пара обрала.
- *
- * Окремим шаром, а не рамкою: рамка на скруглених кутах гасне саме там, де на
- * неї дивляться, а лінія всередині лишається чіткою по всій ширині.
- */
-.jn-details::before {
-  position: absolute;
-  top: 0;
-  right: 22%;
-  left: 22%;
-  height: 2px;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--jn-level, var(--world-primary, #b06bff)),
-    transparent
-  );
-  content: '';
-  opacity: .8;
-}
-
-.jn-details-close {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border: 1px solid var(--world-border, rgba(198, 160, 255, .14));
-  border-radius: 50%;
-  background: transparent;
-  color: var(--world-text-muted, var(--muted));
-  cursor: pointer;
-}
-
-.jn-details-level {
-  margin: 0;
-  color: var(--jn-level, var(--world-accent, #d3a6ff));
-  font-size: var(--fs-label);
-  font-weight: 800;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-}
-/*
- * Кольору тут більше немає, і це виправлення, а не спрощення.
- *
- * Раніше три відтінки лежали правилами саме тут, і після появи родин
- * (`starPalette.ts`) та вибору пари панель почала суперечити небу: зірка
- * фіолетова, підпис жовтий. Тепер `--jn-level` ставить сам компонент із того
- * самого виклику, що фарбує зірку.
- */
-
-.jn-details-title {
-  margin: 0;
-  padding-right: 38px;
-  font-size: var(--fs-headline);
-  line-height: 1.2;
-}
-
-.jn-details-date {
-  display: flex;
-  align-items: baseline;
-  margin: 0;
-  gap: 8px;
-  color: var(--world-text-muted, var(--muted));
-  font-size: var(--fs-label);
-}
-.jn-details-since {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--jn-level, var(--world-primary, #b06bff)) 14%, transparent);
-  color: var(--jn-level, var(--world-accent, #d3a6ff));
-  font-size: var(--fs-label);
-  font-weight: 700;
-}
-
-.jn-details-note {
-  margin: 4px 0 0;
-  color: var(--world-text, var(--text));
-  font-size: var(--fs-body);
-  line-height: 1.5;
-  opacity: .86;
-}
-
-.jn-details-edit {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  margin-top: 10px;
-  gap: 7px;
-  padding: 0 18px;
-  border: 1px solid var(--world-border, rgba(198, 160, 255, .18));
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--world-text, var(--text));
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-/*
- * На широкому екрані деталі стають збоку, і камера зсуває подію ліворуч —
- * дзеркально до того, що на телефоні вона зсуває її вгору.
- */
+/* На широкому деталі збоку, і камера зсуває подію ліворуч. */
 @media (min-width: 900px) {
-  .jn-details {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: min(420px, 38vw);
-    align-content: center;
-    padding: 28px;
-    border: 0;
-    border-left: 1px solid color-mix(in srgb, var(--jn-level, var(--world-primary, #b06bff)) 22%, var(--world-border, rgba(198, 160, 255, .16)));
-    border-radius: 0;
-    margin-top: 0;
-    /* Збоку світіння йде від краю панелі, а не згори. */
-    background:
-      linear-gradient(
-        270deg,
-        transparent,
-        color-mix(in srgb, var(--jn-level, var(--world-primary, #b06bff)) 8%, transparent) 92%
-      ),
-      color-mix(in srgb, var(--world-bg-deep, #0b0811) 84%, transparent);
-  }
-
-  /* Смужка теж повертається на чверть оберту: вона тепер уздовж лівого краю. */
-  .jn-details::before {
-    top: 26%;
-    right: auto;
-    bottom: 26%;
-    left: 0;
-    width: 2px;
-    height: auto;
-    background: linear-gradient(
-      180deg,
-      transparent,
-      var(--jn-level, var(--world-primary, #b06bff)),
-      transparent
-    );
-  }
+  .jn-details { position: absolute; inset: 0 0 0 auto; align-content: center; width: min(420px, 38vw); padding: 32px; border-radius: 0; }
 }
-
 @media (prefers-reduced-motion: no-preference) {
-  .jn-details { animation: jn-details-in .34s cubic-bezier(.2, .7, .3, 1) both; }
+  .jn-details { animation: jn-details-in 340ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
 }
-
-@keyframes jn-details-in {
-  from { opacity: 0; translate: 0 18px; }
-  to { opacity: 1; translate: 0 0; }
-}
+@keyframes jn-details-in { from { opacity: 0; translate: 0 18px; } }

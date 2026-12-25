@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { partnerGenitive, partnerWishlistTitle } from './partnerLabel';
+import { partnerGenitive } from './partnerLabel';
 
 describe('partner wishlist title', () => {
   it('uses Лєна when Діма is signed in', () => {
-    expect(partnerWishlistTitle('Лєна')).toBe('Бажання Лєни');
+    expect(partnerGenitive('Лєна')).toBe('Лєни');
   });
 
   it('uses Діма when Лєна is signed in', () => {
-    expect(partnerWishlistTitle('Діма')).toBe('Бажання Діми');
+    expect(partnerGenitive('Діма')).toBe('Діми');
   });
 
   it('незнайоме імʼя тепер відмінюється правилом (ADR-0209 §15)', () => {
@@ -33,9 +33,9 @@ describe('partner wishlist title', () => {
      * лишає.
      */
     expect(partnerGenitive('Олексій')).toBe('Олексія');
-    expect(partnerWishlistTitle('Олексій')).toBe('Бажання Олексія');
+    expect(partnerGenitive('Олексій')).toBe('Олексія');
 
     // А обіцянка мовчати там, де невпевнено, лишилась обіцянкою.
-    expect(partnerWishlistTitle('Marie')).toBe('Бажання Marie');
+    expect(partnerGenitive('Marie')).toBe('Marie');
   });
 });

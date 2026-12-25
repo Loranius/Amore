@@ -196,7 +196,7 @@ export function grownSnapshot(startedAt: string, today: string, counts: Declared
 
 /**
  * «ваш кристал / ваше дерево / ваш риф» і займенник після нього.
- * Таблицею, як `HOME_ARTIFACT_LOCATIVE`: видів три, рід у кожного свій, і
+ * Таблицею, а не правилом: видів три, рід у кожного свій, і
  * «ваш дерево» — перше, що побачила б пара на кроці росту.
  */
 export const SPECIES_POSSESSIVE = {

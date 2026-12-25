@@ -67,7 +67,7 @@ describe('хрестик лайтбокса', () => {
     const props = own === null ? [] : own.nodes
       .filter((node): node is postcss.Declaration => node.type === 'decl')
       .map((node) => node.prop);
-    expect(props.sort()).toEqual(['background', 'box-shadow', 'color', 'right', 'top']);
+    expect(props.sort()).toEqual(['background', 'color', 'right', 'top']);
   });
 
   it('підкладка тримає безпечні поля, щоб кнопка не пішла під чубчик', () => {

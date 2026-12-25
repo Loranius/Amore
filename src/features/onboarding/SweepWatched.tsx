@@ -51,19 +51,15 @@ export function SweepWatched({ year, entries, isSaving, onAdd, onRemove }: Sweep
 
   return (
     <div className="sweep-part">
-      <h2 className="sweep-sub">Що ви дивились того року?</h2>
-      <p className="sweep-hint">
-        Кіно й серіали — окремий модуль, тож перший же фільм важить стільки ж,
-        скільки перша віха: рік складається з того, скількох різних частин
-        життя він торкнувся.
-      </p>
+      <h3 className="sweep-sub">Що ви дивились того року?</h3>
+      
 
-      <div className="sweep-chips">
+      <div className="segmented" role="group" aria-label="Що шукати">
         {KINDS.map((kind) => (
           <button
             type="button"
             key={kind.type}
-            className={`sweep-chip${type === kind.type ? ' sweep-chip--on' : ''}`}
+            aria-pressed={type === kind.type}
             onClick={() => { setType(kind.type); setSaid(''); }}
           >
             {kind.label}
@@ -72,10 +68,10 @@ export function SweepWatched({ year, entries, isSaving, onAdd, onRemove }: Sweep
       </div>
 
       <div className="sweep-search">
-        <SearchIcon size={16} />
+        <SearchIcon size={20} />
         <input
           type="text"
-          className="input sweep-search-input"
+          className="sweep-search-input"
           value={query}
           placeholder="Назва…"
           onChange={(event) => { setQuery(event.target.value); setSaid(''); }}
@@ -83,7 +79,7 @@ export function SweepWatched({ year, entries, isSaving, onAdd, onRemove }: Sweep
         />
       </div>
 
-      {search.isFetching && <p className="sweep-hint">Шукаю…</p>}
+      {search.isFetching && <p className="sweep-hint">Шукаємо…</p>}
 
       {found.length > 0 && (
         <ul className="sweep-found">
@@ -115,7 +111,7 @@ export function SweepWatched({ year, entries, isSaving, onAdd, onRemove }: Sweep
         isSaving={isSaving}
         onRemove={onRemove}
         removeVerb="Прибрати"
-        empty="У цьому році ще нічого не позначено переглянутим."
+        empty="Поки що нічого."
       />
     </div>
   );

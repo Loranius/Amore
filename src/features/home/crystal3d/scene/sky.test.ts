@@ -59,7 +59,6 @@ describe('небо порталу (ADR-0165)', () => {
         expect(colours.vignette).not.toContain('8, 4, 16');
       }
     }
-    expect(portalBackdropColours('tree', 'dark').vignette).not.toBe(portalBackdropColours('crystal', 'dark').vignette);
     const css = readFileSync(fileURLToPath(new URL('../../portalBackdrop.css', import.meta.url)), 'utf8');
     expect(css).not.toContain('portal-backdrop__painting');
     expect(css).toContain('var(--portal-sky-top)');

@@ -53,8 +53,8 @@ export function draftIssue(draft: DraftState): DraftIssue {
 }
 
 export const ISSUE_HINT: Record<Exclude<DraftIssue, null>, string> = {
-  'no-photo': 'Додай хоча б одне фото',
-  'no-date': 'Обери дату',
+  'no-photo': 'Додайте хоча б одне фото',
+  'no-date': 'Оберіть дату',
   'note-too-long': `Опис — не довше ${NOTE_LIMIT} символів`,
 };
 

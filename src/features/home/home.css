@@ -1,0 +1,122 @@
+/* ============================================================
+   Головна — артефакт на весь екран, текст по краях (ADR-0279).
+   ------------------------------------------------------------
+   Новина лежить на ґрунті, що сходить знизу поверх сцени (`artifactWorld.css`),
+   тож чорнило тут — звичайні токени тексту, без тіней і підкладок.
+   ============================================================ */
+.home {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  /* Рівно видима область над доком: 16 — верхнє поле `.content`, 24 — нижнє. */
+  min-height: calc(100dvh - var(--dock-h) - 40px - env(safe-area-inset-top, 0px));
+}
+
+.home-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.home-top a,
+.home-chronicle,
+.home-news a,
+.home-switcher button { pointer-events: auto; }
+
+.home-days {
+  display: grid;
+  min-height: 48px;
+  color: var(--text);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.home-days b {
+  font-size: var(--fs-number);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.home-chronicle {
+  appearance: none;
+  min-height: 44px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 36%, transparent);
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+
+.home-switcher {
+  position: absolute;
+  top: 64px;
+  right: -10px;
+  display: grid;
+}
+.home-switcher button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  opacity: 0.55;
+  cursor: pointer;
+}
+.home-switcher button[aria-pressed='true'] { color: var(--accent); opacity: 1; }
+
+.home-news { max-width: 34rem; }
+.home-greeting { margin: 0 0 6px; color: var(--muted); font-size: var(--fs-body); }
+.home-news-link { display: block; color: inherit; text-decoration: none; }
+.home-news h1 {
+  margin: 0;
+  font-size: clamp(var(--fs-page), 9.4vw, 40px);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.home-news-link p { margin: 10px 0 0; color: var(--muted); font-size: var(--fs-body); line-height: 1.35; }
+.home-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  margin-top: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  text-decoration: none;
+}
+.home-next-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-next-when { flex: none; color: var(--muted); font-weight: 500; }
+
+.home :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-hair); }
+
+/* Поки відкрита хроніка, екран належить артефакту й шторці. */
+.home-top, .home-news, .home-switcher { transition: opacity 0.3s ease; }
+.home[data-chronicle='open'] :is(.home-top, .home-news, .home-switcher) { opacity: 0; visibility: hidden; }
+
+/* Сцена без WebGL: пояснення замість чужого силуету. */
+.home-artifact-preview-fallback { text-align: center; }
+.home-artifact-preview-message { width: min(82%, 330px); }
+.home-artifact-preview-message h2 { margin: 0 0 8px; color: var(--text); font-size: var(--fs-headline); line-height: 1.15; letter-spacing: -0.02em; }
+.home-artifact-preview-message p { margin: 0; color: var(--muted); font-size: var(--fs-label); line-height: 1.5; }
+
+@media (min-width: 900px) {
+  .home-news h1 { font-size: clamp(var(--fs-page), 5vw, 48px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-top, .home-news, .home-switcher { transition: none; }
+}

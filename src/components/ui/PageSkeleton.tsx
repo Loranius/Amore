@@ -11,7 +11,7 @@
 // ============================================================
 export function PageSkeleton() {
   return (
-    <section className="pink-page page-skeleton" aria-busy="true">
+    <section className="page-skeleton" aria-busy="true">
       <div className="page-skeleton-block page-skeleton-block--head" aria-hidden="true" />
       <div className="page-skeleton-block" aria-hidden="true" />
       <div className="page-skeleton-block" aria-hidden="true" />

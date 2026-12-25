@@ -1,216 +1,169 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-09-03T00:00:00Z",
+  "generatedAt": "2026-12-25T00:00:00Z",
   "title": "Design System: Amore",
   "extensions": {
     "colorMeta": {
-      "accent": {
-        "role": "primary",
-        "displayName": "Бузковий акцент",
-        "canonical": "#b06bff",
-        "tonalRamp": [
-          "#1b0d2b",
-          "#2e1449",
-          "#452069",
-          "#5d2c8b",
-          "#7740ad",
-          "#9255cf",
-          "#b06bff",
-          "#d9bcff"
-        ]
-      },
-      "accent-strong": {
-        "role": "primary",
-        "displayName": "Глибока орхідея",
-        "canonical": "#8b3df0",
-        "tonalRamp": [
-          "#170a29",
-          "#261044",
-          "#3a1866",
-          "#4f2189",
-          "#672cae",
-          "#7a34cf",
-          "#8b3df0",
-          "#c9a3fb"
-        ]
-      },
       "bg": {
         "role": "neutral",
-        "displayName": "Ніч над хмарами",
-        "canonical": "#100b18",
+        "displayName": "Скеля вночі",
+        "canonical": "#101417",
         "tonalRamp": [
-          "#080510",
-          "#100b18",
-          "#191424",
-          "#231e2f",
-          "#2f293b",
-          "#463f55",
-          "#6e6681",
-          "#b2a8c7"
+          "#0b0e10",
+          "#101417",
+          "#171c20",
+          "#1f262b",
+          "#2a3238",
+          "#4a545b",
+          "#a8aeb1",
+          "#f3efe8"
         ]
       },
-      "surface": {
-        "role": "neutral",
-        "displayName": "Поверхня картки",
-        "canonical": "#191424",
-        "tonalRamp": [
-          "#0c0812",
-          "#131020",
-          "#191424",
-          "#231e2f",
-          "#2f293b",
-          "#403950",
-          "#5f5670",
-          "#8f86a3"
-        ]
-      },
-      "text": {
-        "role": "neutral",
-        "displayName": "Чорнило",
-        "canonical": "#f5f4f6",
-        "tonalRamp": [
-          "#2b2830",
-          "#3d3945",
-          "#544f5e",
-          "#6e6879",
-          "#8b8496",
-          "#aaa4b4",
-          "#d2ccdb",
-          "#f5f4f6"
-        ]
-      },
-      "light-accent": {
+      "action": {
         "role": "primary",
-        "displayName": "Малиновий акцент (день)",
-        "canonical": "#a82f55",
+        "displayName": "Папір під лампою",
+        "canonical": "#f3efe8",
         "tonalRamp": [
-          "#2a0c16",
-          "#451325",
-          "#611b35",
-          "#7f2444",
-          "#a82f55",
-          "#c65475",
-          "#e08fa5",
-          "#f5dfe4"
+          "#0b0e10",
+          "#101417",
+          "#171c20",
+          "#1f262b",
+          "#2a3238",
+          "#4a545b",
+          "#a8aeb1",
+          "#f3efe8"
+        ]
+      },
+      "select": {
+        "role": "primary",
+        "displayName": "Бурштинове вікно",
+        "canonical": "#e9a25a",
+        "tonalRamp": [
+          "#2b1c0c",
+          "#4d3216",
+          "#754d23",
+          "#a06a31",
+          "#c98744",
+          "#e9a25a",
+          "#f2c08d",
+          "#fae3c9"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Глина тривоги",
+        "canonical": "#f08a78",
+        "tonalRamp": [
+          "#3a130c",
+          "#611f13",
+          "#8c2f1e",
+          "#b03a26",
+          "#d2604b",
+          "#f08a78",
+          "#f7b8ac",
+          "#fde3de"
         ]
       },
       "ok": {
         "role": "tertiary",
-        "displayName": "Бірюза підтвердження",
-        "canonical": "#3fd8c8",
-        "tonalRamp": []
+        "displayName": "Хвоя",
+        "canonical": "#8fc7a4",
+        "tonalRamp": [
+          "#0d2a1c",
+          "#184631",
+          "#276a4b",
+          "#3f8a65",
+          "#66a985",
+          "#8fc7a4",
+          "#bbe0c8",
+          "#e2f3e9"
+        ]
       },
-      "danger": {
+      "sched-him": {
         "role": "tertiary",
-        "displayName": "Кораловий сигнал",
-        "canonical": "#ff5f7e",
-        "tonalRamp": []
-      },
-      "tree-accent": {
-        "role": "primary",
-        "displayName": "Карамель дерева (ніч)",
-        "canonical": "#d3a273",
+        "displayName": "Гірська вода",
+        "canonical": "#7fb3c8",
         "tonalRamp": [
-          "#170f07",
-          "#2b1c0d",
-          "#422b15",
-          "#5d3d1d",
-          "#805328",
-          "#ab6f36",
-          "#d2a06f",
-          "#ebd6c1"
+          "#0b2530",
+          "#112a36",
+          "#164b60",
+          "#2c6d86",
+          "#37788f",
+          "#7fb3c8",
+          "#b5d3df",
+          "#e2eef3"
         ]
       },
-      "tree-light-accent": {
-        "role": "primary",
-        "displayName": "Зелень дерева (день)",
-        "canonical": "#3f6b1f",
+      "light-bg": {
+        "role": "neutral",
+        "displayName": "Сніг уранці",
+        "canonical": "#f5f8f9",
         "tonalRamp": [
-          "#15240a",
-          "#233b11",
-          "#335719",
-          "#467722",
-          "#5d9e2e",
-          "#82cb4d",
-          "#b1df90",
-          "#e9f6df"
+          "#112a36",
+          "#4d646f",
+          "#8ba0aa",
+          "#b8c7ce",
+          "#d8e2e7",
+          "#e9eff2",
+          "#f5f8f9",
+          "#ffffff"
         ]
       },
-      "reef-accent": {
+      "light-action": {
         "role": "primary",
-        "displayName": "Світло рифу (глибина)",
-        "canonical": "#6ba6ff",
+        "displayName": "Тінь долини",
+        "canonical": "#164b60",
         "tonalRamp": [
-          "#000c1f",
-          "#001638",
-          "#002357",
-          "#00317a",
-          "#0043a8",
-          "#0059e0",
-          "#428eff",
-          "#adceff"
-        ]
-      },
-      "reef-light-accent": {
-        "role": "primary",
-        "displayName": "Бірюза рифу (мілина)",
-        "canonical": "#0d6e6b",
-        "tonalRamp": [
-          "#052928",
-          "#084443",
-          "#0c6462",
-          "#108985",
-          "#16b6b1",
-          "#32e7e1",
-          "#7ff0ec",
-          "#dbfbfa"
+          "#0b2530",
+          "#112a36",
+          "#164b60",
+          "#2c6d86",
+          "#37788f",
+          "#7fb3c8",
+          "#b5d3df",
+          "#e2eef3"
         ]
       }
     },
     "typographyMeta": {
       "display": {
-        "displayName": "Nunito Display",
-        "purpose": "Звертання до пари: вітання, назва артефакта, вхід. Рідко."
+        "displayName": "Onest Display",
+        "purpose": "Новина головної, екрани входу."
+      },
+      "page": {
+        "displayName": "Onest Page",
+        "purpose": "Назва розділу, найближчий план."
+      },
+      "number": {
+        "displayName": "Onest Number",
+        "purpose": "Дні разом, числа замірів. tabular-nums."
+      },
+      "headline": {
+        "displayName": "Onest Headline",
+        "purpose": "Назва аркуша, запитання."
+      },
+      "title": {
+        "displayName": "Onest Title",
+        "purpose": "Заголовок розділу в списку."
       },
       "body": {
-        "displayName": "Nunito Body",
-        "purpose": "Усе інше — текст, нотатки, описи."
+        "displayName": "Onest Body",
+        "purpose": "Текст, рядок, поле, кнопка."
       },
       "label": {
-        "displayName": "Nunito Label",
-        "purpose": "Підписи доку, чипи, дати. Числа tabular-nums."
+        "displayName": "Onest Label",
+        "purpose": "Другий рядок, сегменти."
+      },
+      "caption": {
+        "displayName": "Onest Caption",
+        "purpose": "Підписи дока й днів. Дрібнішого нема."
       }
     },
     "shadows": [
       {
-        "name": "shadow-sm",
-        "value": "0 2px 8px rgba(4, 2, 10, 0.45)",
-        "purpose": "Дрібні підняті елементи."
-      },
-      {
-        "name": "shadow-md",
-        "value": "0 10px 26px rgba(4, 2, 10, 0.5)",
-        "purpose": "Картки й кадри."
-      },
-      {
         "name": "shadow-lg",
-        "value": "0 24px 60px rgba(4, 2, 10, 0.6)",
-        "purpose": "Док і модалки."
-      },
-      {
-        "name": "control-top",
-        "value": "inset 0 1px 0 rgba(255, 255, 255, 0.34)",
-        "purpose": "Верхній відблиск тіла."
-      },
-      {
-        "name": "control-lip",
-        "value": "inset 0 -3px 0 rgba(6, 3, 14, 0.34)",
-        "purpose": "Нижня грань — те, що робить кнопку предметом."
-      },
-      {
-        "name": "control-cast",
-        "value": "0 6px 16px rgba(4, 2, 10, 0.5)",
-        "purpose": "Відкинута тінь тіла."
+        "value": "0 20px 56px rgba(0, 0, 0, 0.46)",
+        "purpose": "Лише те, що лежить над сторінкою: аркуш, меню, сповіщення."
       }
     ],
     "motion": [
@@ -246,69 +199,52 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Основна дія. Тіло з відблиском, губою й тінню; осідає під пальцем.",
-      "html": "<button class=\"ds-btn-primary\">Зберегти</button>",
-      "css": ".ds-btn-primary { border: 0; border-radius: 14px; padding: 12px 20px; font-family: Nunito, system-ui, sans-serif; font-size: 14px; font-weight: 700; color: #fff; cursor: pointer; background-color: #8b3df0; background-image: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0) 52%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -3px 0 rgba(6,3,14,0.34), 0 6px 16px rgba(4,2,10,0.5); transition: translate 90ms ease, box-shadow 90ms ease; } .ds-btn-primary:active { translate: 0 2px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -1px 0 rgba(6,3,14,0.4), 0 2px 6px rgba(4,2,10,0.45); } .ds-btn-primary:focus-visible { outline: 2px solid #b06bff; outline-offset: 2px; }"
+      "description": "Головна дія, одна на екран. Рівна заливка без глянцю й тіні.",
+      "html": "<button class=\"ds-btn\">Забронювати готель</button>",
+      "css": ".ds-btn { border: 0; border-radius: 14px; min-height: 52px; padding: 0 20px; font-family: 'Onest Variable', system-ui, sans-serif; font-size: 16px; font-weight: 650; color: #14181b; background: #f3efe8; cursor: pointer; } .ds-btn:focus-visible { outline: 2px solid #e9a25a; outline-offset: 2px; }"
     },
     {
-      "name": "Floating Action Button",
+      "name": "Secondary Button",
       "kind": "button",
-      "refersTo": "fab",
-      "description": "Круглий «плюс». Один жест — одна дія; меню «що створити» тут заборонене.",
-      "html": "<button class=\"ds-fab\" aria-label=\"Додати\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button>",
-      "css": ".ds-fab { width: 58px; height: 58px; border: 0; border-radius: 999px; display: grid; place-items: center; color: #fff; cursor: pointer; background-color: #8b3df0; background-image: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0) 52%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -3px 0 rgba(6,3,14,0.34), 0 10px 26px rgba(4,2,10,0.5); transition: translate 90ms ease; } .ds-fab:active { translate: 0 2px; } .ds-fab:focus-visible { outline: 2px solid #b06bff; outline-offset: 3px; }"
+      "refersTo": "button-secondary",
+      "description": "Усе, що не головна дія.",
+      "html": "<button class=\"ds-btn2\">Скасувати</button>",
+      "css": ".ds-btn2 { border: 0; border-radius: 14px; min-height: 48px; padding: 0 18px; font-family: 'Onest Variable', system-ui, sans-serif; font-size: 16px; font-weight: 600; color: #f3efe8; background: #1f262b; cursor: pointer; } .ds-btn2:focus-visible { outline: 2px solid #e9a25a; outline-offset: 2px; }"
     },
     {
-      "name": "Card",
-      "kind": "card",
-      "refersTo": "card",
-      "description": "Поверхня вмісту. Скла немає навмисно — розмивається лише док.",
-      "html": "<div class=\"ds-card\"><b class=\"ds-card-title\">Тераса</b><span class=\"ds-card-meta\">12 липня 2026</span></div>",
-      "css": ".ds-card { background: #191424; border-radius: 16px; padding: 14px; box-shadow: 0 10px 26px rgba(4,2,10,0.5); display: grid; gap: 4px; } .ds-card-title { font-family: Nunito, system-ui, sans-serif; font-size: 16px; font-weight: 700; color: #f5f4f6; } .ds-card-meta { font-family: Nunito, system-ui, sans-serif; font-size: 12px; color: #b2a8c7; font-variant-numeric: tabular-nums; }"
-    },
-    {
-      "name": "Filter Chip",
+      "name": "Chip",
       "kind": "chip",
       "refersTo": "chip",
-      "description": "Капсула фільтра. Ряд гортається вбік, коли чипів більше, ніж уміщається.",
-      "html": "<button class=\"ds-chip\">Комедія</button> <button class=\"ds-chip ds-chip--on\" aria-pressed=\"true\">Бойовик</button>",
-      "css": ".ds-chip { flex: 0 0 auto; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(198,160,255,0.14); background: #231e2f; color: #b2a8c7; font-family: Nunito, system-ui, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 140ms ease, color 140ms ease; } .ds-chip--on { background: #8b3df0; border-color: #8b3df0; color: #fff; } .ds-chip:focus-visible { outline: 2px solid #b06bff; outline-offset: 2px; }"
+      "description": "Фільтр або варіант; обраний залитий бурштином.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">Активні</button><button class=\"ds-chip\" aria-pressed=\"false\">Виконані</button></div>",
+      "css": ".ds-chips { display: flex; gap: 8px; } .ds-chip { border: 0; border-radius: 10px; min-height: 44px; padding: 0 16px; font-family: 'Onest Variable', system-ui, sans-serif; font-size: 16px; font-weight: 500; color: #f3efe8; background: #1f262b; } .ds-chip[aria-pressed='true'] { color: #14181b; background: #e9a25a; } .ds-chip:focus-visible { outline: 2px solid #e9a25a; outline-offset: 2px; }"
     },
     {
-      "name": "Bottom Dock",
-      "kind": "nav",
+      "name": "List Row",
+      "kind": "list",
+      "refersTo": "body",
+      "description": "Рядок замість картки: дата, назва, другий рядок, волосяна лінія.",
+      "html": "<div class=\"ds-row\"><b>31</b><span><strong>Новорічна вечеря</strong><small>через 6 дн.</small></span></div>",
+      "css": ".ds-row { display: grid; grid-template-columns: 48px 1fr; align-items: center; padding: 12px 0; border-top: 1px solid #2a3238; font-family: 'Onest Variable', system-ui, sans-serif; font-size: 16px; color: #f3efe8; background: #101417; } .ds-row b { font-size: 26px; } .ds-row small { display: block; font-size: 14px; color: #a8aeb1; }"
+    },
+    {
+      "name": "Dock",
+      "kind": "navigation",
       "refersTo": "dock",
-      "description": "Плаваюча пігулка, п'ять слотів, кристал у центрі. Єдине місце з розмиттям.",
-      "html": "<nav class=\"ds-dock\"><button class=\"ds-dock-btn\">Вішлист</button><button class=\"ds-dock-btn ds-dock-btn--on\">Плани</button><button class=\"ds-dock-btn\">Покупки</button></nav>",
-      "css": ".ds-dock { display: flex; gap: 4px; padding: 8px; border-radius: 32px; background: rgba(35,30,47,0.86); backdrop-filter: blur(14px); border: 1px solid rgba(198,160,255,0.14); box-shadow: inset 0 1px 0 rgba(176,107,255,0.24), 0 14px 34px rgba(4,2,10,0.58); } .ds-dock-btn { flex: 1 1 0; min-width: 0; border: 0; background: transparent; border-radius: 22px; padding: 8px 10px; font-family: Nunito, system-ui, sans-serif; font-size: 12px; font-weight: 600; color: #b2a8c7; cursor: pointer; } .ds-dock-btn--on { color: #f5f4f6; background-color: color-mix(in srgb, #b06bff 26%, transparent); background-image: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0) 52%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -1px 0 rgba(6,3,14,0.4); }"
-    },
-    {
-      "name": "Swipe Verdict",
-      "kind": "custom",
-      "refersTo": null,
-      "description": "Заливка картки під пальцем. Підпис у ЦЕНТРІ картки, постер лишається видимим.",
-      "html": "<div class=\"ds-verdict\"><span class=\"ds-verdict-badge\"><span>✅</span>Переглянуто</span></div>",
-      "css": ".ds-verdict { position: relative; display: grid; place-items: center; min-height: 220px; border-radius: 18px; background: rgba(31,157,85,0.74); } .ds-verdict-badge { display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 999px; background: rgba(10,8,16,0.55); border: 2px solid rgba(255,255,255,0.9); color: #fff; font-family: Nunito, system-ui, sans-serif; font-size: 22px; font-weight: 800; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }"
-    },
-    {
-      "name": "Modal Sheet",
-      "kind": "dialog",
-      "refersTo": "modal-sheet",
-      "description": "Аркуш модалки: заголовок Nunito 800/20px, щільне скло 97%, липка смуга дій унизу. Кожне з трьох народжене з виміряної вади (ADR-0050).",
-      "html": "<div class=\"ds-modal\"><h2 class=\"ds-modal-title\">Де ви зараз?</h2><p class=\"ds-modal-sub\">Місто вирішує, де шукати події.</p><div class=\"ds-modal-actions\"><button class=\"ds-btn-ghost\">Скасувати</button><button class=\"ds-btn-primary\">Зберегти</button></div></div>",
-      "css": ".ds-modal { display: flex; flex-direction: column; gap: 10px; width: min(100%, 420px); padding: 22px; border-radius: 22px; background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.012) 60%), rgba(35,30,47,0.97); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 24px 70px rgba(0,0,0,0.5); } .ds-modal-title { margin: 0; font-family: Nunito, system-ui, sans-serif; font-size: 20px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; color: #f5f4f6; } .ds-modal-sub { margin: 0; font-size: 13px; color: #b2a8c7; } .ds-modal-actions { position: sticky; bottom: -22px; display: flex; gap: 10px; justify-content: flex-end; margin: 6px -22px -22px; padding: 12px 22px 22px; background: #231e2f; border-top: 1px solid rgba(245,244,246,0.09); border-radius: 0 0 22px 22px; } .ds-modal-actions button { min-height: 48px; padding: 10px 18px; }"
+      "description": "П'ять місць на всю ширину, непрозорий. Активне — чорнило й бурштиновий значок, без пігулки.",
+      "html": "<nav class=\"ds-dock\"><span>Плани</span><span aria-current=\"page\">Кристал</span><span>Покупки</span></nav>",
+      "css": ".ds-dock { display: flex; justify-content: space-around; align-items: center; height: 67px; border-top: 1px solid #2a3238; background: #101417; font-family: 'Onest Variable', system-ui, sans-serif; font-size: 13px; font-weight: 500; color: #a8aeb1; } .ds-dock [aria-current] { color: #f3efe8; }"
     }
   ],
   "narrative": {
-    "northStar": "Кристал росте з жеоди",
-    "overview": "Amore — не звіт і не панель. Це місце, у яке пара складає те, з чого складається спільне життя: фотографії, дати, бажання, покупки, місця. І з цього — не поруч із цим, а з цього — росте тривимірний кристал.\n\nГоловний образ узято дослівно, і він тепер має еталон, який можна виміряти (scripts/models/reference-crystal.py): кварцовий монарх, що виходить із розколеної жеоди на літаючому острові. Дві третини кристала стоять над породою, третина — у ній. Навколо його підніжжя — друза дрібніших кристалів, кожен з яких є рік. Порода рвана й темна; світло йде знизу, з самої жеоди.\n\nЦе скасовує попередній світ кристала — грецький храм із колонадою, обелісками й мармуровим подіумом. Скасовує не тому, що храм був негарний, а тому, що подіум був ПІДСТАВКОЮ: гладка суцільна поверхня під кристалом читається п'єдесталом, хай як її формувати.\n\nПортал — не аркуш паперу над сценою, а камінь із власною товщиною: поверхні мають вагу, кнопка осідає під пальцем на два пікселі. Колір рідкісний, бо в літаючий острів рідкісне саме світло. Тема міняє світло, а не продукт: темна — літаючий острів при світлі жеоди, світла — та сама літаючий острів під денним променем крізь розлом у стелі.\n\nДіорама (ADR-0220): кожен вид стоїть на маленькому гранчастому острівці в порожнечі — стиль Tap Tap Fish AbyssRium: пастельні пласкі грані, м'яке світло, градієнт тла із сяйвом за предметом, частинки світла. Острівець — ґрунт, а не підставка: The Grown-From Rule чинне.\n\nОстрів кристала (ADR-0221): світла бруківка, арки й колони з плющем по краю, темна скеля із самоцвітами, уламки довкола, сутінковий грот із променями; кристал світиться зсередини, найяскравіше в основі.\n\nОстрів дерева (ADR-0222): трава куполом, лілові валуни, рожеві квіти, тепла скеля великими гранями з плющем, уламки, хмари й далекі острівці; крона лаймова з жовтуватим верхом, стовбур кремезний, небо денне в обох темах.\n\nОстрів рифу (ADR-0223): барвінкова скеля клином, арка з круглих каменів, бірюзова лагуна, водорості, дикі корали й морські зірки лише на схилах, далекі скелі-стовпи й промені з поверхні; корали на верхівці — лише колонії пари.\n\nОточення на 360° (ADR-0224): кристал — давній храм у підземеллі (колонади з арками, зламані колони, сталактити, самоцвіти), дерево — небо з хмарами й летючими острівцями, риф — скелі-стовпи й водорості; далеке тоне в повітрі, між камерою й островом — нічого.\n\nРиф — гранчастий low-poly (ADR-0225): кожна форма — кілька великих пласких граней одного чистого кольору (рожеві помпони, помаранчеві гілки, зелені леза, бірюзові трубки, жовті пластини); без каустик і туману; острів — світле плато, бірюзовий канал, масивна арка, стоячі камені, підошва великими гранями.\n\nДерево — гранчастий low-poly (ADR-0226): крона з кількох великих гранчастих куль лаймового й жовто-помаранчевого кольору, кора червоно-брунатна, трава рідка, підошва — небагато великих рожево-лілових граней.\n\nКристал — гранчастий low-poly (ADR-0227): суцільний, не скло, кожна грань — рівний тон кольору колонії; острів — білі плити, білі колони з плющем з боків і позаду, фіолетова підошва великими гранями.\n\nВхід (ADR-0228): вкладки «Вхід» / «Реєстрація» на картці порталу, на тлі три летючі острівці — кристал, дерево й риф, щоразу інші; колір несе лише стан.",
+    "northStar": "Ніч у горах — ранок у горах",
+    "overview": "Одне місце у дві пори: вночі скеля, папір і одне бурштинове вікно, вранці сніг і тінь долини. Найбільшим текстом стоїть те, що змінилось у пари. Архів і спільний стіл, а не панель.",
     "keyCharacteristics": [
-      "Ніщо не стоїть на пласкій плиті — ані артефакт, ані кнопка.",
-      "Предмети, а не прямокутники: відблиск згори, губа знизу, відкинута тінь.",
-      "Артефакт у центрі доку — предмет, а не ще один пункт меню.",
-      "Колір рідкісний і функціональний; фіолет несе стан, не декорацію.",
-      "Дві пори доби одного місця — і три світи, кожен зі своєю парою.",
-      "Українська мова всюди, включно з мікрокопі й помилками."
+      "Артефакт живе на головній; модулі стоять на рівному ґрунті.",
+      "Рядки ділить волосяна лінія, а не картка.",
+      "Одна головна кнопка на екран.",
+      "Колір лише в обраного й сьогоднішнього.",
+      "Українська мова всюди."
     ],
     "rules": [
       {
@@ -332,16 +268,6 @@
         "section": "reference"
       },
       {
-        "name": "The Two Accents Rule",
-        "body": "--accent іде на текст, лінію й сяйво; --accent-strong — тільки під білий текст. Плутати їх означає або нечитний підпис, або тьмяну кнопку.",
-        "section": "colors"
-      },
-      {
-        "name": "The Rare Colour Rule",
-        "body": "Колір несе стан: обрано, прострочено, сьогодні, вердикт. Поверхня, що просто «гарного кольору», — помилка.",
-        "section": "colors"
-      },
-      {
         "name": "The One Answer Rule",
         "body": "Коли екран існує заради одного питання, лише відповідь на нього має право на насичену заливку; решта станів — тихий тон і тонка мітка (ADR-0055). Стан, який несе колір, зобов'язаний бути токеном.",
         "section": "typography"
@@ -352,62 +278,68 @@
         "section": "typography"
       },
       {
-        "name": "The One Typeface Rule",
-        "body": "У порталі рівно одне оголошення font-family — базове, на body; рівні розрізняються кеглем і вагою. Правило замінило The Fredoka Restraint Rule, яка два роки керувала родиною БЕЗ кирилиці: з 37 оголошень 25 падали на Nunito, а 12 — на системний шрифт (ADR-0052).",
-        "section": "typography"
+        "name": "The Rare Colour Rule",
+        "body": "Колір несе стан: обране, сьогодні, помилка. Категорії мають значок, а не колір."
       },
       {
-        "name": "The Label Floor Rule",
-        "body": "Нічого дрібнішого за Label (12px) і жодних півпікселів; ролі — токени --fs-label/--fs-body/--fs-title/--fs-headline/--fs-display у :root. Кожен кегль тексту — одна з п'яти ролей; поза шкалою лише гліфи (значки, стрілки, заглушки) і дисплейні числа від 30px (ADR-0270). Винятки — піксельна гра й 3D-лабораторії. Стереже src/typeScale.test.ts (ADR-0266).",
-        "section": "typography"
+        "name": "The Two Roles Rule",
+        "body": "--action — що натиснути далі, --select — що вже обране. Удень колір один, роль у коді називають завжди."
+      },
+      {
+        "name": "The Fill Is Today Rule",
+        "body": "Сьогодні — заливка, обраний день — обрис. У «Графіку» заливка означає спільний вільний день."
+      },
+      {
+        "name": "The Same Everywhere Rule",
+        "body": "Гама порталу одна для всіх артефактів."
+      },
+      {
+        "name": "The Eight Steps Rule",
+        "body": "Кегль — лише токен --fs-*, від 13 до 36."
+      },
+      {
+        "name": "The One Typeface Rule",
+        "body": "Одне оголошення font-family, Onest."
+      },
+      {
+        "name": "No Eyebrow, No Caps",
+        "body": "Ярлика над назвою й капітелі нема."
       },
       {
         "name": "The One Front Door Rule",
-        "body": "Кожен модуль-документ починається спільним PageHeader із фіксованим порядком: надзаголовок → назва → рядок стану, дія праворуч. Світові екрани (головна, «Вішліст») його не мають, бо малюють вміст поверх сцени, — це названий виняток, який стереже pageHeader.test.ts з обох боків.",
-        "section": "typography"
+        "body": "Розділ починається PageHeader: назва, рядок стану, дії праворуч."
+      },
+      {
+        "name": "The Row Rule",
+        "body": "Список — рядки з волосяною лінією; картка лише предметові; картка в картці заборонена."
       },
       {
         "name": "The Shadow Is A Shadow Rule",
-        "body": "Тінь темна й падає вниз. Кольорове світіння під кнопкою заборонене; єдине дозволене кольорове світло — однопіксельний внутрішній кант.",
-        "section": "elevation"
+        "body": "Тінь темна, падає вниз, лише над сторінкою."
       },
       {
-        "name": "The One Blur Rule",
-        "body": "Розмиття стоїть лише там, де під ним живе, нерозмите тло: док і вуаль над фото героя спогадів. Над пласким або вже розмитим тлом backdrop-filter — це дорогий спосіб намалювати плаский колір: поки модуль відкритий, worldDim уже розмиває сцену власним filter: blur(4px). Окремо — фокус сцени: filter: blur на самій сцені, поки попереду картка (worldDim, розфокус острівців під питаннями реєстрації, ADR-0230); сцена стає різкою, щойно вона сама є змістом.",
-        "section": "elevation"
-      },
-      {
-        "name": "The Finite Scale Rule",
-        "body": "Радіуси беруться з восьми токенів (--radius-hair/sm/md/card/lg/xl/dock/pill); сирі пікселі в border-radius заборонені й перевіряються radiusScale.test.ts. Шкала існувала й раніше, але з 312 оголошень токенами користувались 62, а решта розсипались континуумом від 2px до 38px. Помітний не окремий випадок, а сума.",
-        "section": "shapes"
-      },
-      {
-        "name": "The One Action Bar Rule",
-        "body": "Смуга дій модалки — один ряд унизу аркуша, вирівняний праворуч; тиха дія ліворуч від головної; обидві заввишки 48px. Словник рівно один: .btn для головної, .btn.btn-ghost для тихої; .btn-primary не існує. Виняток один і названий — композер спогаду з «Готово» вгорі праворуч. Стереже modalActions.test.ts.",
-        "section": "components"
+        "name": "No Glass",
+        "body": "backdrop-filter у порталі нема."
       }
     ],
     "dos": [
-      "Міряти ДО того, як міняти: еталон, піксельний скан, живий екран.",
-      "Давати артефактові породу, з якої він росте, а не поверхню, на якій він стоїть.",
-      "Розводити --accent (текст, лінія, сяйво) і --accent-strong (заливка під білим).",
-      "Давати елементу товщину — відблиск, губу, тінь і осідання на 2px.",
-      "Тримати число tabular-nums, щоб дати не стрибали.",
-      "Робити фокус зміною ФОРМИ (контур зі зміщенням), а не лише кольору.",
-      "Підтримувати обидві пори доби одночасно: додав в одну — додай у другу.",
-      "Повторювати токен світу в ОБОХ його блоках, а не покладатись на успадкування.",
-      "Називати модуль словом пари («Наш шлях»), а не жанром."
+      "Do ставити найбільшим текстом те, що змінилось або що далі.",
+      "Do називати кнопку дією: «Забронювати готель», а не «Далі».",
+      "Do робити обидві теми одразу й міряти контраст тестом.",
+      "Do тримати числа `tabular-nums`.",
+      "Do міряти сцену до того, як міняти: еталон, піксельний скан, живий екран.",
+      "Do давати артефактові породу, з якої він росте."
     ],
     "donts": [
-      "Ставити артефакт на подіум, плиту, диск чи тарілку.",
-      "Лікувати «пласке» шумом і текстурою на грані: візерунок через ребро з'єднує дві площини в одну.",
-      "Робити з цього корпоративну SaaS-панель: сірі таблиці, сині посилання, дешбордна щільність.",
-      "Зісковзувати в неоновий кіберпанк: кольорове світіння під кнопкою заборонене.",
-      "Робити дитячий застосунок: кислотні градієнти, маскоти, емодзі замість іконок.",
-      "Вішати backdrop-filter на картки — розмивається лише док.",
-      "Ставити колір на поверхню «для краси»: колір несе стан.",
-      "Класти колір у не-останній шар background — браузер мовчки викидає весь фон.",
-      "Заводити другу родину шрифту — і ніколи ту, що не має кирилиці."
+      "Don't повертати фіолетовий, глянець, скло, ореоли й рамки в рамках.",
+      "Don't ставити сцену за списком.",
+      "Don't фарбувати категорії.",
+      "Don't писати капітеллю й ставити ярлик над назвою.",
+      "Don't робити корпоративну панель: великі числа, графіки, плитки.",
+      "Don't ставити емодзі в керування. Воно лишається у звертанні до пари.",
+      "Don't ставити артефакт на подіум, плиту, диск чи тарілку.",
+      "Don't лікувати «пласке» шумом і текстурою на грані.",
+      "Don't заводити другу родину шрифту."
     ]
   }
 }

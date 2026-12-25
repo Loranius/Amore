@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  growthCaption,
   momentPhrase,
   summariseGrowth,
   type GrowthEvent,
 } from './growthSinceLastVisit';
-import { HOME_ARTIFACT_LOCATIVE } from './homeArtifact';
 import {
   GROWTH_SEEN_STORAGE_KEY,
   growthSeenStorageKey,
@@ -24,7 +22,6 @@ describe('що виросло з минулого разу', () => {
     const summary = summariseGrowth([ev('a'), ev('b')], null);
     expect(summary.firstVisit).toBe(true);
     expect(summary.newCount).toBe(0);
-    expect(growthCaption(summary, null, 'crystal')).toBeNull();
   });
 
   it('види нових подій — для відгуку кристала (ADR-0261): без повторів, сталий порядок, лише нове', () => {
@@ -41,7 +38,6 @@ describe('що виросло з минулого разу', () => {
   it('нічого нового — мовчить', () => {
     const summary = summariseGrowth([ev('a'), ev('b')], new Set(['a', 'b']));
     expect(summary.newCount).toBe(0);
-    expect(growthCaption(summary, { id: 2, displayName: 'Лєна' }, 'crystal')).toBeNull();
   });
 
   it('рахує лише те, чого раніше не бачили', () => {
@@ -66,59 +62,7 @@ describe('що виросло з минулого разу', () => {
   });
 });
 
-describe('підпис приросту', () => {
-  it('називає партнера, лише коли ВЕСЬ приріст його', () => {
-    /*
-     * «від Лєни» на подіях, половину яких додав Діма, — це неправда,
-     * сказана заради теплоти. Такі помічають найшвидше.
-     */
-    const lena = { id: 2, displayName: 'Лєна' };
-    const onlyHers = summariseGrowth([ev('a', 2), ev('b', 2)], new Set());
-    expect(growthCaption(onlyHers, lena, 'crystal')).toBe('У кристалі 2 нові миті · Лєна');
-
-    const mixed = summariseGrowth([ev('a', 2), ev('b', 1)], new Set());
-    expect(growthCaption(mixed, lena, 'crystal')).toBe('У кристалі 2 нові миті');
-
-    const anonymous = summariseGrowth([ev('a', null)], new Set());
-    expect(growthCaption(anonymous, lena, 'crystal')).toBe('У кристалі 1 нова мить');
-  });
-
-  it('без партнера в контексті імені не вигадує', () => {
-    const summary = summariseGrowth([ev('a', 2)], new Set());
-    expect(growthCaption(summary, null, 'crystal')).toBe('У кристалі 1 нова мить');
-  });
-
-  it('називає той артефакт, який на екрані', () => {
-    /*
-     * **ВИМОГА (ADR-0188), знайдена живим кадром.** Іменник тут був
-     * зашитий — «У кристалі» — і це трималось рівно доти, доки звітував
-     * один вид. Щойно риф під'єднали до каналу приросту, шапка над рифом
-     * написала «У кристалі 435 нових митей»: число правдиве, підмет
-     * чужий.
-     *
-     * Старі очікування вище лишились дослівно тими самими — для кристала
-     * рядок не змінився жодним знаком. Змінилось те, що вид тепер
-     * ОБОВ'ЯЗКОВИЙ аргумент: мовчазної типової відповіді «кристал» тут
-     * немає навмисно, бо саме вона й була помилкою.
-     */
-    const summary = summariseGrowth([ev('a'), ev('b')], new Set());
-    expect(growthCaption(summary, null, 'crystal')).toBe('У кристалі 2 нові миті');
-    expect(growthCaption(summary, null, 'tree')).toBe('У дереві 2 нові миті');
-    expect(growthCaption(summary, null, 'reef')).toBe('У вулкані 2 нові миті');
-  });
-
-  it('місцевий відмінок узятий таблицею, а не правилом', () => {
-    /*
-     * Портал уже заплатив за спробу відмінювати алгоритмом — «від Лєна»
-     * замість «від Лєни» (тест нижче). Видів рівно три, вони фіксовані
-     * типом; ця перевірка стереже, щоб жоден не лишився в називному
-     * («У кристал»), якщо таблицю колись поповнять недбало.
-     */
-    for (const species of ['crystal', 'tree', 'reef'] as const) {
-      expect(HOME_ARTIFACT_LOCATIVE[species]).toMatch(/[іи]$/);
-    }
-  });
-
+describe('«N нових митей»', () => {
   it('українське узгодження «миті» за кількістю', () => {
     // «3 нових митей» читається як машинний переклад. Узгоджувати треба
     // разом із прикметником, не лише іменник.
@@ -134,58 +78,8 @@ describe('підпис приросту', () => {
     expect(momentPhrase(111)).toBe('нових митей');
     expect(momentPhrase(309)).toBe('нових митей');
   });
-
-  it('підпис не обіцяє геометрії, якої не буде', () => {
-    /*
-     * **Знайдено живим екраном.** Редакція «Кристал виріс на 309 шарів»
-     * стояла над кристалом із ВОСЬМИ тіл: рушій обмежує тіла приблизно
-     * одним на рік, скільки б подій пара не принесла. Підпис називав
-     * число, якого на екрані немає й ніколи не буде.
-     */
-    const summary = summariseGrowth(
-      Array.from({ length: 309 }, (_, index) => ev(`e${index}`)),
-      new Set(),
-    );
-    const caption = growthCaption(summary, null, 'crystal')!;
-    expect(caption).toBe('У кристалі 309 нових митей');
-    expect(caption).not.toMatch(/шар|гран|тіл/);
-  });
-
-  it('підпис не містить дієслів із родом', () => {
-    // «додала»/«додав» залежать від роду, а рід партнера портал не
-    // зберігає. Підпис мусить бути правдивим для обох.
-    const summary = summariseGrowth([ev('a', 2), ev('b', 2)], new Set());
-    const caption = growthCaption(summary, { id: 2, displayName: 'Лєна' }, 'crystal')!;
-    expect(caption).not.toMatch(/додал[аи]?|принесл[аи]?/);
-  });
-
-  it('підпис має підмет, а не лише число', () => {
-    /*
-     * «+2 шари» під лічильником днів читалось як ще одна метрика поруч
-     * із «днів разом». Підпис існує заради питання «чи змінилось наше
-     * життя?», і відповідь мусить мати підмет.
-     */
-    const summary = summariseGrowth([ev('a', 2), ev('b', 2)], new Set());
-    const caption = growthCaption(summary, null, 'crystal')!;
-    expect(caption).toContain('У кристалі');
-    expect(caption).not.toMatch(/^\+/);
-  });
-
-  it('ім’я стоїть у називному, без прийменника', () => {
-    /*
-     * Перша редакція писала «від {ім'я}» і дала «від Лєна» замість «від
-     * Лєни»: «від» вимагає родового. Відмінювати довільне ім'я надійно
-     * портал не вміє (Лєна→Лєни, Настя→Насті, Олег→Олега), а зіпсоване
-     * ім'я партнера ріже найдужче саме в цьому застосунку.
-     */
-    for (const name of ['Лєна', 'Настя', 'Олег', 'Ілля']) {
-      const summary = summariseGrowth([ev('a', 7)], new Set());
-      const caption = growthCaption(summary, { id: 7, displayName: name }, 'crystal')!;
-      expect(caption).toBe(`У кристалі 1 нова мить · ${name}`);
-      expect(caption).not.toContain('від ');
-    }
-  });
 });
+
 describe('пам’ять візитів на вид', () => {
   /*
    * **ВИМОГА (ADR-0188), знайдена числом на живому порталі.** Того самого
@@ -225,6 +119,5 @@ describe('пам’ять візитів на вид', () => {
     // Саме це й рятує риф від «+107»: сховище виду порожнє → `firstVisit`.
     const summary = summariseGrowth([ev('a'), ev('b'), ev('c')], null);
     expect(summary.firstVisit).toBe(true);
-    expect(growthCaption(summary, null, 'reef')).toBeNull();
   });
 });

@@ -1,0 +1,20 @@
+/* ============================================================
+   Налаштування: розділи відділяє волосяна лінія (вигляд — ADR-0279).
+   ============================================================ */
+.settings-section { display: flex; flex-direction: column; gap: 10px; }
+.settings-section + .settings-section, .settings-section + * > .settings-section { padding-top: 20px; border-top: 1px solid var(--border); }
+.settings-modal-sheet { gap: 20px; }
+.settings-section-title { font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.015em; }
+.settings-section-desc { margin: 0; color: var(--muted); font-size: var(--fs-label); line-height: 1.45; }
+.settings-history { min-height: 48px; text-decoration: none; }
+/* Вихід — знайдений, а не помітний першим (ADR-0053). */
+/* Не липне до низу: вихід — останній рядок, а не постійна кнопка. */
+.settings-modal-sheet > .settings-actions { position: static; }
+.settings-actions .settings-logout { flex: 1; color: var(--danger); }
+
+/* ── Код-запрошення (ADR-0232): його читають і диктують ──── */
+.partner-invite-code { font-size: var(--fs-display); font-weight: 700; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; user-select: all; }
+.partner-invite-expiry { display: block; color: var(--muted); font-size: var(--fs-label); }
+.partner-invite-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.partner-invite-actions .btn { flex: 1 1 140px; min-height: 48px; }
+.partner-invite-problem { margin: 0; color: var(--danger); font-size: var(--fs-body); }

@@ -1,19 +1,18 @@
-import { Photo } from '@/components/ui/Photo';
 import { useEffect, useRef, useState } from 'react';
 import { ModalClose } from '@/components/ui/ModalClose';
 import { FilePickerButton } from '@/components/ui/FilePickerButton';
 import { normalizeToPreview } from '@/lib/images';
 import { useToast } from '@/providers/ToastProvider';
 import type { WishlistItemV3 } from './wishlistRpc';
-import { TogetherIcon } from '@/components/icons/WishIcon';
-import { GiftIcon, LockIcon, VideoIcon } from '@/components/icons/UiIcon';
-import { CameraIcon, HeartIcon } from '@/components/icons/NavIcon';
+import { CloseIcon, VideoIcon } from '@/components/icons/UiIcon';
+import { CameraIcon } from '@/components/icons/NavIcon';
 import {
   validateGiftMemoryPhoto,
   validateGiftMemoryVideo,
   type GiftMemoryFiles,
 } from './giftMemory';
 import { useModal } from '@/components/ui/useModal';
+import './wishForm.css';
 
 export interface GiftCompletionDraft extends GiftMemoryFiles {
   comment: string;
@@ -127,147 +126,83 @@ export function GiftCompletionModal({
 
   return (
     <div
-      className="modal-overlay gift-memory-overlay"
+      className="modal-overlay"
       {...overlayProps}
     >
       <div
         ref={sheetRef}
-        className="modal-sheet gift-memory-modal"
+        className="modal-sheet wm-editor"
         role="dialog"
         aria-modal="true"
         aria-labelledby="gift-memory-title"
         aria-busy={saving}
       >
-        <div className="gift-memory-drag-handle" aria-hidden="true" />
-
         <ModalClose onClose={onClose} disabled={saving} />
+        <h2 id="gift-memory-title" className="modal-title">
+          {isShared ? 'Мрію здійснено' : 'Подарунок вручено'}
+        </h2>
+        <p className="modal-sub">
+          «{item.title}» перейде до виконаних. Фото, відео й кілька слів додавати не обов’язково.
+        </p>
 
-        <div className="gift-memory-heading">
-          <div className="gift-memory-icon" aria-hidden="true">
-            {isShared ? <TogetherIcon size={26} /> : <GiftIcon size={26} />}
-          </div>
-          <div>
-            <h2 id="gift-memory-title" className="modal-title">
-              {isShared ? 'Спільну мрію виконано' : 'Подарунок вручено'}
-            </h2>
-            <p>
-              {isShared
-                ? 'Збережемо цей спільний момент у Gift Archive?'
-                : 'Збережемо цей момент у Gift Archive?'}
-            </p>
-          </div>
+        {photoPreview && <img className="wm-moment" src={photoPreview} alt="Фото моменту" />}
+        {videoPreview && <video className="wm-moment" src={videoPreview} controls playsInline preload="metadata" />}
+
+        <div className="wm-photo-actions">
+          <FilePickerButton
+            id="gift-memory-photo"
+            className="btn btn-secondary"
+            disabled={saving}
+            onPick={(file) => void pickPhoto(file)}
+          >
+            <CameraIcon size={18} /> {photo ? 'Змінити фото' : 'Фото'}
+          </FilePickerButton>
+          <FilePickerButton
+            id="gift-memory-video"
+            className="btn btn-secondary"
+            accept="video/mp4,video/webm,video/quicktime,.mov"
+            disabled={saving}
+            onPick={pickVideo}
+          >
+            <VideoIcon size={18} /> {video ? 'Змінити відео' : 'Відео'}
+          </FilePickerButton>
+          {photo && (
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={clearPhoto}>
+              <CloseIcon size={16} /> Прибрати фото
+            </button>
+          )}
+          {video && (
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={clearVideo}>
+              <CloseIcon size={16} /> Прибрати відео
+            </button>
+          )}
         </div>
+        <p className="wm-hint">
+          {video ? `Відео ${fileSize(video.size)}. ` : ''}Фото до 15 МБ, відео до 50 МБ. Бачите їх лише ви двоє.
+        </p>
 
-        <div className="gift-memory-wish">
-          {item.image_url
-            ? <Photo src={item.image_url} cssWidth={128} alt="" />
-            : <span aria-hidden="true"><HeartIcon size={26} /></span>}
-          <div>
-            <strong>{item.title}</strong>
-            <small>Фото, відео й коментар необов’язкові.</small>
-          </div>
-        </div>
-
-        <div className="gift-memory-assets">
-          <section className="gift-memory-asset">
-            <div className="gift-memory-asset-head">
-              <strong>{isShared ? 'Фото моменту' : 'Фото реакції'}</strong>
-              <small>до 15 МБ</small>
-            </div>
-            <div className="gift-memory-preview gift-memory-preview--photo">
-              {photoPreview ? (
-                <img src={photoPreview} alt="Попередній перегляд моменту" />
-              ) : (
-                <span aria-hidden="true"><CameraIcon size={28} /></span>
-              )}
-            </div>
-            <div className="gift-memory-file-actions">
-              <FilePickerButton
-                id="gift-memory-photo"
-                disabled={saving}
-                onPick={(file) => void pickPhoto(file)}
-              >
-                {photo ? 'Замінити фото' : 'Додати фото'}
-              </FilePickerButton>
-              {photo && (
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  disabled={saving}
-                  onClick={clearPhoto}
-                >
-                  Прибрати
-                </button>
-              )}
-            </div>
-            {photo && <small className="gift-memory-file-name">{photo.name} · {fileSize(photo.size)}</small>}
-          </section>
-
-          <section className="gift-memory-asset">
-            <div className="gift-memory-asset-head">
-              <strong>Коротке відео</strong>
-              <small>MP4, WebM або MOV · до 50 МБ</small>
-            </div>
-            <div className="gift-memory-preview gift-memory-preview--video">
-              {videoPreview ? (
-                <video src={videoPreview} controls playsInline preload="metadata" />
-              ) : (
-                <span aria-hidden="true"><VideoIcon size={28} /></span>
-              )}
-            </div>
-            <div className="gift-memory-file-actions">
-              <FilePickerButton
-                id="gift-memory-video"
-                accept="video/mp4,video/webm,video/quicktime,.mov"
-                disabled={saving}
-                onPick={pickVideo}
-              >
-                {video ? 'Замінити відео' : 'Додати відео'}
-              </FilePickerButton>
-              {video && (
-                <button type="button" className="btn-secondary" disabled={saving} onClick={clearVideo}>
-                  Прибрати
-                </button>
-              )}
-            </div>
-            {video && <small className="gift-memory-file-name">{video.name} · {fileSize(video.size)}</small>}
-          </section>
-        </div>
-
-        <label className="form-field gift-memory-comment">
+        <label className="form-field">
           <span>Кілька слів про момент</span>
           <textarea
             rows={3}
             maxLength={1000}
             value={comment}
             disabled={saving}
-            placeholder={isShared
-              ? 'Наприклад: ми так довго про це мріяли'
-              : 'Наприклад: вона зовсім не очікувала і дуже зраділа'}
+            placeholder={isShared ? 'Ми так довго про це мріяли' : 'Як усе було?'}
             onChange={(event) => setComment(event.target.value)}
           />
-          <small>{comment.length}/1000</small>
         </label>
-
-        <div className="gift-memory-note">
-          <LockIcon size={15} />
-          Медіа зберігаються у приватному bucket, а в архіві відкриваються через тимчасові посилання.
-        </div>
 
         <p className="sr-only" role="status" aria-live="polite">
           {saving ? 'Зберігаємо спогад. Не закривай сторінку.' : ''}
         </p>
 
-        <div className="modal-actions gift-memory-actions">
+        <div className="modal-actions">
           <button type="button" className="btn btn-ghost" disabled={saving} onClick={onClose}>
-            Назад
+            Скасувати
           </button>
           <button type="button" className="btn" disabled={saving} onClick={() => void submit()}>
-            {saving
-              ? 'Зберігаємо спогад…'
-              : isShared
-                ? 'Виконати й зберегти'
-                : 'Завершити й зберегти'}
+            {saving ? 'Зберігаємо…' : 'Зберегти'}
           </button>
         </div>
       </div>

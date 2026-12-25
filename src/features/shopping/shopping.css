@@ -1,627 +1,202 @@
 /* ============================================================
-   «Покупки» — легкий щоденний список.
+   «Покупки» — один щільний список (ADR-0272, вигляд — ADR-0279).
    ------------------------------------------------------------
-   Жодних важких ефектів: ієрархія створюється відступами, кольором,
-   тонкими рамками й короткими transform/opacity реакціями.
+   Рядок: квадрат «куплено», назва (дотик — змінити), кількість і значок
+   категорії біля першого товару групи.
    ============================================================ */
 
-/* ── Висота сторінки ────────────────────────────────────────
-   Ланцюжок від прокрутного контейнера до сторінки, без жодної константи —
-   той самий прийом, що тримає карту плану (`plansMap.css`). Потрібен він
-   тут заради нижньої панелі: щоб вона стояла внизу ЕКРАНА і тоді, коли
-   список короткий, сторінка мусить займати всю доступну висоту, а не
-   рівно стільки, скільки в ній вмісту. */
-.content > .page-fade:has(> .shopping-page) {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-}
+/* Коротка сторінка займає всю висоту: поле вводу мусить стояти внизу екрана,
+   а не під останнім товаром. */
+.content > .page-fade:has(> .shopping-page) { display: flex; flex-direction: column; min-height: 100%; }
+.shopping-page { flex: 1; width: 100%; max-width: 760px; display: flex; flex-direction: column; }
+.shopping-body { flex: 1; }
 
-.shopping-page {
+/* ── Один товар ──────────────────────────────────────────── */
+.shopping-item {
+  display: grid;
+  grid-template-columns: 39px minmax(0, 1fr) auto 28px;
+  align-items: center;
+  column-gap: 4px;
+  min-height: 48px;
+  border-top: 1px solid var(--border);
+}
+/* Кнопка — клітинка 44×44, квадрат усередині — 26. */
+.shopping-check,
+.shopping-delete {
   position: relative;
-  isolation: isolate;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  /* Нижнього відступу немає навмисно: місце під док уже тримає падінг
-     `.content`, а зайві 30 px відсували б панель від нього. */
-  padding-bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--on-select);
+  cursor: pointer;
+  touch-action: manipulation;
 }
-
-/* Список і архів. Росте вгору, панель лишається під ним. */
-.shopping-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+.shopping-check { margin-left: -9px; }
+.shopping-check::before {
+  position: absolute;
+  inset: 9px;
+  border: 1.8px solid var(--muted);
+  border-radius: var(--radius-sm);
+  content: '';
+  transition: scale 0.14s ease, background-color 0.16s ease;
 }
+.shopping-check > svg { position: relative; }
+.shopping-check:active::before { scale: 0.88; }
+.shopping-check--on::before { border-color: var(--select); background: var(--select); }
+.shopping-delete { margin-right: -8px; justify-self: end; color: var(--muted); }
 
-/* ── Нижня панель: ввід і шаблон ─────────────────────────────
-   Власник: «поле вводу покупок переносимо в нижню частину модуля».
-   Не просто в кінець розмітки, а на місце: списком користуються в магазині
-   однією рукою, і поле, яке доводиться догортати, — це поле, яким не
-   користуються.
+/* Довга назва переноситься: у магазині обрізане слово — це не той товар. */
+.shopping-item-info {
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+div.shopping-item-info { display: grid; align-content: center; }
+button.shopping-item-info { cursor: pointer; }
+.shopping-item-info strong {
+  font-weight: 600;
+  background: linear-gradient(currentColor, currentColor) 0 54% / 0 1.5px no-repeat;
+}
+.shopping-item-info small { font-size: var(--fs-label); }
+.shopping-item-qty { color: var(--muted); font-size: var(--fs-label); }
+.shopping-item-mark { display: grid; justify-items: end; color: var(--muted); }
 
-   `sticky`, а не `fixed`, і це не смак. Fixed-нащадок усередині `.content`
-   залежить від того, чи створює хтось із предків containing block (а
-   `overflow: clip` там уже стоїть), і поводиться по-різному в браузерах.
-   Sticky живе всередині прокрутного контейнера й таких питань не ставить.
+/* ── Куплене й перехід у куплене ─────────────────────────── */
+.shopping-item--bought { color: var(--muted); }
+.shopping-item--bought strong { font-weight: 500; text-decoration: line-through; }
+.shopping-item--completing { pointer-events: none; animation: shopping-row-done 430ms cubic-bezier(0.22, 0.7, 0.3, 1) forwards; }
+.shopping-item--completing strong { animation: shopping-title-strike 180ms ease-out forwards; }
+@keyframes shopping-title-strike { to { background-size: 100% 1.5px; } }
+@keyframes shopping-row-done { 0%, 46% { opacity: 1; } 100% { opacity: 0; } }
 
-   `bottom: 0`, і це не «притиснути до самого низу вікна». Виміряно на живому
-   порталі: липка коробка тут рахується від КОНТЕНТНОЇ коробки `.content`, а
-   не від падінгової. Нижній падінг `.content` — це і є місце під док, тож
-   нуль ставить панель рівно над ним: панель 811..827, док починається з 831.
-   Перша спроба взяла `bottom: calc(safe-area + 88px)`, повторивши те число
-   явно, і підняла панель рівно на ті 88 px — вимірялось 739 замість 827.
-   Тобто число тут не потрібне взагалі: місце під док уже пораховане один
-   раз, у падінгу. */
+/* ── Поле вводу над доком ────────────────────────────────────
+   `sticky` рахується від контентної коробки `.content`, а її нижнє поле — це
+   й є місце під док. Відступ у 24px, що лишається під полем, закриває тло. */
 .shopping-dock {
   position: sticky;
-  bottom: 0;
+  bottom: -24px;
   z-index: 2;
-  display: grid;
-  gap: 8px;
-  margin-top: 14px;
-  padding: 10px;
-  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: 0 -6px 22px color-mix(in srgb, var(--bg) 60%, transparent);
+  margin: 20px calc(-1 * var(--page-x)) -24px;
+  padding: 10px var(--page-x) 12px;
+  background: var(--bg);
 }
-
-.shopping-composer-row {
+.shopping-composer { display: grid; grid-template-columns: 50px minmax(0, 1fr) 50px; gap: 8px; }
+.shopping-shelf-open,
+.shopping-send {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 88px;
-  gap: 9px;
-  align-items: stretch;
+  place-items: center;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
 }
-
-/* ── «Шаблон» і перемикач сповіщень — один ряд під полем ────── */
-.shopping-dock-tools {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-}
-
-/* Перемикач Telegram (ADR-0262): тихіший за «Шаблон», бо міняють його рідко;
-   вимкнений стан — приглушений і перекреслений дзвоник, щоб «тихо» було
-   видно, а не вгадувалось. */
-.shopping-notify-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+.shopping-shelf-open[aria-expanded='true'] { color: var(--accent); }
+.shopping-send { background: var(--action); color: var(--on-action); }
+.shopping-send:disabled { background: var(--surface-2); color: var(--muted); cursor: default; }
+.shopping-input {
+  width: 100%;
+  height: 50px;
+  padding: 13px 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
   color: var(--text);
   font: inherit;
-  cursor: pointer;
-  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+  font-size: var(--fs-body);
+  line-height: 24px;
+  resize: none;
 }
+.shopping-input::placeholder { color: var(--muted); }
 
-.shopping-notify-toggle strong {
-  font-size: var(--fs-label);
-  font-weight: 700;
-}
-
-.shopping-notify-toggle > svg {
-  color: var(--accent);
-}
-
-.shopping-notify-toggle--off {
-  color: var(--muted);
-  border-style: dashed;
-}
-
-.shopping-notify-toggle--off > svg {
-  color: inherit;
-}
-
-/* ── Кнопка «Шаблон» ─────────────────────────────────────────
-   Стоїть ПІД полем, як і просив власник. Полиця, яку вона відкриває, лежить
-   у розмітці ВИЩЕ поля — інакше вона розкривалась би вниз, за нижній край
-   екрана. */
-.shopping-template-toggle {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) 16px;
-  align-items: center;
-  gap: 9px;
-  min-height: 40px;
-  padding: 0 13px;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-  transition: background-color .16s ease, border-color .16s ease;
-}
-
-.shopping-template-toggle strong {
-  font-size: var(--fs-label);
-  font-weight: 700;
-  text-align: left;
-}
-
-.shopping-template-toggle > svg:first-child {
-  color: var(--accent);
-}
-
-/* Стрілка вниз означає «згорнути» лише тоді, коли полиця відкрита; поки
-   вона закрита, розкриття йде вгору — і стрілка дивиться туди ж. */
-.shopping-template-toggle > svg:last-child {
-  transform: rotate(180deg);
-  transition: transform .18s ease;
-}
-
-.shopping-template-toggle--open {
-  border-color: color-mix(in srgb, var(--accent) 46%, transparent);
-  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
-}
-
-.shopping-template-toggle--open > svg:last-child {
-  transform: rotate(0deg);
-}
-
-/* ── Полиця шаблона ──────────────────────────────────────────
-   «Коли акардеон з шаблону відкривається, вся продукція там вже розсортована
-   по категоріям». Полиці задані даними (`shoppingTemplates.ts`); тут лише
-   геометрія.
-
-   Висота обмежена і має власний прокрут: сорок з гаком товарів на весь екран
-   закрили б список, заради якого сюди й заходять. */
-.shopping-shelf {
-  display: grid;
-  gap: 8px;
-  padding: 10px 10px 4px;
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--accent) 4%, var(--bg));
-  animation: shopping-shelf-in .18s ease both;
-}
-
-.shopping-shelf-head {
+/* ── «Повернути» (ADR-0273) ──────────────────────────────────
+   Поверх списку: місця не забирає, і рядки під ним не стрибають. */
+.shopping-undo-slot { position: absolute; right: var(--page-x); bottom: calc(100% + 4px); left: var(--page-x); }
+.shopping-undo {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding-left: 16px;
+  border-radius: var(--radius-md);
+  background: var(--text);
+  color: var(--bg);
+  animation: shopping-undo-in 160ms ease-out both;
 }
-
-.shopping-shelf-head strong {
-  font-size: var(--fs-label);
-  font-weight: 850;
-  letter-spacing: .09em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--accent) 72%, var(--text));
-}
-
-.shopping-shelf-head button {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-/* Затухання внизу — не оздоблення. Виміряно на живому екрані: межа прокруту
-   різала нижній ряд кнопок рівно навпіл, і півкнопки читаються як недомальована
-   верстка, а не як «тут є ще». Маска робить обрив навмисним. */
-.shopping-shelf-scroll {
-  display: grid;
-  gap: 11px;
-  max-height: min(42vh, 320px);
-  padding-bottom: 6px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent);
-}
-
-.shopping-shelf-group h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
-  color: var(--muted);
-  font-size: var(--fs-label);
-  font-weight: 750;
-}
-
-.shopping-shelf-group h3 span {
-  display: flex;
-  color: var(--accent);
-}
-
-.shopping-shelf-items {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.shopping-shelf-item {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 11px 0 8px;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-label);
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform .12s ease, background-color .14s ease, border-color .14s ease;
-}
-
-.shopping-shelf-item span {
-  display: flex;
-  color: var(--accent);
-}
-
-.shopping-shelf-item:active {
-  transform: scale(.96);
-}
-
-/* Уже в списку. Не ховаємо: зникла позиція читається як «я промахнувся»,
-   а підписана — як «це вже зроблено». */
-.shopping-shelf-item--listed {
-  border-color: color-mix(in srgb, var(--ok) 34%, transparent);
-  background: color-mix(in srgb, var(--ok) 9%, var(--surface));
-  color: var(--muted);
-  cursor: default;
-  opacity: .72;
-}
-
-.shopping-shelf-item--listed span {
-  color: var(--ok);
-}
-
-@keyframes shopping-shelf-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Поле в панелі, а не в картці: висота під один-два рядки. Сімдесят пікселів
-   з попередньої розкладки в доку відбирали б у списку цілу позицію. */
-.shopping-input {
-  width: 100%;
+.shopping-undo > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shopping-undo button {
+  flex: none;
   min-height: 48px;
-  padding: 13px 14px;
-  resize: none;
-  border: 1px solid color-mix(in srgb, var(--text) 11%, transparent);
-  border-radius: var(--radius-card);
-  outline: none;
-  background: color-mix(in srgb, var(--accent) 2.5%, var(--bg));
-  color: var(--text);
-  font: inherit;
-  font-size: 16px;
-  line-height: 1.4;
-  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
-}
-
-.shopping-input:focus {
-  border-color: color-mix(in srgb, var(--accent) 58%, transparent);
-  background: var(--surface);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent);
-}
-
-.shopping-input:disabled {
-  opacity: .65;
-}
-
-.shopping-add-button {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 1px;
-  min-height: 48px;
-  padding: 9px;
+  padding: 0 16px;
   border: 0;
-  border-radius: var(--radius-card);
-  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 83%, white), var(--accent));
-  color: #fff;
+  background: none;
+  color: inherit;
   font: inherit;
-  cursor: pointer;
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 18%, transparent);
-  transition: transform .14s ease, opacity .14s ease;
-}
-
-.shopping-add-button > span {
-  display: flex;
-  align-items: center;
-}
-
-.shopping-add-button strong {
-  font-size: var(--fs-label);
-  font-weight: 780;
-}
-
-.shopping-add-button:active:not(:disabled) {
-  transform: scale(.975);
-}
-
-.shopping-add-button:disabled {
-  opacity: .48;
-  cursor: default;
-  box-shadow: none;
-}
-
-/* ── Порожні, помилкові та loading стани ───────────────────── */
-.shopping-state {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  margin: 3px 0 8px;
-  padding: 34px 20px;
-  border: 1px dashed color-mix(in srgb, var(--accent) 25%, transparent);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--accent) 3%, var(--surface));
-  text-align: center;
-}
-
-.shopping-state > span {
-  display: grid;
-  width: 50px;
-  height: 50px;
-  place-items: center;
-  margin-bottom: 2px;
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  color: var(--accent);
-  font-size: var(--fs-display);
-  font-weight: 800;
-}
-
-/* Title зі шкали DESIGN.md. Без явної ваги скидання типографіки лишало
-   `<h2>` на 400 — «Список чистий» стояв тоншим за підписи кнопок під ним
-   (знайдено на живому порталі, ADR-0269). */
-.shopping-state h2 {
-  margin: 0;
-  font-size: var(--fs-title);
   font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
 }
+@keyframes shopping-undo-in { from { opacity: 0; translate: 0 8px; } }
 
-.shopping-state p {
-  margin: 0 0 7px;
-  color: var(--muted);
-  font-size: var(--fs-label);
-}
-
-.shopping-state .btn {
+/* ── Базові покупки ──────────────────────────────────────── */
+.shopping-shelf { margin-bottom: 12px; }
+.shopping-shelf-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-title); }
+.shopping-shelf-head button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.shopping-shelf-scroll { max-height: min(46dvh, 380px); overflow-y: auto; overscroll-behavior: contain; }
+.shopping-shelf-group h3 { display: flex; align-items: center; gap: 8px; margin: 12px 0 8px; color: var(--muted); font-size: var(--fs-label); font-weight: 600; }
+.shopping-shelf-group h3 span { display: grid; }
+.shopping-shelf-items { display: flex; flex-wrap: wrap; gap: 8px; }
+.shopping-shelf-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 9px 14px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
 }
+.shopping-shelf-item span { display: grid; color: var(--muted); }
+.shopping-shelf-item--listed { background: none; color: var(--muted); cursor: default; }
+.shopping-shelf-item--listed span { color: var(--accent); }
 
-.shopping-state--error > span {
-  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
-  color: var(--danger);
-}
-
-/* Крок рисок — той самий 44px, що й у рядків: список не стрибає. */
+/* ── Порожньо, помилка, очікування ───────────────────────── */
+.shopping-state { max-width: 34ch; padding-top: 12px; }
+.shopping-state h2 { margin: 0 0 8px; font-size: var(--fs-page); font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; }
+.shopping-state p { margin: 0 0 20px; color: var(--muted); font-size: var(--fs-body); line-height: 1.5; }
+.shopping-archive { margin-top: 28px; }
 .shopping-skeleton { display: grid; }
-
-.shopping-skeleton span {
-  display: block;
-  height: 14px;
-  margin: 15px 14px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-  animation: shopping-skeleton-pulse 1.2s ease-in-out infinite alternate;
-}
-
+.shopping-skeleton span { height: 18px; margin: 15px 0; border-radius: var(--radius-hair); background: var(--surface-2); animation: shopping-skeleton-pulse 0.9s ease-in-out infinite alternate; }
 .shopping-skeleton span:nth-child(3n + 1) { width: 46%; }
 .shopping-skeleton span:nth-child(3n + 2) { width: 62%; }
 .shopping-skeleton span:nth-child(3n) { width: 38%; }
+@keyframes shopping-skeleton-pulse { to { opacity: 0.52; } }
 
-/* ── Куплене ────────────────────────────────────────────────── */
-.shopping-archive {
-  margin-top: 20px;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.shopping-archive summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 66px;
-  padding: 12px 15px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.shopping-archive summary::-webkit-details-marker {
-  display: none;
-}
-
-.shopping-archive-copy {
-  display: grid;
-  min-width: 0;
-  gap: 3px;
-}
-
-.shopping-archive-copy small {
-  color: var(--muted);
-  font-size: var(--fs-label);
-}
-
-.shopping-archive-copy strong {
-  font-size: var(--fs-body);
-  font-weight: 720;
-}
-
-.shopping-archive-tail {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex: 0 0 auto;
-  color: var(--muted);
-}
-
-.shopping-archive-tail b {
-  display: grid;
-  min-width: 31px;
-  height: 31px;
-  place-items: center;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--text) 6%, var(--surface));
-  font-size: var(--fs-label);
-  font-variant-numeric: tabular-nums;
-}
-
-.shopping-archive-tail svg {
-  transition: transform .18s ease;
-}
-
-.shopping-archive[open] .shopping-archive-tail svg {
-  transform: rotate(180deg);
-}
-
-.shopping-archive-list {
-  display: grid;
-  padding: 0 10px 8px;
-  border-top: 1px solid color-mix(in srgb, var(--text) 6%, transparent);
-  animation: shopping-archive-in .18s ease both;
-}
-
-.shopping-archive-empty {
-  margin: 0;
-  padding: 18px 8px;
-  color: var(--muted);
-  font-size: var(--fs-label);
-  text-align: center;
-}
-
-/* ── Редагування ────────────────────────────────────────────── */
-.shopping-edit-overlay {
-  align-items: flex-end;
-  padding: 16px 12px max(16px, env(safe-area-inset-bottom));
-}
-
-.shopping-edit-sheet {
-  width: min(100%, 520px);
-  padding: 0;
-  overflow: hidden;
-  border-radius: var(--radius-xl);
-}
-
-.shopping-edit-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 20px 62px 15px 20px;
-  border-bottom: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
-}
-
-.shopping-edit-head small {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--accent);
-  font-size: var(--fs-label);
-  font-weight: 820;
-  letter-spacing: .09em;
-  text-transform: uppercase;
-}
-
-.shopping-edit-head h2 {
-  margin: 0;
-  font-size: var(--fs-headline);
-  letter-spacing: -.025em;
-}
-
-/* `.shopping-edit-close` жив тут. Саме цей вигляд власник назвав зразком
-   для всього порталу, тож рецепт переїхав у `.modal-close` (`index.css`). */
-
-.shopping-edit-form {
-  display: grid;
-  gap: 14px;
-  padding: 17px 20px 20px;
-}
-
-.shopping-edit-form .form-field {
-  gap: 6px;
-}
-
-.shopping-edit-form .form-field > span {
-  font-size: var(--fs-label);
-  font-weight: 700;
-}
-
-.shopping-edit-form .form-field input,
-.shopping-edit-form .form-field select {
-  min-height: 47px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--accent) 2%, var(--bg));
-}
-
-.shopping-edit-actions {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 9px;
-  margin-top: 3px;
-}
-
-.shopping-edit-actions .btn {
-  min-height: 46px;
-  margin: 0;
-  border-radius: var(--radius-md);
-}
-
-@keyframes shopping-archive-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes shopping-skeleton-pulse {
-  to { opacity: .52; }
-}
-
-/* ── Телефони ───────────────────────────────────────────────── */
-@media (max-width: 560px) {
-  .shopping-dock {
-    border-radius: var(--radius-lg);
-  }
-}
-
-@media (max-width: 380px) {
-  .shopping-composer-row {
-    grid-template-columns: minmax(0, 1fr) 76px;
-    gap: 7px;
-  }
-
-  .shopping-add-button strong {
-    font-size: var(--fs-label);
-  }
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .shopping-add-button {
-    transition-duration: .1s;
-  }
-}
+.shopping-page :is(button, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .shopping-archive-list,
-  .shopping-skeleton span {
-    animation: none;
-  }
-
-  .shopping-input,
-  .shopping-add-button,
-  .shopping-archive-tail svg {
-    transition: none;
-  }
+  .shopping-check::before { transition: none; }
+  .shopping-undo, .shopping-skeleton span, .shopping-item--completing, .shopping-item--completing strong { animation: none; }
+  .shopping-item--completing strong { text-decoration: line-through; }
 }
+
+.shopping-remove { color: var(--danger); }

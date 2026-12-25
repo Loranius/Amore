@@ -34,33 +34,15 @@ export function StarColourPicker({ eventId, level, value, onChange }: StarColour
   const preview = shades.find((shade) => shade.token === value) ?? auto;
 
   return (
-    <section className="cal-entry-colour" aria-labelledby="cal-entry-colour-title">
-      <span className="cal-entry-field-label" id="cal-entry-colour-title">Колір зірки</span>
-
-      <div className="cal-entry-colour-row">
-        {/*
-          Preview — це ВИХІД, а не ще один вибір, і саме тому він у власному
-          стовпці з підписом, а не в одному ряду з кружечками. Перша редакція
-          поставила його поруч, і на живому екрані він читався восьмою
-          кнопкою: та сама величина, та сама відстань, той самий ряд.
-
-          Показує відтінок так, як його побачить небо: світна серцевина в
-          ореолі того ж кольору. Плаский кружечок брехав би — на додатковому
-          змішуванні поверх туманності колір читається інакше.
-        */}
-        <span className="cal-entry-colour-shown">
-          <span
-            className="cal-entry-colour-preview"
-            style={{ '--shade': preview.colour } as CSSProperties}
-            aria-hidden="true"
-          />
-          <small>{value === null ? `Авто · ${auto.label}` : preview.label}</small>
-        </span>
+    <section className="cal-entry-group" aria-labelledby="cal-entry-colour-title">
+      <p id="cal-entry-colour-title">
+        Колір зірки: {value === null ? `авто, ${auto.label.toLocaleLowerCase('uk-UA')}` : preview.label.toLocaleLowerCase('uk-UA')}
+      </p>
 
         <div className="cal-entry-colour-swatches" role="group" aria-label="Колір зірки">
           <button
             type="button"
-            className={`cal-entry-swatch cal-entry-swatch--auto${value === null ? ' active' : ''}`}
+            className="cal-entry-swatch cal-entry-swatch--auto"
             style={{ '--shade': auto.colour } as CSSProperties}
             aria-pressed={value === null}
             title={`Авто — ${auto.label}`}
@@ -74,7 +56,7 @@ export function StarColourPicker({ eventId, level, value, onChange }: StarColour
             <button
               key={shade.token}
               type="button"
-              className={`cal-entry-swatch${value === shade.token ? ' active' : ''}`}
+              className="cal-entry-swatch"
               style={{ '--shade': shade.colour } as CSSProperties}
               aria-pressed={value === shade.token}
               title={shade.label}
@@ -85,7 +67,6 @@ export function StarColourPicker({ eventId, level, value, onChange }: StarColour
             </button>
           ))}
         </div>
-      </div>
     </section>
   );
 }

@@ -1,711 +1,173 @@
-/* Schedule module V2 — локальні стилі поверх базових токенів Pink Portal. */
-/* `.sched` — це ще й `.pink-page`, яка стоїть на від'ємних полях −16 px і
-   компенсує їх падінгом 16 px. Колишнє `margin: 0 auto` прибирало поля, але
-   падінг лишало, тож «Графік» стояв на 16 px нижче й правіше за кожен інший
-   розділ — виміряно на живому порталі (ADR-0269). Вертикаль лишається за
-   `.pink-page`; по горизонталі — центр без власного падінгу. */
-.sched {
-  width: min(100%, 760px);
-  margin-inline: auto;
-  padding-inline: 0;
-}
+/* ============================================================
+   «Графік» (ADR-0208, ADR-0271, вигляд — ADR-0279).
+   ------------------------------------------------------------
+   Найперше — коли ви обоє вільні. Далі місяць: число й дві доріжки,
+   спільний вихідний залито цілком.
+   ============================================================ */
 
-.sched-hero {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-}
+/* ── Наступний спільний вихідний ─────────────────────────── */
+.sched-lead h2 { margin: 5px 0 16px; font-size: var(--fs-page); font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; }
+.sched-lead p { max-width: 38ch; margin: 0; color: var(--muted); font-size: var(--fs-label); font-weight: 600; line-height: 1.4; }
+.sched-lead .btn { width: 100%; min-height: 52px; font-size: var(--fs-body); text-decoration: none; }
 
-/* `.sched-title` тут була `clamp(27px, 7vw, 38px)` — тобто назва розділу
-   кричала гучніше за головну. Разом із `.sched-subtitle` вона переїхала
-   в спільні двері `PageHeader` (ADR-0046). Надзаголовок лишається тут, бо його
-   ділить `.sched-section-kicker` усередині сторінки. */
-.sched-section-kicker {
-  display: block;
-  margin-bottom: 3px;
-  color: var(--accent);
-  font-size: var(--fs-label);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.sched-next-card {
+/* ── Місяць ──────────────────────────────────────────────── */
+.sched-nav { display: flex; align-items: center; gap: 4px; margin: 28px -10px 8px 0; }
+.sched-nav h2 { flex: 1; margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.015em; }
+.sched-nav button {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 13px;
-  margin-bottom: 16px;
-  padding: 16px;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 44%),
-    var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.sched-next-card--empty {
-  grid-template-columns: auto 1fr;
-  box-shadow: none;
-}
-
-.sched-next-icon {
-  display: grid;
-  width: 48px;
-  height: 48px;
   place-items: center;
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent);
-}
-
-.sched-next-copy {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.sched-next-copy > span {
-  color: var(--muted);
-  font-size: var(--fs-label);
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.sched-next-copy > strong {
-  overflow: hidden;
-  font-size: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Обрізання — для дати, яка коротка й не мусить переносити рядок. Порожній
-   стан замість дати несе ПОРАДУ, і «Заповніть графік на найближ…» на
-   телефоні 412 px ховала саме те, що треба зробити (ADR-0269). */
-.sched-next-card--empty .sched-next-copy > strong {
-  white-space: normal;
-}
-
-.sched-next-copy > small {
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.sched-next-action {
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
-  padding: 9px 13px;
-  background: var(--accent-strong);
-  color: #fff;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
   cursor: pointer;
 }
+.sched-nav .sched-nav-today { padding: 0 12px; color: var(--accent); font-size: var(--fs-body); font-weight: 600; }
 
-.sched .sched-nav {
-  margin: 0 0 10px;
-  padding: 4px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-}
+/* ── Хто ще не заповнив ──────────────────────────────────── */
+.sched-gaps { margin-bottom: 14px; }
+.sched-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border); }
+.sched-gap p { flex: 1 1 150px; display: grid; margin: 0; }
+.sched-gap span { color: var(--muted); font-size: var(--fs-label); }
+.sched-gap .btn { min-height: 44px; padding: 0 14px; font-size: var(--fs-label); }
 
-/* 44px — поріг дотику; було 42. Стрілки стали значками набору замість
-   символів «‹»/«›», тож кнопка вирівнює вміст сіткою. */
-.sched .sched-nav-btn {
+/* ── Сітка ───────────────────────────────────────────────── */
+.sched-swatch { flex: none; width: 14px; height: 5px; border-radius: var(--radius-hair); background: var(--sched-him); }
+.sched-swatch--her { background: var(--sched-her); }
+.sched-swatch--both { width: 14px; height: 14px; border-radius: var(--radius-xs); background: var(--sched-both); }
+
+.sched-touch { margin: 8px 0 0; color: var(--muted); font-size: var(--fs-label); }
+.sched-touch b { color: var(--text); font-weight: 600; }
+
+.sched-board { margin: 12px -6px 0; }
+.sched-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.sched-dow { padding: 4px 0; color: var(--muted); font-size: var(--fs-label); font-weight: 600; text-align: center; }
+.sched-cell {
+  position: relative;
   display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
-  color: var(--accent);
-}
-
-.sched .sched-month-label {
-  font-size: var(--fs-title);
-  font-weight: 800;
-  text-transform: capitalize;
-}
-
-/* ── Ключ до сітки: колір + підпис + число ──────────────────
-   Замінив і плитки статистики згори, і легенду знизу — вони казали те
-   саме різними словами, до того ж легенда стояла під доком (ADR-0055). */
-.sched-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.sched-key-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 9px 12px;
-  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  font-size: 12px;
-  color: var(--muted);
-}
-
-/* «Разом» — єдиний рядок з акцентною рамкою: це та відповідь, заради
-   якої екран відкривають. */
-.sched-key-item--both {
-  border-color: color-mix(in srgb, var(--sched-both) 40%, transparent);
-  background: color-mix(in srgb, var(--sched-both) 12%, var(--surface));
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  min-height: 50px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
   color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
 }
+.sched-cell-num { font-size: var(--fs-title); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.sched-cell-lanes { display: grid; gap: 2px; width: 22px; }
+.sched-lane { height: 4px; border-radius: var(--radius-hair); background: color-mix(in srgb, var(--text) 11%, transparent); }
+.sched-lane--him.is-off { background: var(--sched-him); }
+.sched-lane--her.is-off { background: var(--sched-her); }
 
-.sched-key-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.sched-cell--both-off { background: var(--sched-both); color: var(--on-select); }
+.sched-cell--both-off .sched-lane.is-off { background: currentColor; opacity: 0.55; }
+.sched-cell--both-off .sched-cell-plan-dot { border-color: currentColor; }
+.sched-cell--both-off .sched-cell-plan-dot.is-confirmed { background: currentColor; }
+.sched-cell--today { box-shadow: inset 0 0 0 1.8px var(--text); }
+.sched-cell--today .sched-cell-num { font-weight: 800; }
+.sched-key .sched-lane { width: 14px; background: var(--muted); }
+.sched-cell.is-picked { background: var(--surface-3); color: var(--text); }
+.sched-cell:active { scale: 0.95; }
 
-.sched-key-item b {
-  margin-left: auto;
-  color: var(--text);
-  font-size: var(--fs-title);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
+.sched-cell-plan-dot { position: absolute; top: 6px; left: calc(50% + 14px); width: 8px; height: 8px; border: 2px solid var(--ok); border-radius: 50%; background: transparent; }
+.sched-cell-plan-dot.is-confirmed { background: var(--ok); }
 
-.sched-key-swatch {
-  flex: 0 0 auto;
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-hair);
-  background: var(--text);
-}
-
-.sched-key-item--both .sched-key-swatch { background: var(--sched-both); }
-.sched-key-item--her .sched-key-swatch { background: var(--sched-her); }
-.sched-key-item--him .sched-key-swatch { background: var(--sched-him); }
-
-/* Крапка плану — єдине, чого немає в ключі згори, тож і підпис до неї
-   лишається біля сітки. */
-.sched-plan-note {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: -4px 0 10px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.sched-plan-note span {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.sched-key-swatch--plan {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--warn);
-}
-
-/* Та сама пара кольорів, що в `.sched-cell-plan-dot`. */
+.sched-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; color: var(--muted); font-size: var(--fs-label); }
+.sched-key > span { display: inline-flex; align-items: center; gap: 7px; }
+.sched-key-swatch { width: 8px; height: 8px; border: 2px solid var(--ok); border-radius: 50%; }
+.sched-key-swatch--plan { background: transparent; }
 .sched-key-swatch--plan.is-confirmed { background: var(--ok); }
 
-.sched .sched-board {
-  padding: 10px;
-  border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
-  box-shadow: var(--shadow-sm);
-}
-
-.sched .sched-grid {
-  gap: 5px;
-}
-
-.sched .pcal-dow {
-  padding: 5px 0 7px;
-  font-size: var(--fs-label);
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-/*
- * Клітинка — стовпчик: число, під ним смужка стану.
- *
- * `min-height: 44px` — поріг дотику. Виміряно до зміни: 42×42, тобто
- * кнопка, у яку пара цілиться щодня, була нижча за поріг.
- */
-.sched .sched-cell {
-  min-width: 0;
-  min-height: 44px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-radius: var(--radius-md);
-  transition: transform 0.13s ease, box-shadow 0.13s ease, filter 0.13s ease;
-}
-
-.sched .sched-cell--interactive {
-  cursor: pointer;
-}
-
-.sched .sched-cell--interactive:active,
-.sched-board--editing .sched-cell:active {
-  transform: scale(0.94);
-}
-
-.sched .sched-cell--today {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-/*
- * Число в центрі, стан — під ним.
- *
- * Було: число в кутку 11px, а посередині символ вагою 900. Тобто в
- * клітинці 42×42 змагались дві однаково гучні речі, і жодна з них не
- * була тим, що шукає око — датою.
- */
-.sched .sched-cell-num {
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.sched .sched-cell--both-off {
-  background: var(--sched-both);
-  box-shadow: var(--shadow-sm);
-}
-
-/*
- * Число на «разом» — чисте біле й на суцільному тоні.
- *
- * Було на градієнті `#a85bdf → #8535be`, і на світлому кінці контраст
- * білого падав до **4.02:1** — нижче AA. Єдина клітинка, яка не
- * проходила, і водночас найважливіша. Суцільний `--sched-both` тримає
- * один контраст по всій площі.
- */
-.sched .sched-cell--both-off .sched-cell-num { color: #fff; }
-
-/* Число особистого вихідного — повним кольором тексту, а не приглушеним.
-   Інакше день, коли хтось вільний, читався так само тихо, як порожній:
-   три рівні (разом → сам → нічого) мусять розрізнятись і без кольору. */
-/* ЗАЛИВКИ ОДНІЄЇ ЛЮДИНИ БІЛЬШЕ НЕМАЄ (ADR-0208).
-   ------------------------------------------------------------
-   Тут стояв тон `--sched-her` 13% на всю клітинку, а поряд — такий самий
-   для `--sched-him`. Разом із доріжками це давало ПОТРОЄНЕ кодування
-   одного факту: заливка, смужка й рамка казали те саме, і саме через це
-   чотири стани доводилось розгадувати за відтінком.
-   Тепер клітинка одного вільного — нейтральна, а каже про це доріжка.
-   Заливку лишено рівно одному стану, який складається з двох, —
-   спільному вихідному. */
-.sched .sched-cell--lena-off .sched-cell-num,
-.sched .sched-cell--dima-off .sched-cell-num { color: var(--text); }
-
-/* Крапка переїхала з НИЗУ вгору: смужка стану тепер стоїть саме внизу,
-   і на знімку 12 серпня вони налазили одна на одну. */
-.sched-cell-plan-dot {
-  position: absolute;
-  right: 5px;
-  top: 5px;
-  width: 7px;
-  height: 7px;
-  border: 2px solid var(--surface);
-  border-radius: 50%;
-  background: var(--warn);
-  box-sizing: content-box;
-}
-
-.sched-cell-plan-dot.is-confirmed {
-  background: var(--ok);
-}
-
-.sched-edit-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.sched-person-switcher {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 6px;
-  padding: 5px;
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-}
-
-.sched-person-switcher button {
-  border: 0;
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.sched-person-switcher button.is-active {
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: var(--shadow-sm);
-}
-
-.sched-board--editing .sched-cell {
-  cursor: pointer;
-}
-
-.sched-board--editing .sched-cell-letter {
-  font-size: 17px;
-}
-
-.sched-upcoming {
-  margin-top: 18px;
-}
-
-.sched-section-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 9px;
-}
-
-.sched-section-head h2 {
-  margin: 0;
-  font-size: var(--fs-title);
-}
-
-.sched-section-head button {
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.sched-upcoming-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
+/* ── Наступні спільні дні ────────────────────────────────── */
 .sched-upcoming-row {
   display: grid;
-  grid-template-columns: 46px 1fr auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 11px;
+  gap: 14px;
   width: 100%;
-  border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  background: var(--surface);
+  min-height: 66px;
+  padding: 11px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
   color: var(--text);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
+.sched-upcoming-row svg, .sched-upcoming-row small, .sched-upcoming-row i { color: var(--muted); }
+.sched-upcoming-date { display: grid; line-height: 1.1; }
+.sched-upcoming-date b { font-size: var(--fs-headline); font-weight: 700; }
+.sched-upcoming-date i { font-size: var(--fs-label); font-style: normal; font-weight: 600; }
+.sched-upcoming-copy { display: grid; gap: 2px; min-width: 0; }
+.sched-upcoming-copy b { font-size: var(--fs-body); font-weight: 600; }
+.sched-upcoming-copy b::first-letter { text-transform: capitalize; }
+.sched-upcoming-copy small { font-size: var(--fs-label); }
 
-.sched-upcoming-date {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 43px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--accent) 11%, transparent);
-  color: var(--accent);
-}
+/* ── Заповнення місяця ───────────────────────────────────── */
+.sched-editor-tools { display: grid; gap: 10px; margin-top: 10px; }
+.sched-editor-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sched-editor-row .btn { min-height: 44px; padding: 0 16px; font-size: var(--fs-body); }
+.sched-editor-clear { color: var(--danger); }
+.sched-editor-hint { min-height: 20px; margin: 0 6px 8px; color: var(--muted); font-size: var(--fs-label); }
+.sched-editor-cell { gap: 4px; background: var(--surface); }
+.sched-editor-cell.is-off { background: var(--surface-3); }
+.sched-editor-cell.is-selected { box-shadow: inset 0 0 0 2px var(--accent); }
+.sched-editor-cell:disabled { opacity: 0.6; cursor: default; }
+.sched-cell-letter { min-height: 14px; color: var(--muted); font-size: var(--fs-label); font-weight: 600; line-height: 14px; }
+.sched-editor-cell.is-off .sched-cell-letter { color: var(--accent); }
+.sched-editor-check { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: var(--radius-xs); background: var(--select); color: var(--on-select); }
 
-.sched-upcoming-date strong {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -.02em;
-  line-height: 1;
-}
-
-.sched-upcoming-date small {
-  margin-top: 2px;
-  font-size: var(--fs-label);
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.sched-upcoming-copy {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.sched-upcoming-copy strong,
-.sched-upcoming-copy small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sched-upcoming-copy strong {
-  font-size: var(--fs-body);
-  text-transform: capitalize;
-}
-
-.sched-upcoming-copy small {
-  color: var(--muted);
-  font-size: var(--fs-label);
-}
-
-.sched-upcoming-arrow {
-  color: var(--accent);
-  font-size: 24px;
-}
-
+/* ── Один день: аркуш над доком ──────────────────────────── */
 .sched-day-overlay {
   position: fixed;
-  inset: 0;
   z-index: 220;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 14px;
-  background: rgba(23, 16, 28, 0.62);
-  animation: sched-overlay-in 0.18s ease both;
-}
-
-.sched-day-sheet {
-  width: min(100%, 520px);
-  max-height: min(78dvh, 620px);
-  overflow-y: auto;
-  padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0));
-  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-card) var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-  animation: sched-sheet-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.sched-day-handle {
-  width: 38px;
-  height: 4px;
-  margin: 0 auto 13px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--text) 16%, transparent);
-}
-
-.sched-day-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.sched-day-head span {
-  color: var(--muted);
-  font-size: 12px;
-  text-transform: capitalize;
-}
-
-.sched-day-head h2 {
-  margin: 3px 0 0;
-  font-size: 20px;
-}
-
-.sched-day-head > button {
+  inset: 0;
   display: grid;
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--muted);
-  font-size: var(--fs-headline);
-  cursor: pointer;
+  align-items: end;
+  justify-items: center;
+  background: var(--scrim);
 }
-
-.sched-day-plans {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 16px 0;
-}
-
-/* Рядок став посиланням на сторінку плану (раніше це був німий
-   <article>), тож колір і підкреслення треба знімати явно: інакше
-   браузер малює синій підкреслений текст поверх усієї картки. */
-.sched-day-plan {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+.sched-day-sheet {
+  position: relative;
+  width: min(100%, 520px);
+  max-height: 80dvh;
+  overflow-y: auto;
+  padding: 24px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
   color: var(--text);
-  text-decoration: none;
+  box-shadow: var(--shadow-lg);
+  animation: sched-sheet-in 220ms cubic-bezier(0.22, 0.8, 0.26, 1);
 }
-.sched-day-plan strong { font-size: 14px; }
+@keyframes sched-sheet-in { from { translate: 0 24px; opacity: 0; } }
+.sched-day-head { padding-right: 48px; }
+.sched-day-head h2 { margin: 0; font-size: var(--fs-headline); font-weight: 700; line-height: 1.15; letter-spacing: -0.025em; }
+.sched-day-head p, .sched-day-empty { margin: 6px 0 0; color: var(--muted); font-size: var(--fs-label); }
+.sched-day-plans { margin-top: 16px; }
+.sched-day-plan { display: grid; gap: 2px; padding: 12px 0; border-top: 1px solid var(--border); color: inherit; text-decoration: none; }
+.sched-day-plan strong { font-size: var(--fs-title); font-weight: 600; }
+.sched-day-plan small { color: var(--muted); font-size: var(--fs-label); }
+.sched-day-plan-btn { width: 100%; min-height: 52px; margin-top: 18px; font-size: var(--fs-body); }
 
-.sched-day-plan-status {
-  align-self: flex-start;
-  border-radius: var(--radius-pill);
-  padding: 2px 8px;
-  background: color-mix(in srgb, var(--warn) 18%, transparent);
-  color: var(--warn);
-  font-size: var(--fs-label);
-  font-weight: 900;
-  text-transform: uppercase;
+.sched :is(button, a):focus-visible, .sched-day-sheet a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (min-width: 760px) {
+  .sched { max-width: 720px; }
+  .sched-lead .btn { width: auto; }
+  .sched-day-overlay { align-items: center; }
+  .sched-day-sheet { border-radius: var(--radius-lg); }
 }
-
-.sched-day-plan-status.confirmed {
-  background: color-mix(in srgb, var(--ok) 16%, transparent);
-  color: var(--ok);
-}
-
-.sched-day-plan small,
-.sched-day-empty {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.sched-day-empty {
-  margin: 18px 0;
-  padding: 18px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  text-align: center;
-}
-
-.sched-day-plan-btn {
-  width: 100%;
-  margin-top: 4px;
-}
-
-@keyframes sched-overlay-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes sched-sheet-in {
-  from { opacity: 0; transform: translateY(28px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@media (min-width: 700px) {
-  .sched-day-overlay {
-    align-items: center;
-  }
-
-  .sched-day-sheet {
-    border-radius: var(--radius-lg);
-  }
-}
-
-@media (max-width: 520px) {
-  .sched-hero {
-    align-items: center;
-  }
-
-  .sched-next-card {
-    grid-template-columns: auto 1fr;
-  }
-
-  .sched-next-action {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .sched .sched-cell,
-  .sched-day-overlay,
-  .sched-day-sheet {
-    animation: none;
-    transition: none;
-  }
-}
-
-/* ============================================================
-   ДВІ ДОРІЖКИ В КЛІТИНЦІ ДНЯ (ADR-0208, варіант A).
-   ------------------------------------------------------------
-   Стан дня більше не тримається на відтінку: верхня смужка — Лєна,
-   нижня — Діма, заповнена означає вихідний. Хто саме вільний, каже
-   МІСЦЕ, і легенда згори підписує обидва кольори іменами.
-
-   Жодного нового токена: `--sched-her`, `--sched-him` і `--sched-both`
-   уже є в `index.css` — ними підписані чипи над сіткою.
-   ============================================================ */
-.sched-cell-lanes {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  inline-size: 58%;
-  margin-top: 3px;
-}
-.sched-lane {
-  display: block;
-  block-size: 4px;
-  /* Токеном, а не числом: `radiusScale.test.ts` стереже, щоб радіуси не
-     заводились сирими пікселями. Смужка заввишки 4 px — це пігулка. */
-  border-radius: var(--radius-pill);
-  /* Незаповнена доріжка — не «нічого», а видимий жолоб: інакше «робочий
-     день» і «графік ще не заповнено» виглядали б однаково. */
-  background: color-mix(in srgb, var(--text) 13%, transparent);
-  transition: background 120ms ease-out;
-}
-.sched-lane--her.is-off { background: var(--sched-her); }
-.sched-lane--him.is-off { background: var(--sched-him); }
-
-/* Обраний дотиком день — кант, а не заливка: заливку вже зайняв стан. */
-.sched-cell.is-picked {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-/* Чию доріжку перемикає дотик. Це НЕ режим: сітка лишається живою й
-   показує обох, змінюється тільки адресат дотику. */
-.sched-lane-pick {
-  display: flex;
-  gap: 6px;
-  margin: 0 0 10px;
-}
-.sched-lane-pick button {
-  flex: 1;
-  min-block-size: 44px;
-  font: inherit;
-  font-size: var(--fs-body);
-  font-weight: 800;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  cursor: pointer;
-  transition: background 120ms ease-out, color 120ms ease-out;
-}
-.sched-lane-pick button.is-active {
-  color: var(--text);
-  background: color-mix(in srgb, var(--accent) 22%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-}
-.sched-lane-pick button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sched-lane, .sched-lane-pick button { transition: none; }
+  .sched-day-sheet { animation: none; }
+  .sched-cell:active { scale: none; }
 }

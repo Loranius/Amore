@@ -5,7 +5,7 @@ import {
   wishSphereEntranceOrder,
   wishSphereEntranceSpan,
 } from './wishSphereEntrance';
-import type { WishSpherePlacement } from './wishSphereField';
+import { WISH_CAPTION_HEIGHT, type WishSpherePlacement } from './wishSphereField';
 
 // ============================================================
 // Куля під пальцем — місток між фізикою і DOM.
@@ -158,7 +158,8 @@ export function useWishSphereBilliards({
 
     bodies.current = stepWishSpheres(bodies.current, {
       width: size.width,
-      height: size.height,
+      // Унизу лишається місце на назву під кулею.
+      height: size.height - WISH_CAPTION_HEIGHT,
       held: held.current?.id ?? null,
     }, delta);
     paint();
