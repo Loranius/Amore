@@ -8,6 +8,7 @@ import {
   sameSecret,
   WEBHOOK_TOKEN_HEADER,
 } from '../../supabase/functions/_shared/serverKeys';
+import { TELEGRAM_SECRET_HEADER, telegramWebhookSecret } from '../../supabase/functions/tg-commands/telegramWebhook';
 
 // ============================================================
 // Нові ключі Supabase й «хто кличе функцію» (ADR-0275). Старий ключ сервера
@@ -69,6 +70,38 @@ describe('хто кличе функцію', () => {
     expect(sameSecret('', '')).toBe(false);
     expect(sameSecret('ab', 'ac')).toBe(false);
     expect(sameSecret('ab', 'ab')).toBe(true);
+  });
+});
+
+describe('tg-commands слухає лише Telegram (ADR-0276)', () => {
+  it('таємниця вебхука стала для того самого бота й інша для іншого', async () => {
+    const secret = await telegramWebhookSecret('111:bot');
+    expect(await telegramWebhookSecret('111:bot')).toBe(secret);
+    expect(await telegramWebhookSecret('222:bot')).not.toBe(secret);
+  });
+
+  it('Telegram її прийме: 1–256 знаків із A-Z a-z 0-9 _ -', async () => {
+    expect(await telegramWebhookSecret('111:bot')).toMatch(/^[A-Za-z0-9_-]{64}$/);
+  });
+
+  it('без токена бота — помилка, а не таємниця від порожнього рядка', async () => {
+    await expect(telegramWebhookSecret('')).rejects.toThrow(/TG_BOT_TOKEN/);
+  });
+
+  it('заголовок — той, що його шле Telegram', () => {
+    expect(TELEGRAM_SECRET_HEADER).toBe('x-telegram-bot-api-secret-token');
+  });
+
+  it('відмова стоїть до фото, кнопок і команд, а керування вебхуком — лише для бази', () => {
+    const src = read('supabase/functions/tg-commands/index.ts');
+    const manage = src.indexOf('!== "database") return unauthorized();');
+    const guard = src.indexOf('if (!await fromTelegram(req.headers)) return unauthorized();');
+    expect(manage).toBeGreaterThan(-1);
+    expect(manage).toBeLessThan(src.indexOf('await manageWebhook(update.webhook)'));
+    expect(guard).toBeGreaterThan(manage);
+    for (const work of ['update.channel_post', 'update.callback_query', 'update.message']) {
+      expect(guard).toBeLessThan(src.indexOf(work));
+    }
   });
 });
 

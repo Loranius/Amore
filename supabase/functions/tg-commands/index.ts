@@ -22,15 +22,18 @@
 // callback_query (кнопки ✅/❌) форвардить у db-notify,
 // channel_post з фото → заливає в Storage (фото-архів порталу).
 //
-// Після деплою прив'яжи вебхук (один раз, з браузера чи curl):
-//   https://api.telegram.org/bot<ТОКЕН>/setWebhook?url=<SUPABASE_URL>/functions/v1/tg-commands&allowed_updates=["message","callback_query","channel_post"]
+// Слухає лише Telegram: кожен апдейт мусить нести таємницю вебхука
+// (ADR-0276). Прив'язати вебхук — після зміни токена бота, у SQL Editor:
+//   select app_private.call_edge_function('tg-commands', '{"webhook":"bind"}');
+// Подивитись, що Telegram про нього думає, — той самий рядок з "info".
 //
 // ВАЖЛИВО: деплой з --no-verify-jwt, бо Telegram не шле авторизацію:
 //   supabase functions deploy tg-commands --no-verify-jwt
 // ============================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { namedKey } from "../_shared/serverKeys.ts";
+import { callerKind, namedKey, sameSecret } from "../_shared/serverKeys.ts";
+import { TELEGRAM_SECRET_HEADER, telegramWebhookSecret } from "./telegramWebhook.ts";
 
 const BOT_TOKEN = Deno.env.get("TG_BOT_TOKEN") ?? Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const SUPA_URL  = Deno.env.get("SUPABASE_URL") ?? "";
@@ -313,11 +316,68 @@ async function handleCommand(cmd: string, chatId: number, user: Me) {
   }
 }
 
+// ── Хто кличе (ADR-0276) ─────────────────────────────────
+async function fromTelegram(headers: Headers): Promise<boolean> {
+  return sameSecret(headers.get(TELEGRAM_SECRET_HEADER) ?? "", await telegramWebhookSecret(BOT_TOKEN));
+}
+
+/** Чи справжній токен бази: сам токен живе лише в її сховищі (ADR-0275). */
+async function tokenMatches(token: string): Promise<boolean> {
+  const { data, error } = await db.rpc("webhook_token_matches", { p_token: token });
+  if (error) throw error;
+  return data === true;
+}
+
+function reply(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+}
+
+const unauthorized = () => reply({ error: "unauthorized" }, 401);
+
+/** `bind` прив'язує бота до цієї функції разом із таємницею, `info` лише показує стан. */
+async function manageWebhook(action: unknown): Promise<Response> {
+  if (action === "bind") {
+    // Без `allowed_updates` Telegram лишає попередній набір подій.
+    const res = await fetch(`${TG}/setWebhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url: `${SUPA_URL}/functions/v1/tg-commands`,
+        secret_token: await telegramWebhookSecret(BOT_TOKEN),
+      }),
+    });
+    const result = await res.json();
+    return reply({ ok: result.ok === true, description: result.description }, result.ok === true ? 200 : 502);
+  }
+  if (action === "info") {
+    const result = await (await fetch(`${TG}/getWebhookInfo`)).json();
+    const info = result.result ?? {};
+    return reply({
+      ok: result.ok === true,
+      url: info.url,
+      allowed_updates: info.allowed_updates,
+      max_connections: info.max_connections,
+      pending: info.pending_update_count,
+      last_error_date: info.last_error_date,
+      last_error: info.last_error_message,
+    });
+  }
+  return reply({ error: "bad_request" }, 400);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
   try {
     const update = await req.json();
+
+    if (update.webhook !== undefined) {
+      if (await callerKind(req.headers, SUPA_KEY, tokenMatches) !== "database") return unauthorized();
+      return await manageWebhook(update.webhook);
+    }
+
+    // Без цього будь-хто, знаючи chat_id, «натискав» би кнопки за пару.
+    if (!await fromTelegram(req.headers)) return unauthorized();
 
     // ── Фото-архів: пост із фото в каналі → Supabase Storage ──
     // Бот-адмін каналу отримує channel_post; фото (або зображення-документ,
@@ -364,10 +424,8 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ ok: true }), { headers: { ...CORS, "Content-Type": "application/json" } });
   } catch (e) {
     console.error("tg-commands error:", e);
-    return new Response(JSON.stringify({ ok: false, error: String(e) }), {
-      status: 500,
-      headers: { ...CORS, "Content-Type": "application/json" },
-    });
+    // Текст помилки fetch містить адресу з токеном бота — назовні його не віддаємо.
+    return reply({ ok: false, error: "server_error" }, 500);
   }
 });
 

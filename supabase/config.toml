@@ -1,9 +1,9 @@
 # Лише те, що мусить пережити деплой з CLI: без цього `supabase functions
 # deploy` повернув би перевірку JWT, і база з Telegram не достукались би.
-# Хто кличе, db-notify й event-reminders перевіряють самі (ADR-0275).
+# Хто кличе, ці три функції перевіряють самі (ADR-0275, ADR-0276).
 project_id = "yicalgoqegluzuagxssk"
 
-# Telegram не шле авторизації.
+# Telegram не шле авторизації, лише таємницю вебхука.
 [functions.tg-commands]
 verify_jwt = false
 
