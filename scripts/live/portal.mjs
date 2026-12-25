@@ -163,10 +163,10 @@ function readEnvFile(file, env) {
 function readSupabaseEnv(cwd = process.cwd()) {
   const env = readEnvFile(join(cwd, '.env.local'), { ...process.env });
   const url = env.VITE_SUPABASE_URL?.trim();
-  const key = env.VITE_SUPABASE_ANON_KEY?.trim();
+  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
   if (!url || !key) {
     throw new Error(
-      'Немає VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY — вхід за хешем без них '
+      'Немає VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY — вхід за хешем без них '
       + 'неможливий. Постав їх у середовище або в .env.local.',
     );
   }

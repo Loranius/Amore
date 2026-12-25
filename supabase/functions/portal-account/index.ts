@@ -41,6 +41,7 @@
 // ============================================================
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { namedKey } from "../_shared/serverKeys.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -78,7 +79,7 @@ Deno.serve(async (req) => {
 
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      namedKey(Deno.env.get("SUPABASE_SECRET_KEYS"), "SUPABASE_SECRET_KEYS"),
     );
 
     // Хто кличе — з токена, а не з тіла запиту: пошту в тілі можна вигадати.

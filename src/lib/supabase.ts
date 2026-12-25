@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // КЛІЄНТ СТВОРЮЄТЬСЯ НА ПЕРШОМУ ВЖИВАННІ, А НЕ НА ІМПОРТІ.
 //
-// Тут стояло `if (!url || !anonKey) throw` просто в тілі модуля, і це
+// Тут стояло `if (!url || !publishableKey) throw` просто в тілі модуля, і це
 // коштувало двадцяти трьох червоних збірок поспіль. Ланцюг такий:
 // `sourceSnapshot.test.ts` → `portalSources.ts` → `wishlistEvolutionArchive.ts`
 // → сюди. У CI немає `.env.local` (він у `.gitignore`, і правильно), тож
@@ -41,8 +41,8 @@ import type { EdgeFunctions, EdgeFunctionName } from '@/types';
  * чотири помилки в чужих файлах). Тут потрібен саме той тип, що був до
  * зміни, тож і виводиться він там само, де виводився.
  */
-function build(url: string, anonKey: string) {
-  return createClient(url, anonKey, {
+function build(url: string, publishableKey: string) {
+  return createClient(url, publishableKey, {
     auth: {
       // Тиха Supabase-сесія для RLS (як у старому signInWithPassword).
       persistSession: true,
@@ -67,15 +67,15 @@ function client(): Client {
   if (created !== null) return created;
 
   const url = import.meta.env.VITE_SUPABASE_URL;
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-  if (!url || !anonKey) {
+  if (!url || !publishableKey) {
     throw new Error(
-      'Немає VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY — скопіюй .env.local.example у .env.local',
+      'Немає VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY — скопіюй .env.local.example у .env.local',
     );
   }
 
-  created = build(url, anonKey);
+  created = build(url, publishableKey);
   return created;
 }
 

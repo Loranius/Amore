@@ -30,7 +30,7 @@ describe('клієнт бази не падає на імпорті', () => {
 
   function withoutEnv(): void {
     vi.stubEnv('VITE_SUPABASE_URL', '');
-    vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', '');
   }
 
   it('модуль імпортується, коли змінних оточення немає', async () => {
@@ -49,12 +49,12 @@ describe('клієнт бази не падає на імпорті', () => {
     withoutEnv();
     const { supabase } = await import('./supabase');
     expect(() => supabase.from('plans'))
-      .toThrowError(/VITE_SUPABASE_URL \/ VITE_SUPABASE_ANON_KEY/);
+      .toThrowError(/VITE_SUPABASE_URL \/ VITE_SUPABASE_PUBLISHABLE_KEY/);
   });
 
   it('із оточенням клієнт будується й віддає запит', async () => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
-    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key-для-тесту');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
     const { supabase } = await import('./supabase');
     // `.from()` лише збирає запит і в мережу не ходить.
     expect(() => supabase.from('plans').select('id')).not.toThrow();
@@ -62,7 +62,7 @@ describe('клієнт бази не падає на імпорті', () => {
 
   it('клієнт будується один раз, а не на кожне звертання', async () => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
-    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key-для-тесту');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
     const { supabase } = await import('./supabase');
     /*
      * `auth` — властивість екземпляра, тож на одному й тому самому клієнті

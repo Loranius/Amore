@@ -413,7 +413,7 @@ npm run live:diff -- .live/before/home-phone-still.png .live/after/home-phone-st
 
 ```
 VITE_SUPABASE_URL=https://<проєкт>.supabase.co
-VITE_SUPABASE_ANON_KEY=<anon>
+VITE_SUPABASE_PUBLISHABLE_KEY=<sb_publishable_…>
 VISUAL_USER_NAME=…
 VISUAL_USER_PIN=…
 ```

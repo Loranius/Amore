@@ -14,8 +14,7 @@
 //
 // Налаштування (Supabase → Edge Functions → Secrets):
 //   TG_BOT_TOKEN               — той самий токен бота, що вже стоїть у проекті
-//   SUPABASE_URL               — з Project Settings → API
-//   SUPABASE_SERVICE_ROLE_KEY  — з Project Settings → API (service_role!)
+//   SUPABASE_URL, SUPABASE_SECRET_KEYS — Supabase підставляє сам (ADR-0275)
 //   TMDB_API_KEY (необов'язково — інакше візьме публічний ключ з фронтенду)
 //   TG_PHOTO_CHANNEL_ID (необов'язково) — обмежити фото-архів одним каналом
 //
@@ -31,10 +30,11 @@
 // ============================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { namedKey } from "../_shared/serverKeys.ts";
 
 const BOT_TOKEN = Deno.env.get("TG_BOT_TOKEN") ?? Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const SUPA_URL  = Deno.env.get("SUPABASE_URL") ?? "";
-const SUPA_KEY  = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const SUPA_KEY  = namedKey(Deno.env.get("SUPABASE_SECRET_KEYS"), "SUPABASE_SECRET_KEYS");
 // Публічний ключ TMDB — той самий, що вже в modules/media.js і modules/swipe.js.
 const TMDB_KEY  = Deno.env.get("TMDB_API_KEY") || "1b28cacaab2f90a8c2bd0c383c636f01";
 const TMDB_BASE = "https://api.themoviedb.org/3";
@@ -336,7 +336,7 @@ Deno.serve(async (req) => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${SUPA_KEY}`,
+          "apikey": SUPA_KEY,
         },
         body: JSON.stringify(update),
       });
@@ -412,11 +412,11 @@ async function saveChannelPhoto(post: {
     const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
     const name = `tg_${uniqueId}.${ext}`; // unique_id = дедуплікація повторних постів
 
-    // Заливка у Storage (service role, upsert=false: дублікат → 409, це ок)
+    // Заливка у Storage (секретний ключ, upsert=false: дублікат → 409, це ок)
     const up = await fetch(`${SUPA_URL}/storage/v1/object/family_photos/${name}`, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${SUPA_KEY}`,
+        "apikey": SUPA_KEY,
         "Content-Type": contentType,
         "x-upsert": "false",
       },

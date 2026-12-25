@@ -27,6 +27,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { callerKind, namedKey } from "../_shared/serverKeys.ts";
 import { buildText, planReminderKind, reminderTargets } from "./reminderRules.ts";
 
 const CORS = {
@@ -34,10 +35,15 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const sb = createClient(
-  Deno.env.get("SUPABASE_URL")!,
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-);
+const SECRET_KEY = namedKey(Deno.env.get("SUPABASE_SECRET_KEYS"), "SUPABASE_SECRET_KEYS");
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, SECRET_KEY);
+
+/** Чи справжній токен бази: сам токен живе лише в її сховищі (ADR-0275). */
+async function tokenMatches(token: string): Promise<boolean> {
+  const { data, error } = await sb.rpc("webhook_token_matches", { p_token: token });
+  if (error) throw error;
+  return data === true;
+}
 
 // ── Утиліти дат ───────────────────────────────────────────────
 function toUTCDateStr(d: Date): string {
@@ -94,6 +100,21 @@ serve(async (req) => {
   }
 
   try {
+    // Кличе лише cron бази: інакше будь-хто розсилав би нагадування парам.
+    if (await callerKind(req.headers, SECRET_KEY, tokenMatches) === "outside") {
+      return new Response(JSON.stringify({ error: "unauthorized" }), {
+        status: 401,
+        headers: { ...CORS, "Content-Type": "application/json" },
+      });
+    }
+    // Перевірка шляху cron → функція без жодного повідомлення людям.
+    const body = await req.json().catch(() => null);
+    if (body?.check === true) {
+      return new Response(JSON.stringify({ ok: true, check: true }), {
+        headers: { ...CORS, "Content-Type": "application/json" },
+      });
+    }
+
     // ── Поточна дата (UTC, Supabase зберігає дати без часу) ──
     const now = new Date();
     now.setUTCHours(0, 0, 0, 0);

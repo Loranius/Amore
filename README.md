@@ -16,7 +16,7 @@ npm test           # vitest (рушій артефакту)
 npm run build      # tsc -b && vite build
 ```
 
-Потрібен `.env.local` (див. `.env.local.example`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+Потрібен `.env.local` (див. `.env.local.example`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
 ## Кристал Amore — Evolution Engine
 

@@ -1,5 +1,5 @@
 // ============================================================
-// Supabase Edge Function: db-notify  v8 (ADR-0274: повернення відмітки в покупках)
+// Supabase Edge Function: db-notify  v9 (ADR-0275: функція сама перевіряє, хто кличе)
 // Таблиці: transactions, personal_wishes, wishlist_items,
 //          savings_goals, shopping_items, free_limit,
 //          photo_calendar, dates
@@ -7,6 +7,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { callerKind, namedKey } from "../_shared/serverKeys.ts";
 import { shoppingInsertDecision, shoppingUpdateAuthorId, shoppingUpdateText } from "./shoppingRules.ts";
 
 const corsHeaders = {
@@ -14,10 +15,15 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const sb = createClient(
-  Deno.env.get("SUPABASE_URL")!,
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-);
+const SECRET_KEY = namedKey(Deno.env.get("SUPABASE_SECRET_KEYS"), "SUPABASE_SECRET_KEYS");
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, SECRET_KEY);
+
+/** Чи справжній токен бази: сам токен живе лише в її сховищі (ADR-0275). */
+async function tokenMatches(token: string): Promise<boolean> {
+  const { data, error } = await sb.rpc("webhook_token_matches", { p_token: token });
+  if (error) throw error;
+  return data === true;
+}
 
 function fmtN(n: number) {
   return Math.round(Math.abs(n || 0)).toLocaleString("uk-UA") + " ₴";
@@ -465,9 +471,17 @@ serve(async (req) => {
 
   try {
     const payload = await req.json();
+    const caller = await callerKind(req.headers, SECRET_KEY, tokenMatches);
+    const unauthorized = () =>
+      new Response(JSON.stringify({ error: "unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
 
-    // Telegram callback (кнопки ✅/❌)
+    // Telegram callback (кнопки ✅/❌) — лише від tg-commands: кнопка
+    // підтверджує й видаляє записи пари.
     if (payload.callback_query) {
+      if (caller !== "server") return unauthorized();
       await handleCallback(payload.callback_query);
       return new Response("ok", { headers: corsHeaders });
     }
@@ -482,9 +496,9 @@ serve(async (req) => {
         // Тому той, хто кличе (з токена), мусить бути з пари власника
         // бажання: інакше будь-хто з публічним ключем писав би чужій парі.
         const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-        const { data: caller } = await sb.auth.getUser(token);
-        const { data: callerRow } = caller?.user?.email
-          ? await sb.from("users").select("id").eq("email", caller.user.email.toLowerCase()).maybeSingle()
+        const { data: person } = await sb.auth.getUser(token);
+        const { data: callerRow } = person?.user?.email
+          ? await sb.from("users").select("id").eq("email", person.user.email.toLowerCase()).maybeSingle()
           : { data: null };
         const callerCouple = await coupleOfUser(callerRow?.id);
         if (!callerCouple || callerCouple !== await coupleOfUser(payload.ownerId)) {
@@ -505,7 +519,9 @@ serve(async (req) => {
       });
     }
 
-    // Supabase Database Webhook
+    // Тригер бази. Без цієї перевірки будь-хто з публічним ключем порталу
+    // писав би парі в Telegram довільний текст від імені бота.
+    if (caller !== "database") return unauthorized();
     const table     = payload.table;
     const record    = payload.record;
     const oldRecord = payload.old_record ?? null;

@@ -101,7 +101,7 @@ npm run build        # збірка у dist/
 | Змінна | Обовʼязково | Нотатка |
 |---|---|---|
 | `VITE_SUPABASE_URL` | так | URL проєкту Supabase |
-| `VITE_SUPABASE_ANON_KEY` | так | anon-ключ |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | так | публічний ключ `sb_publishable_…` |
 | `VITE_TMDB_KEY` | ні | фолбек — публічний ключ зі старого бандлу |
 | `VITE_MAPBOX_TOKEN` | ні | фолбек — публічний pk-токен зі старого бандлу |
 

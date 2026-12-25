@@ -23,7 +23,8 @@ jobs:
 
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      # Публічний ключ: він і так їде в кожен бандл, захист — RLS (ADR-0275).
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_29F_QDRBhFIs2cJuQmxaSA_axr-xEAK
       VITE_TMDB_KEY: ${{ secrets.VITE_TMDB_KEY }}
       VITE_MAPBOX_TOKEN: ${{ secrets.VITE_MAPBOX_TOKEN }}
       BASE_PATH: /Amore/
@@ -48,7 +49,7 @@ jobs:
           node --input-type=module <<'NODE'
           const required = [
             'VITE_SUPABASE_URL',
-            'VITE_SUPABASE_ANON_KEY',
+            'VITE_SUPABASE_PUBLISHABLE_KEY',
             'VITE_TMDB_KEY',
             'VITE_MAPBOX_TOKEN',
           ];
@@ -58,6 +59,9 @@ jobs:
           }
           if (!String(process.env.VITE_SUPABASE_URL).startsWith('https://')) {
             throw new Error('VITE_SUPABASE_URL must start with https://.');
+          }
+          if (!String(process.env.VITE_SUPABASE_PUBLISHABLE_KEY).startsWith('sb_publishable_')) {
+            throw new Error('VITE_SUPABASE_PUBLISHABLE_KEY must be a publishable sb_publishable_* key.');
           }
           if (!String(process.env.VITE_MAPBOX_TOKEN).startsWith('pk.')) {
             throw new Error('VITE_MAPBOX_TOKEN must be a public pk.* token.');
@@ -70,8 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           status="$({ curl --silent --show-error --output /tmp/supabase-probe.json --write-out '%{http_code}' \
-            --header "apikey: $VITE_SUPABASE_ANON_KEY" \
-            --header "Authorization: Bearer $VITE_SUPABASE_ANON_KEY" \
+            --header "apikey: $VITE_SUPABASE_PUBLISHABLE_KEY" \
             "$VITE_SUPABASE_URL/rest/v1/users?select=id&limit=1"; } || true)"
           if [[ ! "$status" =~ ^2 ]]; then
             echo "Supabase production credential probe failed with HTTP $status" >&2

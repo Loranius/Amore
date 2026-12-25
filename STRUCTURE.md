@@ -11,7 +11,7 @@ amore-react/
 ├── vite.config.ts                # @vitejs/plugin-react + vite-plugin-pwa (заміна service-worker.js)
 ├── tsconfig.json                 # strict: true, noUncheckedIndexedAccess, alias @ → src
 ├── tailwind.config.ts
-├── .env.local                    # VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (не в git)
+├── .env.local                    # VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY (не в git)
 ├── public/
 │   ├── manifest.webmanifest
 │   ├── icons/                    # icon-192.png, icon-512.png
