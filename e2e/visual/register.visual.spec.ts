@@ -1,10 +1,12 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { sealSupabase } from './sealedPortal';
 
 // ============================================================
 // Реєстрація пари — перевірка, яку ганяє CI (ADR-0209 §11.7 → §12).
 // ------------------------------------------------------------
 // ЦЕЙ НАБІР ГОВОРИТЬ ІЗ ЖИВОЮ БАЗОЮ ПАРИ, тож він побудований так, щоб
-// НЕ МІГ у неї записати. Два перехоплення, і обидва обовʼязкові:
+// НЕ МІГ у неї записати. Стіна (`sealSupabase`) не випускає з браузера
+// жодного запиту, а дозволене підроблене поіменно:
 //
 //   1. `couple-register` не виходить за межі браузера ЖОДНОГО разу.
 //      Тіло запиту записується й перевіряється тут; відповідь
@@ -12,6 +14,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 //      натиснути кнопку по-справжньому й не дати запису дійти.
 //   2. Порожній портал підроблюється відповіддю `users = []`. База не
 //      чиститься — підмінюється те, що бачить сторінка.
+//   3. Вхід одразу після реєстрації (`auth-pin`) теж підроблений.
 //
 // ЧОМУ ВЗАГАЛІ E2E. ADR-0207 §9 коштував двох червоних прогонів саме
 // тому, що межа «у модуля немає e2e» була записана без перевірки. Тут
@@ -53,6 +56,8 @@ async function typePin(page: Page, pin: string) {
 
 test.describe('Реєстрація пари на Pixel 8 Pro', () => {
   test('зайнятий портал відмовляє одразу, а не після чотирьох PIN', async ({ page }, testInfo) => {
+    const unexpected = await sealSupabase(page);
+
     /*
      * Перехоплення СТОЇТЬ, хоч цей шлях і не мусить нічого слати: якби
      * екран усе ж надіслав — тест має це побачити, а база не має.
@@ -93,10 +98,13 @@ test.describe('Реєстрація пари на Pixel 8 Pro', () => {
     await expect(page.locator('.auth-tabs')).toBeVisible();
 
     expect(sent, 'зайнятий портал не сміє нічого надсилати').toBe(0);
+    expect(unexpected, 'запити, про які специфікація не знає').toEqual([]);
     await page.screenshot({ path: testInfo.outputPath('register-taken.png'), fullPage: true });
   });
 
   test('порожній портал проводить пару трьома кроками й нічого не пише', async ({ page }, testInfo) => {
+    const unexpected = await sealSupabase(page);
+
     /*
      * ПОРОЖНЕЧА ПІДРОБЛЯЄТЬСЯ, А НЕ СТВОРЮЄТЬСЯ. `users` віддає `[]`
      * лише цій сторінці; у базі пари не змінюється нічого.
@@ -117,6 +125,22 @@ test.describe('Реєстрація пари на Pixel 8 Pro', () => {
         headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
         // Відповідь підроблена цілком: справжньої пари не створено.
         body: JSON.stringify({ ok: true, couple_id: 1, members: [{ id: 1, name: 'Олексій' }] }),
+      });
+    });
+
+    /*
+     * ВХІД ОДРАЗУ ПІСЛЯ РЕЄСТРАЦІЇ ТЕЖ ПІДРОБЛЯЄТЬСЯ. Сторінка заходить
+     * щойно набраним PIN за номером першого створеного, а номер у підробці
+     * збігається зі справжнім акаунтом: без цього рядка вигаданий PIN ішов
+     * на живу базу й замикав той акаунт.
+     */
+    const logins: string[] = [];
+    await page.route('**/functions/v1/auth-pin', async (route: Route) => {
+      logins.push(route.request().postData() ?? '');
+      await route.fulfill({
+        status: 401,
+        headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
+        body: '{"error":"invalid"}',
       });
     });
 
@@ -199,5 +223,11 @@ test.describe('Реєстрація пари на Pixel 8 Pro', () => {
     // Два РІЗНІ PIN, обидва по вісім цифр — те, що набрали, а не те, що показали.
     expect(payload.members?.map((m) => m.pin)).toEqual(['12345678', '87654321']);
     expect(new Set(payload.members?.map((m) => m.pin)).size).toBe(2);
+
+    // ── Після успіху сторінка сама заходить щойно набраним PIN, один раз.
+    // Рішення: пара вже створена, тож відмова у вході каже про обидва факти.
+    await expect(page.locator('.reg-problem')).toContainText('автоматичний вхід не вдався');
+    expect(logins.map((body) => JSON.parse(body) as unknown)).toEqual([{ user_id: 1, pin: '12345678' }]);
+    expect(unexpected, 'запити, про які специфікація не знає').toEqual([]);
   });
 });

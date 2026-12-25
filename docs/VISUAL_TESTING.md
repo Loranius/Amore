@@ -12,12 +12,14 @@ The `Visual Preview` GitHub Actions workflow builds the current branch, starts t
 
 Add these repository secrets in GitHub Actions settings:
 
-- `VISUAL_USER_NAME` — the exact user button label shown on the Amore login screen;
-- `VISUAL_USER_PIN` — the eight-digit PIN for that dedicated visual-test account.
+- `VISUAL_USER_EMAIL` — the email of a dedicated visual-test account;
+- `VISUAL_USER_PASSWORD` — its password.
 
-Do not commit the PIN to the repository. Without these secrets, the workflow remains successful and captures only the login screen.
+Do not commit them to the repository. Without these secrets the workflow remains successful: specs that need a signed-in user are skipped, and the rest run.
 
 ## Safety and isolation
+
+The preview bundle is built with the production Supabase address, so a spec can reach the live database. A spec that runs without a signed-in user must call `sealSupabase(page)` from `e2e/visual/sealedPortal.ts` first: it aborts every Supabase request the spec has not faked by name and returns the list of them, which the spec asserts to be empty.
 
 Playwright is installed only inside the visual-preview CI job with a pinned version. It is not included in the production application bundle and does not change runtime code, Supabase data, or the normal CI workflow.
 
