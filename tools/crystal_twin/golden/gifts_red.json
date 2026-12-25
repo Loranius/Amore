@@ -5,6 +5,22 @@
    "activity": 10.0,
    "age": 3.753671,
    "azimuth": 8.13355,
+   "colour": {
+    "channel": "red",
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 5
+    },
+    "hue": 350.0,
+    "rgb": [
+     1.0,
+     0.426625,
+     0.522188
+    ],
+    "saturation": 0.573375,
+    "strength": 0.625
+   },
    "distance": 0.442041,
    "height": 1.593241,
    "lean": 30.0,
@@ -52,6 +68,22 @@
    "activity": 0.0,
    "age": 2.754334,
    "azimuth": 139.011798,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.424374,
    "height": 1.112725,
    "lean": 30.0,
@@ -99,6 +131,22 @@
    "activity": 0.0,
    "age": 1.75226,
    "azimuth": 266.289182,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.426486,
    "height": 1.008754,
    "lean": 30.0,
@@ -146,6 +194,22 @@
    "activity": 0.0,
    "age": 0.752924,
    "azimuth": 54.567142,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.421035,
    "height": 0.857684,
    "lean": 30.0,
@@ -197,15 +261,14 @@
    "green": 0,
    "red": 5
   },
-  "hue": 338.25,
-  "ownHue": 302.0,
+  "hue": 350.0,
   "rgb": [
    1.0,
-   0.3625,
-   0.593594
+   0.3752,
+   0.479333
   ],
-  "saturation": 0.6375,
-  "strength": 0.625
+  "saturation": 0.6248,
+  "strength": 0.833333
  },
  "counts": {
   "daysOff": 0,
@@ -259,6 +322,6 @@
   "tiers": 1
  },
  "startDate": "2022-12-26",
- "version": "crystal-v2/2026-09-28b",
+ "version": "crystal-v2/2026-12-25",
  "years": 3.753671
 }

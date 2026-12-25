@@ -60,6 +60,8 @@ export interface CrystalV2Mesh {
   edge: Float32Array;
   /** Висота вершини в частках свого тіла — для градієнта від основи до вершини. */
   rise: Float32Array;
+  /** Чиє тіло: 0 — монарх, далі `model.children[owner - 1]`; одне на вершину. */
+  owner: Uint16Array;
   triangles: number;
 }
 
@@ -893,8 +895,9 @@ export function buildCrystalV2Geometry(model: CrystalV2Model, form: CrystalForm 
   const faceTone = new Float32Array(total * 3);
   const edge = new Float32Array(total * 9);
   const rise = new Float32Array(total * 3);
+  const owner = new Uint16Array(total * 3);
   let at = 0;
-  for (const b of bodies) {
+  for (const [index, b] of bodies.entries()) {
     for (const tri of b.tris) {
       const group = tri.shade ?? tri.face;
       const tone = FACE_TONES[group % 3]! * (0.95 + 0.1 * unit(seed, `face:${b.key}:${group}`));
@@ -902,6 +905,7 @@ export function buildCrystalV2Geometry(model: CrystalV2Model, form: CrystalForm 
         const v = at * 3 + corner;
         positions.set(p, v * 3);
         faceTone[v] = tone;
+        owner[v] = index;
         rise[v] = Math.max(0, Math.min(1, p[1] / Math.max(1e-6, b.height)));
         for (let slot = 0; slot < 3; slot += 1) {
           edge[v * 3 + slot] = tri.edges[slot] ? (slot === corner ? 1 : 0) : 1;
@@ -947,7 +951,7 @@ export function buildCrystalV2Geometry(model: CrystalV2Model, form: CrystalForm 
   }
 
   return {
-    crystals: { positions, faceTone, edge, rise, triangles: total },
+    crystals: { positions, faceTone, edge, rise, owner, triangles: total },
     rocks: {
       positions: new Float32Array(rockTris),
       tone: new Float32Array(rockTone),

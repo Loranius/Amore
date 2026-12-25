@@ -5,6 +5,22 @@
    "activity": 0.0,
    "age": 3.753671,
    "azimuth": 8.13355,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.402214,
    "height": 1.191755,
    "lean": 30.0,
@@ -52,6 +68,22 @@
    "activity": 0.0,
    "age": 2.754334,
    "azimuth": 139.011798,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.424374,
    "height": 1.112725,
    "lean": 30.0,
@@ -99,6 +131,22 @@
    "activity": 0.0,
    "age": 1.75226,
    "azimuth": 266.289182,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.426486,
    "height": 1.008754,
    "lean": 30.0,
@@ -146,6 +194,22 @@
    "activity": 0.0,
    "age": 0.752924,
    "azimuth": 54.567142,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.421035,
    "height": 0.857684,
    "lean": 30.0,
@@ -197,14 +261,13 @@
    "green": 0,
    "red": 0
   },
-  "hue": 302.0,
-  "ownHue": 302.0,
+  "hue": 10.0,
   "rgb": [
-   1.0,
-   0.45,
-   0.981667
+   0.92,
+   0.874,
+   0.8648
   ],
-  "saturation": 0.55,
+  "saturation": 0.06,
   "strength": 0.0
  },
  "counts": {
@@ -259,6 +322,6 @@
   "tiers": 1
  },
  "startDate": "2022-12-26",
- "version": "crystal-v2/2026-09-28b",
+ "version": "crystal-v2/2026-12-25",
  "years": 3.753671
 }

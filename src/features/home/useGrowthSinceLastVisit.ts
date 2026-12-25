@@ -23,7 +23,7 @@
 // візит на риф ПЕРШИМ візитом — тобто мовчанням, рівно як і задумано
 // (`GrowthSummary.firstVisit`), а далі рахує вже справжній приріст.
 // ============================================================
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { summariseGrowth, type GrowthEvent, type GrowthSummary } from './growthSinceLastVisit';
 import type { HomeArtifact } from './homeArtifact';
 
@@ -121,4 +121,28 @@ export function useGrowthSinceLastVisit(
   }, [events, key]);
 
   return summary;
+}
+
+const NO_KINDS: readonly string[] = [];
+
+/**
+ * На які види нового кристал має відповісти ЗАРАЗ (ADR-0261, ADR-0281).
+ *
+ * Перша відповідь — на нове з минулого візиту. Далі сцена живе всю сесію, і
+ * кожен новий запис дістає власну: масив щоразу новий, тож відгук грає знову
+ * навіть для того самого виду. Уже показане вдруге не грає.
+ */
+export function useArrivedKinds(
+  events: readonly GrowthEvent[] | null,
+  growth: GrowthSummary | null,
+): readonly string[] {
+  const [kinds, setKinds] = useState(NO_KINDS);
+  const answered = useRef<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    if (events === null || growth === null) return;
+    const fresh = answered.current === null ? growth : summariseGrowth(events, answered.current);
+    answered.current = new Set([...(answered.current ?? []), ...events.map((event) => event.id)]);
+    if (fresh.kinds.length > 0) setKinds([...fresh.kinds]);
+  }, [events, growth]);
+  return kinds;
 }

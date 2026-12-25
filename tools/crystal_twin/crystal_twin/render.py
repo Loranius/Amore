@@ -61,7 +61,9 @@ def render(model: dict[str, Any], width: int = 480, height: int = 640,
     colour = np.broadcast_to(sky, (height, width, 3)).copy()
     depth = np.full((height, width), np.inf)
 
-    tint = np.array(model["colour"]["rgb"])
+    # Кожен кристал свого кольору (ADR-0281).
+    tints = {"monarch": np.array(model["colour"]["rgb"])}
+    tints.update({f"year{c['year']}": np.array(c["colour"]["rgb"]) for c in model["children"]})
     glow = model["monarch"]["glow"]
     seed = model["startDate"]
 
@@ -81,7 +83,7 @@ def render(model: dict[str, Any], width: int = 480, height: int = 640,
         if is_rock:
             shade = base * (0.35 + 0.65 * light) * jitter
         else:
-            shade = base * (0.45 + 0.55 * light) * jitter + tint * glow * 0.35
+            shade = base * (0.45 + 0.55 * light) * jitter + base * glow * 0.35
         p = project(tri)
         if np.any(p[:, 2] <= 0.05):
             return
@@ -120,7 +122,7 @@ def render(model: dict[str, Any], width: int = 480, height: int = 640,
         draw(tri, np.array([0.20, 0.17, 0.24]), f"rock{fid}", True)
     for b in colony(model):
         for tri, _, edges, shade in b["faces"]:
-            draw(tri, tint, f"{b['kind']}:{shade}", False, edges, shade)
+            draw(tri, tints[b['kind']], f"{b['kind']}:{shade}", False, edges, shade)
 
     image = Image.fromarray((colour * 255).astype(np.uint8))
     painter = ImageDraw.Draw(image)

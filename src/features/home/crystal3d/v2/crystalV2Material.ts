@@ -2,7 +2,7 @@
 // Матеріал кристала v2 (ADR-0217).
 // ------------------------------------------------------------
 // «Кристал намальований, а не освітлений» (навичка crystal-look): тон грані —
-// колір колонії × світло ключа × власний зсув грані, світлий кант на
+// колір свого кристала × світло ключа × власний зсув грані, світлий кант на
 // справжніх ребрах, градієнт від темнішої основи до світлішої вершини і
 // відблиск лише на силуеті. Те саме правило, що в рендері Python-двійника,
 // тож знімок двійника і кадр порталу кажуть одне.
@@ -12,6 +12,7 @@
 // «обмилок», якого власник не хоче.
 // ============================================================
 import * as THREE from 'three';
+import type { CrystalV2Model } from '@/engine/species/crystalV2/model';
 import { SOFT_NORMAL_GLSL } from '@/features/home/diorama/softNormals';
 import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
 
@@ -19,23 +20,28 @@ const VERTEX = /* glsl */ `
   attribute float faceTone;
   attribute vec3 edge;
   attribute float rise;
+  attribute vec3 tint;
+  attribute vec3 tintBefore;
+  uniform float uTintMix;
   varying vec3 vWorld;
   varying float vTone;
   varying vec3 vEdge;
   varying float vRise;
+  varying vec3 vTint;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
     vWorld = world.xyz;
     vTone = faceTone;
     vEdge = edge;
     vRise = rise;
+    vTint = mix(tintBefore, tint, smoothstep(0.0, 1.0, uTintMix));
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
 
 const FRAGMENT = /* glsl */ `
   #define BODY_LEVEL 0.72
-  uniform vec3 uColour;
+  varying vec3 vTint;
   uniform vec3 uKey;
   uniform float uGlow;
   uniform float uPulse;
@@ -111,16 +117,20 @@ const FRAGMENT = /* glsl */ `
      *   * перлинна оболонка — лише на силуеті, де погляд ковзає по грані.
      */
     float rise = pow(vRise, 0.8);
-    vec3 rich = pow(uColour, vec3(1.8));
+    vec3 rich = pow(vTint, vec3(1.8));
     // Глибина каменю (ADR-0258): біля основи — темне насичене серце, до
     // вістря тон світлішає. Той самий відтінок, лише світлота й насиченість.
-    vec3 inner = mix(rich * 0.22, mix(rich, uColour, 0.5) * 1.0, smoothstep(0.0, 1.0, rise));
-    vec3 pearl = mix(uColour, vec3(1.0, 0.94, 0.97), 0.55);
+    vec3 inner = mix(rich * 0.22, mix(rich, vTint, 0.5) * 1.0, smoothstep(0.0, 1.0, rise));
+    // Прозорий кварц (ADR-0281) світлий сам: без цього блідий тон у темній
+    // товщі читався коричневим. Насичених каменів множник майже не торкає.
+    float pale = min(vTint.r, min(vTint.g, vTint.b)) / max(vTint.r, max(vTint.g, vTint.b));
+    inner *= 1.0 + 0.6 * pale;
+    vec3 pearl = mix(vTint, vec3(1.0, 0.94, 0.97), 0.55);
     // Тон грані в степені 1.6 і серце на 0.7: глибокі грані поруч зі
     // світлими, як в оригінальному монарху (DevTools: найслабша пара 2 % → 17 %).
     vec3 colour = inner * pow(vTone, 1.6) * 0.7 * (0.62 + 0.48 * pow(light, 1.1));
     // Грані вершини ловлять небо: вістря світліше за тіло.
-    colour += uColour * pow(max(0.0, n.y), 3.0) * 0.1;
+    colour += vTint * pow(max(0.0, n.y), 3.0) * 0.1;
     /*
      * Товща й темна сторона (ADR-0258). Грань, що дивиться на нас, показує
      * камінь наскрізь і світліша; косу світло перетинає коротко — вона темніша
@@ -136,7 +146,7 @@ const FRAGMENT = /* glsl */ `
     vec3 width = max(fwidth(vEdge) * 1.2, vec3(1e-5));
     vec3 near = 1.0 - smoothstep(vec3(0.0), width, vEdge);
     float rim = max(near.x, max(near.y, near.z));
-    colour = mix(colour, mix(uColour, vec3(1.0, 0.9, 0.96), 0.3) * 1.05, rim * 0.42);
+    colour = mix(colour, mix(vTint, vec3(1.0, 0.9, 0.96), 0.3) * 1.05, rim * 0.42);
     /*
      * ЗАЛОМЛЕННЯ (ADR-0260, власник: «різні відтінки рожевого, червоного й
      * майже білого»). Окремого шару тут немає навмисно: відтінки вже дають
@@ -191,10 +201,10 @@ const FRAGMENT = /* glsl */ `
     colour += rich * core * (0.7 + 0.6 * pockets) * 0.62 * glowScale;
     // Світло з землі (ADR-0260): біля основи, де кристал виходить із породи,
     // товща найбільша, і серце світить найсильніше.
-    colour += mix(rich, uColour, 0.4) * (1.0 - smoothstep(0.0, 0.28, vRise)) * 0.35 * glowScale;
+    colour += mix(rich, vTint, 0.4) * (1.0 - smoothstep(0.0, 0.28, vRise)) * 0.35 * glowScale;
     // Майже біла рожева енергія — лише в рідких патьоках і порошинках.
     float sparkle = 0.3 * streaks * axial + 0.8 * motes;
-    vec3 glowTint = mix(uColour, vec3(1.0, 0.9, 0.96), 0.55 + 0.3 * motes);
+    vec3 glowTint = mix(vTint, vec3(1.0, 0.9, 0.96), 0.55 + 0.3 * motes);
     colour += glowTint * sparkle * 0.8 * glowScale;
     /*
      * ТРІЩИНКИ Й ВІЗЕРУНКИ В ТОВЩІ (ADR-0259, власник: «внутрішнє свічення,
@@ -211,7 +221,7 @@ const FRAGMENT = /* glsl */ `
     crack *= smoothstep(0.5, 0.72, noise3(deeper * 0.7 + vec3(11.0)));
     // Світло в тріщинах і на ребрах — кольору каменю, лише трохи світліше:
     // біле світло вибілювало кристал до лососевого (виміряно кадром).
-    vec3 lineTint = mix(uColour, vec3(1.0, 0.9, 0.96), 0.28);
+    vec3 lineTint = mix(vTint, vec3(1.0, 0.9, 0.96), 0.28);
     colour += lineTint * crack * 0.5 * facing * (1.0 - rim);
     /*
      * СВІТЛОВІ РЕБРА (ADR-0260, власник: «тонкі яскраві лінії вздовж
@@ -236,7 +246,7 @@ const FRAGMENT = /* glsl */ `
     float waveBand = exp(-pow((vRise - uWaveAt) / 0.09, 2.0));
     colour += lineTint * uWave * waveBand * (0.55 + 0.6 * rim) * (0.4 + 0.6 * facing);
     colour += lineTint * uCrown * smoothstep(0.66, 0.92, vRise) * (0.8 + 1.2 * rim) * (0.4 + 0.6 * facing);
-    colour += mix(rich, uColour, 0.5) * uFlush * 0.45 * (0.3 + 0.7 * facing);
+    colour += mix(rich, vTint, 0.5) * uFlush * 0.45 * (0.3 + 0.7 * facing);
     float alpha = mix(0.9, 1.0, max(rim, fresnel));
     alpha = max(alpha, clamp(glint * 1.5, 0.0, 1.0));
     gl_FragColor = vec4(colour, alpha);
@@ -291,7 +301,18 @@ export function linearColour(rgb: readonly [number, number, number]): THREE.Colo
   return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 }
 
-export function createCrystalV2Material(rgb: readonly [number, number, number], glow: number): THREE.ShaderMaterial {
+/**
+ * Колір кожної вершини колонії — колір її кристала (ADR-0281): монарх і
+ * кожен рік свого тону. Один на все тіло, тож грань лишається однотонною.
+ */
+export function colonyTint(model: Pick<CrystalV2Model, 'colour' | 'children'>, owner: Uint16Array): Float32Array {
+  const colours = [model.colour, ...model.children.map((child) => child.colour)].map(({ rgb }) => linearColour(rgb));
+  const tint = new Float32Array(owner.length * 3);
+  owner.forEach((body, vertex) => colours[body]!.toArray(tint, vertex * 3));
+  return tint;
+}
+
+export function createCrystalV2Material(glow: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -301,13 +322,13 @@ export function createCrystalV2Material(rgb: readonly [number, number, number], 
     depthWrite: true,
     side: THREE.FrontSide,
     uniforms: {
-      uColour: { value: linearColour(rgb) },
       uKey: { value: KEY.clone() },
       uGlow: { value: glow },
       uPulse: { value: 1 },
       uTime: { value: 0 },
       // Одиниці сцени → одиниці моделі: поле всередині не залежить від масштабу кадру.
       uInvScale: { value: 1 },
+      uTintMix: { value: 1 },
       uWave: { value: 0 },
       uWaveAt: { value: 0 },
       uCrown: { value: 0 },

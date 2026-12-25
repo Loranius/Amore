@@ -26,7 +26,7 @@ import { PortalStage } from '@/features/home/crystal3d/scene/PortalStage';
 import { CrystalHomeWorld } from '@/features/home/crystal3d/v2/CrystalHomeWorld';
 import { crystalV2Frame } from '@/features/home/crystal3d/v2/crystalV2Frame';
 import { dioramaFrameHeight, dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
-import { labSnapshot } from './labSnapshot';
+import { labSnapshot, storySnapshot } from './labSnapshot';
 import '@/index.css';
 
 const NO_BEARINGS: readonly number[] = [];
@@ -41,10 +41,9 @@ function Lab() {
   const fill = Math.max(0, Number(params.get('fill') ?? 8));
   const theme = THEME;
   const built = useMemo(() => {
-    // Колір колонії — від того, хто виконує бажання. Синтетичні бажання
-    // спільні, а це зелений канал; власна колонія власника рожева — її дає
-    // канал «червоного» партнера (`?gift=red`, типово). `?gift=shared` —
-    // як у `labSnapshot`.
+    // Колір — від того, хто виконує бажання (ADR-0281): `?gift=` фарбує всі
+    // роки в один канал, `?story=` називає кожен рік окремо.
+    const story = params.get('story');
     const base = labSnapshot(years, fill);
     const gift = params.get('gift') ?? 'red';
     const wishes = gift === 'shared' ? base.wishes : gift === 'none' ? [] : base.wishes?.map((wish) => ({
@@ -53,7 +52,7 @@ function Lab() {
       ownerId: (gift === 'red' ? base.partners.blue : base.partners.red) ?? null,
       fulfilledById: (gift === 'red' ? base.partners.red : base.partners.blue) ?? null,
     }));
-    const model = buildCrystalV2Model(wishes ? { ...base, wishes } : base);
+    const model = buildCrystalV2Model(story ? storySnapshot(story) : wishes ? { ...base, wishes } : base);
     const geometry = buildCrystalV2Geometry(model);
     const frame = crystalV2Frame(geometry);
     return { model, geometry, frame, island: dioramaIslandRadius(frame.reach * 1.3) };

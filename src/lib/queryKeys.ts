@@ -9,6 +9,9 @@
 import type { MediaType } from '@/types';
 
 export const qk = {
+  /** Знімок пари, з якого росте артефакт (`usePortalSources`). */
+  portalSources: () => ['portal', 'evolution-sources'] as const,
+
   users: () => ['users'] as const,
   /** Пара того, хто увійшов (`portal_me`) — очищається разом із сесією (ADR-0236). */
   myCouple: () => ['myCouple'] as const,

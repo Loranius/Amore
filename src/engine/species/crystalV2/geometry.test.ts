@@ -27,6 +27,12 @@ const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 const norm = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
 
 describe('кристал v2: геометрія', () => {
+  it('кожна грань знає свій кристал: монарх і по одному на рік (ADR-0281)', () => {
+    const { owner, triangles } = geometry.crystals;
+    expect(owner).toHaveLength(triangles * 3);
+    expect([...new Set(owner)]).toEqual([0, ...busy.children.map((_, k) => k + 1)]);
+  });
+
   it('у колонії є монарх і по кристалу на кожен рік', () => {
     expect(busy.children.length).toBeGreaterThan(0);
     // Один тон на грань: три кути трикутника мають один faceTone.

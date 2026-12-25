@@ -140,41 +140,43 @@ class ThePastIsNotRewritten(unittest.TestCase):
 
 
 class ColourRule(unittest.TestCase):
-    """ADR-0151: тягне найбільший канал, сила — відрив від другого."""
+    """ADR-0281: кожен кристал свого кольору; головний — за останніми бажаннями."""
 
-    def test_one_sided_gifts_pull_to_red(self):
-        model = build_model(fixture("gifts_red"))
-        self.assertEqual(model["colour"]["channel"], "red")
-        # П'ять однобоких подарунків: 5 / (5 + 3). Повна сила — лише на
-        # великій вибірці (див. наступний тест).
-        self.assertAlmostEqual(model["colour"]["strength"], 0.625, places=6)
-        r, g, b = model["colour"]["rgb"]
-        self.assertGreater(r, g)
-        self.assertGreater(r, b)
+    @staticmethod
+    def wish(i, date, by):
+        return {"id": i, "date": date, "isShared": by == "green",
+                "ownerId": 1 if by == "red" else 2, "fulfilledById": 2 if by == "red" else 1}
 
-    def test_one_wish_does_not_repaint_the_colony(self):
-        """Регресія зі справжнього архіву: одне бажання фарбувало кристал цілком."""
-        one = dict(fixture("empty"), wishes=[{"id": 1, "date": "2024-03-12", "isShared": False,
-                                              "ownerId": 1, "fulfilledById": 2}])
-        self.assertLessEqual(build_model(one)["colour"]["strength"], 0.25)
-        many = dict(fixture("empty"), wishes=[{"id": i, "date": "2024-03-12", "isShared": False,
-                                               "ownerId": 1, "fulfilledById": 2} for i in range(30)])
-        self.assertGreater(build_model(many)["colour"]["strength"], 0.9)
+    def build(self, *gifts, **extra):
+        wishes = [self.wish(i, date, by) for i, (date, by) in enumerate(gifts)]
+        return build_model(dict({"startDate": "2022-12-26", "asOf": "2026-12-20",
+                                 "partners": {"red": 2, "blue": 1}, "wishes": wishes}, **extra))
 
-    def test_balanced_gifts_keep_the_couples_own_hue(self):
-        model = build_model(fixture("busy"))
-        self.assertIsNone(model["colour"]["channel"])
-        self.assertEqual(model["colour"]["hue"], model["colour"]["ownHue"])
+    HISTORY = [("2023-06-01", "red")] * 3 + [("2024-06-01", "blue")] * 3 + [("2025-06-01", "green")] * 4
 
-    def test_never_yellow(self):
-        """Жовтий кварц — цитрин, інший камінь: жодна ціль не проходить 45°–75°."""
-        base = fixture("empty")
-        for channel_owner, giver, shared in [(1, 2, False), (2, 1, False), (1, 2, True)]:
-            for n in range(1, 8):
-                wishes = [{"id": i, "date": "2024-01-01", "isShared": shared,
-                           "ownerId": channel_owner, "fulfilledById": giver} for i in range(n)]
-                hue = build_model(dict(base, wishes=wishes))["colour"]["hue"]
-                self.assertFalse(45 <= hue <= 75, hue)
+    def test_each_year_has_its_own_channel(self):
+        model = self.build(*self.HISTORY)
+        self.assertEqual([c["colour"]["channel"] for c in model["children"]], ["red", "blue", "green", None])
+
+    def test_two_new_wishes_repaint_the_monarch(self):
+        before = self.build(*self.HISTORY)["colour"]
+        one = self.build(*self.HISTORY, ("2026-07-01", "red"))["colour"]
+        two = self.build(*self.HISTORY, ("2026-07-01", "red"), ("2026-08-01", "red"))["colour"]
+        self.assertEqual((before["channel"], one["channel"], two["channel"]), ("green", "green", "red"))
+        self.assertGreater(before["saturation"] - one["saturation"], 0.05)
+
+    def test_a_memory_deepens_only_its_own_year(self):
+        before = self.build(*self.HISTORY)
+        after = self.build(*self.HISTORY, memories=[{"id": 1, "date": "2026-07-01"}])
+        self.assertEqual([c["colour"] for c in before["children"][:3]], [c["colour"] for c in after["children"][:3]])
+        self.assertGreater(after["children"][3]["colour"]["saturation"], before["children"][3]["colour"]["saturation"])
+
+    def test_never_citrine_never_violet(self):
+        for name in ("empty", "busy", "gifts_red"):
+            model = build_model(fixture(name))
+            for colour in [model["colour"]] + [c["colour"] for c in model["children"]]:
+                self.assertFalse(40 <= colour["hue"] <= 80, colour)
+                self.assertFalse(230 <= colour["hue"] <= 335, colour)
 
 
 class Determinism(unittest.TestCase):

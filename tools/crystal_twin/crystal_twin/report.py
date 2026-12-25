@@ -43,8 +43,9 @@ def text_report(model: dict[str, Any]) -> str:
     lines += [
         "",
         f"Монарх: висота {m['height']:.3f}, ширина {m['radius']:.3f}, ярусів вершини {m['tiers']}, сяйво {m['glow']:.3f}",
-        f"Колір: власний відтінок {col['ownHue']:.0f}° → {col['hue']:.0f}°, "
-        f"подарунки {col['gifts']} → тягне {col['channel'] or 'ніхто'} на {col['strength']:.2f}",
+        f"Колір монарха: {col['channel'] or 'прозорий'} {col['hue']:.0f}°, сила {col['strength']:.2f}; "
+        f"усі подарунки {col['gifts']}",
+        "Колір років: " + ", ".join(f"{c['year']}: {c['colour']['channel'] or 'прозорий'}" for c in model["children"]),
         "",
         "Рік  вік   добриво  висота  нахил  іскри  (спогади/плани/бажання/події/місця/медіа/вихідні)",
     ]

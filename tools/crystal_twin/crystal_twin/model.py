@@ -6,12 +6,14 @@
     роки разом             → по одному дочірньому кристалу на рік
     спогади                → ширина монарха
     виконані плани         → грані монарха (яруси вершини)
-    виконані бажання       → колір усієї колонії (правило власника, ADR-0151)
+    виконані бажання       → колір: кристал року — за бажаннями свого року,
+                             монарх — за останніми (ADR-0281)
     події «Нашого шляху»   → іскри всередині дочірнього кристала свого року
     місця на мапі          → нахил дочірнього кристала свого року назовні
     переглянуте (медіа)    → внутрішнє сяйво колонії (і нічого більше)
     спільні вихідні         → «добриво» року
-    активність року        → розмір дочірнього кристала свого року
+    активність року        → розмір дочірнього кристала свого року й глибина
+                             його кольору
                               (спогади, плани, бажання, події, місця, вихідні)
 
 Події до початку стосунків і після дати знімка не враховуються.
@@ -52,16 +54,17 @@ ACTIVITY_WEIGHTS = {
     "daysOff": 0.25,
 }
 
-# Цілі кольору в градусах, червоний розгорнутий як 360°: жодна дуга від
-# родини пари (260°–330°) не перетинає жовтий кут (ADR-0151).
-GIFT_TARGETS = {"red": 360.0, "blue": 240.0, "green": 120.0}
-OWN_HUE_START = 260.0
-OWN_HUE_STEP = 14.0
-OWN_HUE_STEPS = 6
-# Довіра до малої вибірки: сила = відрив / (усього + 3). Без неї ОДНЕ
-# бажання — це «усі бажання в одному каналі», і справжній архів пари
-# у 2024–2025 ставав чисто червоним від одного-двох подарунків.
-GIFT_CONFIDENCE = 3
+# Камені каналів (ADR-0281): відтінок, насиченість, світлота. Кристал завжди
+# одного з цих кольорів, а не суміші, тож сіре й цитринове недосяжні.
+CHANNELS = ("red", "blue", "green")
+STONES = {"red": (350.0, 0.66, 1.0), "blue": (204.0, 0.66, 1.0), "green": (158.0, 0.6, 0.94)}
+QUARTZ_HUE = 10.0  # камінь без бажань: прозорий кварц, що теплішає від записів
+YEAR_DEPTH_HALF = 6
+MONARCH_DEPTH_HALF = 24
+# Монарх дивиться на останні бажання, кожне попереднє важить 0.7 від
+# наступного: два нові переважують будь-яку історію, одне — ні.
+RECENT_WISHES = 8
+RECENT_DECAY = 0.7
 # Радіус кристала року в частках його висоти (0.2 читалось «пеньками»).
 CHILD_SLENDERNESS = 0.16
 
@@ -135,32 +138,54 @@ def _hsv_to_rgb(hue: float, saturation: float, value: float) -> list[float]:
     return [r6(c) for c in rgb]
 
 
-def colony_colour(start_text: str, wishes: list[dict[str, Any]], partners: dict[str, Any], as_of: date) -> dict[str, Any]:
-    step = min(OWN_HUE_STEPS - 1, math.floor(unit(start_text, "hue") * OWN_HUE_STEPS))
-    own = OWN_HUE_START + step * OWN_HUE_STEP
-    counts = {"red": 0, "blue": 0, "green": 0}
-    for wish in wishes:
-        text = wish.get("date")
-        if text and parse_day(text) <= as_of:
-            counts[_gift_channel(wish, partners)] += 1
-    total = sum(counts.values())
-    # Тягне НАЙБІЛЬШИЙ канал; сила — його відрив від другого (ADR-0151).
-    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], ["red", "blue", "green"].index(kv[0])))
-    lead = ranked[0][1] - ranked[1][1]
-    channel = ranked[0][0] if total > 0 and lead > 0 else None
-    strength = lead / (total + GIFT_CONFIDENCE) if channel else 0.0
-    target = GIFT_TARGETS[channel] if channel else own
-    hue = own + (target - own) * strength
-    saturation = 0.55 + 0.14 * strength
+def _gifts_in_order(wishes: list[dict[str, Any]], partners: dict[str, Any], start: date, as_of: date) -> list[tuple[date, str]]:
+    """Виконані бажання від найстарішого; того самого дня — за номером запису."""
+    rows = [(parse_day(w["date"]), w["id"], _gift_channel(w, partners)) for w in wishes if w.get("date")]
+    return [(day, channel) for day, _, channel in sorted(r for r in rows if start <= r[0] <= as_of)]
+
+
+def _stone(channel: str | None, share: float, strength: float, gifts: list[tuple[date, str]]) -> dict[str, Any]:
+    hue, full, value = STONES[channel] if channel else (QUARTZ_HUE, 1.0, 0.92 + 0.08 * strength)
+    saturation = full * share
     return {
-        "ownHue": r6(own),
-        "hue": r6(hue % 360.0),
+        "hue": r6(hue),
         "saturation": r6(saturation),
         "channel": channel,
         "strength": r6(strength),
-        "gifts": counts,
-        "rgb": _hsv_to_rgb(hue, saturation, 1.0),
+        "gifts": {name: sum(1 for _, c in gifts if c == name) for name in CHANNELS},
+        "rgb": _hsv_to_rgb(hue, saturation, value),
     }
+
+
+def year_colour(gifts: list[tuple[date, str]], activity: float) -> dict[str, Any]:
+    """Канал — у кого того року більше бажань, нічия — за найновішим;
+    глибина — від усіх записів року."""
+    depth = activity / (activity + YEAR_DEPTH_HALF)
+    if not gifts:
+        return _stone(None, 0.06 + 0.32 * depth, depth, gifts)
+    tally = [c for _, c in gifts]
+    most = max(tally.count(c) for c in CHANNELS)
+    leader = next(c for c in reversed(tally) if tally.count(c) == most)
+    return _stone(leader, 0.65 + 0.35 * depth, depth, gifts)
+
+
+def monarch_colour(gifts: list[tuple[date, str]], activity: float) -> dict[str, Any]:
+    """Останні бажання, новіше важить більше."""
+    if not gifts:
+        depth = activity / (activity + MONARCH_DEPTH_HALF)
+        return _stone(None, 0.06 + 0.32 * depth, depth, gifts)
+    recent = [c for _, c in gifts[-RECENT_WISHES:]][::-1]
+    weight = {name: 0.0 for name in CHANNELS}
+    w, total = 1.0, 0.0
+    for channel in recent:
+        weight[channel] += w
+        total += w
+        w *= RECENT_DECAY
+    ranked = sorted(CHANNELS, key=lambda name: (-weight[name], CHANNELS.index(name)))
+    # Одне бажання за всю історію — ще не вся історія.
+    trust = len(recent) / (len(recent) + 1)
+    strength = (weight[ranked[0]] - weight[ranked[1]]) / total * trust
+    return _stone(ranked[0], 0.68 + 0.32 * strength, strength, gifts)
 
 
 def _sides(seed: str, tag: str, radius: float) -> list[list[float]]:
@@ -215,6 +240,7 @@ def build_model(snapshot: dict[str, Any]) -> dict[str, Any]:
         k = year_index(start, item.day)
         per_year.setdefault(k, {kind: 0 for kind in ACTIVITY_WEIGHTS})[item.kind] += 1
 
+    gifts = _gifts_in_order(snapshot.get("wishes", []), partners, start, as_of)
     children = []
     for k in range(last_year + 1):
         began = anniversary(start, k)
@@ -245,6 +271,7 @@ def build_model(snapshot: dict[str, Any]) -> dict[str, Any]:
             "lean": r6(30.0 + 25.0 * places_share),
             "sparks": min(5, mix["milestones"]),
             "sides": _sides(seed, f"child{k}", child_r),
+            "colour": year_colour([g for g in gifts if year_index(start, g[0]) == k], activity),
         })
 
     return {
@@ -263,7 +290,7 @@ def build_model(snapshot: dict[str, Any]) -> dict[str, Any]:
             "sides": _sides(seed, "monarch", radius),
             "glow": r6(glow),
         },
-        "colour": colony_colour(start_text, snapshot.get("wishes", []), partners, as_of),
+        "colour": monarch_colour(gifts, sum(ACTIVITY_WEIGHTS[kind] * counts[kind] for kind in ACTIVITY_WEIGHTS)),
         "children": children,
         # Спільні вихідні — друзи-самоцвіти на острові (ADR-0237 §3).
         "druses": min(24, counts["daysOff"]),

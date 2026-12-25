@@ -5,6 +5,22 @@
    "activity": 0.0,
    "age": 5.002156,
    "azimuth": 2.569024,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.459684,
    "height": 1.380388,
    "lean": 30.0,
@@ -52,6 +68,22 @@
    "activity": 2.0,
    "age": 4.00282,
    "azimuth": 136.862299,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.94,
+     0.830333,
+     0.8084
+    ],
+    "saturation": 0.14,
+    "strength": 0.25
+   },
    "distance": 0.502943,
    "height": 1.51405,
    "lean": 30.0,
@@ -99,6 +131,22 @@
    "activity": 0.0,
    "age": 3.003484,
    "azimuth": 271.748661,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.487487,
    "height": 1.232978,
    "lean": 30.0,
@@ -146,6 +194,22 @@
    "activity": 0.0,
    "age": 2.004148,
    "azimuth": 56.846362,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.486653,
    "height": 1.128444,
    "lean": 30.0,
@@ -193,6 +257,22 @@
    "activity": 1.0,
    "age": 1.002074,
    "azimuth": 183.463557,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.931429,
+     0.849374,
+     0.832963
+    ],
+    "saturation": 0.105714,
+    "strength": 0.142857
+   },
    "distance": 0.492552,
    "height": 1.106881,
    "lean": 30.0,
@@ -240,6 +320,22 @@
    "activity": 0.0,
    "age": 0.002738,
    "azimuth": 331.925162,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.462151,
    "height": 0.729025,
    "lean": 30.0,
@@ -291,15 +387,14 @@
    "green": 0,
    "red": 0
   },
-  "hue": 260.0,
-  "ownHue": 260.0,
+  "hue": 10.0,
   "rgb": [
-   0.633333,
-   0.45,
-   1.0
+   0.928889,
+   0.854922,
+   0.840128
   ],
-  "saturation": 0.55,
-  "strength": 0.0
+  "saturation": 0.095556,
+  "strength": 0.111111
  },
  "counts": {
   "daysOff": 0,
@@ -353,6 +448,6 @@
   "tiers": 1
  },
  "startDate": "2020-02-29",
- "version": "crystal-v2/2026-09-28b",
+ "version": "crystal-v2/2026-12-25",
  "years": 5.002156
 }

@@ -19,7 +19,10 @@
 // запит теж один — той самий ключ, той самий кеш на всі види.
 // ============================================================
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { followModuleWrites } from '@/lib/portalFreshness';
+import { qk } from '@/lib/queryKeys';
+import { useWorldPose } from './useWorldPose';
 import {
   relationshipDaysBetween,
   useEvolutionSandbox,
@@ -110,7 +113,7 @@ export function usePortalSources(
 } {
   const { registerBaseline } = useEvolutionSandbox();
   const sourceQuery = useQuery({
-    queryKey: ['portal', 'evolution-sources', SOURCE_CACHE_VERSION, userId],
+    queryKey: [...qk.portalSources(), SOURCE_CACHE_VERSION, userId],
     queryFn: fetchPortalSources,
     initialData: () => readCachedSources(userId),
     initialDataUpdatedAt: 0,
@@ -118,6 +121,17 @@ export function usePortalSources(
     refetchOnWindowFocus: false,
     retry: 1,
   });
+
+  // Сцена живе всю сесію, тож сама не перечитає нічого (ADR-0281). Записи
+  // модулів і партнера лише позначають джерела застарілими; читаємо, коли
+  // видно Головну, — тоді пара бачить, як кристал відповідає.
+  const queryClient = useQueryClient();
+  useEffect(() => followModuleWrites(queryClient), [queryClient]);
+  const onHome = useWorldPose().region === 'centre';
+  const { isStale, refetch } = sourceQuery;
+  useEffect(() => {
+    if (onHome && isStale) void refetch({ cancelRefetch: false });
+  }, [onHome, isStale, refetch]);
 
   useEffect(() => {
     if (!sourceQuery.data || sourceQuery.dataUpdatedAt <= 0) return;

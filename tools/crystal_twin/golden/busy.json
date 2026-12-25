@@ -5,6 +5,22 @@
    "activity": 68.0,
    "age": 3.753671,
    "azimuth": 8.13355,
+   "colour": {
+    "channel": "blue",
+    "gifts": {
+     "blue": 2,
+     "green": 2,
+     "red": 1
+    },
+    "hue": 204.0,
+    "rgb": [
+     0.35873,
+     0.743492,
+     1.0
+    ],
+    "saturation": 0.64127,
+    "strength": 0.918919
+   },
    "distance": 0.551475,
    "height": 1.900682,
    "lean": 31.102941,
@@ -52,6 +68,22 @@
    "activity": 39.0,
    "age": 2.754334,
    "azimuth": 139.011798,
+   "colour": {
+    "channel": "blue",
+    "gifts": {
+     "blue": 2,
+     "green": 2,
+     "red": 2
+    },
+    "hue": 204.0,
+    "rgb": [
+     0.3708,
+     0.74832,
+     1.0
+    ],
+    "saturation": 0.6292,
+    "strength": 0.866667
+   },
    "distance": 0.564579,
    "height": 1.730363,
    "lean": 31.923077,
@@ -99,6 +131,22 @@
    "activity": 12.0,
    "age": 1.75226,
    "azimuth": 266.289182,
+   "colour": {
+    "channel": "red",
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 1
+    },
+    "hue": 350.0,
+    "rgb": [
+     1.0,
+     0.417,
+     0.514167
+    ],
+    "saturation": 0.583,
+    "strength": 0.666667
+   },
    "distance": 0.548024,
    "height": 1.438209,
    "lean": 36.25,
@@ -146,6 +194,22 @@
    "activity": 0.0,
    "age": 0.752924,
    "azimuth": 54.567142,
+   "colour": {
+    "channel": null,
+    "gifts": {
+     "blue": 0,
+     "green": 0,
+     "red": 0
+    },
+    "hue": 10.0,
+    "rgb": [
+     0.92,
+     0.874,
+     0.8648
+    ],
+    "saturation": 0.06,
+    "strength": 0.0
+   },
    "distance": 0.499971,
    "height": 0.857684,
    "lean": 30.0,
@@ -191,21 +255,20 @@
   }
  ],
  "colour": {
-  "channel": null,
+  "channel": "red",
   "gifts": {
    "blue": 4,
    "green": 4,
    "red": 4
   },
-  "hue": 302.0,
-  "ownHue": 302.0,
+  "hue": 350.0,
   "rgb": [
    1.0,
-   0.45,
-   0.981667
+   0.537311,
+   0.614426
   ],
-  "saturation": 0.55,
-  "strength": 0.0
+  "saturation": 0.462689,
+  "strength": 0.065763
  },
  "counts": {
   "daysOff": 60,
@@ -262,6 +325,6 @@
   "tiers": 4
  },
  "startDate": "2022-12-26",
- "version": "crystal-v2/2026-09-28b",
+ "version": "crystal-v2/2026-12-25",
  "years": 3.753671
 }

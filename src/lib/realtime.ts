@@ -12,6 +12,7 @@
 import { useEffect } from 'react';
 import { supabase } from './supabase';
 import { queryClient } from './queryClient';
+import { feedsPortalSources, markPortalSourcesStale } from './portalFreshness';
 import { qk, realtimeInvalidation } from './queryKeys';
 import type { RealtimeTable } from '@/types';
 
@@ -43,6 +44,7 @@ function handle(table: RealtimeTable): void {
   for (const key of realtimeInvalidation[table]) {
     void queryClient.invalidateQueries({ queryKey: key });
   }
+  if (realtimeInvalidation[table].some(feedsPortalSources)) markPortalSourcesStale(queryClient);
 }
 
 function schedule(table: RealtimeTable): void {

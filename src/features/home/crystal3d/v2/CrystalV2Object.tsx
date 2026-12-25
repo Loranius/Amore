@@ -1,16 +1,18 @@
 import { softNormals, softScalar } from '@/features/home/diorama/softNormals';
 import { ISLAND_CREASE_DEG } from './CrystalIsland';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { CrystalV2Geometry } from '@/engine/species/crystalV2/geometry';
 import type { CrystalV2Model } from '@/engine/species/crystalV2/model';
 import { CRYSTAL_GROUND_BASELINE } from '@/engine/renderer/three';
 import { unit } from '@/engine/species/crystalV2/hash';
-import { createCrystalV2Material, createGeodeMaterial, linearColour } from './crystalV2Material';
+import { colonyTint, createCrystalV2Material, createGeodeMaterial, linearColour } from './crystalV2Material';
 import { celebrationAt, celebrationEnd, celebrationTimeline } from './celebration';
 
 const NO_KINDS: readonly string[] = [];
+/** За скільки секунд новий колір витісняє старий. */
+const COLOUR_FLOW_S = 2.6;
 
 interface CrystalV2ObjectProps {
   model: CrystalV2Model;
@@ -23,6 +25,8 @@ interface CrystalV2ObjectProps {
    * кристал відповідає на них коротким відгуком один раз за монтування.
    */
   celebrate?: readonly string[];
+  /** Новий колір перетікає зі старого (ADR-0281); у хроніці — ні. */
+  colourFlows?: boolean;
   /**
    * Лише лабораторія: зупинити відгук на цій миті (секунди від появи), щоб
    * кадр можна було зняти. Без нього відгук іде за годинником сцени.
@@ -37,7 +41,9 @@ interface CrystalV2ObjectProps {
  * (`CRYSTAL_GROUND_BASELINE`), тож острів, храм і вода порталу не знають,
  * котра зі сцен кристала зараз у них стоїть.
  */
-export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, celebrate = NO_KINDS, celebrateAt }: CrystalV2ObjectProps) {
+export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, celebrate = NO_KINDS, celebrateAt, colourFlows = false }: CrystalV2ObjectProps) {
+  // Сяйво, порошинки й відблиск на каменях — кольору монарха; самі кристали
+  // мають кожен свій (ADR-0281).
   const rgb = model.colour.rgb;
   const glow = model.monarch.glow;
 
@@ -47,9 +53,12 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, c
     buffer.setAttribute('faceTone', new THREE.BufferAttribute(geometry.crystals.faceTone, 1));
     buffer.setAttribute('edge', new THREE.BufferAttribute(geometry.crystals.edge, 3));
     buffer.setAttribute('rise', new THREE.BufferAttribute(geometry.crystals.rise, 1));
+    const tint = colonyTint(model, geometry.crystals.owner);
+    buffer.setAttribute('tint', new THREE.BufferAttribute(tint, 3));
+    buffer.setAttribute('tintBefore', new THREE.BufferAttribute(tint.slice(), 3));
     buffer.computeBoundingSphere();
     return buffer;
-  }, [geometry]);
+  }, [geometry, model]);
 
   const rocks = useMemo(() => {
     const buffer = new THREE.BufferGeometry();
@@ -68,7 +77,24 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, c
     return buffer;
   }, [geometry]);
 
-  const crystalMaterial = useMemo(() => createCrystalV2Material(rgb, glow), [rgb, glow]);
+  const crystalMaterial = useMemo(() => createCrystalV2Material(glow), [glow]);
+  // Колір, що змінився, перетікає від того, який пара щойно бачила. Новий
+  // кристал року старого кольору не має — він з'являється одразу своїм.
+  const shown = useRef<CrystalV2Model | null>(null);
+  useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = model;
+    const flows = colourFlows && !reduceMotion && before !== null && before !== model;
+    crystalMaterial.uniforms.uTintMix!.value = flows ? 0 : 1;
+    if (!flows) return;
+    const from = colonyTint(
+      { colour: before.colour, children: model.children.map((child, k) => before.children[k] ?? child) },
+      geometry.crystals.owner,
+    );
+    const attribute = crystals.getAttribute('tintBefore') as THREE.BufferAttribute;
+    attribute.copyArray(from);
+    attribute.needsUpdate = true;
+  }, [colourFlows, crystalMaterial, crystals, geometry, model, reduceMotion]);
   useEffect(() => { crystalMaterial.uniforms.uInvScale!.value = 1 / Math.max(1e-6, scale); }, [crystalMaterial, scale]);
   const rockMaterial = useMemo(
     () => createGeodeMaterial(rgb, glow, theme, CRYSTAL_GROUND_BASELINE),
@@ -263,6 +289,8 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, c
   const timeline = useMemo(() => celebrationTimeline(celebrate), [celebrate]);
   const celebrationStart = useRef<number | null>(null);
   const moteLift = useRef(0);
+  // Нові види — новий відгук від початку, а не хвіст попереднього.
+  useEffect(() => { celebrationStart.current = null; }, [timeline]);
   useFrame(({ clock }, delta) => {
     const playing = timeline.length > 0 && (!reduceMotion || celebrateAt !== undefined);
     if (playing) {
@@ -279,6 +307,8 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, c
       if (celebrateAt === undefined) moteLift.current += delta * 0.35 * (now?.burst ?? 0);
       moteMaterial.uniforms.uLift!.value = celebrateAt === undefined ? moteLift.current : 0;
     }
+    const flow = crystalMaterial.uniforms.uTintMix!;
+    if (flow.value < 1) flow.value = Math.min(1, flow.value + Math.min(delta, 0.1) / COLOUR_FLOW_S);
     if (reduceMotion) return;
     const t = clock.getElapsedTime();
     const value = 0.85 + 0.15 * Math.sin(t * 0.9);

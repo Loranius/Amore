@@ -82,3 +82,82 @@ describe('догми власника — і в порталі теж', () => {
     expect(JSON.stringify(buildCrystalV2Model(busy))).toBe(JSON.stringify(buildCrystalV2Model(busy)));
   });
 });
+
+// Колір за роками (ADR-0281, вибір власника: «Кожен кристал свого кольору»).
+describe('кожен кристал свого кольору', () => {
+  const RED = 2;
+  const BLUE = 1;
+  const base: CrystalV2Snapshot = { startDate: '2022-12-26', asOf: '2026-12-20', partners: { red: RED, blue: BLUE } };
+  type Wish = NonNullable<CrystalV2Snapshot['wishes']>[number];
+  let id = 0;
+  const wish = (date: string, by: 'red' | 'blue' | 'green'): Wish => ({
+    id: (id += 1), date, isShared: by === 'green', ownerId: by === 'red' ? BLUE : RED, fulfilledById: by === 'red' ? RED : BLUE,
+  });
+  const many = (n: number, date: string, by: 'red' | 'blue' | 'green') => Array.from({ length: n }, () => wish(date, by));
+  const history = [...many(3, '2023-06-01', 'red'), ...many(3, '2024-06-01', 'blue'), ...many(4, '2025-06-01', 'green')];
+  const colours = (wishes: readonly Wish[], extra: Partial<CrystalV2Snapshot> = {}) => buildCrystalV2Model({ ...base, wishes, ...extra });
+
+  it('кристал року має колір того, хто того року виконував бажання', () => {
+    const model = colours(history);
+    expect(model.children.map((child) => child.colour.channel)).toEqual(['red', 'blue', 'green', null]);
+    expect(new Set(model.children.map((child) => child.colour.rgb.join())).size).toBe(4);
+  });
+
+  it('два нові бажання перефарбовують головний кристал, одне — робить його блідішим', () => {
+    const before = colours(history).colour;
+    const one = colours([...history, wish('2026-07-01', 'red')]).colour;
+    const two = colours([...history, wish('2026-07-01', 'red'), wish('2026-08-01', 'red')]).colour;
+    expect(before.channel).toBe('green');
+    expect(one.channel).toBe('green');
+    expect(before.saturation - one.saturation).toBeGreaterThan(0.05);
+    expect(two.channel).toBe('red');
+  });
+
+  it('відгук не слабне з роками: за сотні бажань два нові так само міняють колір', () => {
+    const long = [...many(100, '2023-06-01', 'red'), ...many(100, '2024-06-01', 'blue'), ...many(100, '2025-06-01', 'green')];
+    expect(colours(long).colour.channel).toBe('green');
+    expect(colours([...long, ...many(2, '2026-08-01', 'blue')]).colour.channel).toBe('blue');
+  });
+
+  it('порядок рядків у відповіді бази кольору не міняє', () => {
+    const mixed = [...history, wish('2026-07-01', 'red'), wish('2026-07-01', 'blue')];
+    expect(colours([...mixed].reverse())).toEqual(colours(mixed));
+  });
+
+  it('спогад, план і місце змінюють колір свого року — і лише свого', () => {
+    const before = colours(history);
+    for (const extra of [
+      { memories: [{ id: 1, date: '2026-07-01' }] },
+      { plans: [{ id: 1, date: '2026-07-01' }] },
+      { places: [{ id: 1, date: '2026-07-01' }] },
+    ]) {
+      const after = colours(history, extra);
+      expect(after.children[3]!.colour.rgb).not.toEqual(before.children[3]!.colour.rgb);
+      expect(after.children.slice(0, 3).map((c) => c.colour)).toEqual(before.children.slice(0, 3).map((c) => c.colour));
+    }
+  });
+
+  it('рік без жодного запису — майже прозорий кварц', () => {
+    const { saturation } = colours([]).children[1]!.colour;
+    expect(saturation).toBeLessThan(0.1);
+  });
+
+  it('нічия року дістається тому, чиє бажання новіше, а не сірому посередині', () => {
+    expect(colours([wish('2023-03-01', 'red'), wish('2023-05-01', 'blue')]).children[0]!.colour.channel).toBe('blue');
+    expect(colours([wish('2023-05-01', 'red'), wish('2023-03-01', 'blue')]).children[0]!.colour.channel).toBe('red');
+  });
+
+  it('ніде немає ні цитрину, ні фіолетового', () => {
+    const kinds = ['red', 'blue', 'green'] as const;
+    for (let n = 0; n < 27; n += 1) {
+      const wishes = [n % 3, Math.floor(n / 3) % 3, Math.floor(n / 9)].flatMap((k, i) => many(i + 1, `202${3 + i}-06-01`, kinds[k]!));
+      for (const memories of [[], [{ id: 1, date: '2024-01-01' }]]) {
+        const model = colours(n === 0 ? [] : wishes, { memories });
+        for (const { hue } of [model.colour, ...model.children.map((c) => c.colour)]) {
+          expect(hue >= 40 && hue <= 80, `жовтий ${hue}`).toBe(false);
+          expect(hue >= 230 && hue <= 335, `фіолетовий ${hue}`).toBe(false);
+        }
+      }
+    }
+  });
+});

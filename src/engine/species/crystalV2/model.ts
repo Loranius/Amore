@@ -7,12 +7,13 @@
 //   роки разом            → по одному дочірньому кристалу на рік
 //   спогади               → ширина монарха
 //   виконані плани        → грані монарха (яруси вершини)
-//   виконані бажання      → колір усієї колонії (правило власника, ADR-0151)
+//   виконані бажання      → колір: кристал року — за бажаннями свого року,
+//                           монарх — за останніми (ADR-0281)
 //   події «Нашого шляху»  → добриво року; віхи — іскри в кристалі свого року
 //   місця на мапі         → нахил кристала свого року назовні
 //   переглянуте (медіа)   → внутрішнє сяйво колонії (і нічого більше)
 //   спільні вихідні       → друзи-самоцвіти на острові (ADR-0237)
-//   активність року       → розмір кристала свого року
+//   активність року       → розмір кристала свого року й глибина його кольору
 //
 // Той самий запис живе в Python (`tools/crystal_twin/crystal_twin/model.py`);
 // звірка — `model.test.ts` проти `tools/crystal_twin/golden/*.json`. Правка
@@ -34,7 +35,7 @@ import {
 } from './calendar';
 import { unit } from './hash';
 
-const CRYSTAL_V2_VERSION = 'crystal-v2/2026-09-28b';
+const CRYSTAL_V2_VERSION = 'crystal-v2/2026-12-25';
 
 const SIDES = 6;
 
@@ -62,19 +63,29 @@ export const ACTIVITY_WEIGHTS: ActivityCounts = {
   daysOff: 0.25,
 };
 
-/** Цілі кольору; червоний розгорнутий як 360°, щоб жодна дуга не йшла через жовтий. */
-const GIFT_TARGETS = { red: 360, blue: 240, green: 120 } as const;
-export type GiftChannel = keyof typeof GIFT_TARGETS;
+export type GiftChannel = 'red' | 'blue' | 'green';
 const GIFT_ORDER: readonly GiftChannel[] = ['red', 'blue', 'green'];
-const OWN_HUE_START = 260;
-const OWN_HUE_STEP = 14;
-const OWN_HUE_STEPS = 6;
 /**
- * Довіра до малої вибірки: сила = відрив / (усього + 3). Без неї ОДНЕ бажання —
- * «усі бажання в одному каналі», і справжній архів пари у 2024–2025 ставав
- * чисто червоним від одного-двох подарунків.
+ * Камені каналів (ADR-0281): відтінок, насиченість, світлота. Кристал завжди
+ * одного з цих кольорів, а не суміші: сіре й цитринове недосяжні за побудовою.
  */
-const GIFT_CONFIDENCE = 3;
+const STONES: Record<GiftChannel, readonly [number, number, number]> = {
+  red: [350, 0.66, 1],
+  blue: [204, 0.66, 1],
+  green: [158, 0.6, 0.94],
+};
+/** Камінь без бажань: прозорий кварц, що теплішає від записів. */
+const QUARTZ_HUE = 10;
+/** Скільки добрива дає половину глибини кольору: кристалу року й монарху. */
+const YEAR_DEPTH_HALF = 6;
+const MONARCH_DEPTH_HALF = 24;
+/**
+ * Монарх дивиться на останні бажання, і кожне попереднє важить 0.7 від
+ * наступного. Тож два нові переважують будь-яку довгу історію, а одне — ні:
+ * відгук однаковий і на десятому бажанні, і на трьохсотому.
+ */
+const RECENT_WISHES = 8;
+const RECENT_DECAY = 0.7;
 /** Радіус кристала року в частках його висоти (0.2 читалось «пеньками»). */
 const CHILD_SLENDERNESS = 0.16;
 
@@ -97,6 +108,18 @@ export interface CrystalV2Snapshot {
   daysOff?: readonly string[];
 }
 
+export interface CrystalV2Colour {
+  hue: number;
+  saturation: number;
+  /** Чиї бажання дали колір; `null` — бажань не було, камінь прозорий. */
+  channel: GiftChannel | null;
+  /** 0…1: глибина року або відрив останніх бажань монарха. */
+  strength: number;
+  /** Усі виконані бажання: року — в кристала року, пари — в монарха. */
+  gifts: Record<GiftChannel, number>;
+  rgb: [number, number, number];
+}
+
 export interface CrystalV2Child {
   year: number;
   age: number;
@@ -109,6 +132,7 @@ export interface CrystalV2Child {
   lean: number;
   sparks: number;
   sides: [number, number][];
+  colour: CrystalV2Colour;
 }
 
 export interface CrystalV2Model {
@@ -127,15 +151,8 @@ export interface CrystalV2Model {
     sides: [number, number][];
     glow: number;
   };
-  colour: {
-    ownHue: number;
-    hue: number;
-    saturation: number;
-    channel: GiftChannel | null;
-    strength: number;
-    gifts: Record<GiftChannel, number>;
-    rgb: [number, number, number];
-  };
+  /** Колір монарха, а з ним сяйва, порошинок і відблиску на острові. */
+  colour: CrystalV2Colour;
   children: CrystalV2Child[];
   /** Друзи-самоцвіти на острові — спільні вихідні (ADR-0237). */
   druses: number;
@@ -212,39 +229,87 @@ function hsvToRgb(hue: number, saturation: number, value: number): [number, numb
   return [r6(r), r6(g), r6(b)];
 }
 
-function colonyColour(
-  startText: string,
+interface Gift {
+  channel: GiftChannel;
+  day: CivilDay;
+}
+
+/** Виконані бажання від найстарішого; того самого дня — за номером запису. */
+function giftsInOrder(
   wishes: NonNullable<CrystalV2Snapshot['wishes']>,
   partners: CrystalV2Snapshot['partners'],
+  start: CivilDay,
   asOf: CivilDay,
-): CrystalV2Model['colour'] {
-  const step = Math.min(OWN_HUE_STEPS - 1, Math.floor(unit(startText, 'hue') * OWN_HUE_STEPS));
-  const own = OWN_HUE_START + step * OWN_HUE_STEP;
-  const gifts: Record<GiftChannel, number> = { red: 0, blue: 0, green: 0 };
-  const limit = dayNumber(asOf);
-  for (const wish of wishes) {
-    if (wish.date && dayNumber(parseDay(wish.date)) <= limit) gifts[giftChannel(wish, partners)] += 1;
-  }
-  const total = gifts.red + gifts.blue + gifts.green;
-  // Тягне НАЙБІЛЬШИЙ канал; сила — його відрив від другого (ADR-0151).
-  const ranked = [...GIFT_ORDER].sort(
-    (a, b) => gifts[b] - gifts[a] || GIFT_ORDER.indexOf(a) - GIFT_ORDER.indexOf(b),
-  );
-  const lead = gifts[ranked[0]!] - gifts[ranked[1]!];
-  const channel = total > 0 && lead > 0 ? ranked[0]! : null;
-  const strength = channel ? lead / (total + GIFT_CONFIDENCE) : 0;
-  const target = channel ? GIFT_TARGETS[channel] : own;
-  const hue = own + (target - own) * strength;
-  const saturation = 0.55 + 0.14 * strength;
+): Gift[] {
+  const from = dayNumber(start);
+  const to = dayNumber(asOf);
+  return wishes
+    .flatMap((wish) => (wish.date ? [{ id: wish.id, channel: giftChannel(wish, partners), day: parseDay(wish.date) }] : []))
+    .filter(({ day }) => dayNumber(day) >= from && dayNumber(day) <= to)
+    .sort((a, b) => dayNumber(a.day) - dayNumber(b.day) || a.id - b.id);
+}
+
+function countGifts(gifts: readonly Gift[]): Record<GiftChannel, number> {
+  const counts: Record<GiftChannel, number> = { red: 0, blue: 0, green: 0 };
+  for (const gift of gifts) counts[gift.channel] += 1;
+  return counts;
+}
+
+function stone(
+  channel: GiftChannel | null,
+  saturationShare: number,
+  strength: number,
+  gifts: Record<GiftChannel, number>,
+): CrystalV2Colour {
+  const [hue, full, value] = channel ? STONES[channel] : [QUARTZ_HUE, 1, 0.92 + 0.08 * strength] as const;
+  const saturation = full * saturationShare;
   return {
-    ownHue: r6(own),
-    hue: r6(mod(hue, 360)),
+    hue: r6(hue),
     saturation: r6(saturation),
     channel,
     strength: r6(strength),
     gifts,
-    rgb: hsvToRgb(hue, saturation, 1),
+    rgb: hsvToRgb(hue, saturation, value),
   };
+}
+
+/** Прозорий кварц: що більше записів, то тепліший. */
+function quartz(depth: number): CrystalV2Colour {
+  return stone(null, 0.06 + 0.32 * depth, depth, { red: 0, blue: 0, green: 0 });
+}
+
+/**
+ * Кристал року: канал — у кого того року більше бажань, нічия — за
+ * найновішим; глибина — від усіх записів року, тож кожен новий її додає.
+ */
+function yearColour(gifts: readonly Gift[], activity: number): CrystalV2Colour {
+  const depth = activity / (activity + YEAR_DEPTH_HALF);
+  if (gifts.length === 0) return quartz(depth);
+  const counts = countGifts(gifts);
+  const most = Math.max(...GIFT_ORDER.map((channel) => counts[channel]));
+  const leader = [...gifts].reverse().find((gift) => counts[gift.channel] === most)!;
+  return stone(leader.channel, 0.65 + 0.35 * depth, depth, counts);
+}
+
+/** Монарх: останні бажання, новіше важить більше. */
+function monarchColour(gifts: readonly Gift[], activity: number): CrystalV2Colour {
+  if (gifts.length === 0) return quartz(activity / (activity + MONARCH_DEPTH_HALF));
+  const recent = gifts.slice(-RECENT_WISHES).reverse();
+  const weight: Record<GiftChannel, number> = { red: 0, blue: 0, green: 0 };
+  let w = 1;
+  let total = 0;
+  for (const gift of recent) {
+    weight[gift.channel] += w;
+    total += w;
+    w *= RECENT_DECAY;
+  }
+  const ranked = [...GIFT_ORDER].sort(
+    (a, b) => weight[b] - weight[a] || GIFT_ORDER.indexOf(a) - GIFT_ORDER.indexOf(b),
+  );
+  // Одне бажання за всю історію — ще не вся історія: повна сила приходить з кількома.
+  const trust = recent.length / (recent.length + 1);
+  const strength = ((weight[ranked[0]!] - weight[ranked[1]!]) / total) * trust;
+  return stone(ranked[0]!, 0.68 + 0.32 * strength, strength, countGifts(gifts));
 }
 
 /** Шість вертикальних граней: кут і відстань кожної — трохи свої. */
@@ -300,6 +365,7 @@ export function buildCrystalV2Model(snapshot: CrystalV2Snapshot): CrystalV2Model
     perYear.set(k, mix);
   }
 
+  const gifts = giftsInOrder(snapshot.wishes ?? [], partners, start, asOf);
   const children: CrystalV2Child[] = [];
   for (let k = 0; k <= lastYear; k += 1) {
     const began = anniversary(start, k);
@@ -329,6 +395,7 @@ export function buildCrystalV2Model(snapshot: CrystalV2Snapshot): CrystalV2Model
       lean: r6(30 + 25 * placesShare),
       sparks: Math.min(5, mix.milestones),
       sides: sides(seed, `child${k}`, childRadius),
+      colour: yearColour(gifts.filter((gift) => yearIndex(start, gift.day) === k), activity),
     });
   }
 
@@ -348,7 +415,7 @@ export function buildCrystalV2Model(snapshot: CrystalV2Snapshot): CrystalV2Model
       sides: sides(seed, 'monarch', radius),
       glow: r6(glow),
     },
-    colour: colonyColour(startText, snapshot.wishes ?? [], partners, asOf),
+    colour: monarchColour(gifts, ACTIVITY_KINDS.reduce((sum, kind) => sum + ACTIVITY_WEIGHTS[kind] * counts[kind], 0)),
     children,
     // Спільні вихідні — дрібні друзи на острові (ADR-0237 §3): по одній на
     // день, до двадцяти чотирьох, щоб острів не став розсипом.
