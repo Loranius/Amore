@@ -1,5 +1,7 @@
 // ============================================================
-// Панель одного дня графіка: хто вихідний і що на нього заплановано.
+// Панель одного дня графіка: хто вихідний (тут це й міняють) і що
+// заплановано. Місяць панель бере за своєю датою: «Далі ви обоє вільні»
+// відкриває дні й поза показаним місяцем.
 // ------------------------------------------------------------
 // Плани приходять із модуля «Плани», а не з колишньої таблиці `dates`.
 // Тому рядок веде на сторінку плану, а кнопка — у самі «Плани»:
@@ -19,30 +21,39 @@ import { Link } from 'react-router-dom';
 import { todayLocal } from '@/features/_shared/month';
 import { PLAN_CATEGORIES, PLAN_STATUSES } from '@/features/plans/planConstants';
 import { capitalizeFirst } from '@/lib/utils';
-import type { PlanRow } from '@/types';
-import type { DayStatus } from './scheduleViewModel';
-import { fmtLongDate, statusText } from './scheduleViewModel';
-import type { StatusNames } from './scheduleViewModel';
+import type { AppUser, PlanRow } from '@/types';
+import { ScheduleDayMarks } from './ScheduleDayMarks';
+import { fmtLongDate } from './scheduleViewModel';
+import { useSchedule, useScheduleMutation } from './useSchedule';
 
-export function ScheduleDayDetails({ date, status, names, plans, onClose, onPlan }: {
+export function ScheduleDayDetails({ date, users, plans, onClose, onPlan }: {
   date: string;
-  status: DayStatus;
-  /** Імена приходять зі сторінки: панель їх не знає й не вгадує. */
-  names: StatusNames;
+  users: AppUser[];
   plans: PlanRow[];
   onClose: () => void;
   onPlan: () => void;
 }) {
   const { overlayProps, sheetRef } = useModal<HTMLElement>({ onClose });
-  const canPlan = status === 'both-off' && date >= todayLocal();
+  const yr = Number(date.slice(0, 4));
+  const mo = Number(date.slice(5, 7));
+  const { data: marks } = useSchedule(yr, mo);
+  const mutation = useScheduleMutation(yr, mo);
+  const bothOff = users.length >= 2 && users.every((user) => marks?.[user.id]?.[date] === 'Х');
+  const canPlan = bothOff && date >= todayLocal();
   return createPortal(
     <div className="sched-day-overlay" {...overlayProps}>
       <section ref={sheetRef} className="sched-day-sheet" role="dialog" aria-modal="true" aria-labelledby="sched-day-title">
         <ModalClose onClose={onClose} />
         <header className="sched-day-head">
           <h2 id="sched-day-title">{capitalizeFirst(fmtLongDate(date))}</h2>
-          <p>{statusText(status, names)}</p>
         </header>
+        <ScheduleDayMarks
+          users={users}
+          marks={marks ?? {}}
+          date={date}
+          ready={marks !== undefined}
+          onMark={(userId, mark) => mutation.mutate({ userId, date, mark })}
+        />
         {plans.length > 0 ? (
           <div className="sched-day-plans">
             {plans.map((plan) => {

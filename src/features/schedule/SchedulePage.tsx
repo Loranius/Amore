@@ -5,7 +5,7 @@ import { usePeople } from '@/features/_shared/useUsers';
 import { currentYearMonth, daysInMonth, monthKeyOf, todayLocal, ymd } from '@/features/_shared/month';
 import { capitalizeFirst } from '@/lib/utils';
 import { useCurrentUser } from '@/providers/AuthProvider';
-import { useSchedule, useScheduleMutation } from './useSchedule';
+import { useSchedule } from './useSchedule';
 import { useScheduleReminder } from './useScheduleReminder';
 import { useSharedDaysOff } from './useSharedDaysOff';
 import { usePlans } from '@/features/plans/usePlans';
@@ -16,8 +16,7 @@ import { ScheduleCompletionStatus } from './ScheduleCompletionStatus';
 import { ScheduleMonthOverview } from './ScheduleMonthOverview';
 import { ScheduleUpcoming } from './ScheduleUpcoming';
 import { ScheduleDayDetails } from './ScheduleDayDetails';
-import { countdownLabel, dayStatus, fmtLongDate, nextMark, type DayStatus } from './scheduleViewModel';
-import { normalizeMark } from './scheduleEditorModel';
+import { countdownLabel, dayStatus, fmtLongDate, type DayStatus } from './scheduleViewModel';
 import './schedule.css';
 
 function yearMonthFromParam(value: string | null): { yr: number; mo: number } | null {
@@ -41,7 +40,6 @@ export function SchedulePage() {
   const [remindedKeys, setRemindedKeys] = useState<Set<string>>(() => new Set());
 
   const { data: marks = {} } = useSchedule(yr, mo);
-  const scheduleMutation = useScheduleMutation(yr, mo);
   const { data: sharedDates = [] } = useSharedDaysOff();
   const { data: allPlans = [] } = usePlans();
   const navigate = useNavigate();
@@ -165,10 +163,6 @@ export function SchedulePage() {
     [allPlans],
   );
 
-  const selectedStatus: DayStatus = selectedDate
-    ? sharedDates.includes(selectedDate) ? 'both-off' : statusOf.get(selectedDate) ?? 'none'
-    : 'none';
-
   const canDiscardPendingSelection = () => {
     if (!hasPendingBulkSelection) return true;
     return window.confirm('Є вибрані дні, до яких зміни ще не застосовано. Скасувати цей вибір?');
@@ -228,22 +222,9 @@ export function SchedulePage() {
   const nextSharedDate = sharedDates[0];
   const nextPlan = nextSharedDate ? plansOn(nextSharedDate)[0] : undefined;
 
-  /*
-   * Чию доріжку перемикає дотик. Типово — свою: саме свій графік
-   * заповнюють щодня, а чужий правлять зрідка (і для цього поруч стоїть
-   * другий чип, а не окремий режим).
-   */
-  const [laneUserId, setLaneUserId] = useState<number | null>(null);
-  const activeLaneId = laneUserId ?? currentUser?.id ?? users[0]?.id ?? null;
-  const toggleDay = (date: string) => {
-    if (activeLaneId === null) return;
-    const current = normalizeMark(marks[activeLaneId]?.[date]);
-    scheduleMutation.mutate({ userId: activeLaneId, date, mark: nextMark(current) });
-  };
-
   return (
     <section className="sched">
-      {/* «Заповнити» — те, чого дотик по дню не вміє: шаблони, копія минулого
+      {/* «Заповнити» — те, чого картка дня не вміє: шаблони, копія минулого
           місяця, очищення й кілька днів одразу (ADR-0208). */}
       <PageHeader
         title="Графік"
@@ -328,23 +309,14 @@ export function SchedulePage() {
             users={users}
             lena={lena}
             dima={dima}
-            editingUserId={activeLaneId}
-            onPickUser={setLaneUserId}
-            editable={activeLaneId !== null}
             selectedDate={selectedDate}
-            /*
-             * Дотик робить ДВІ речі одразу, і це навмисно: перемикає день
-             * обраної доріжки й вибирає його. Перше — щоденна робота, друге
-             * відкриває рядок деталей під сіткою. Так рідкісна дія дістає
-             * повноширинні двері замість вгадування крапки в кутку.
-             */
-            onSelectDate={(date) => { toggleDay(date); setSelectedDate(date); }}
+            onSelectDate={setSelectedDate}
           />
           <ScheduleUpcoming sharedDates={sharedDates.slice(1)} plansOn={plansOn} onSelectDate={setSelectedDate} />
         </>
       )}
 
-      {selectedDate && <ScheduleDayDetails date={selectedDate} status={selectedStatus} names={{ lena: lena?.name, dima: dima?.name }} plans={plansOn(selectedDate)} onClose={() => setSelectedDate(null)} onPlan={openPlans} />}
+      {selectedDate && <ScheduleDayDetails date={selectedDate} users={users} plans={plansOn(selectedDate)} onClose={() => setSelectedDate(null)} onPlan={openPlans} />}
     </section>
   );
 }

@@ -11,12 +11,7 @@ import { fmtLongDate, statusText } from './scheduleViewModel';
 // нижня — другий, у тому самому порядку, що й перемикач над сіткою.
 // Заповнена означає вихідний; спільний вихідний — заливка всієї клітинки.
 //
-// ДОТИК ПЕРЕМИКАЄ ДЕНЬ, і режим правки для цього більше не потрібен.
-// Перемикач між «Р» і «Х» сам собі скасування: другий дотик повертає
-// попереднє.
-//
-// ДВІ ДОРІЖКИ — ОДНА ЦІЛЬ. Клітинка — близько 48 px; дві окремі цілі дали б
-// удвічі менше за поріг. Тому доріжку, яку правиш, обирає перемикач.
+// Дотик лише відкриває день: вихідний міняють у його картці (ADR-0279).
 // ============================================================
 
 export function ScheduleMonthOverview({
@@ -32,9 +27,6 @@ export function ScheduleMonthOverview({
   users,
   lena,
   dima,
-  editingUserId,
-  onPickUser,
-  editable,
   selectedDate,
 }: {
   yr: number;
@@ -50,35 +42,27 @@ export function ScheduleMonthOverview({
   users: AppUser[];
   lena: AppUser | undefined;
   dima: AppUser | undefined;
-  /** Чию доріжку перемикає дотик. `null` — правити нема кому. */
-  editingUserId: number | null;
-  onPickUser: (userId: number) => void;
-  editable: boolean;
   selectedDate: string | null;
 }) {
   const total = daysInMonth(yr, mo);
   const offset = firstMondayOffset(yr, mo);
-  const editor = editable ? users.find((user) => user.id === editingUserId) : undefined;
 
   return (
     <>
-      {/* Перемикач водночас легенда: колір, ім'я й скільки вихідних. */}
-      {editable && users.length >= 2 && (
-        <div className="segmented sched-who" role="radiogroup" aria-label="Чий графік правити дотиком">
+      {/* Легенда доріжок: колір, ім'я й скільки вихідних. */}
+      {users.length >= 2 && (
+        <p className="sched-key sched-who">
           {users.map((user) => {
             const slot = user.id === lena?.id ? 'her' : 'him';
             return (
-              <button key={user.id} type="button" role="radio" aria-checked={user.id === editingUserId} onClick={() => onPickUser(user.id)}>
+              <span key={user.id}>
                 <i className={`sched-swatch sched-swatch--${slot}`} />
-                {user.name}
-                <b>{slot === 'her' ? statusCounts.lena : statusCounts.dima}</b>
-              </button>
+                {user.name}, вихідних: {slot === 'her' ? statusCounts.lena : statusCounts.dima}
+              </span>
             );
           })}
-        </div>
+        </p>
       )}
-
-      {editor && <p className="sched-touch">Дотик по дню міняє вихідний: <b>{editor.name}</b></p>}
 
       <div className="sched-board">
         <div className="sched-grid">
@@ -94,7 +78,6 @@ export function ScheduleMonthOverview({
             const confirmed = plans.some((plan) => plan.confirmed);
             const herOff = lena ? marks[lena.id]?.[date] === 'Х' : false;
             const himOff = dima ? marks[dima.id]?.[date] === 'Х' : false;
-            const mineOff = editingUserId !== null ? marks[editingUserId]?.[date] === 'Х' : false;
             return (
               <button
                 key={date}
@@ -104,7 +87,6 @@ export function ScheduleMonthOverview({
                 aria-label={
                   `${fmtLongDate(date)}. ${statusText(status, { lena: lena?.name, dima: dima?.name })}`
                   + `${plans.length ? '. Є план на цей день' : ''}`
-                  + (editable ? `. Торкніться, щоб зробити ${mineOff ? 'робочим' : 'вихідним'}` : '')
                 }
               >
                 <span className="sched-cell-num">{day}</span>
@@ -127,10 +109,6 @@ export function ScheduleMonthOverview({
             обоє вільні: {statusCounts.both}
           </span>
         )}
-        <span>
-          <i className="sched-lane" />
-          смужка — вихідний
-        </span>
         <span>
           <i className="sched-key-swatch sched-key-swatch--plan is-confirmed" />
           план підтверджено

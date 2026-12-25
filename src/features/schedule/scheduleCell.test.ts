@@ -45,9 +45,12 @@ describe('легенда планів', () => {
 });
 
 describe('дотик по дню', () => {
-  it('на екрані сказано, чий вихідний він міняє', () => {
-    expect(TSX).toMatch(/Дотик по дню міняє вихідний: <b>\{editor\.name\}<\/b>/);
-    expect(TSX).toMatch(/sched-lane[^\n]*\n\s*смужка — вихідний/);
+  it('лише відкриває день: жоден запис графіка звідси не йде', () => {
+    // Власник, 2026-12-25: «вихідний перенеси в картку дня».
+    const page = readFileSync(join(__dirname, 'SchedulePage.tsx'), 'utf8');
+    expect(page).toMatch(/onSelectDate=\{setSelectedDate\}[^>]*\/>\s*<ScheduleUpcoming/);
+    expect(page).not.toMatch(/useScheduleMutation|toggleDay/);
+    expect(TSX).not.toMatch(/Торкніться, щоб зробити/);
   });
   it('крапка запропонованого плану не бурштинова: бурштин уже означає спільний день', () => {
     expect(background('.sched-cell-plan-dot')).not.toMatch(/--(warn|select|sched-both)/);

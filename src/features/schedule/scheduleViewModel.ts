@@ -1,5 +1,4 @@
 import { plural } from '@/lib/plural';
-import type { ScheduleMark } from './useSchedule';
 import type { AppUser } from '@/types';
 import type { MarksMap } from './useSchedule';
 
@@ -41,30 +40,6 @@ export function fmtLongDate(date: string): string {
   const weekday = at.toLocaleDateString('uk-UA', { weekday: 'long' });
   const rest = at.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' });
   return `${weekday}, ${rest}`;
-}
-
-/**
- * Наступний стан дня за дотиком по доріжці (ADR-0208, варіант A).
- *
- * Правило коротке, і воно вибране за даними, а не за симетрією:
- *
- *   порожньо → Х   позначати варто те, заради чого сюди заходять —
- *                  вільний день;
- *   Х        → Р
- *   Р        → Х   далі це чистий перемикач.
- *
- * ЧОМУ «ОЧИСТИТИ» НЕ В КОЛІ. Три стани по колу означали б, що повернути
- * день у попередній вигляд можна лише двома дотиками, а самé «порожньо»
- * в даних пари не трапляється ЖОДНОГО разу: 184 мітки за три місяці, усі
- * або `Р`, або `Х`, і кожен день обох заповнений. Очищення лишається в
- * пакетних інструментах, де воно й потрібне (очистити місяць).
- *
- * НАСЛІДОК, ЯКИЙ ВАРТО НАЗВАТИ: між `Р` і `Х` перемикач САМ СОБІ
- * скасування — другий дотик повертає перший стан. Саме тому режим правки
- * більше не потрібен, щоб уберегти від випадкового дотику.
- */
-export function nextMark(current: ScheduleMark): ScheduleMark {
-  return current === 'Х' ? 'Р' : 'Х';
 }
 
 export function countdownLabel(date: string, today: string): string {
