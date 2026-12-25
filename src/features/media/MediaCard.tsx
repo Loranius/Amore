@@ -3,6 +3,7 @@
 // ============================================================
 import { useState } from 'react';
 import { StarIcon } from '@/components/icons/UiIcon';
+import { StoredImage } from '@/components/ui/StoredImage';
 import { FilmIcon } from '@/components/icons/NavIcon';
 import { PencilIcon, PlusIcon, TrashIcon } from '@/components/icons/UiIcon';
 import { STATUS_CONFIG } from './mediaConstants';
@@ -37,9 +38,9 @@ export function MediaCard({ item, onOpen, onReview, onDelete }: MediaCardProps) 
       <button type="button" className="media-poster-wrap" onClick={() => onOpen(item)} title="Детальніше">
         {showPoster ? (
           // `alt` порожній: назва стоїть текстом одразу під постером.
-          <img
+          <StoredImage
             className="media-poster"
-            src={item.poster_url ?? undefined}
+            src={item.poster_url}
             alt=""
             loading="lazy"
             onError={() => setPosterFailed(item.poster_url)}

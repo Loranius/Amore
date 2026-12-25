@@ -76,22 +76,9 @@ export default defineConfig({
               cacheableResponse: { statuses: [0, 200] },
             },
           },
-          /*
-           * МІНІАТЮРИ СХОВИЩА (ADR-0212). Галерея, листя, мітки на мапі
-           * показують не оригінали, а `render/image` (`lib/imageCdn.ts`), і
-           * правило нижче їх не ловило: кожен візит тягнув мініатюри з
-           * мережі, а офлайн галерея стояла порожня. Кешуються лише
-           * відповіді 200 — 400 на завеликий оригінал сюди не потрапить.
-           */
-          {
-            urlPattern: /\/storage\/v1\/render\/image\/public\//,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'supabase-thumbnails',
-              expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [200] },
-            },
-          },
+          // Фото зі сховища тут НЕМА навмисно (ADR-0277): вони закриті, і
+          // копію на телефоні тримає сам портал (`src/lib/photoStore.ts`) —
+          // інакше вихід із порталу її не стирав би.
           /*
            * ШРИФТ (ADR-0212). Nunito приходить із Google, і без кешу PWA
            * офлайн падала на системний шрифт. Таблиця стилів — свіжа, коли
@@ -113,14 +100,6 @@ export default defineConfig({
               cacheName: 'google-fonts-files',
               expiration: { maxEntries: 16, maxAgeSeconds: 60 * 60 * 24 * 365 },
               cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            urlPattern: /\/storage\/v1\/object\/public\//,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'supabase-storage',
-              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
             },
           },
         ],

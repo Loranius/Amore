@@ -16,9 +16,12 @@
 // записане.
 //
 // Межа навмисно вузька: тест ловить лише ті вирази `src`, у яких видно
-// поле знімка пари (`photo_url`, `image_url`, `cover.photo`). Постер із
-// TMDB, `blob:`-прев'ю форми й іконка з `public/` — не сховище, і
-// `thumbUrl` їх однаково не чіпає.
+// поле знімка пари (`photo_url`, `image_url`, `cover.photo`). `blob:`-прев'ю
+// форми й іконка з `public/` — не сховище.
+//
+// ДРУГА ПРИЧИНА, ВІД ADR-0277. Сховище закрите, і сирий `<img>` із такою
+// адресою покаже вже не важке фото, а биту картинку. Тому сюди додано постери
+// й фото бажання: їм мініатюра не потрібна, але потрібен `<StoredImage>`.
 // ============================================================
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,7 +30,7 @@ import { describe, expect, it } from 'vitest';
 const ROOT = new URL('../..', import.meta.url).pathname;
 
 /** Поля, у яких у цьому проєкті лежить адреса знімка зі сховища пари. */
-const STORAGE_FIELDS = /(photo_url|image_url|photoUrl|imageUrl)/;
+const STORAGE_FIELDS = /(photo_url|image_url|photoUrl|imageUrl|poster_url|\{poster\}|displaySrc)/;
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
@@ -57,12 +60,15 @@ describe('фото пари не йде повз мініатюри', () => {
       for (const tag of code.match(/<img\s[\s\S]{0,400}?\/>/g) ?? []) {
         if (!/\bsrc=/.test(tag)) continue;
         if (!STORAGE_FIELDS.test(tag)) continue;
-        // `thumbUrl(...)` усередині самого тега — це той самий шлях, лише
-        // без обгортки: `MemoriesMap` робить саме так і має на це право.
-        if (tag.includes('thumbUrl(')) continue;
         offenders.push(`${file.slice(ROOT.length)}: ${tag.replace(/\s+/g, ' ').slice(0, 90)}`);
       }
     }
     expect(offenders, offenders.join('\n')).toEqual([]);
+  });
+
+  it('адреса сховища не тече в стиль: `url()` закритого фото не відкриє', () => {
+    const offenders = sources(join(ROOT, 'features'))
+      .filter((file) => /url\(["']?\$\{(thumbUrl|[^}]*(photo_url|image_url))/.test(readFileSync(file, 'utf8')));
+    expect(offenders).toEqual([]);
   });
 });

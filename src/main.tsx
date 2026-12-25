@@ -15,6 +15,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
+import { storedPhotos } from '@/lib/storedPhotos';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { ToastProvider } from '@/providers/ToastProvider';
 import { ConfirmProvider } from '@/providers/ConfirmProvider';
@@ -34,6 +35,10 @@ import '@/features/world/artifactThemes.css';
 
 const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('#root не знайдено в index.html');
+
+// До ADR-0277 service worker складав фото за публічними адресами. Новий кеш їх
+// не бере, тож старі копії лише лежали б на телефоні.
+void storedPhotos.dropPublicCaches();
 
 createRoot(rootEl).render(
   <StrictMode>

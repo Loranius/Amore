@@ -31,6 +31,7 @@ import { placeLabel } from './momentPlace';
 import { formatMemoryDate } from './memoriesDate';
 import { currentFrameCssWidth, threadNeighbors, type ThreadNeighbor } from './memoryThread';
 import { markCoverMorphSource } from './coverMorph';
+import { useStoredPhoto } from '@/components/ui/StoredImage';
 import { thumbUrl } from '@/lib/imageCdn';
 import type { CSSProperties } from 'react';
 import { useMomentMutations, useMoments, type Moment } from './useMoments';
@@ -88,6 +89,9 @@ export function MomentPage() {
   const lanes = useAlbumLanes();
 
   const moment = data?.moments.find((m) => String(m.id) === id);
+  const heroThumb = useStoredPhoto(
+    moment?.cover ? thumbUrl(moment.cover.photo_url, currentFrameCssWidth()) : null,
+  );
 
   if (isPending) {
     return <section className="memories world-module" data-world={worldVisible ? 'true' : undefined}><div className="mm-skeleton mm-skeleton--hero" /></section>;
@@ -122,7 +126,7 @@ export function MomentPage() {
           <button
             key={moment.id}
             type="button" className="mm-hero-shot"
-            style={{ '--mm-hero-thumb': `url("${thumbUrl(moment.cover.photo_url, currentFrameCssWidth())}")` } as CSSProperties}
+            style={heroThumb === undefined ? undefined : { '--mm-hero-thumb': `url("${heroThumb}")` } as CSSProperties}
             onClick={() => setLightbox(moment.cover!.id)} aria-label="Відкрити фото"
           >
             <Photo src={moment.cover.photo_url} cssWidth={heroCssWidth()} alt="" decoding="async" />

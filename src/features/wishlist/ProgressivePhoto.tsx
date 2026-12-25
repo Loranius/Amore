@@ -6,6 +6,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { StoredImage } from '@/components/ui/StoredImage';
 import { nextWishlistImageFrame } from './wishlistImageTimeouts';
 import './progressivePhoto.css';
 
@@ -72,7 +73,8 @@ export function ProgressivePhoto({
     setState('loading');
 
     const image = imageRef.current;
-    if (!image?.complete) return;
+    // Без `src` браузер теж каже «готово»: фото зі сховища ще їде (ADR-0277).
+    if (!image?.complete || !image.hasAttribute('src')) return;
 
     if (image.naturalWidth === 0) {
       setState('error');
@@ -104,7 +106,7 @@ export function ProgressivePhoto({
         {state === 'error' ? (
           <span className="wl-progressive-photo-fallback">{fallback}</span>
         ) : (
-          <img
+          <StoredImage
             ref={imageRef}
             key={src}
             src={src}

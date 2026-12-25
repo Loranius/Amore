@@ -16,6 +16,7 @@
 // ============================================================
 import { useState } from 'react';
 import { SearchIcon } from '@/components/icons/UiIcon';
+import { StoredImage } from '@/components/ui/StoredImage';
 import { useTmdbSearch } from '@/features/media/useTmdb';
 import type { MediaType, TmdbSearchResult } from '@/types';
 import { SweepEntryList } from './SweepEntryList';
@@ -95,7 +96,7 @@ export function SweepWatched({ year, entries, isSaving, onAdd, onRemove }: Sweep
                 onClick={() => { void pick(item); }}
               >
                 {item.poster_url !== null && (
-                  <img className="sweep-found-poster" src={item.poster_url} alt="" loading="lazy" />
+                  <StoredImage className="sweep-found-poster" src={item.poster_url} alt="" loading="lazy" />
                 )}
                 <span className="sweep-found-name">
                   {item.title}

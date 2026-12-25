@@ -2,6 +2,7 @@
 // Модалки media: ручне додавання/редагування + додавання з пошуку
 // ============================================================
 import { StarIcon } from '@/components/icons/UiIcon';
+import { StoredImage } from '@/components/ui/StoredImage';
 import { useState } from 'react';
 import { ModalClose } from '@/components/ui/ModalClose';
 import { STATUS_CONFIG, TYPE_LABELS } from './mediaConstants';
@@ -54,7 +55,7 @@ export function MediaFormModal({ type, item, onClose, onAdd, onEdit }: MediaForm
         </label>
 
         {item?.poster_url && (
-          <img src={item.poster_url} alt="" style={{ width: 60, borderRadius: 8 }} />
+          <StoredImage src={item.poster_url} alt="" style={{ width: 60, borderRadius: 8 }} />
         )}
 
         <label className="form-field">
@@ -110,7 +111,7 @@ export function AddFromSearchModal({ type, item, onClose, onAdd }: AddFromSearch
       <div ref={sheetRef} className="modal-sheet" role="dialog" aria-modal="true" aria-label={`Додати «${item.title}»`}>
         <ModalClose onClose={onClose} />
         <div className="media-search-modal-header">
-          {item.poster_url && <img className="media-search-modal-poster" src={item.poster_url} alt="" />}
+          {item.poster_url && <StoredImage className="media-search-modal-poster" src={item.poster_url} alt="" />}
           <div>
             <div className="media-search-modal-title">{item.title}</div>
             {item.year && (

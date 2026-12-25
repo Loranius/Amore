@@ -13,6 +13,8 @@
 // зламано.
 // ============================================================
 
+import { storedPhotos } from './storedPhotos';
+
 const STORAGE_KEY = 'amore:oversized-photos';
 const LIMIT = 200;
 
@@ -63,6 +65,13 @@ export function resetOversizedPhotosForTest(): void {
   known = null;
 }
 
+/** Файл нашого сховища відкриває вхід людини (ADR-0277), решту — адреса. */
+async function originalBlob(url: string): Promise<Blob | null> {
+  if (storedPhotos.isOwn(url)) return storedPhotos.blob(url);
+  const response = await fetch(url);
+  return response.ok ? response.blob() : null;
+}
+
 /**
  * Оригінал → маленький blob, декодований одразу в потрібний розмір.
  *
@@ -72,9 +81,8 @@ export function resetOversizedPhotosForTest(): void {
  */
 export async function rescueOversizedOriginal(url: string, targetPx: number): Promise<Blob | null> {
   if (typeof createImageBitmap !== 'function') return null;
-  const response = await fetch(url);
-  if (!response.ok) return null;
-  const source = await response.blob();
+  const source = await originalBlob(url);
+  if (source === null) return null;
   const bitmap = await createImageBitmap(source, {
     /*
      * СТОРОНА ОДНА, І ЦЕ ВИПРАВЛЕННЯ.

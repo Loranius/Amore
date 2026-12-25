@@ -22,6 +22,7 @@ import { Map as MapLibreMap, Marker, setWorkerUrl, type MapMouseEvent } from 'ma
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { pixelRatio, thumbUrl } from '@/lib/imageCdn';
+import { storedPhotos } from '@/lib/storedPhotos';
 import { isOversizedPhoto, markOversizedPhoto, rescueOversizedOriginal } from '@/lib/photoRescue';
 import { Photo } from '@/components/ui/Photo';
 import { reverseGeocode } from '@/lib/geo';
@@ -137,7 +138,7 @@ export function MemoriesMap({
   const map = useRef<MapLibreMap | null>(null);
   const markers = useRef<Marker[]>([]);
   // Урятовані мініатюри міток — blob-адреси, які треба відкликати разом із мітками.
-  const pinBlobs = useRef<string[]>([]);
+  const pinPhotos = useRef<Array<() => void>>([]);
   const draftMarker = useRef<Marker | null>(null);
 
   /*
@@ -223,8 +224,8 @@ export function MemoriesMap({
     return () => {
       markers.current.forEach((m) => m.remove());
       markers.current = [];
-      pinBlobs.current.forEach((url) => URL.revokeObjectURL(url));
-      pinBlobs.current = [];
+      pinPhotos.current.forEach((release) => release());
+      pinPhotos.current = [];
       draftMarker.current?.remove();
       draftMarker.current = null;
       instance.remove();
@@ -239,8 +240,8 @@ export function MemoriesMap({
     if (!instance || !ready) return;
 
     markers.current.forEach((m) => m.remove());
-    pinBlobs.current.forEach((url) => URL.revokeObjectURL(url));
-    pinBlobs.current = [];
+    pinPhotos.current.forEach((release) => release());
+    pinPhotos.current = [];
     markers.current = pins.map((pin) => {
       const el = document.createElement('button');
       el.type = 'button';
@@ -263,7 +264,7 @@ export function MemoriesMap({
               if (!blob) { el.classList.add('is-blank'); img.remove(); return; }
               markOversizedPhoto(original);
               const url = URL.createObjectURL(blob);
-              pinBlobs.current.push(url);
+              pinPhotos.current.push(() => URL.revokeObjectURL(url));
               img.src = url;
             })
             .catch((error: unknown) => {
@@ -275,7 +276,13 @@ export function MemoriesMap({
         if (isOversizedPhoto(original)) rescue();
         else {
           img.onerror = rescue;
-          img.src = thumbUrl(original, PIN_PHOTO_WIDTH);
+          const thumb = thumbUrl(original, PIN_PHOTO_WIDTH);
+          if (storedPhotos.isOwn(thumb)) {
+            // Сховище відкриває вхід людини, а не адреса (ADR-0277).
+            const lease = storedPhotos.acquire(thumb);
+            pinPhotos.current.push(lease.release);
+            lease.ready.then((src) => { img.src = src; }, rescue);
+          } else img.src = thumb;
         }
         img.alt = '';
         img.loading = 'lazy';

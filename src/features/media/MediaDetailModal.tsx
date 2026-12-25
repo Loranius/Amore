@@ -5,6 +5,7 @@
 // лише за кліком (не автозавантаження). Відгуки — з рядка item.
 // ============================================================
 import { StarIcon } from '@/components/icons/UiIcon';
+import { StoredImage } from '@/components/ui/StoredImage';
 import { useState } from 'react';
 import { ModalClose } from '@/components/ui/ModalClose';
 import { FilmIcon } from '@/components/icons/NavIcon';
@@ -42,7 +43,7 @@ export function MediaDetailModal({ item, onClose, onEdit, onReview }: MediaDetai
           {details?.backdrop && <img className="media-detail-backdrop-img" src={details.backdrop} alt="" />}
           <div className="media-detail-hero">
             {poster ? (
-              <img className="media-detail-poster" src={poster} alt="" />
+              <StoredImage className="media-detail-poster" src={poster} alt="" />
             ) : (
               <div className="media-detail-poster-ph"><FilmIcon size={30} /></div>
             )}

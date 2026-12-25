@@ -15,7 +15,7 @@ describe('картка вотчліста без постера', () => {
   });
 
   it('не дублює назву підписом alt — вона вже стоїть під постером', () => {
-    const img = src.match(/<img\s+className="media-poster"[\s\S]*?\/>/)?.[0] ?? '';
+    const img = src.match(/<StoredImage\s+className="media-poster"[\s\S]*?\/>/)?.[0] ?? '';
     expect(img).toContain('alt=""');
   });
 });

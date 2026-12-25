@@ -30,6 +30,7 @@
 // ============================================================
 import { useEffect, useState, type ImgHTMLAttributes } from 'react';
 import { pixelRatio, thumbUrl, type ThumbOptions } from '@/lib/imageCdn';
+import { StoredImage } from '@/components/ui/StoredImage';
 import { isOversizedPhoto, markOversizedPhoto, rescueOversizedOriginal } from '@/lib/photoRescue';
 
 interface PhotoProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
@@ -111,7 +112,7 @@ export function Photo({ src, cssWidth, quality, ...rest }: PhotoProps) {
   );
 
   return (
-    <img
+    <StoredImage
       /*
        * `decoding="async"` ТИПОВЕ, а не за проханням кожного місця.
        *

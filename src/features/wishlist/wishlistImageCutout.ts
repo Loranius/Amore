@@ -1,3 +1,4 @@
+import { storedPhotos } from '@/lib/storedPhotos';
 import { supabase } from '@/lib/supabase';
 import {
   nextWishlistImageFrame,
@@ -353,6 +354,16 @@ async function fetchImageBlob(src: string): Promise<Blob> {
     const response = await fetch(src);
     if (!response.ok) throw new Error('image_fetch_failed');
     return response.blob();
+  }
+
+  // Фото з нашого сховища чужа функція-посередник не відкриє: воно закрите й
+  // їде від імені людини (ADR-0277).
+  if (storedPhotos.isOwn(src)) {
+    return withWishlistImageTimeout(
+      storedPhotos.blob(src),
+      WISHLIST_IMAGE_FETCH_TIMEOUT_MS,
+      'image_storage_timeout',
+    );
   }
 
   // Обидва мережеві шляхи ОБМЕЖЕНІ в часі. Без цього з'єднання до CDN

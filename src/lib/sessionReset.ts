@@ -15,6 +15,7 @@
 // тільки налаштування пристрою, що нічого не кажуть про пару.
 // ============================================================
 import { queryClient } from './queryClient';
+import { storedPhotos } from './storedPhotos';
 
 /** Що лишається: вибір пристрою, а не дані пари. */
 export const DEVICE_PREFERENCE_KEYS: readonly string[] = [
@@ -49,4 +50,7 @@ export function resetPortalSession(): void {
   if (typeof window === 'undefined') return;
   purge(window.localStorage);
   purge(window.sessionStorage);
+  // Фото на пристрої — теж дані пари (ADR-0277). Чекати нічого: нові фото після
+  // цього рядка вже належать новій сесії, а помилку стирання пише саме сховище.
+  void storedPhotos.reset();
 }

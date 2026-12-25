@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { StoredImage } from '@/components/ui/StoredImage';
 import {
   wishlistImageMode,
   type WishlistImageMode,
@@ -319,7 +320,7 @@ export function WishlistProductVisual({
       onClick={onActivate}
       onKeyDown={handleKeyDown}
     >
-      <img
+      <StoredImage
         src={displaySrc}
         alt={alt}
         loading={loading}

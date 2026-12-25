@@ -6,6 +6,7 @@
 // деталі, відгук, додати/редагувати, додати з пошуку.
 // ============================================================
 import { StarIcon } from '@/components/icons/UiIcon';
+import { StoredImage } from '@/components/ui/StoredImage';
 import { useMemo, useState } from 'react';
 import { useConfirm } from '@/providers/ConfirmProvider';
 import { useCurrentUser } from '@/providers/AuthProvider';
@@ -129,7 +130,7 @@ export function MediaPage() {
                 searchResults.map((r) => (
                   <div key={r.tmdb_id} className="media-search-card">
                     {r.poster_url ? (
-                      <img className="media-search-poster" src={r.poster_url} alt="" loading="lazy" />
+                      <StoredImage className="media-search-poster" src={r.poster_url} alt="" loading="lazy" />
                     ) : (
                       <div className="media-search-poster-empty" aria-hidden="true"><FilmIcon size={20} /></div>
                     )}
