@@ -167,10 +167,11 @@ describe('одна мова стилів на весь портал', () => {
     expect(base).toMatch(/:where\(select\)\s*\{[^}]*appearance:\s*none/);
   });
 
-  it('ґрунт головної лежить над віньєткою: край біля дока — чистий сніг', () => {
-    const veil = /\.artifact-world::after\s*\{[^}]*z-index:\s*(\d+)/.exec(read('src/features/world/artifactWorld.css'));
-    const vignette = /\.portal-vignette\s*\{[^}]*z-index:\s*(\d+)/.exec(read('src/features/home/portalBackdrop.css'));
-    expect(Number(veil?.[1])).toBeGreaterThan(Number(vignette?.[1]));
+  it('на головній над сценою лише ґрунт під новиною: віньєтка вранці бруднила обрій (ADR-0282)', () => {
+    expect(read('src/features/world/artifactWorld.css')).toMatch(/\.artifact-world::after\s*\{/);
+    for (const file of ['src/features/home/portalBackdrop.css', 'src/features/home/PortalBackdrop.tsx']) {
+      expect(read(file)).not.toContain('portal-vignette');
+    }
   });
 
   it('фільтр тихіший за вкладки: у ряду чипів обране — сіре', () => {

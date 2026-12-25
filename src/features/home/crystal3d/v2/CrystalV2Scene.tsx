@@ -1,3 +1,4 @@
+import { LAKE_DRAW_CALLS, LAKE_TRIANGLES } from '@/features/home/diorama/lake/lakeGeometry';
 import { buildCrystalV2Geometry } from '@/engine/species/crystalV2/geometry';
 import { buildCrystalV2Model } from '@/engine/species/crystalV2/model';
 import { useArtifactForms } from '@/features/world/artifactForms';
@@ -18,8 +19,6 @@ import { useWorldGrowthReporter } from '@/features/world/growthChannel';
 import { CrystalPlaceholder } from '../../CrystalPlaceholder';
 import { PortalStage } from '../scene/PortalStage';
 import {
-  PORTAL_ENVIRONMENT_DRAW_CALLS,
-  PORTAL_ENVIRONMENT_TRIANGLES,
 } from '../scene/portalScene';
 import { EvolutionRuntimeProbe, type EvolutionRuntimeMetrics } from '../evolution/EvolutionRuntimeProbe';
 import { readQuality } from '../evolution/useEvolutionCrystalPipeline';
@@ -114,8 +113,8 @@ export default function CrystalV2Scene() {
       data-evolution-draw-calls={runtime?.drawCalls ?? ''}
       data-evolution-composition={runtime?.composition ?? ''}
       data-evolution-rendered-triangles={runtime?.triangles ?? ''}
-      data-portal-environment-draw-calls={PORTAL_ENVIRONMENT_DRAW_CALLS}
-      data-portal-environment-triangles={PORTAL_ENVIRONMENT_TRIANGLES}
+      data-portal-environment-draw-calls={LAKE_DRAW_CALLS}
+      data-portal-environment-triangles={LAKE_TRIANGLES}
       data-crystal-version={model.version}
       data-crystal-years={model.years}
       data-crystal-children={model.children.length}
@@ -157,6 +156,7 @@ export default function CrystalV2Scene() {
             frame={frame}
             island={island}
             theme={theme}
+            quality={quality}
             reduceMotion={reduceMotion}
             shadows={castsShadows(quality)}
             tap={chronicle.tap}

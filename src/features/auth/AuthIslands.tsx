@@ -2,9 +2,8 @@
 // Тло входу: два летючі острівці з тим, що росте всередині (ADR-0228).
 // ------------------------------------------------------------
 // Кристал і дерево — справжні види порталу, вирощені тими самими
-// моделями з вигаданої історії (`demoIslands.ts`), на своїх острівцях у
-// «голому» режимі: без неба, храму й променів, які в порталі оточують
-// один великий острів. Нове зерно щоразу — кожне відкриття показує інших.
+// моделями з вигаданої історії (`demoIslands.ts`), на летючих острівцях:
+// гірське озеро головної (ADR-0282) оточує один острів, а тут їх два. Нове зерно щоразу — кожне відкриття показує інших.
 //
 // Полотно прозоре й лежить під карткою; якщо WebGL немає, лишається
 // градієнт екрана — вхід від тла не залежить.
@@ -66,7 +65,6 @@ function SpeciesIsland({ demo, theme, reduceMotion }: IslandProps) {
       {built.kind === 'crystal' && (
         <>
           <CrystalIsland
-            bare
             seed={seed}
             theme={theme}
             radius={built.island}
@@ -80,7 +78,7 @@ function SpeciesIsland({ demo, theme, reduceMotion }: IslandProps) {
         </>
       )}
       {built.kind === 'tree' && (
-        <TreeV2World bare seed={seed} geometry={built.geometry} scale={built.frame.scale} theme={theme} reduceMotion={reduceMotion} island={built.island} />
+        <TreeV2World seed={seed} geometry={built.geometry} scale={built.frame.scale} theme={theme} reduceMotion={reduceMotion} island={built.island} />
       )}
     </group>
   );

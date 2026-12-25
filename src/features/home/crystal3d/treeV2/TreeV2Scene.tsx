@@ -2,7 +2,8 @@ import { buildTreeV2Geometry } from '@/engine/species/treeV2/geometry';
 import { buildTreeV2Model } from '@/engine/species/treeV2/model';
 import { useChronicleScene, type ChroniclePlacement } from '@/features/chronicle/useChronicleScene';
 import { PORTAL_GROUND_Y } from '../scene/portalScene';
-import { TREE_ISLAND_ROOT, treeIslandBase } from './treeIsland';
+import { LAKE_SHORE_ROOM } from '@/features/home/diorama/lake/lakeGeometry';
+import { treeIslandBase } from './treeIsland';
 import type { PortalHeadroom } from '../scene/portalHeadroom';
 import { useArtifactForms } from '@/features/world/artifactForms';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
@@ -34,7 +35,7 @@ import '../evolution/evolutionPreview.css';
 const EvolutionTreePreviewScene = lazy(() => import('../evolution/EvolutionTreePreviewScene'));
 
 /**
- * Дерево v2 на власному острові в денному небі (ADR-0222, ADR-0224), на
+ * Дерево v2 на острові серед гірського озера (ADR-0282), на
  * тій самій камері й тих самих жестах порталу, що й кристал.
  */
 export default function TreeV2Scene() {
@@ -66,7 +67,7 @@ export default function TreeV2Scene() {
   const geometry = state?.geometry;
   const frame = useMemo(() => (geometry ? treeV2Frame(geometry) : null), [geometry]);
   const noBearings = useMemo<readonly number[]>(() => [], []);
-  // Острів того самого розміру, що в кристала й рифу (ADR-0220).
+  // Острів того самого розміру, що в кристала (ADR-0220).
   const island = frame ? dioramaIslandRadius(frame.reach * 0.9) : 0;
   // Камера тримає в кадрі острів і НАМАЛЬОВАНУ крону: дерево більше в
   // композиції (TREE_EMPHASIS), але не обрізане краєм екрана: крона
@@ -78,7 +79,7 @@ export default function TreeV2Scene() {
   const headroom = useMemo<PortalHeadroom | null>(() => (frame && region === 'centre'
     ? {
         top: PORTAL_GROUND_Y + treeIslandBase(island) + frame.drawnTop,
-        bottom: PORTAL_GROUND_Y - island * TREE_ISLAND_ROOT,
+        bottom: PORTAL_GROUND_Y - island * LAKE_SHORE_ROOM,
       }
     : null), [frame, island, region]);
 
@@ -156,6 +157,7 @@ export default function TreeV2Scene() {
             geometry={shownGeometry}
             scale={frame.scale}
             theme={theme}
+            quality={quality}
             reduceMotion={reduceMotion}
             island={island}
             form={form}

@@ -7,8 +7,8 @@
 // старої луки тонув дерево в кольорі свого обрію, і на далекому зумі
 // дерево ставало фіолетовим над незайманим островом.
 //
-// Небо дерева денне в обох темах (artifactThemes.css): світла тема —
-// ясний день, темна — вечірнє світло того ж дня, а не ніч.
+// Світло — те саме, що над гірським озером (ADR-0282): світла тема — ранок,
+// темна — місячна ніч.
 // ============================================================
 import { SOFT_NORMAL_GLSL } from '@/features/home/diorama/softNormals';
 import * as THREE from 'three';
@@ -31,34 +31,34 @@ export interface TreePalette {
  * рожеве цвітіння, восени — теплий помаранч. Решта палітри спільна.
  */
 export const TREE_FORM_LEAVES: Record<'spruce' | 'sakura', Record<'light' | 'dark', Pick<TreePalette, 'leaf' | 'leafAutumn'>>> = {
-  spruce: { light: { leaf: '#2f8f55', leafAutumn: '#2f8f55' }, dark: { leaf: '#2b7d4b', leafAutumn: '#2b7d4b' } },
-  sakura: { light: { leaf: '#ffb7d2', leafAutumn: '#ff8a5c' }, dark: { leaf: '#f39cc2', leafAutumn: '#f07f52' } },
+  spruce: { light: { leaf: '#2f8f55', leafAutumn: '#2f8f55' }, dark: { leaf: '#2a6148', leafAutumn: '#2a6148' } },
+  sakura: { light: { leaf: '#ffb7d2', leafAutumn: '#ff8a5c' }, dark: { leaf: '#c98a9c', leafAutumn: '#c2683f' } },
 };
 
 export const TREE_PALETTES: Record<'light' | 'dark', TreePalette> = {
   light: {
-    bark: '#8a5236',
-    leaf: '#72c443',
-    leafAutumn: '#f5b83a',
-    grass: '#7fcf5e',
-    key: '#fff1d6',
+    bark: '#7d5b42',
+    leaf: '#5f9440',
+    leafAutumn: '#e8a53a',
+    grass: '#6f9c4c',
+    key: '#ffe9c8',
     keyStrength: 1.0,
     ambient: 0.55,
     firefly: '#ffd98a',
     fireflyStrength: 0.45,
   },
   dark: {
-    // Небо дерева денне й у темній темі (artifactThemes.css) — листя теж.
-    bark: '#7a4a34',
-    leaf: '#68b43e',
-    leafAutumn: '#eaa934',
-    grass: '#74c258',
-    // Вечірнє тепле світло, а не місячне синє старої луки.
-    key: '#ffe0bf',
-    keyStrength: 0.9,
-    ambient: 0.52,
-    firefly: '#fff0a0',
-    fireflyStrength: 1.0,
+    // Ніч серед гір (ADR-0282): місячне світло, листя приглушене, а
+    // світлячки — єдине тепле в кадрі.
+    bark: '#54433a',
+    leaf: '#4c7a4c',
+    leafAutumn: '#b9853a',
+    grass: '#47704e',
+    key: '#cfe2ee',
+    keyStrength: 0.8,
+    ambient: 0.46,
+    firefly: '#ffdf9a',
+    fireflyStrength: 1.5,
   },
 };
 

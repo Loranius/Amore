@@ -61,8 +61,8 @@ export function castsShadows(quality: 'high' | 'balanced' | 'low' | 'fallback'):
   return quality === 'high' || quality === 'balanced';
 }
 
-/** Холодна тінь, а не сіра: тінь у діорамі лілова. */
-export const SHADOW_TINT = new THREE.Color(0.56, 0.54, 0.74);
+/** Холодна тінь, а не сіра: синь неба, а не лілове (ADR-0282). */
+export const SHADOW_TINT = new THREE.Color(0.5, 0.59, 0.7);
 
 interface ShadowSunProps {
   /** Напрям на світло — той самий ключ, що в шейдерах сцени. */

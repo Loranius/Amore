@@ -11,40 +11,22 @@
 export type DioramaSpecies = 'crystal' | 'tree';
 
 export interface DioramaPalette {
-  /** Тло: зеніт, низ, сяйво за предметом. */
-  top: string;
-  bottom: string;
-  glow: string;
-  /** Молочна смуга посередині неба (лише дерево — «небесний сад»). */
-  milk?: string;
-  /** Острівець: верхівка й скеля під нею. */
+  /** Земля під предметом: нею темніє контактна тінь. */
   ground: string;
-  cliff: string;
   /** Частинки світла довкола. */
   mote: string;
   moteStrength: number;
-  /**
-   * Далекі зорі в тлі (ADR-0242), 0…1. Лише кристал — «святилище в
-   * магічному небі»; небо дерева денне.
-   */
-  stars?: number;
 }
 
-/*
- * Небо одне на всі види (ADR-0279): ніч у горах і ранок у горах, ті самі дві
- * теми, що й портал. Верх — під чорнилом шапки, низ сходить у ґрунт.
- */
-const NIGHT = { top: '#0c1216', bottom: '#2a3a44', glow: '#5d5a52' };
-const MORNING = { top: '#cfe0e8', bottom: '#f3ece0', glow: '#fff6e4' };
-
+/* Небо, гори й воду описує `lake/lakePalette.ts` (ADR-0282). */
 export const DIORAMA_PALETTES: Record<DioramaSpecies, Record<'light' | 'dark', DioramaPalette>> = {
   crystal: {
-    light: { ...MORNING, ground: '#a9bd94', cliff: '#8d9aa0', mote: '#ffffff', moteStrength: 0.35 },
-    dark: { ...NIGHT, ground: '#3f5243', cliff: '#2b353b', mote: '#f3d3a2', moteStrength: 0.6, stars: 0.6 },
+    light: { ground: '#93947f', mote: '#ffffff', moteStrength: 0.35 },
+    dark: { ground: '#3f5243', mote: '#f3d3a2', moteStrength: 0.6 },
   },
   tree: {
-    light: { ...MORNING, ground: '#a3bf80', cliff: '#9a8a76', mote: '#ffffff', moteStrength: 0.35 },
-    dark: { ...NIGHT, ground: '#435a3c', cliff: '#3a352f', mote: '#f3d3a2', moteStrength: 0.6, stars: 0.6 },
+    light: { ground: '#7f9f5c', mote: '#ffffff', moteStrength: 0.35 },
+    dark: { ground: '#435a3c', mote: '#f3d3a2', moteStrength: 0.6 },
   },
 };
 
@@ -58,7 +40,7 @@ export const DIORAMA_PALETTES: Record<DioramaSpecies, Record<'light' | 'dark', D
  * Світло й тінь (власник, 2026-10-04: «покращ візуально сцени усіх
  * об'єктів, додай світло і тіні»):
  *   * тепле світло, прохолодна тінь — освітлений бік трохи теплішає, тіньовий
- *     іде в ліловий, а не в сірий, як у мальованих діорамах;
+ *     іде в холодну синь, а не в сірий, як у мальованих діорамах;
  *   * зворотний бік глибший (до 0.74), але ніколи не чорний;
  *   * широкий м'який відблиск лише на освітленому боці: залежить від
  *     погляду, тож рухається з камерою, а не лежить сталою плямою.
@@ -70,7 +52,7 @@ export const DIORAMA_SHADE = /* glsl */ `
     float wrap = ndl * 0.5 + 0.5;
     float band = mix(wrap, floor(wrap * 3.0 + 0.5) / 3.0, 0.35);
     vec3 c = base * (uAmbient * 0.94 + (1.18 - uAmbient * 0.94) * band);
-    c *= mix(vec3(0.84, 0.88, 1.1), vec3(1.06, 1.0, 0.92), smoothstep(0.25, 0.85, wrap));
+    c *= mix(vec3(0.82, 0.92, 1.05), vec3(1.06, 1.0, 0.92), smoothstep(0.25, 0.85, wrap));
     c *= mix(0.74, 1.0, smoothstep(0.05, 0.5, wrap));
     vec3 h = normalize(uKey + view);
     float spec = pow(max(0.0, dot(n, h)), 28.0) * 0.16 * step(0.0, ndl);

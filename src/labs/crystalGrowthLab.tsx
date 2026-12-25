@@ -2,7 +2,7 @@
 // Лабораторія росту кристала (ADR-0237) — справжня модель і світ.
 // ------------------------------------------------------------
 // Та сама пара на кількох віках поруч; форма — друза або сталагміт.
-// Сцена — `CrystalIsland` + `CrystalV2Object` без храму (`bare`).
+// Сцена — `CrystalIsland` + `CrystalV2Object`.
 //
 //   /crystal-growth-lab.html                          — 1, 4, 8, 15, 30 років, друза
 //   /crystal-growth-lab.html?form=stalagmite          — сталагміт
@@ -41,7 +41,6 @@ function Island({ years, fill, days, theme, x, form }: { years: number; fill: nu
     <group position={[x, 0, 0]} scale={k}>
       <group position={[0, -PORTAL_GROUND_Y, 0]}>
         <CrystalIsland
-          bare
           seed={built.model.startDate}
           theme={theme}
           radius={built.island}

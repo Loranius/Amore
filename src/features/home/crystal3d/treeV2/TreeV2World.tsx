@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { unit } from '@/engine/species/crystalV2/hash';
 import type { TreeForm, TreeV2Geometry } from '@/engine/species/treeV2/geometry';
 import { PORTAL_GROUND_Y } from '../scene/portalScene';
+import type { CrystalMaterialQuality } from '@/engine/material/types';
 import { Diorama } from '@/features/home/diorama/Diorama';
+import { LakeWorld } from '@/features/home/diorama/lake/LakeWorld';
 import { buildGrassTuft, clearGrassFromRoots, grassInstances, tuckGrassUnderCanopy } from './meadow';
 import { TreeIsland } from './TreeIsland';
 import { treeIslandBase, treeIslandGround } from './treeIsland';
@@ -81,8 +83,11 @@ interface TreeV2WorldProps {
   reduceMotion: boolean;
   /** Радіус острівця діорами в одиницях сцени (ADR-0220). */
   island: number;
-  /** Без діорами й оточення — острівець на тлі входу (ADR-0228). */
-  bare?: boolean;
+  /**
+   * Профіль пристрою: від нього дзеркало озера (ADR-0282). Без нього озера
+   * немає — дерево на летючому острівці, як на тлі входу (ADR-0228).
+   */
+  quality?: CrystalMaterialQuality;
   /** Форма дерева: колір крони (ADR-0237). Геометрію форми вже несе `geometry`. */
   form?: TreeForm;
   /** Дотик по самому дереву (не по острову) — хроніка росту (ADR-0238). */
@@ -93,14 +98,14 @@ interface TreeV2WorldProps {
 }
 
 /**
- * Дерево на своєму острові (ADR-0222) у небі з хмарами й острівцями
- * (ADR-0224): тло діорами, острів, трава й квіти на куполі, дерево.
+ * Дерево на острові серед гірського озера (ADR-0282): озеро, острів, трава
+ * й квіти на куполі, дерево.
  *
  * Земля стоїть на тій самій лінії, що й острів кристала
  * (`PORTAL_GROUND_Y`), тож камера порталу кадрує дерево тими самими
  * правилами, що й кристал, і жест повороту той самий.
  */
-export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island, bare = false, form = 'oak', treeEvents }: TreeV2WorldProps) {
+export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island, quality, form = 'oak', treeEvents }: TreeV2WorldProps) {
   const palette = useMemo(
     () => (form === 'oak' ? TREE_PALETTES[theme] : { ...TREE_PALETTES[theme], ...TREE_FORM_LEAVES[form][theme] }),
     [form, theme],
@@ -212,8 +217,14 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
 
   return (
     <>
-      {!bare && <Diorama species="tree" theme={theme} seed={seed} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} base={false} shadowLift={treeIslandBase(island)} />}
-      <TreeIsland bare={bare} seed={seed} theme={theme} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} />
+      {quality ? (
+        <>
+          <LakeWorld seed={seed} theme={theme} radius={island} groundY={PORTAL_GROUND_Y} quality={quality} reduceMotion={reduceMotion} />
+          <Diorama species="tree" theme={theme} seed={seed} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} shadowLift={treeIslandBase(island)} />
+        </>
+      ) : (
+        <TreeIsland seed={seed} theme={theme} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} />
+      )}
       <group position={[0, PORTAL_GROUND_Y, 0]}>
         <instancedMesh ref={grassRef} args={[tuft, materials.grass, grass.length]} frustumCulled={false} />
         {/* Дерево стоїть на пласкій середині купола, а не під нею (ADR-0222). */}

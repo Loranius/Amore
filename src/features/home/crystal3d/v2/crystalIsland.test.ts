@@ -142,7 +142,7 @@ describe('острів кристала', () => {
 
   it('бюджет для телефона: острів, земля й уламки разом — до 6 000 трикутників', () => {
     for (const seed of ['2022-12-26', '1990-03-14', '2019-07-01']) {
-      const built = buildCrystalIsland(seed, R, 24, 'spring');
+      const built = buildCrystalIsland(seed, R, 24);
       const total = (built.island.positions.length + built.ground.positions.length + built.debris.positions.length) / 9;
       expect(total).toBeLessThan(6000);
     }

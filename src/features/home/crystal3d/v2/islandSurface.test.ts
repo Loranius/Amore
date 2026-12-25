@@ -32,12 +32,6 @@ describe('поверхня острова', () => {
     expect(grained.defines).toHaveProperty('USE_STONE_GRAIN');
   });
 
-  it('світло кристала на храмі — окремо від тіней і зерна', () => {
-    const lit = createIslandMaterial(PAINTS, undefined, { crystalLight: { colour: new THREE.Color(1, 0, 1), strength: 0.5 } });
-    expect(Object.keys(lit.defines)).toEqual(['USE_CRYSTAL_LIGHT']);
-    expect(lit.lights).toBe(false);
-  });
-
   it('тіні — лише на сильних профілях пристрою', () => {
     expect(castsShadows('high')).toBe(true);
     expect(castsShadows('balanced')).toBe(true);

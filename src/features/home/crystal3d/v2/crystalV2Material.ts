@@ -337,6 +337,9 @@ export function createCrystalV2Material(glow: number): THREE.ShaderMaterial {
   });
 }
 
+/** За скільки секунд новий колір витісняє старий (ADR-0281): кристал і озеро. */
+export const COLOUR_FLOW_S = 2.6;
+
 export function createGeodeMaterial(
   rgb: readonly [number, number, number],
   glow: number,
@@ -347,9 +350,9 @@ export function createGeodeMaterial(
     vertexShader: ROCK_VERTEX,
     fragmentShader: ROCK_FRAGMENT,
     uniforms: {
-      // Світлий камінь плит острова (ADR-0227): уламки біля підніжжя кристала —
-      // з тих самих плит, а не з фіолетової скелі.
-      uRock: { value: new THREE.Color(theme === 'dark' ? '#8f86b4' : '#ddd5ee') },
+      // Уламки — з того самого теплого осипу, що й земля острова (ADR-0282):
+      // холодний камінь під рожевим світлом кристала ставав бузковим.
+      uRock: { value: new THREE.Color(theme === 'dark' ? '#8a8272' : '#d8cfba') },
       uAmbient: { value: 0.55 },
       uColour: { value: linearColour(rgb) },
       uKey: { value: KEY.clone() },

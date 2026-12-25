@@ -5,7 +5,8 @@ import type { CrystalV2Model } from '@/engine/species/crystalV2/model';
 import { seasonOf } from '@/engine/species/grammar/season';
 import { CRYSTAL_GROUND_BASELINE } from '@/engine/renderer/three';
 import { Diorama } from '@/features/home/diorama/Diorama';
-import { CrystalIsland } from './CrystalIsland';
+import { LakeWorld } from '@/features/home/diorama/lake/LakeWorld';
+import type { CrystalMaterialQuality } from '@/engine/material/types';
 import { CrystalV2Object } from './CrystalV2Object';
 import { linearColour } from './crystalV2Material';
 import type { CrystalV2Frame } from './crystalV2Frame';
@@ -19,6 +20,8 @@ interface CrystalHomeWorldProps {
   /** Радіус верхівки острова в сцені (`dioramaIslandRadius`). */
   island: number;
   theme: 'light' | 'dark';
+  /** Профіль пристрою: від нього дзеркало озера (ADR-0282). */
+  quality: CrystalMaterialQuality;
   reduceMotion: boolean;
   /** Види нових подій для відгуку кристала (ADR-0261). */
   celebrate?: readonly string[];
@@ -33,12 +36,12 @@ interface CrystalHomeWorldProps {
 }
 
 /**
- * Світ Crystal Home усередині `PortalStage`: тло й частинки діорами,
- * святилище-острів і колонія. Один компонент на портал і на лабораторію
+ * Світ Crystal Home усередині `PortalStage`: гірське озеро з островом
+ * (ADR-0282), частинки світла й колонія. Один компонент на портал і на лабораторію
  * (`crystal-home-lab.html`), тож те, що інспектує DevTools у лабораторії, —
  * ті самі об'єкти, що бачить пара, а не схожа копія.
  */
-export function CrystalHomeWorld({ model, geometry, frame, island, theme, reduceMotion, shadows = false, tap, celebrate, celebrateAt, colourFlows = false }: CrystalHomeWorldProps) {
+export function CrystalHomeWorld({ model, geometry, frame, island, theme, quality, reduceMotion, shadows = false, tap, celebrate, celebrateAt, colourFlows = false }: CrystalHomeWorldProps) {
   // Карта тіней малюється лише на зміну (острів нерухомий): колонія на іншу
   // дату хроніки — інша тінь.
   const gl = useThree((state) => state.gl);
@@ -54,19 +57,22 @@ export function CrystalHomeWorld({ model, geometry, frame, island, theme, reduce
         radius={island}
         groundY={CRYSTAL_GROUND_BASELINE}
         reduceMotion={reduceMotion}
-        base={false}
       />
-      <CrystalIsland
-        seed={model.startDate}
+      <LakeWorld
         theme={theme}
+        seed={model.startDate}
         radius={island}
         groundY={CRYSTAL_GROUND_BASELINE}
-        glowColour={linearColour(model.colour.rgb)}
-        crystalHeight={frame.height}
+        quality={quality}
         reduceMotion={reduceMotion}
-        druses={model.druses}
-        season={seasonOf(model.asOf)}
         shadows={shadows}
+        light={{
+          colour: linearColour(model.colour.rgb),
+          height: frame.height,
+          druses: model.druses,
+          season: seasonOf(model.asOf),
+          flows: colourFlows,
+        }}
       />
       <group {...tap}>
         <CrystalV2Object

@@ -57,8 +57,11 @@
 .home-switcher {
   position: absolute;
   top: 64px;
-  right: -10px;
+  right: 0;
   display: grid;
+  /* Власне тло, як у кнопки «…»: за перемикачем буває сніг, небо й вода. */
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
 }
 .home-switcher button {
   display: grid;
@@ -67,11 +70,10 @@
   height: 44px;
   border: 0;
   background: none;
-  color: var(--text);
-  opacity: 0.55;
+  color: var(--muted);
   cursor: pointer;
 }
-.home-switcher button[aria-pressed='true'] { color: var(--accent); opacity: 1; }
+.home-switcher button[aria-pressed='true'] { color: var(--accent); }
 
 .home-news { max-width: 34rem; }
 .home-greeting { margin: 0 0 6px; color: var(--muted); font-size: var(--fs-body); }

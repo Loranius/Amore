@@ -3,17 +3,17 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-import { DIORAMA_PALETTES, DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
-import { buildCrystalSurround } from '@/features/home/diorama/surround';
+import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
 import { rockGrainTexture } from '../scene/rockGrainTexture';
-import { SHADOW_FRAGMENT_PARS, SHADOW_TINT, SHADOW_VERTEX, SHADOW_VERTEX_PARS, ShadowSun, shadowLightUniforms } from '@/features/home/diorama/shadowSun';
-import type { Season } from '@/engine/species/grammar/season';
-import { EMPTY_MESH, PAINT, buildCrystalIsland, type IslandMesh } from './crystalIsland';
+import { SHADOW_FRAGMENT_PARS, SHADOW_TINT, SHADOW_VERTEX, SHADOW_VERTEX_PARS, shadowLightUniforms } from '@/features/home/diorama/shadowSun';
+import { PAINT, buildCrystalIsland, type IslandMesh } from './crystalIsland';
 
 // ============================================================
-// Острів кристала за референсом власника (ADR-0221, гранчастий — ADR-0227):
-// світлі плити, білі колони з плющем, фіолетова підошва великими гранями,
-// кавалки, м'яке сяйво в основі кристала й далекий храм із променями. Геометрія — `crystalIsland.ts`; тут лише фарби.
+// Матеріал каменю й трави — спільний для летючих острівців і гірського
+// озера (`createIslandMaterial`), і летючий острівець кристала: плити,
+// колони з плющем, скеля (ADR-0221, ADR-0242). Від ADR-0282 острівець —
+// лише тло входу й реєстрації; на головній кристал стоїть серед озера.
+// Геометрія — `crystalIsland.ts`; тут фарби.
 // ============================================================
 
 const END = /* glsl */ `
@@ -22,7 +22,6 @@ const END = /* glsl */ `
 `;
 
 const KEY = new THREE.Vector3(-0.45, 0.8, 0.4).normalize();
-const BUFFER = new THREE.Vector2();
 
 /** Фарби: бруківка, скеля, камінь руїн, плющ, самоцвіт, земля між плитами. */
 /**
@@ -43,23 +42,8 @@ const BUFFER = new THREE.Vector2();
  * 8 — дрібні рожеві квіти, 9 — світліші пласти породи в підошві.
  */
 const ISLAND_PAINTS: Record<'light' | 'dark', readonly string[]> = {
-  light: ['#cfc6c3', '#6a5f84', '#c5b9aa', '#5f9f5c', '#ff8fd0', '#7a6656', '#ffffff', '#8a7a9a', '#ff9fd6', '#9184ad'],
-  dark: ['#9a909c', '#4a4068', '#968b8f', '#4c8c56', '#ff82d2', '#55463f', '#e8dcf0', '#2f2846', '#ff96d8', '#6b5d8c'],
-};
-
-/**
- * Фарби храму: ті самі слоти, але камінь — присмерково-ліловий, а не денна
- * бруківка острова: храм у підземеллі, і світлий мармур читався б сонцем.
- */
-const TEMPLE_PAINTS: Record<'light' | 'dark', readonly string[]> = {
-  light: ['#dcc3c6', '#5e4f8a', '#b9a8d2', '#5fae45', '#ff8fd0', '#7d6878', '#ffffff', '#5a4a9a'],
-  dark: ['#a591b0', '#2f2752', '#6f6398', '#3f8a3a', '#ff82d2', '#473c57', '#d8cff0', '#241c4c'],
-};
-
-/** Повітря підземного храму (серпанок оточення) і промені з розлому. */
-const CAVE: Record<'light' | 'dark', { air: string; ray: string }> = {
-  light: { air: '#9c86cf', ray: '#fff0fb' },
-  dark: { air: '#2a2058', ray: '#ffb8ec' },
+  light: ['#d2ccc0', '#7f8b8f', '#c4b8a4', '#6a9a5c', '#ffd9a0', '#77644f', '#ffffff', '#8b989c', '#f6d9a0', '#a2adaf'],
+  dark: ['#8f9290', '#3f4c54', '#8f8a80', '#4d7a55', '#f3c98a', '#4c4036', '#dfe8ee', '#2b363d', '#e9c48c', '#5f6f77'],
 };
 
 /**
@@ -72,28 +56,15 @@ export interface IslandHaze {
   from: number;
   to: number;
   strength: number;
-  /**
-   * Відстань від камери, ближче за яку оточення тоне в повітрі майже
-   * повністю. Власник (знімки згори): брили й капітелі, що опинились біля
-   * об'єктива, лягали важкими плямами на шапку головної. 0 — вимкнено.
-   */
-  near?: number;
-  /**
-   * Тонути не в сталому кольорі, а в небі за спиною (ADR-0242): той самий
-   * екранний градієнт і сяйво, що малює тло діорами. Далекий храм тоді
-   * розчиняється в повітрі, а не стоїть темними смугами поперед нього.
-   */
-  sky?: { top: string; bottom: string; glow: string };
 }
 
 /**
- * Матеріал острова: фарба з палітри, м'яке світло діорами. Палітра — 8
- * кольорів або більше (риф має дев'ятий — пісок дна, ADR-0224).
+ * Матеріал острова: фарба з палітри, м'яке світло діорами. Палітра
+ * будь-якої довжини.
  */
 /**
- * Поверхня каменю святилища (ADR-0243): лише острів і храм кристала. Дерево
- * й риф ділять цей матеріал і нічого з цього не отримують — їхній шейдер
- * той самий, що й до цього.
+ * Поверхня каменю (ADR-0243): скелі озера й острівець кристала. Летючий
+ * острівець дерева ділить цей матеріал і нічого з цього не отримує.
  */
 export interface IslandSurface {
   /**
@@ -123,11 +94,6 @@ export interface IslandSurface {
    */
   shadows?: boolean;
   /**
-   * Світло кристала на далекому храмі: грані, повернуті до острова,
-   * ловлять його колір, а верх колон — світло з розлому згори.
-   */
-  crystalLight?: { colour: THREE.Color; strength: number };
-  /**
    * Відблиск кристала на оточенні (ADR-0260, власник: «кристал освітлює
    * камені, колони, рослини та землю навколо себе — тоді він не виглядає
    * наклеєним на сцену»). Колір колонії, що спадає з відстанню від центру
@@ -144,24 +110,16 @@ export function createIslandMaterial(paints: readonly string[], haze?: IslandHaz
     ? surface.stonePaints.map((k) => `i == ${Math.round(k)}`).join(' || ') || 'false'
     : 'i != 3 && i != 4 && i != 6 && i != 8';
   const shadows = surface?.shadows === true;
-  const light = surface?.crystalLight;
   const own = {
     uPaint: { value: paints.map((hex) => new THREE.Color(hex)) },
     uKey: { value: KEY.clone() },
     uAmbient: { value: 0.52 },
     uTime: { value: 0 },
     uHaze: { value: new THREE.Color(haze?.colour ?? '#000000') },
-    uHazeRange: { value: new THREE.Vector4(haze?.from ?? 1, haze?.to ?? 2, haze?.strength ?? 0, haze?.near ?? 0) },
-    uSkyTop: { value: new THREE.Color(haze?.sky?.top ?? '#000000') },
-    uSkyBottom: { value: new THREE.Color(haze?.sky?.bottom ?? '#000000') },
-    uSkyGlow: { value: new THREE.Color(haze?.sky?.glow ?? '#000000') },
-    uSkyOn: { value: haze?.sky ? 1 : 0 },
-    uResolution: { value: new THREE.Vector2(1, 1) },
+    uHazeRange: { value: new THREE.Vector3(haze?.from ?? 1, haze?.to ?? 2, haze?.strength ?? 0) },
     uGrain: { value: grain },
     uGround: { value: surface?.ground ?? 0 },
     uShadowTint: { value: SHADOW_TINT.clone() },
-    uCrystalLight: { value: light?.colour.clone() ?? new THREE.Color(0, 0, 0) },
-    uCrystalStrength: { value: light?.strength ?? 0 },
     uSpillColour: { value: surface?.crystalSpill?.colour.clone() ?? new THREE.Color(0, 0, 0) },
     uSpillStrength: { value: surface?.crystalSpill?.strength ?? 0 },
     uSpillCentre: { value: surface?.crystalSpill?.centre.clone() ?? new THREE.Vector3() },
@@ -170,7 +128,6 @@ export function createIslandMaterial(paints: readonly string[], haze?: IslandHaz
   const defines: Record<string, string> = {};
   if (grain) defines.USE_STONE_GRAIN = '';
   if (surface?.mossyRuins) defines.USE_MOSSY_RUINS = '';
-  if (light) defines.USE_CRYSTAL_LIGHT = '';
   if (surface?.crystalSpill) defines.USE_CRYSTAL_SPILL = '';
   if (shadows) defines.USE_DIORAMA_SHADOWS = '';
   return new THREE.ShaderMaterial({
@@ -214,17 +171,10 @@ export function createIslandMaterial(paints: readonly string[], haze?: IslandHaz
       uniform float uAmbient;
       uniform float uTime;
       uniform vec3 uHaze;
-      uniform vec4 uHazeRange;
-      uniform vec3 uSkyTop;
-      uniform vec3 uSkyBottom;
-      uniform vec3 uSkyGlow;
-      uniform float uSkyOn;
-      uniform vec2 uResolution;
+      uniform vec3 uHazeRange;
       uniform sampler2D uGrain;
       uniform float uGround;
       uniform vec3 uShadowTint;
-      uniform vec3 uCrystalLight;
-      uniform float uCrystalStrength;
       varying vec3 vWorld;
       varying float vPaint;
       varying float vTone;
@@ -285,33 +235,10 @@ export function createIslandMaterial(paints: readonly string[], haze?: IslandHaz
           float spillFace = 0.25 + 0.75 * max(0.0, dot(n, toCrystal / max(spillDist, 1e-4)));
           c += albedo * uSpillColour * uSpillStrength * spillFall * spillFace;
         #endif
-        #ifdef USE_CRYSTAL_LIGHT
-          // Далекий храм: грані до острова ловлять колір кристала, верх
-          // колон — світло з розлому, низ тоне в тіні підземелля.
-          vec3 toIsland = normalize(vec3(-vWorld.x, 0.0, -vWorld.z));
-          float facingIsland = max(0.0, dot(n, toIsland));
-          float rise = smoothstep(-4.0, 14.0, vWorld.y);
-          c *= mix(0.62, 1.12, rise);
-          c += albedo * uCrystalLight * pow(facingIsland, 2.0) * uCrystalStrength * (1.0 - 0.5 * rise);
-        #endif
         // Самоцвіти в скелі світяться самі й повільно дихають.
         c = mix(c, base * (1.25 + 0.2 * sin(uTime * 1.3 + vWorld.x * 3.0)), vGlow * 0.85);
         float haze = smoothstep(uHazeRange.x, uHazeRange.y, length(vWorld)) * uHazeRange.z;
-        if (uHazeRange.w > 0.0) {
-          float near = 1.0 - smoothstep(uHazeRange.w * 0.35, uHazeRange.w, distance(cameraPosition, vWorld));
-          haze = max(haze, near * 0.92);
-        }
-        vec3 air = uHaze;
-        if (uSkyOn > 0.5) {
-          // Небо за цим пікселем — та сама формула, що в тла діорами.
-          vec2 uv = gl_FragCoord.xy / uResolution;
-          air = mix(uSkyBottom, uSkyTop, smoothstep(0.05, 0.95, uv.y));
-          vec2 d = (uv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
-          air += uSkyGlow * exp(-dot(d, d) * 16.0) * 0.3;
-          air *= mix(0.72, 1.0, smoothstep(0.95, 0.35, length(uv - 0.5)));
-          air = mix(air, uHaze, 0.25);
-        }
-        c = mix(c, air, haze);
+        c = mix(c, uHaze, haze);
         gl_FragColor = vec4(c, 1.0);
         ${END}
       }
@@ -362,44 +289,6 @@ function createGlowMaterial(tint: string, strength: number): THREE.ShaderMateria
   });
 }
 
-export function createRayMaterial(tint: string): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    premultipliedAlpha: true,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    uniforms: { uColour: { value: new THREE.Color(tint) }, uTime: { value: 0 } },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      varying float vFacing;
-      void main() {
-        vUv = uv;
-        vec4 w = modelMatrix * vec4(position, 1.0);
-        // Промінь — вертикальна смуга світла. Збоку він читається променем,
-        // а згори — смугою, покладеною поперек сцени (власник, знімки з
-        // телефона): що крутіше камера дивиться вниз, то слабший промінь.
-        vec3 view = normalize(cameraPosition - w.xyz);
-        vFacing = 1.0 - smoothstep(0.3, 0.6, abs(view.y));
-        gl_Position = projectionMatrix * viewMatrix * w;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uColour;
-      uniform float uTime;
-      varying vec2 vUv;
-      varying float vFacing;
-      void main() {
-        float across = smoothstep(0.0, 0.5, vUv.x) * smoothstep(1.0, 0.5, vUv.x);
-        // Обидва кінці тануть: низ променя не впирається в острів рискою.
-        float along = smoothstep(0.0, 0.45, vUv.y) * smoothstep(1.0, 0.8, vUv.y);
-        float a = across * along * vFacing * (0.11 + 0.04 * sin(uTime * 0.5 + vUv.x * 3.0));
-        gl_FragColor = vec4(uColour * a, a);
-      }
-    `,
-  });
-}
-
 interface CrystalIslandProps {
   seed: string;
   theme: 'light' | 'dark';
@@ -411,28 +300,18 @@ interface CrystalIslandProps {
   /** Висота монарха в сцені — сяйво під нього. */
   crystalHeight: number;
   reduceMotion: boolean;
-  /** Лише острів, без храму й променів — острівець на тлі входу (ADR-0228). */
-  bare?: boolean;
   /** Друзи-самоцвіти на плитах — спільні вихідні пари (ADR-0237). */
   druses?: number;
-  /** Пора року (ADR-0237): іній узимку, квіти навесні. */
-  season?: Season;
-  /**
-   * Справжні тіні (ADR-0243): напрямлене світло з картою тіней. Лише там,
-   * де полотно створене з `shadows`, і не на слабкому профілі пристрою.
-   */
-  shadows?: boolean;
 }
 
-export function CrystalIsland({ seed, theme, radius, groundY, glowColour, crystalHeight, reduceMotion, bare = false, druses = 0, season = 'summer', shadows = false }: CrystalIslandProps) {
-  const built = useMemo(() => buildCrystalIsland(seed, radius, druses, season), [seed, radius, druses, season]);
+/** Летючий острівець кристала — тло входу й реєстрації (ADR-0228). */
+export function CrystalIsland({ seed, theme, radius, groundY, glowColour, crystalHeight, reduceMotion, druses = 0 }: CrystalIslandProps) {
+  const built = useMemo(() => buildCrystalIsland(seed, radius, druses), [seed, radius, druses]);
   const island = useMemo(() => meshGeometry(built.island), [built]);
   const debris = useMemo(() => meshGeometry(built.debris), [built]);
   const ground = useMemo(() => meshGeometry(built.ground), [built]);
-  // Давній храм у підземеллі навколо острова, на всі 360° (ADR-0224).
-  const temple = useMemo(() => meshGeometry(bare ? EMPTY_MESH : buildCrystalSurround(seed)), [seed, bare]);
   const glowHex = `#${glowColour.getHexString()}`;
-  // Зерно каменю — одна сіра карта 256² на всю сцену (ADR-0243).
+  // Зерно каменю — одна сіра карта 256² (ADR-0243).
   const grain = useMemo(() => rockGrainTexture(), []);
   useEffect(() => () => grain?.dispose(), [grain]);
   const materials = useMemo(() => {
@@ -444,46 +323,22 @@ export function CrystalIsland({ seed, theme, radius, groundY, glowColour, crysta
       centre: new THREE.Vector3(0, groundY + crystalHeight * 0.2, 0),
       reach: Math.max(radius * 1.05, crystalHeight * 0.9),
     };
-    const stone: IslandSurface = { grain, ground: groundY, shadows, mossyRuins: true, crystalSpill: spill };
     return {
-      island: createIslandMaterial(ISLAND_PAINTS[theme], undefined, stone),
-      ground: createIslandMaterial(groundPaints, undefined, { shadows, crystalSpill: spill }),
-      // Далекий храм тоне в небі, а не в сталому кольорі (ADR-0242): ближні
-      // колони печери стояли яскравими смугами через увесь кадр і
-      // сперечались із кристалом. Тепер ближче за 5 — повністю, далі — небо.
-      temple: createIslandMaterial(TEMPLE_PAINTS[theme], {
-        colour: CAVE[theme].air,
-        from: 5,
-        to: 40,
-        strength: 0.82,
-        near: 30,
-        sky: DIORAMA_PALETTES.crystal[theme],
-      }, {
-        // Без зерна: карта 256² на велетенських далеких колонах малювала
-        // горизонтальну смугу поперек кадру, а не фактуру (A/B у DevTools).
-        crystalLight: { colour: new THREE.Color(glowHex).lerp(new THREE.Color(1, 0.92, 0.97), 0.3), strength: theme === 'dark' ? 0.9 : 0.5 },
-      }),
-      ray: createRayMaterial(CAVE[theme].ray),
-      // Сяйво в основі — м'яке, ледь помітне: магія всередині кристала
-      // (шейдер), а не хмарою навколо (власник, 2026-10-06).
-      // ADR-0260: сяйво в основі помітніше — кристал світить із землі
-      // (власник, концепт 2026-11-10), але лишається біля самої землі.
+      island: createIslandMaterial(ISLAND_PAINTS[theme], undefined, { grain, ground: groundY, mossyRuins: true, crystalSpill: spill }),
+      ground: createIslandMaterial(groundPaints, undefined, { crystalSpill: spill }),
+      // ADR-0260: кристал світить із землі, біля самої землі.
       core: createGlowMaterial(glowHex, theme === 'dark' ? 0.2 : 0.14),
     };
-  }, [theme, glowHex, grain, groundY, shadows, crystalHeight, radius]);
+  }, [theme, glowHex, grain, groundY, crystalHeight, radius]);
   const debrisRef = useRef<THREE.Group>(null);
 
-
-  useEffect(() => () => { island.dispose(); debris.dispose(); ground.dispose(); temple.dispose(); }, [island, debris, ground, temple]);
+  useEffect(() => () => { island.dispose(); debris.dispose(); ground.dispose(); }, [island, debris, ground]);
   useEffect(() => () => { for (const m of Object.values(materials)) m.dispose(); }, [materials]);
 
-  useFrame(({ clock, gl }) => {
+  useFrame(({ clock }) => {
     const t = reduceMotion ? 0 : clock.getElapsedTime();
-    materials.temple.uniforms.uResolution!.value.copy(gl.getDrawingBufferSize(BUFFER));
     materials.island.uniforms.uTime!.value = t;
     materials.ground.uniforms.uTime!.value = t;
-    materials.temple.uniforms.uTime!.value = t;
-    materials.ray.uniforms.uTime!.value = t;
     materials.core.uniforms.uPulse!.value = 0.85 + 0.15 * Math.sin(t * 0.9);
     // Уламки повільно пливуть довкола й гойдаються.
     if (debrisRef.current) {
@@ -493,38 +348,19 @@ export function CrystalIsland({ seed, theme, radius, groundY, glowColour, crysta
   });
 
   return (
-    <>
-      {!bare && <mesh geometry={temple} material={materials.temple} frustumCulled={false} />}
-      {/* Промені з розлому в склепінні: стоять кільцем і повертаються до
-          камери лише навколо вертикалі — збоку вони більше не дошки. */}
-      {!bare && [0, 1, 2, 3, 4].map((k) => (
-        <Billboard
-          key={k}
-          lockX
-          lockZ
-          position={[Math.cos(k * 1.3 + 0.4) * radius * 2.2, groundY + radius * 4.4, Math.sin(k * 1.3 + 0.4) * radius * 2.2]}
-        >
-          <mesh material={materials.ray} rotation={[0, 0, -0.2]} renderOrder={-4}>
-            <planeGeometry args={[radius * (0.45 + 0.15 * (k % 2)), radius * 5]} />
-          </mesh>
-        </Billboard>
-      ))}
-      {/* Світло, що кидає тінь (ADR-0243), — уздовж ключа діорами. */}
-      {shadows && <ShadowSun direction={KEY} radius={radius} groundY={groundY} version={built} />}
-      <group position={[0, groundY, 0]}>
-        <mesh geometry={island} material={materials.island} castShadow receiveShadow />
-        <mesh geometry={ground} material={materials.ground} receiveShadow />
-        <group ref={debrisRef}>
-          <mesh geometry={debris} material={materials.island} />
-        </group>
-        {/* Сяйво в основі кристала — біля самої землі: вище воно лягало
-            круглим ореолом поперек монарха (ADR-0242). */}
-        <Billboard position={[0, crystalHeight * 0.06, 0]}>
-          <mesh material={materials.core} renderOrder={5}>
-            <planeGeometry args={[crystalHeight * 0.85, crystalHeight * 0.5]} />
-          </mesh>
-        </Billboard>
+    <group position={[0, groundY, 0]}>
+      <mesh geometry={island} material={materials.island} />
+      <mesh geometry={ground} material={materials.ground} />
+      <group ref={debrisRef}>
+        <mesh geometry={debris} material={materials.island} />
       </group>
-    </>
+      {/* Сяйво в основі кристала — біля самої землі: вище воно лягало
+          круглим ореолом поперек монарха (ADR-0242). */}
+      <Billboard position={[0, crystalHeight * 0.06, 0]}>
+        <mesh material={materials.core} renderOrder={5}>
+          <planeGeometry args={[crystalHeight * 0.85, crystalHeight * 0.5]} />
+        </mesh>
+      </Billboard>
+    </group>
   );
 }

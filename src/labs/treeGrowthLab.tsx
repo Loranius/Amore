@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // Та сама пара на кількох віках поруч: видно, як гілки років стають
 // ярусами по 3–4 і як стовбур витягується, коли ярус повний. Сцена —
-// `TreeV2World` без неба (`bare`), як на екрані входу.
+// `TreeV2World` на летючому острівці, як на екрані входу.
 //
 //   /tree-growth-lab.html                         — 1, 4, 5, 8, 15, 30 років
 //   /tree-growth-lab.html?years=4,8&hot=2         — рік 2 насичений: його гілка довша й горизонтальніша
@@ -41,7 +41,7 @@ function Island({ years, fill, hot, theme, x, form }: { years: number; fill: num
   return (
     <group position={[x, 0, 0]} scale={k}>
       <group position={[0, -PORTAL_GROUND_Y, 0]}>
-        <TreeV2World bare seed={built.model.startDate} geometry={built.geometry} scale={built.frame.scale} theme={theme} reduceMotion island={built.island} form={form} />
+        <TreeV2World seed={built.model.startDate} geometry={built.geometry} scale={built.frame.scale} theme={theme} reduceMotion island={built.island} form={form} />
       </group>
     </group>
   );

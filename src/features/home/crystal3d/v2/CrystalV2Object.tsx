@@ -7,12 +7,10 @@ import type { CrystalV2Geometry } from '@/engine/species/crystalV2/geometry';
 import type { CrystalV2Model } from '@/engine/species/crystalV2/model';
 import { CRYSTAL_GROUND_BASELINE } from '@/engine/renderer/three';
 import { unit } from '@/engine/species/crystalV2/hash';
-import { colonyTint, createCrystalV2Material, createGeodeMaterial, linearColour } from './crystalV2Material';
+import { COLOUR_FLOW_S, colonyTint, createCrystalV2Material, createGeodeMaterial, linearColour } from './crystalV2Material';
 import { celebrationAt, celebrationEnd, celebrationTimeline } from './celebration';
 
 const NO_KINDS: readonly string[] = [];
-/** За скільки секунд новий колір витісняє старий. */
-const COLOUR_FLOW_S = 2.6;
 
 interface CrystalV2ObjectProps {
   model: CrystalV2Model;

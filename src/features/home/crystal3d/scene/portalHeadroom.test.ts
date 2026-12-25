@@ -7,7 +7,8 @@ import { buildTreeV2Geometry } from '@/engine/species/treeV2/geometry';
 import { buildTreeV2Model } from '@/engine/species/treeV2/model';
 import { CRYSTAL_CENTRE_POSE, type WorldCameraPose } from '@/features/world/crystalAtlas';
 import { dioramaFrameHeight, dioramaIslandRadius } from '../../diorama/dioramaStyle';
-import { TREE_ISLAND_ROOT, treeIslandBase } from '../treeV2/treeIsland';
+import { LAKE_SHORE_ROOM } from '../../diorama/lake/lakeGeometry';
+import { treeIslandBase } from '../treeV2/treeIsland';
 import { treeV2Frame } from '../treeV2/treeV2Frame';
 import { HOME_HEADER_BOTTOM_PX, portalPoseUnderHeader } from './portalHeadroom';
 import { PORTAL_GROUND_Y, portalCameraFrame, portalCameraView } from './portalScene';
@@ -49,10 +50,10 @@ describe.each(cases)('дерево під шапкою: %s, %i', (history, year)
   const tree = treeV2Frame(geometry);
   const island = dioramaIslandRadius(tree.reach * 0.9);
   const base = PORTAL_GROUND_Y + treeIslandBase(island);
-  const headroom = { top: base + tree.drawnTop, bottom: PORTAL_GROUND_Y - island * TREE_ISLAND_ROOT };
+  const headroom = { top: base + tree.drawnTop, bottom: PORTAL_GROUND_Y - island * LAKE_SHORE_ROOM };
   const radius = Math.max(tree.drawnReach, island * 0.95);
 
-  it.each(SCREENS)('$name: крона нижче назви, корінь острова над доком', (screen) => {
+  it.each(SCREENS)('$name: крона нижче назви, берег острова над доком', (screen) => {
     const frame = portalCameraFrame(screen.width / screen.height, radius, dioramaFrameHeight(tree.height));
     const pose = portalPoseUnderHeader(frame, CRYSTAL_CENTRE_POSE, headroom, screen);
     const p = geometry.leaves.positions;

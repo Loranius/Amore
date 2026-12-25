@@ -61,4 +61,4 @@ button.sweep-strip-year { cursor: pointer; }
 .sweep-actions--start { margin-top: 12px; }
 .sweep-page > .sweep-actions > .btn { width: 100%; min-height: 52px; }
 /* Перемикач виду з головної тут стоїть рядком. */
-.sweep-page .home-switcher { position: static; grid-auto-flow: column; justify-content: start; margin-left: -10px; }
+.sweep-page .home-switcher { position: static; grid-auto-flow: column; justify-self: start; }

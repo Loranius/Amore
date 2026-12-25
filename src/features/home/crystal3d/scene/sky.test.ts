@@ -39,29 +39,20 @@ describe('небо порталу (ADR-0165)', () => {
     expect(pitch).toBeGreaterThan(halfFov);
   });
 
-  it('небо під сценою — те саме небо діорами обраного виду (ADR-0224)', async () => {
+  it('поки сцена вантажиться, під нею те саме озеро, а не картина попереднього кристала (ADR-0224, ADR-0282)', () => {
     /*
-     * Поки сцена вантажиться, видно CSS-небо. Воно мусить бути тим, яке
-     * потім намалює діорама, — інакше між перемиканнями видів блимало
-     * небо й картина попереднього кристала (власник). Регресія: у кожного
-     * виду й теми CSS-небо бере саме його `DIORAMA_PALETTES`.
+     * Кольори CSS-тла рахує `lakeBackdrop` із палітри сцени (`lake.test.ts`),
+     * тут — що саме його й малюють: між перемиканнями видів колись блимало
+     * небо попереднього кристала (власник).
      */
-    const { portalBackdropColours } = await import('../../PortalBackdrop');
-    const { DIORAMA_PALETTES } = await import('../../diorama/dioramaStyle');
-    for (const artifact of ['crystal', 'tree'] as const) {
-      for (const theme of ['light', 'dark'] as const) {
-        const colours = portalBackdropColours(artifact, theme);
-        expect(colours.top).toBe(DIORAMA_PALETTES[artifact][theme].top);
-        expect(colours.bottom).toBe(DIORAMA_PALETTES[artifact][theme].bottom);
-        // Віньєтка — з неба того ж виду, а не нічна фіолетова старого
-        // кристала (`rgba(8, 4, 16, …)`), яку дерево успадковувало (регресія).
-        expect(colours.vignette).toMatch(/^rgba\(\d+, \d+, \d+, 0\.28\)$/);
-        expect(colours.vignette).not.toContain('8, 4, 16');
-      }
-    }
     const css = readFileSync(fileURLToPath(new URL('../../portalBackdrop.css', import.meta.url)), 'utf8');
+    const component = readFileSync(fileURLToPath(new URL('../../PortalBackdrop.tsx', import.meta.url)), 'utf8');
     expect(css).not.toContain('portal-backdrop__painting');
-    expect(css).toContain('var(--portal-sky-top)');
+    expect(component).toContain('lakeBackdrop(theme)');
+    for (const layer of ['sky', 'horizon', 'water', 'deep']) {
+      expect(component).toContain(`'--lake-${layer}': colours.${layer}`);
+      expect(css).toContain(`var(--lake-${layer})`);
+    }
   });
 
   it('не ставить четвертий канал там, де всі тіла суцільні', () => {

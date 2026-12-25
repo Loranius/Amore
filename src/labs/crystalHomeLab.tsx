@@ -10,6 +10,7 @@
 //   /crystal-home-lab.html                    — 8 років, темна тема
 //   /crystal-home-lab.html?years=2&theme=light
 //   /crystal-home-lab.html?fill=12            — подій на рік
+//   /crystal-home-lab.html?quality=low         — профіль пристрою: дзеркало озера (high | balanced | low | fallback)
 //   /crystal-home-lab.html?noshadows          — без тіней (A/B, слабкий профіль)
 //   /crystal-home-lab.html?gift=shared        — колір колонії: red (типово) | blue | shared | none (власний тон пари)
 //   /crystal-home-lab.html?celebrate=memory,plan&at=2.4 — відгук на нове (ADR-0261); `at` зупиняє його на миті, с
@@ -26,6 +27,7 @@ import { PortalStage } from '@/features/home/crystal3d/scene/PortalStage';
 import { CrystalHomeWorld } from '@/features/home/crystal3d/v2/CrystalHomeWorld';
 import { crystalV2Frame } from '@/features/home/crystal3d/v2/crystalV2Frame';
 import { dioramaFrameHeight, dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
+import type { CrystalMaterialQuality } from '@/engine/material/types';
 import { labSnapshot, storySnapshot } from './labSnapshot';
 import '@/index.css';
 
@@ -40,6 +42,7 @@ function Lab() {
   const years = Math.max(0, Number(params.get('years') ?? 8));
   const fill = Math.max(0, Number(params.get('fill') ?? 8));
   const theme = THEME;
+  const quality = (params.get('quality') ?? 'high') as CrystalMaterialQuality;
   const built = useMemo(() => {
     // Колір — від того, хто виконує бажання (ADR-0281): `?gift=` фарбує всі
     // роки в один канал, `?story=` називає кожен рік окремо.
@@ -69,7 +72,7 @@ function Lab() {
         <PortalStage
           seed={hash32(model.startDate)}
           theme={theme}
-          quality="high"
+          quality={quality}
           reduceMotion={params.has('still')}
           artifactSceneRadius={Math.max(frame.reach, island * 0.95)}
           crystalsSceneRadius={Math.max(frame.reach, island * 0.95)}
@@ -85,6 +88,7 @@ function Lab() {
             frame={frame}
             island={island}
             theme={theme}
+            quality={quality}
             reduceMotion={params.has('still')}
             shadows={!params.has('noshadows')}
             {...(params.get('celebrate') ? { celebrate: params.get('celebrate')!.split(',') } : {})}
