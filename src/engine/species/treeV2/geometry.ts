@@ -925,6 +925,12 @@ export interface TreeV2Geometry {
   wood: { positions: Float32Array; tone: Float32Array; normal: Float32Array };
   /** Крона: позиції, тон грані й чи осіння вона (0/1). */
   leaves: { positions: Float32Array; tone: Float32Array; autumn: Float32Array };
+  /**
+   * Маси, з яких складена крона, кожна зі своєю осінню — на них сідають
+   * листки (ADR-0283). Порядок той самий, що в `leaves`: маса — 80 граней.
+   * Ялина мас не має.
+   */
+  crown: (TreeV2CrownMass & { autumn: number })[];
   /** Квіти бажань: крихітні октаедри, канал кольору на вершину (0 червоний, 1 блакитний, 2 зелений). */
   /**
    * Плоди й квіти бажань — за формою дерева (власник, 2026-10-04): дуб —
@@ -1229,10 +1235,12 @@ export function buildTreeV2Geometry(model: TreeV2Model, form: TreeForm = 'oak'):
   // половина сезонної частки, і не до кінця: «зелений + золотистий, але
   // золотого менше» (власник, 2026-10-05).
   const crownMasses = spruce ? [] : treeV2CrownMasses(model, clusters);
+  const crown: TreeV2Geometry['crown'] = [];
   for (const m of crownMasses) {
     const pts = massBlob(seed, m);
     const gk = `crown${m.group}`;
     const autumn = unit(seed, `${gk}:autumn`) < model.autumn * 0.5 ? 0.8 : 0;
+    crown.push({ ...m, autumn });
     const groupTone = 0.92 + 0.16 * unit(seed, `${gk}:tone`);
     ICO.faces.forEach(([a, b, cc], k) => {
       // Нижні грані маси — у власній тіні: купка має об'єм, а не лише контур.
@@ -1417,6 +1425,7 @@ export function buildTreeV2Geometry(model: TreeV2Model, form: TreeForm = 'oak'):
   return {
     wood: { positions: new Float32Array(wood), tone: new Float32Array(woodTone), normal: new Float32Array(woodNormal) },
     leaves: { positions: new Float32Array(leaves), tone: new Float32Array(leafTone), autumn: new Float32Array(leafAutumn) },
+    crown,
     wishes: { positions: new Float32Array(wishPos), colour: new Float32Array(wishCol), sway: new Float32Array(wishSway), anchor: new Float32Array(wishAnchor) },
     // Плоди — на поверхні крони, а не всередині купки листя.
     fruits: new Float32Array((spruce ? orn.fruits : orn.fruits.map((p) => treeV2OnCrown(crownMasses, p, 0.98))).flat()),

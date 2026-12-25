@@ -1,6 +1,6 @@
 import { softNormals, softScalar } from '@/features/home/diorama/softNormals';
 import { ISLAND_CREASE_DEG } from './CrystalIsland';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { CrystalV2Geometry } from '@/engine/species/crystalV2/geometry';
@@ -8,6 +8,8 @@ import type { CrystalV2Model } from '@/engine/species/crystalV2/model';
 import { CRYSTAL_GROUND_BASELINE } from '@/engine/renderer/three';
 import { unit } from '@/engine/species/crystalV2/hash';
 import { COLOUR_FLOW_S, colonyTint, createCrystalV2Material, createGeodeMaterial, linearColour } from './crystalV2Material';
+import { buildGemPlanes, gemBounces } from './gemPlanes';
+import type { CrystalMaterialQuality } from '@/engine/material/types';
 import { celebrationAt, celebrationEnd, celebrationTimeline } from './celebration';
 
 const NO_KINDS: readonly string[] = [];
@@ -18,6 +20,11 @@ interface CrystalV2ObjectProps {
   scale: number;
   theme: 'light' | 'dark';
   reduceMotion: boolean;
+  /**
+   * Профіль пристрою: скільки разів ламається промінь у камені (ADR-0283).
+   * Без нього — найменше: на вході острівці малі.
+   */
+  quality?: CrystalMaterialQuality;
   /**
    * Види подій, нових з минулого візиту (ADR-0261, `GrowthSummary.kinds`):
    * кристал відповідає на них коротким відгуком один раз за монтування.
@@ -39,7 +46,7 @@ interface CrystalV2ObjectProps {
  * (`CRYSTAL_GROUND_BASELINE`), тож острів, храм і вода порталу не знають,
  * котра зі сцен кристала зараз у них стоїть.
  */
-export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, celebrate = NO_KINDS, celebrateAt, colourFlows = false }: CrystalV2ObjectProps) {
+export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, quality = 'low', celebrate = NO_KINDS, celebrateAt, colourFlows = false }: CrystalV2ObjectProps) {
   // Сяйво, порошинки й відблиск на каменях — кольору монарха; самі кристали
   // мають кожен свій (ADR-0281).
   const rgb = model.colour.rgb;
@@ -51,6 +58,7 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, c
     buffer.setAttribute('faceTone', new THREE.BufferAttribute(geometry.crystals.faceTone, 1));
     buffer.setAttribute('edge', new THREE.BufferAttribute(geometry.crystals.edge, 3));
     buffer.setAttribute('rise', new THREE.BufferAttribute(geometry.crystals.rise, 1));
+    buffer.setAttribute('body', new THREE.BufferAttribute(Float32Array.from(geometry.crystals.owner), 1));
     const tint = colonyTint(model, geometry.crystals.owner);
     buffer.setAttribute('tint', new THREE.BufferAttribute(tint, 3));
     buffer.setAttribute('tintBefore', new THREE.BufferAttribute(tint.slice(), 3));
@@ -75,7 +83,16 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, c
     return buffer;
   }, [geometry]);
 
-  const crystalMaterial = useMemo(() => createCrystalV2Material(glow), [glow]);
+  const crystalMaterial = useMemo(
+    () => createCrystalV2Material(glow, theme, buildGemPlanes(model.startDate, geometry.crystals)),
+    [glow, theme, model.startDate, geometry],
+  );
+  // У дзеркалі води камінь дрібний і розмитий брижами — там кроків менше.
+  const bounces = gemBounces(quality);
+  const beforeCrystals = useCallback((renderer: THREE.WebGLRenderer) => {
+    crystalMaterial.uniforms.uBounces!.value = renderer.getRenderTarget() ? bounces.mirror : bounces.direct;
+    crystalMaterial.uniformsNeedUpdate = true;
+  }, [crystalMaterial, bounces]);
   // Колір, що змінився, перетікає від того, який пара щойно бачила. Новий
   // кристал року старого кольору не має — він з'являється одразу своїм.
   const shown = useRef<CrystalV2Model | null>(null);
@@ -93,7 +110,6 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, c
     attribute.copyArray(from);
     attribute.needsUpdate = true;
   }, [colourFlows, crystalMaterial, crystals, geometry, model, reduceMotion]);
-  useEffect(() => { crystalMaterial.uniforms.uInvScale!.value = 1 / Math.max(1e-6, scale); }, [crystalMaterial, scale]);
   const rockMaterial = useMemo(
     () => createGeodeMaterial(rgb, glow, theme, CRYSTAL_GROUND_BASELINE),
     [rgb, glow, theme],
@@ -322,7 +338,7 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, c
     <group position={[0, CRYSTAL_GROUND_BASELINE, 0]} scale={scale}>
       <mesh geometry={rocks} material={rockMaterial} castShadow />
       {/* Суцільний гранчастий кристал (ADR-0227); іскри віх — після нього. */}
-      <mesh geometry={crystals} material={crystalMaterial} castShadow />
+      <mesh geometry={crystals} material={crystalMaterial} castShadow onBeforeRender={beforeCrystals} />
       {sparks && <points geometry={sparks} material={sparkMaterial} renderOrder={2} />}
       <mesh geometry={haloQuad} material={haloMaterial} position={[0, geometry.height * 0.55, 0]} renderOrder={1} frustumCulled={false} />
       <points geometry={motes} material={moteMaterial} renderOrder={3} frustumCulled={false} />

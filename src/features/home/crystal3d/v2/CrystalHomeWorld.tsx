@@ -80,6 +80,7 @@ export function CrystalHomeWorld({ model, geometry, frame, island, theme, qualit
           geometry={geometry}
           scale={frame.scale}
           theme={theme}
+          quality={quality}
           reduceMotion={reduceMotion}
           colourFlows={colourFlows}
           {...(celebrate ? { celebrate } : {})}

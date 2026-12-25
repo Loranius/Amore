@@ -15,6 +15,16 @@ explicit instruction — which apply to every species.
 
 What follows is only what is *different* about trees.
 
+## Since 2026-12-25: real leaves (ADR-0283)
+
+The live crown is `src/features/home/crystal3d/treeV2/leafCards.ts`: instanced
+two-triangle leaves seated on the model's crown masses, no texture and no
+alpha. Light a leaf by its **clump's** outward normal (65%), not its own, or the
+crown flickers into noise. Leaves must stay clear of fruits, blossoms and
+milestones (`ornamentSpheres`), and wind is sampled at the attachment point so
+leaf and fruit travel together. Cold moonlight turns pink lilac: paint night
+blossoms salmon.
+
 ## What the reference assets actually do
 
 Five models the owner supplied: `tree`, `tree_gn`, `old_tree`, `maple_trees`,

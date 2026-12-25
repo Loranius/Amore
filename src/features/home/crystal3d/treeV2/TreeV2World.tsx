@@ -1,4 +1,4 @@
-import { softNormals, softScalar } from '@/features/home/diorama/softNormals';
+import { softNormals } from '@/features/home/diorama/softNormals';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -9,6 +9,7 @@ import type { CrystalMaterialQuality } from '@/engine/material/types';
 import { Diorama } from '@/features/home/diorama/Diorama';
 import { LakeWorld } from '@/features/home/diorama/lake/LakeWorld';
 import { buildGrassTuft, clearGrassFromRoots, grassInstances, tuckGrassUnderCanopy } from './meadow';
+import { LEAF_WIDTH, buildLeafCards, type LeafCards } from './leafCards';
 import { TreeIsland } from './TreeIsland';
 import { treeIslandBase, treeIslandGround } from './treeIsland';
 import {
@@ -41,6 +42,35 @@ function pointsGeometry(positions: Float32Array, seed: string, tag: string) {
   const seeds = new Float32Array(positions.length / 3).map((_, i) => unit(seed, `${tag}${i}`));
   g.setAttribute('seed', new THREE.BufferAttribute(seeds, 1));
   g.computeBoundingSphere();
+  return g;
+}
+
+/** Наскільки нутро крони менше за саму крону: листки сидять на ньому, а не в ньому. */
+const CROWN_CORE = 0.86;
+
+/** Маси крони, стягнуті до своїх центрів; хвоя ялини лишається як є. */
+function crownCore({ leaves, crown }: TreeV2Geometry): Float32Array {
+  if (crown.length === 0) return leaves.positions;
+  const perMass = leaves.positions.length / crown.length;
+  return leaves.positions.map((x, i) => {
+    const c = crown[Math.floor(i / perMass)]!.centre[i % 3]!;
+    return c + (x - c) * CROWN_CORE;
+  });
+}
+
+/** Листок: ромб, зігнутий по жилці. Друга половина темніша (`side`). */
+const LEAF_SHAPE = {
+  position: new Float32Array([-1, 0, 0, 0, 1, 0.16, 1.1, 0, -0.1, -1, 0, 0, 1.1, 0, -0.1, 0, -1, 0.16]),
+  side: new Float32Array([1, 1, 1, 0.86, 0.86, 0.86]),
+};
+
+function leafCardGeometry(cards: LeafCards): THREE.InstancedBufferGeometry {
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(LEAF_SHAPE.position, 3));
+  g.setAttribute('side', new THREE.BufferAttribute(LEAF_SHAPE.side, 1));
+  for (const name of ['centre', 'facing', 'along', 'outward'] as const) g.setAttribute(name, new THREE.InstancedBufferAttribute(cards[name], 3));
+  g.setAttribute('look', new THREE.InstancedBufferAttribute(cards.look, 4));
+  g.instanceCount = cards.count;
   return g;
 }
 
@@ -134,13 +164,14 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
   }, [geometry]);
   const leaves = useMemo(
     () => {
-      const g = toneGeometry(geometry.leaves.positions, softScalar(geometry.leaves.positions, geometry.leaves.tone, LEAF_CREASE_DEG), { autumn: geometry.leaves.autumn });
-      // Плавне світло на кулачках листя й «спідничках» ялини (власник, 2026-10-04).
-      g.setAttribute('normal', new THREE.BufferAttribute(softNormals(geometry.leaves.positions, LEAF_CREASE_DEG), 3));
+      const core = crownCore(geometry);
+      const g = toneGeometry(core, geometry.leaves.tone, { autumn: geometry.leaves.autumn });
+      g.setAttribute('normal', new THREE.BufferAttribute(softNormals(core, LEAF_CREASE_DEG), 3));
       return g;
     },
     [geometry],
   );
+  const cards = useMemo(() => leafCardGeometry(buildLeafCards(seed, geometry, form, quality ?? 'low')), [seed, geometry, form, quality]);
   const blossoms = useMemo(() => {
     if (geometry.wishes.positions.length === 0) return null;
     const g = new THREE.BufferGeometry();
@@ -169,13 +200,14 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
   const materials = useMemo(() => ({
     grass: createGrassMaterial(palette),
     wood: createWoodMaterial(palette),
-    leaves: createLeafMaterial(palette, PORTAL_GROUND_Y),
+    leaves: createLeafMaterial(palette, PORTAL_GROUND_Y, theme === 'dark'),
+    cards: createLeafMaterial(palette, PORTAL_GROUND_Y, theme === 'dark', { width: LEAF_WIDTH[form] }),
     blossoms: createWishMaterial(PORTAL_GROUND_Y),
     flowers: createBlossomMaterial(FLOWER_COLOURS),
     // Плоди віх — ягоди, що світяться рожевим (власник, 2026-10-05).
     fruits: createGlowPointsMaterial('#ff8fc0', 1.3, 0.3, false),
     fireflies: createGlowPointsMaterial(palette.firefly, palette.fireflyStrength, 0.12, true),
-  }), [palette]);
+  }), [palette, theme, form]);
 
   useEffect(() => {
     const mesh = grassRef.current;
@@ -196,8 +228,8 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
   }, [grass, island]);
 
   useEffect(() => () => {
-    for (const g of [tuft, wood, leaves, blossoms, flowers, fruits, fireflies]) g?.dispose();
-  }, [tuft, wood, leaves, blossoms, flowers, fruits, fireflies]);
+    for (const g of [tuft, wood, leaves, cards, blossoms, flowers, fruits, fireflies]) g?.dispose();
+  }, [tuft, wood, leaves, cards, blossoms, flowers, fruits, fireflies]);
   useEffect(() => () => {
     for (const m of Object.values(materials)) m.dispose();
   }, [materials]);
@@ -205,7 +237,7 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
   useFrame(({ clock, size }) => {
     const t = reduceMotion ? 0 : clock.getElapsedTime();
     const wind = reduceMotion ? 0 : 1;
-    for (const m of [materials.leaves, materials.grass, materials.blossoms]) {
+    for (const m of [materials.leaves, materials.cards, materials.grass, materials.blossoms]) {
       m.uniforms.uTime!.value = t;
       m.uniforms.uWind!.value = wind;
     }
@@ -231,6 +263,8 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
         <group position={[0, treeIslandBase(island), 0]} scale={scale} {...treeEvents}>
           <mesh geometry={wood} material={materials.wood} />
           <mesh geometry={leaves} material={materials.leaves} />
+          {/* Екземпляри розкидані шейдером: сфери відсікання в сітки немає. */}
+          <mesh geometry={cards} material={materials.cards} frustumCulled={false} />
           {blossoms && <mesh geometry={blossoms} material={materials.blossoms} />}
           {flowers && <mesh geometry={flowers} material={materials.flowers} />}
           {fruits && <points geometry={fruits} material={materials.fruits} />}

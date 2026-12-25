@@ -24,6 +24,19 @@ Recorded misses, all of them plausible and all of them wrong:
 The actual causes were a stale index formula, a tone-mapping shoulder, and a termination
 angle derived from the wrong thing. None was findable by reading the material code.
 
+## Since 2026-12-25: the crystal is a gem (ADR-0283)
+
+The live crystal is `src/features/home/crystal3d/v2/`: `crystalV2Material.ts`
+traces the view ray through the body's own planes (`gemPlanes.ts`). The body is
+still drawn **opaque** — nothing behind it is blended, so the two rejected
+paths below (alpha, `transmission`) stay rejected. Sections below about
+emissive, tints, veils and cracks describe the older materials. Still binding:
+flat clean faces, earned colour, measure before tuning.
+
+Two traps measured there: self-glow must be one scalar for all channels (a
+per-channel one is weakest exactly in the stone's own colour), and a whitened
+blue drifts to lavender through the tone curve unless green is held up.
+
 ## The measurement workflow
 
 Render the live portal, crop the monarch, scan a horizontal band across it, and read the

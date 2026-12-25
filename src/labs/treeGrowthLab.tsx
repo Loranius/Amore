@@ -27,7 +27,10 @@ import '@/index.css';
 
 function Island({ years, fill, hot, theme, x, form }: { years: number; fill: number; hot: number[]; theme: 'light' | 'dark'; x: number; form: TreeForm }) {
   const built = useMemo(() => {
-    const base = labSnapshot(years, fill);
+    const full = labSnapshot(years, fill);
+    // `?on=10-15` — той самий вік іншої пори року: осінь жовтить купки.
+    const on = new URLSearchParams(window.location.search).get('on');
+    const base = on ? { ...full, asOf: `${full.asOf.slice(0, 4)}-${on}` } : full;
     const startYear = Number(base.startDate.slice(0, 4));
     // Насичений рік: сорок спогадів у травні цього року.
     const extra = hot.filter((y) => y < years).flatMap((y) =>

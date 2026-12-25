@@ -16,7 +16,10 @@ import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
 
 export interface TreePalette {
   bark: string;
+  /** Тінь усередині крони, саме листя і його освітлений верх (ADR-0283). */
+  leafDeep: string;
   leaf: string;
+  leafLit: string;
   leafAutumn: string;
   grass: string;
   key: string;
@@ -30,15 +33,25 @@ export interface TreePalette {
  * Колір крони за формою дерева (ADR-0237): ялина — темна хвоя, сакура —
  * рожеве цвітіння, восени — теплий помаранч. Решта палітри спільна.
  */
-export const TREE_FORM_LEAVES: Record<'spruce' | 'sakura', Record<'light' | 'dark', Pick<TreePalette, 'leaf' | 'leafAutumn'>>> = {
-  spruce: { light: { leaf: '#2f8f55', leafAutumn: '#2f8f55' }, dark: { leaf: '#2a6148', leafAutumn: '#2a6148' } },
-  sakura: { light: { leaf: '#ffb7d2', leafAutumn: '#ff8a5c' }, dark: { leaf: '#c98a9c', leafAutumn: '#c2683f' } },
+export const TREE_FORM_LEAVES: Record<'spruce' | 'sakura', Record<'light' | 'dark', Pick<TreePalette, 'leafDeep' | 'leaf' | 'leafLit' | 'leafAutumn'>>> = {
+  spruce: {
+    light: { leafDeep: '#17452f', leaf: '#2f8055', leafLit: '#8dbd7c', leafAutumn: '#2f8055' },
+    dark: { leafDeep: '#0e2a24', leaf: '#235544', leafLit: '#5d8f74', leafAutumn: '#235544' },
+  },
+  sakura: {
+    light: { leafDeep: '#b8567c', leaf: '#f59fc0', leafLit: '#ffe3ee', leafAutumn: '#ff8a5c' },
+    // Місяць холодний: денний рожевий під ним стає бузковим, тож нічні тони
+    // теплі, лососеві — на екрані вони й виходять рожевими.
+    dark: { leafDeep: '#5e3230', leaf: '#bd7468', leafLit: '#ecbaa8', leafAutumn: '#c2683f' },
+  },
 };
 
 export const TREE_PALETTES: Record<'light' | 'dark', TreePalette> = {
   light: {
     bark: '#7d5b42',
+    leafDeep: '#29502c',
     leaf: '#5f9440',
+    leafLit: '#bcd069',
     leafAutumn: '#e8a53a',
     grass: '#6f9c4c',
     key: '#ffe9c8',
@@ -51,7 +64,9 @@ export const TREE_PALETTES: Record<'light' | 'dark', TreePalette> = {
     // Ніч серед гір (ADR-0282): місячне світло, листя приглушене, а
     // світлячки — єдине тепле в кадрі.
     bark: '#54433a',
-    leaf: '#4c7a4c',
+    leafDeep: '#11291f',
+    leaf: '#336245',
+    leafLit: '#7fa968',
     leafAutumn: '#b9853a',
     grass: '#47704e',
     key: '#cfe2ee',
@@ -135,60 +150,117 @@ export function createWoodMaterial(p: TreePalette): THREE.ShaderMaterial {
 }
 
 /**
- * Листя: зелене або осіннє на кластер, тон грані, світло неба на верхніх
- * гранях і вітер — повільне гойдання, тим більше, чим вище над землею.
+ * Листя (ADR-0283). Один шейдер на дві сітки: `cards` — окремі листки
+ * екземплярами (`leafCards.ts`), без нього — темне нутро крони, на якому вони
+ * сидять. Тон — рампа «тінь → листя → освітлений верх»; світло лягає на
+ * купку цілком (нормаль назовні від неї), а не миготить на кожному листку.
  */
-export function createLeafMaterial(p: TreePalette, ground: number): THREE.ShaderMaterial {
+export function createLeafMaterial(p: TreePalette, ground: number, night: boolean, cards?: { width: number }): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    side: cards ? THREE.DoubleSide : THREE.FrontSide,
+    defines: cards ? { CARDS: '' } : {},
     uniforms: {
-      ...litUniforms(p),
+      uKey: { value: TREE_KEY.clone() },
+      uKeyColour: { value: colour(night ? '#d5e6f2' : '#ffe9c8') },
+      uSky: { value: colour(night ? '#22485e' : '#9cc8dc') },
+      uKeyStrength: { value: night ? 1.75 : 1.25 },
+      uDeep: { value: colour(p.leafDeep) },
       uLeaf: { value: colour(p.leaf) },
+      uLit: { value: colour(p.leafLit) },
       uAutumn: { value: colour(p.leafAutumn) },
-      // Верх кластерів трохи золотіє на сонці (ADR-0222), стримано: «золотого
-      // менше» (власник, 2026-10-05).
-      uSunLeaf: { value: colour('#d4e46e') },
+      uWidth: { value: cards?.width ?? 1 },
       uTime: { value: 0 },
       uWind: { value: 1 },
       uGround: { value: ground },
     },
     vertexShader: /* glsl */ `
-      attribute float tone;
-      attribute float autumn;
       uniform float uTime;
       uniform float uWind;
       uniform float uGround;
+      uniform float uWidth;
       varying vec3 vWorld;
       varying vec3 vNormal;
       varying float vTone;
       varying float vAutumn;
+      varying float vHalf;
+      #ifdef CARDS
+        attribute float side;
+        attribute vec3 centre;
+        attribute vec3 facing;
+        attribute vec3 along;
+        attribute vec3 outward;
+        attribute vec4 look;
+      #else
+        attribute float tone;
+        attribute float autumn;
+      #endif
       void main() {
-        vNormal = mat3(modelMatrix) * normal;
-        vec4 w = modelMatrix * vec4(position, 1.0);
-        float lift = max(0.0, w.y - uGround);
-        float phase = w.x * 1.7 + w.z * 1.3;
+        #ifdef CARDS
+          float size = look.x;
+          // Листок тремтить сам, понад гойдання крони: вістря, а не черешок.
+          float flutter = sin(uTime * 2.3 + look.w * 40.0) * 0.16 * uWind * (0.5 + 0.5 * position.x);
+          vec3 at = centre + along * position.x * size
+            + cross(facing, along) * position.y * size * uWidth
+            + facing * (position.z + flutter) * size;
+          vec3 hold = centre;
+          vNormal = mat3(modelMatrix) * mix(outward, facing, 0.35);
+          vTone = look.y;
+          vAutumn = look.z;
+          vHalf = side;
+        #else
+          vec3 at = position;
+          vec3 hold = position;
+          vNormal = mat3(modelMatrix) * normal;
+          vTone = tone;
+          vAutumn = autumn;
+          vHalf = 1.0;
+        #endif
+        vec4 w = modelMatrix * vec4(at, 1.0);
+        // Той самий вітер, що в прикрас (\`createWishMaterial\`): узятий у
+        // точці кріплення, тож листок їде цілим.
+        vec4 h = modelMatrix * vec4(hold, 1.0);
+        float lift = max(0.0, h.y - uGround);
+        float phase = h.x * 1.7 + h.z * 1.3;
         w.x += sin(uTime * 1.1 + phase) * 0.018 * lift * uWind;
         w.z += cos(uTime * 0.9 + phase) * 0.012 * lift * uWind;
         vWorld = w.xyz;
-        vTone = tone;
-        vAutumn = autumn;
         gl_Position = projectionMatrix * viewMatrix * w;
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform vec3 uKey;
+      uniform vec3 uKeyColour;
+      uniform vec3 uSky;
+      uniform float uKeyStrength;
+      uniform vec3 uDeep;
       uniform vec3 uLeaf;
+      uniform vec3 uLit;
       uniform vec3 uAutumn;
-      uniform vec3 uSunLeaf;
       varying vec3 vWorld;
       varying vec3 vNormal;
       varying float vTone;
       varying float vAutumn;
-      ${LIT}
+      varying float vHalf;
       void main() {
-        // Крона обтічна: гранчастий силует, плавне світло (власник, 2026-10-04).
-        vec3 n = softNormal(vNormal, vWorld);
-        vec3 base = mix(uLeaf, uAutumn, vAutumn) * vTone;
-        base = mix(base, uSunLeaf * vTone, smoothstep(0.35, 0.95, n.y) * 0.13 * (1.0 - vAutumn));
-        vec3 c = lit(base, n) + base * pow(max(0.0, n.y), 3.0) * 0.18;
+        vec3 n = normalize(vNormal);
+        vec3 view = normalize(cameraPosition - vWorld);
+        #ifdef CARDS
+          float t = vTone;
+        #else
+          // Нутро крони: темне, ледь світліше вгорі.
+          float t = 0.1 + 0.14 * max(0.0, n.y);
+        #endif
+        vec3 deep = mix(uDeep, uAutumn * 0.4, vAutumn);
+        vec3 leaf = mix(uLeaf, uAutumn, vAutumn);
+        vec3 lit = mix(uLit, uAutumn * 1.35, vAutumn);
+        vec3 base = (t < 0.5 ? mix(deep, leaf, t * 2.0) : mix(leaf, lit, t * 2.0 - 1.0)) * vHalf;
+        float wrap = max(0.0, (dot(n, uKey) + 0.3) / 1.3);
+        vec3 c = base * (uKeyColour * wrap * uKeyStrength + uSky * (0.5 + 0.5 * n.y) * 0.75 + 0.1);
+        #ifdef CARDS
+          // Сонце чи місяць позаду просвічують край крони.
+          float through = pow(max(0.0, dot(-view, normalize(vec3(0.2, 0.25, -1.0)))), 3.0) * pow(1.0 - abs(dot(n, view)), 2.0);
+          c += base * uKeyColour * through;
+        #endif
         gl_FragColor = vec4(c, 1.0);
         ${END}
       }

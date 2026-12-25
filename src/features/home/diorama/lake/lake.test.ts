@@ -212,10 +212,10 @@ describe('кольори', () => {
   it('жодного фіолетового: небо, гори, вода, острів, дерево (власник, 2026-12-25)', () => {
     for (const theme of THEMES) {
       const { zenith, mid, horizon, warm, orb } = LAKE_SKY[theme];
-      const leaves = [TREE_FORM_LEAVES.spruce[theme], TREE_FORM_LEAVES.sakura[theme]].flatMap((l) => [l.leaf, l.leafAutumn]);
-      const { bark, leaf, leafAutumn, grass, key } = TREE_PALETTES[theme];
+      const leaves = [TREE_FORM_LEAVES.spruce[theme], TREE_FORM_LEAVES.sakura[theme]].flatMap((l) => [l.leafDeep, l.leaf, l.leafLit, l.leafAutumn]);
+      const { bark, leafDeep, leaf, leafLit, leafAutumn, grass, key } = TREE_PALETTES[theme];
       const palettes = SPECIES.flatMap((s) => [DIORAMA_PALETTES[s][theme].ground, DIORAMA_PALETTES[s][theme].mote]);
-      for (const hex of [zenith, mid, horizon, warm, orb, ...Object.values(LAKE_LAND[theme]), ...LAKE_PAINTS[theme], bark, leaf, leafAutumn, grass, key, ...leaves, ...palettes]) {
+      for (const hex of [zenith, mid, horizon, warm, orb, ...Object.values(LAKE_LAND[theme]), ...LAKE_PAINTS[theme], bark, leafDeep, leaf, leafLit, leafAutumn, grass, key, ...leaves, ...palettes]) {
         expect(violet(hex), `${theme} ${hex}`).toBe(false);
       }
     }
