@@ -16,7 +16,7 @@ import { crystalRenderScale } from '@/engine/renderer';
 import { fitThreeTree, measureThreeTreeReach } from '@/engine/renderer/three';
 import { useWorldPose } from '@/features/world/useWorldPose';
 import { useWorldMotionMode } from '@/features/world/useWorldMotionMode';
-import { useWorldFrameloop } from '@/features/world/useWorldVisibleRoute';
+import { useWorldFrameloop } from '@/features/world/useWorldStage';
 import { TreeTexturedStage } from '../treeScene/TreeTexturedStage';
 import { treeMeadowRadius } from '../treeScene/meadow';
 import { TreeLifeDetailsPolished } from '../treeScene/TreeLifeDetailsPolished';

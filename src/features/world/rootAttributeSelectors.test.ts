@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 // Атрибути кореня комбінуються, а не вкладаються.
 // ------------------------------------------------------------
 // `data-theme`, `data-world-scene`, `data-world-quality`, `data-immersive`,
-// `data-free-camera` і `data-portal-scene` ставляться на ОДИН елемент —
+// `data-free-camera` і `data-world-stage` ставляться на ОДИН елемент —
 // `document.documentElement`. Тож селектор із пробілом між двома з них
 // («нащадок») не може збігтись ніколи: елемента, вкладеного в `<html>` і
 // водночас із другим атрибутом кореня, не існує.
@@ -30,7 +30,7 @@ const ROOT_ATTRS = [
   'data-world-quality',
   'data-immersive',
   'data-free-camera',
-  'data-portal-scene',
+  'data-world-stage',
 ];
 
 const attr = ROOT_ATTRS.join('|');

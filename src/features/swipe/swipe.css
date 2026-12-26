@@ -5,7 +5,7 @@
 /* Висота колоди рахується від ЕКРАНА: стала висота заводила кнопки під док,
    і дотик по «Переглянуто» відкривав розділ. `dvh`, а не `vh`: у Safari
    адресний рядок з'їдає частину `vh`. Число — усе, що не колода. */
-.swipe-stack { position: relative; height: clamp(280px, calc(100dvh - 412px), 540px); touch-action: none; }
+.swipe-stack { position: relative; height: clamp(280px, calc(100dvh - 412px - var(--shore-h, 0px)), 540px); touch-action: none; }
 .swipe-card { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius-lg); background: #0b0e10; cursor: grab; user-select: none; }
 .swipe-card:active { cursor: grabbing; }
 .swipe-poster { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }

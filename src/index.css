@@ -169,10 +169,12 @@ body {
   overscroll-behavior: none;
 }
 
-/* Рівний ґрунт під модулями. Сцену видно лише на Головній — там паперу
-   немає, інакше він закрив би артефакт. */
+/* Рівний ґрунт під модулями. На Головній і на березі паперу немає, інакше він
+   закрив би озеро; ґрунт сторінки там — її аркуш (`pageStage.css`). Чекає,
+   поки аркуш підніметься, а йдучи до героя, зникає одразу. */
 .app-shell > .content {
   background: var(--bg);
+  transition: background-color 0s 460ms;
   /* Плями стоять на місці й не їдуть угору разом із довгим списком —
      і для цього НЕ треба `background-attachment: fixed`. `.content` сам є
      контейнером прокрутки на весь екран, тож типове `scroll` уже прибиває
@@ -182,8 +184,19 @@ body {
      2026-10-04: «оптимізуй роботу сайту під айфони»). */
 }
 
-[data-portal-scene='true'] .app-shell > .content {
-  background: none;
+[data-world-stage='hero'] .app-shell > .content,
+[data-world-stage='shore'] .app-shell > .content {
+  background-color: transparent;
+  transition: none;
+}
+/* На березі ґрунт сторінки — її аркуш; тут лише жолоби смуги прокрутки обабіч
+   нього, і ті з'являються, коли аркуш уже став. */
+[data-world-stage='shore'] .app-shell > .content {
+  background-image: linear-gradient(transparent calc(var(--shore) + var(--shore-round, 0px)), var(--bg) 0);
+  animation: shore-gutters 460ms;
+}
+@keyframes shore-gutters {
+  from, to { background-image: none; }
 }
 
 /* Native-подібний тач: без сірого прямокутника на iOS і без затримки/

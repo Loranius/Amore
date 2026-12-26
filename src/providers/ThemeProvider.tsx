@@ -51,12 +51,18 @@ export function homeThemeAtStart(): Theme | null {
   return /^#?\/?$/.test(window.location.hash) ? themeOfPart(dayTimeOf(new Date()).part) : null;
 }
 
+/** Світло сторінки й колір неба над нею; `null` — як в обраній темі. */
+interface Here {
+  theme: Theme | null;
+  sky: string | null;
+}
+
 interface ThemeContextValue {
   theme: Theme;
   toggle: () => void;
   setTheme: (t: Theme) => void;
   /** Тема поверх обраної, поки відкрита сторінка зі своїм світлом. */
-  setHere: (t: Theme | null) => void;
+  setHere: (here: Here) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -64,15 +70,16 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children, startHere = null }: { children: ReactNode; startHere?: Theme | null }) {
   const [theme, setThemeState] = useState<Theme>(readStored);
 
-  const [here, setHere] = useState<Theme | null>(startHere);
-  const shown = here ?? theme;
+  const [here, setHere] = useState<Here>({ theme: startHere, sky: null });
+  const shown = here.theme ?? theme;
+  const statusBar = here.sky ?? STATUS_BAR[shown];
 
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-theme', shown);
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', STATUS_BAR[shown]);
-  }, [shown]);
+      ?.setAttribute('content', statusBar);
+  }, [shown, statusBar]);
 
   useEffect(() => {
     try {
@@ -102,11 +109,12 @@ export function useTheme(): ThemeContextValue {
  * Світло цієї сторінки замість обраної теми; `null` — обрана тема. Головна
  * живе за годинником (ADR-0295): її чорнило мусить читатись на небі, яке
  * зараз у сцені. Вибір людини не змінюється, і решта сторінок стоять на ньому.
+ * `sky` — колір самого верху екрана, коли там озеро, а не сторінка (ADR-0297).
  */
-export function useThemeHere(here: Theme | null): void {
+export function useThemeHere(here: Theme | null, sky: string | null = null): void {
   const { setHere } = useTheme();
   useLayoutEffect(() => {
-    setHere(here);
-    return () => setHere(null);
-  }, [here, setHere]);
+    setHere({ theme: here, sky });
+    return () => setHere({ theme: null, sky: null });
+  }, [here, sky, setHere]);
 }

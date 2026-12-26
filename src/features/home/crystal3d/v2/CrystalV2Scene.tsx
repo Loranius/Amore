@@ -11,7 +11,7 @@ import { themeOfPart } from '@/lib/dayPart';
 import { useDayTime } from '@/lib/useDayTime';
 import { useWorldPose } from '@/features/world/useWorldPose';
 import { useWorldMotionMode } from '@/features/world/useWorldMotionMode';
-import { useWorldFrameloop } from '@/features/world/useWorldVisibleRoute';
+import { useWorldFrameloop } from '@/features/world/useWorldStage';
 import { useCanvasRecovery } from '@/features/world/canvasRecovery';
 import { MODULE_SPIN_RATE } from '@/features/world/sceneDirector';
 import { useEvolutionSandbox } from '@/features/home/evolutionSandbox';
@@ -51,7 +51,7 @@ export default function CrystalV2Scene() {
   const motionMode = useWorldMotionMode();
   // Гаки — до ранніх виходів нижче: інакше React ловить різну кількість
   // гаків між рендерами (див. той самий коментар у старій сцені).
-  const frameloop = useWorldFrameloop();
+  const frameloop = useWorldFrameloop(Boolean(state));
   const recovery = useCanvasRecovery();
   const [runtime, setRuntime] = useState<EvolutionRuntimeMetrics | null>(null);
   const onRuntimeMetrics = useCallback((next: EvolutionRuntimeMetrics) => setRuntime(next), []);

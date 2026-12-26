@@ -31,16 +31,43 @@
   pointer-events: auto;
 }
 
-/* Світ змонтований завжди, а видно його лише на Головній (ADR-0279).
-   `visibility`, а не фон зверху: світ — дитина `.app-shell`, тож фон
-   оболонки малюється за ним. Кадрів невидимому полотну не малюють —
-   `useWorldFrameloop`. */
+/* Світ змонтований завжди, а видно його на Головній і смугою над розділами
+   (ADR-0297). `visibility`, а не фон зверху: світ — дитина `.app-shell`, тож
+   фон оболонки малюється за ним. Ховається, коли аркуш уже накрив його;
+   кадрів невидимому полотну не малюють — `useWorldFrameloop`. */
 .artifact-world {
   visibility: hidden;
+  transition: visibility 0s 460ms;
 }
 
-[data-portal-scene='true'] .artifact-world {
+[data-world-stage='hero'] .artifact-world,
+[data-world-stage='shore'] .artifact-world {
   visibility: visible;
+  transition: none;
+}
+
+/* На березі полотно їде вгору цілим: герой у ньому стоїть посередині, а
+   камера відійшла (`shorePose`), тож у смузі він увесь. Сторінка всередині
+   розділу лишає все на місці: повернулись — герой там, де був. */
+.artifact-world__scene { transition: transform 700ms cubic-bezier(0.22, 0.8, 0.3, 1); }
+[data-world-stage='shore'] .artifact-world__scene,
+[data-world-stage='ground'] .artifact-world__scene {
+  transform: translateY(calc(var(--shore) * 0.5 - 40dvh));
+}
+.artifact-world::after { transition: opacity 240ms ease; }
+[data-world-stage='shore'] .artifact-world::after,
+[data-world-stage='ground'] .artifact-world::after { opacity: 0; }
+
+/* Поки сцена вантажиться, те саме озеро в CSS вміщається в смугу. */
+[data-world-stage='shore'] .portal-backdrop__sky {
+  background-size: 100% calc(var(--shore) * 1.6);
+  background-repeat: no-repeat;
+}
+/* Тінь-заставка розрахована на весь екран: у смузі від неї видно лише краєчок. */
+[data-world-stage='shore'] .crystal-loading-glow { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .artifact-world__scene, .artifact-world::after { transition: none; }
 }
 
 /* І пропускає дотики. Вміст лежить над світом, тож поки він ловив

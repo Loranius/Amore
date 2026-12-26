@@ -12,17 +12,18 @@
 //
 // .content — єдиний скрол-контейнер застосунку (.app-shell фіксований,
 // сам ніколи не скролиться, див. index.css). Тому тут же:
-//   • скидаємо scrollTop .content при зміні сторінки (інакше нова
-//     сторінка могла відкритись "серед скролу" попередньої);
+//   • скидаємо scrollTop .content при зміні сторінки (`PageStage`, інакше
+//     нова сторінка могла відкритись "серед скролу" попередньої);
 //   • блокуємо скрол .content, поки відкрита шторка «Ще» чи Налаштування
 //     (звичайний div коректно реагує на overflow:hidden навіть на iOS,
 //     на відміну від document.body під час активного тача).
 // ============================================================
 import { useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { BottomNav } from './BottomNav';
 import { MoreMenu } from './MoreMenu';
+import { PageStage } from './PageStage';
 import { SettingsModal } from '@/features/settings/SettingsModal';
 import { useWishlistStorageCleanup } from '@/features/wishlist/useWishlistStorageCleanup';
 import { PREFETCHED_ROUTE_CHUNKS } from '@/app/routes';
@@ -30,6 +31,12 @@ import { prefetchRouteChunks } from '@/app/routePrefetch';
 import { ArtifactWorld, ArtifactWorldProvider } from '@/features/world/ArtifactWorld';
 import { EvolutionConstructor } from '@/features/home/EvolutionConstructor';
 import { EvolutionSandboxProvider } from '@/features/home/evolutionSandbox';
+import { lakeBackdrop } from '@/features/home/diorama/lake/lakePalette';
+import { worldStageForRoute } from '@/features/world/worldStage';
+import { useWorldStage } from '@/features/world/useWorldStage';
+import { useTheme, useThemeHere } from '@/providers/ThemeProvider';
+import { themeOfPart } from '@/lib/dayPart';
+import { useDayTime } from '@/lib/useDayTime';
 import { useRealtime } from '@/lib/realtime';
 
 export function Layout() {
@@ -40,15 +47,18 @@ export function Layout() {
 
   const [moreOpen, setMoreOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // key за pathname → легкий fade-in при зміні сторінки (заміна slide-анімації
-  // старого роутера; напрямок slide за VIEW_ORDER — окремий крок полірування).
   const { pathname } = useLocation();
 
-  const contentRef = useRef<HTMLElement>(null);
+  // Адреса вирішує, де стоїть світ і чиє на сторінці світло: Головна живе за
+  // годинником, решта — за обраною темою (ADR-0295, ADR-0297).
+  const stage = worldStageForRoute(pathname);
+  const { part } = useDayTime();
+  const { theme } = useTheme();
+  const clockTheme = stage === 'hero' ? themeOfPart(part) : null;
+  useWorldStage(stage, pathname);
+  useThemeHere(clockTheme, stage === 'hero' || stage === 'shore' ? lakeBackdrop(part).sky : null);
 
-  useEffect(() => {
-    contentRef.current?.scrollTo({ top: 0 });
-  }, [pathname]);
+  const contentRef = useRef<HTMLElement>(null);
 
   // Сусіди по доку гріються на дозвіллі — див. `routePrefetch.ts`. Місце
   // тут, а не в кожній сторінці: Layout монтується один раз на сесію, і
@@ -77,9 +87,7 @@ export function Layout() {
           <Sidebar onOpenSettings={() => setSettingsOpen(true)} />
 
           <main className="content" ref={contentRef}>
-            <div key={pathname} className="page-fade">
-              <Outlet />
-            </div>
+            <PageStage path={pathname} stage={stage} theme={clockTheme ?? theme} scroller={contentRef} />
           </main>
 
           <EvolutionConstructor />

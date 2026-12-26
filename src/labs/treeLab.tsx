@@ -17,7 +17,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { buildArtifactFromSnapshot } from '@/engine/evolution/adapters';
 import { buildTreeLabPreviewFromArtifact } from '@/features/home/crystal3d/treeLab/buildTreeLabPreview';
-import { useWorldVisibleRoute } from '@/features/world/useWorldVisibleRoute';
+import { useWorldStage } from '@/features/world/useWorldStage';
 import { TreeInWorld } from '@/features/home/crystal3d/evolution/TreeInWorld';
 import { applyEvolutionSandboxSources } from '@/features/home/evolutionSandbox';
 import '@/index.css';
@@ -135,7 +135,7 @@ function TreeLab() {
 
 /** Стенд — не маршрут порталу, тож дозвіл показати сцену бере сам. */
 function VisibleWorld() {
-  useWorldVisibleRoute();
+  useWorldStage('hero', '/');
   return null;
 }
 

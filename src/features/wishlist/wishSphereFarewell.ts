@@ -74,6 +74,8 @@ export function startWishSphereFarewell(field: HTMLElement): (() => void) | null
   if (typeof document === 'undefined' || !field.isConnected) return null;
   const spheres = Array.from(field.querySelectorAll<HTMLElement>('.wl-sphere'));
   if (spheres.length === 0) return null;
+  // Кулі вже потонули разом з аркушем (ADR-0297): прощання вийшло б над героєм.
+  if (field.closest('[data-leaving]') !== null) return null;
 
   const box = field.getBoundingClientRect();
   if (box.width < 1 || box.height < 1) return null;

@@ -1,0 +1,82 @@
+/* ============================================================
+   Берег: аркуш сторінки над озером (ADR-0297).
+   ------------------------------------------------------------
+   Рухаються лише `transform` і `opacity`: сторінка в цю мить монтується, а
+   сцена малює кадри, тож рух веде композитор, а не головний потік.
+   Тривалості — ті самі, що в `CROSSING_MS`.
+   ============================================================ */
+.app-shell { --shore: calc(clamp(112px, 16dvh, 152px) + env(safe-area-inset-top, 0px)); --shore-round: var(--radius-lg); }
+
+.page { position: relative; color: var(--text); }
+
+/* Аркуш накриває поля `.content` і повертає їх собі, тож сторінка всередині
+   стоїть там само, де й без берега. Прокручується разом із нею: довгий
+   список накриває озеро. */
+.page:is([data-stage='shore'], [data-stage='ground']) {
+  box-sizing: border-box;
+  min-height: calc(100dvh - var(--shore-h, 0px));
+  margin: calc(var(--shore-h, 0px) - 16px) calc(-1 * var(--page-x)) calc(-1 * (var(--dock-h) + 24px));
+  padding: 16px var(--page-x) calc(var(--dock-h) + 24px);
+  background: var(--bg);
+}
+.page[data-stage='shore'] {
+  --shore-h: var(--shore);
+  border-radius: var(--shore-round) var(--shore-round) 0 0;
+}
+
+.page[data-enter='rise'] { animation: page-rise 460ms cubic-bezier(0.2, 0.75, 0.2, 1) backwards; }
+@keyframes page-rise {
+  from { transform: translateY(48dvh); opacity: 0; }
+  30% { opacity: 1; }
+  to { transform: none; }
+}
+/* Піднімається вже готова сторінка, а не порожній аркуш. */
+.page[data-enter='rise'] > .page-fade { animation: none; }
+/* Новина чекає, поки аркуш зійде з її місця. */
+.page[data-enter='sink'] > .page-fade { animation-delay: 220ms; }
+
+/* Розділ ↔ сторінка всередині нього: аркуш накриває смугу й відкриває її. */
+.page[data-enter='climb'] { animation: page-climb 300ms cubic-bezier(0.2, 0.75, 0.2, 1) backwards; }
+.page[data-enter='settle'] {
+  /* Поки аркуш вище свого місця, низ екрана за ним мусить лишатись ґрунтом. */
+  box-shadow: 0 var(--shore) 0 var(--bg);
+  animation: page-settle 300ms cubic-bezier(0.2, 0.75, 0.2, 1) backwards;
+}
+@keyframes page-climb { from { transform: translateY(var(--shore)); } }
+@keyframes page-settle { from { transform: translateY(calc(-1 * var(--shore))); } }
+
+.page[data-leaving] { position: absolute; inset: 16px var(--page-x) auto; pointer-events: none; }
+.page[data-leaving='rise'] { animation: page-fade-out 200ms ease forwards; }
+.page[data-leaving='sink'] {
+  inset: calc(var(--shore-h, 0px) + var(--scrolled, 0px)) 0 auto;
+  z-index: 1;
+  margin: 0;
+  animation: page-sink 400ms cubic-bezier(0.35, 0, 0.65, 1) forwards;
+}
+.page[data-leaving] > .page-fade { animation: none; }
+@keyframes page-fade-out { to { opacity: 0; } }
+@keyframes page-sink {
+  60% { opacity: 1; }
+  to { transform: translateY(52dvh); opacity: 0; }
+}
+
+/* На широкому обабіч аркуша лежать жолоби смуги прокрутки, і заокруглення
+   виглядало б сходинкою: там берег — рівна лінія на всю ширину. */
+@media (min-width: 900px) {
+  .app-shell { --shore-round: 0px; }
+}
+
+.shore-home {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--shore);
+}
+
+/* Док і бічна панель переходять від світла Головної до обраної теми разом
+   із рухом, а не за кадр до нього. Підписи — тим самим кроком, що й тло. */
+.bottom-nav, .sidebar { transition: background-color 200ms ease, border-color 200ms ease; }
+.nav-btn, .nav-icon, .sidebar-item { transition: color 200ms ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav, .sidebar, .nav-btn, .nav-icon, .sidebar-item { transition: none; }
+}

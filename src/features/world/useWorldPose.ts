@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
-import { crystalPoseForRegion, type WorldCameraPose } from './crystalAtlas';
+import { crystalPoseForRegion, shorePose, type WorldCameraPose } from './crystalAtlas';
+import { worldStageForRoute } from './worldStage';
 import { worldRegionForRoute, type WorldRegion } from './worldRegions';
 
 /**
@@ -17,6 +18,7 @@ export function useWorldPose(): { region: WorldRegion; pose: WorldCameraPose } {
   const { pathname } = useLocation();
   return useMemo(() => {
     const region = worldRegionForRoute(pathname);
-    return { region, pose: crystalPoseForRegion(region) };
+    const pose = crystalPoseForRegion(region);
+    return { region, pose: worldStageForRoute(pathname) === 'hero' ? pose : shorePose(pose) };
   }, [pathname]);
 }

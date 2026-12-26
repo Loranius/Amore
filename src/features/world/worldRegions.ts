@@ -67,6 +67,8 @@ const ROUTE_REGIONS: readonly (readonly [string, WorldRegion])[] = [
   ['/media', 'leisure'],
   ['/culinary', 'hearth'],
   ['/whereto', 'outward'],
+  ['/sizes', 'foundation'],
+  ['/favorites', 'chronicle'],
   ['/game', 'threshold'],
 ];
 

@@ -45,6 +45,8 @@ const ROUTES = [
   '/media',
   '/culinary',
   '/whereto',
+  '/sizes',
+  '/favorites',
   '/game',
 ] as const;
 

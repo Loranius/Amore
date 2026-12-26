@@ -9,7 +9,7 @@
 /* ── Поле куль ───────────────────────────────────────────── */
 .wl-sphere-field {
   position: relative;
-  height: clamp(420px, calc(100dvh - 372px), 760px);
+  height: clamp(420px, calc(100dvh - 372px - var(--shore-h, 0px)), 760px);
   margin-top: 14px;
   /* Кулю можна кинути за край: гортати вбік через це не можна. */
   overflow: clip;

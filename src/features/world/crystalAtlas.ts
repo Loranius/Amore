@@ -200,4 +200,17 @@ export function crystalPoseForRegion(region: WorldRegion): WorldCameraPose {
   return CRYSTAL_ATLAS[region];
 }
 
+/**
+ * Той самий бік героя, але цілим у вузькій смузі над розділом (ADR-0297).
+ *
+ * Атлас писано для героя на весь екран: корона зблизька, підніжжя зблизька.
+ * У смузі заввишки сьому частину екрана з цього лишився б клапоть грані, тож
+ * від пози маршруту береться напрям, а відстань і висота погляду — спільні.
+ */
+export function shorePose(route: WorldCameraPose): WorldCameraPose {
+  return { ...route, ...SHORE_VIEW };
+}
+
+const SHORE_VIEW = { targetHeight: 0.56, elevation: 0.035, distance: 2.6 } as const;
+
 export { CENTRE as CRYSTAL_CENTRE_POSE };

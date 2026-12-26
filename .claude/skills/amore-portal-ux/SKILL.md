@@ -14,10 +14,9 @@ description: Portal-wide UX, theming, navigation, and onboarding for Amore (a co
   `.content` знімається. Якщо потрібен другий такий екран — вживайте цей хук,
   а не новий механізм. Док у решті застосунку ховається лише за станом
   (`:has()` на відкритій модалці), і для маршруту це не годиться.
-- **Кристал за сторінкою вмикається, а не вимикається.** Світ видимий тільки
-  під `[data-portal-scene='true']` від `useWorldVisibleRoute()`. Сторінка, якій
-  кристал не потрібен, просто не викликає хук — окремого «сховати» немає й не
-  треба.
+- **Де видно героя, вирішує адреса.** `src/features/world/worldStage.ts` ділить
+  маршрути на `hero`, `shore`, `ground` і `outside`; `Layout` ставить
+  `<html data-world-stage>` (ADR-0297). Сторінка сама нічого не вмикає.
 
 - **Theming today is light/dark only.** `ThemeProvider.tsx` sets
   `data-theme="light"|"dark"` on `<html>`; every token lives in `:root` /

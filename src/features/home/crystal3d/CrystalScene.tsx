@@ -39,7 +39,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
-import { useWorldFrameloop } from '@/features/world/useWorldVisibleRoute';
+import { useWorldFrameloop } from '@/features/world/useWorldStage';
 import {
   useCrystalDNA,
   useMilestoneEvents,

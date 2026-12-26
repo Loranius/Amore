@@ -7,7 +7,9 @@
 
 /* Коротка сторінка займає всю висоту: поле вводу мусить стояти внизу екрана,
    а не під останнім товаром. */
-.content > .page-fade:has(> .shopping-page) { display: flex; flex-direction: column; min-height: 100%; }
+.page:has(> .page-fade > .shopping-page),
+.page-fade:has(> .shopping-page) { display: flex; flex-direction: column; }
+.page-fade:has(> .shopping-page) { flex: 1; }
 .shopping-page { flex: 1; width: 100%; max-width: 760px; display: flex; flex-direction: column; }
 .shopping-body { flex: 1; }
 
