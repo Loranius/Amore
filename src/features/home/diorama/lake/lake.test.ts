@@ -3,19 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { unit } from '@/engine/species/crystalV2/hash';
 import { TREE_FORM_LEAVES, TREE_PALETTES } from '@/features/home/crystal3d/treeV2/treeV2Materials';
 import { treeIslandGround } from '@/features/home/crystal3d/treeV2/treeIsland';
-import { buildCrystalGround, druseAt } from '@/features/home/crystal3d/v2/sanctuary/crystalGround';
+import { druseAt } from '@/features/home/crystal3d/v2/sanctuary/crystalGround';
 import { PORTAL_GROUND_Y, portalCameraFrame } from '@/features/home/crystal3d/scene/portalScene';
 import { DIORAMA_PALETTES } from '../dioramaStyle';
-import { LAKE_CLEAR, LAKE_DEPTH, LAKE_DRAW_CALLS, LAKE_TRIANGLES, buildLakeIsle, buildLakeShore, buildMountains, type LakeSpecies } from './lakeGeometry';
+import { LAKE_DEPTH, buildLakeIsle, type LakeSpecies } from './lakeGeometry';
 import { createLakeSkyMaterial } from './lakeMaterials';
 import { lakeMirrorOf } from './lakeMirror';
 import { LAKE_LAND, LAKE_PAINT, LAKE_PAINTS, LAKE_SKY, lakeBackdrop } from './lakePalette';
 
 // ============================================================
 // Гірське озеро навколо кристала й дерева (ADR-0282). Тести тримають те,
-// що видно оком: гори з усіх боків, нічого між камерою й островом, острів
-// справді стоїть у воді, герой — на землі, а не в ній, і жодного
-// фіолетового в сцені.
+// що видно оком: острів справді стоїть у воді, герой — на землі, а не в
+// ній, і жодного фіолетового в сцені. Гори й ліс — у `lakeShore.test.ts`.
 // ============================================================
 
 const SEED = '2022-12-26';
@@ -28,51 +27,6 @@ const SPECIES: LakeSpecies[] = ['crystal', 'tree'];
 const each = (positions: Float32Array, see: (x: number, y: number, z: number, v: number) => void) => {
   for (let v = 0; v < positions.length / 3; v += 1) see(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!, v);
 };
-
-describe('далекий берег', () => {
-  const far = [
-    ['гори', buildMountains(SEED, WATER).near.positions],
-    ['хребет', buildMountains(SEED, WATER).far.positions],
-    ['ліс', buildLakeShore(SEED, WATER).positions],
-  ] as const;
-
-  it.each(far)('%s — з усіх боків: кожен із 12 секторів зайнятий', (_, positions) => {
-    const sectors = new Set<number>();
-    each(positions, (x, _y, z) => sectors.add(Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 12) % 12));
-    expect(sectors.size).toBe(12);
-  });
-
-  it.each(far)('%s — далі за найдальшу камеру: між нею й островом лише вода', (_, positions) => {
-    each(positions, (x, _y, z) => expect(Math.hypot(x, z)).toBeGreaterThan(LAKE_CLEAR));
-  });
-
-  it('вершини не сягають лічильника: у кадрі головної над ними лишається небо', () => {
-    // Обрій головної — на 24% висоти, низ лічильника — на 7%: між ними
-    // 0.17 висоти кадру, тобто 0.13 тангенса кута над обрієм (fov 42°).
-    const { near, far: ridge } = buildMountains(SEED, WATER);
-    for (const seedRange of [near, ridge]) {
-      each(seedRange.positions, (x, y, z) => expect((y - WATER) / Math.hypot(x, z)).toBeLessThan(0.135));
-    }
-  });
-
-  it('підніжжя гір — під водою: берег без щілини', () => {
-    const { near } = buildMountains(SEED, WATER);
-    let edge = Infinity;
-    each(near.positions, (x, y, z) => { if (Math.hypot(x, z) < near.radius + 0.5) edge = Math.min(edge, WATER - y); });
-    expect(edge).toBeGreaterThan(0);
-  });
-
-  it('сніг лежить цілими гранями, а не розмитою смугою', () => {
-    const { snow } = buildMountains(SEED, WATER).near;
-    for (let t = 0; t < snow.length; t += 3) {
-      expect([0, 1]).toContain(snow[t]);
-      expect(snow[t + 1]).toBe(snow[t]);
-      expect(snow[t + 2]).toBe(snow[t]);
-    }
-    expect(snow.some((s) => s === 1)).toBe(true);
-    expect(snow.some((s) => s === 0)).toBe(true);
-  });
-});
 
 describe.each(SPECIES)('острів: %s', (species) => {
   const isle = buildLakeIsle(species, SEED, R);
@@ -179,22 +133,6 @@ describe('дзеркало води', () => {
     expect(balanced.size).toBeGreaterThan(low.size);
     expect(low.samples).toBe(0);
     expect(lakeMirrorOf('fallback')).toBeNull();
-  });
-});
-
-describe('вартість', () => {
-  it('кадр озера вкладається в оголошений бюджет', () => {
-    const of = (positions: Float32Array) => positions.length / 9;
-    for (const seed of SEEDS) {
-      const { near, far } = buildMountains(seed, WATER);
-      const cost = of(near.positions) + of(far.positions) + of(buildLakeShore(seed, WATER).positions)
-        + of(buildLakeIsle('crystal', seed, R, 'winter').positions) + of(buildCrystalGround(seed, R, 24).positions)
-        // Купол неба 48×32, коло води 96, площина тіні.
-        + 48 * 2 * 31 + 96 + 2;
-      expect(cost, seed).toBeLessThanOrEqual(LAKE_TRIANGLES);
-      expect(cost, seed).toBeGreaterThan(LAKE_TRIANGLES * 0.7);
-    }
-    expect(LAKE_DRAW_CALLS).toBe(9);
   });
 });
 

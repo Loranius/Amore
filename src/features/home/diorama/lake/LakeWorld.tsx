@@ -11,10 +11,12 @@ import { buildCrystalGround } from '@/features/home/crystal3d/v2/sanctuary/cryst
 import type { CrownSphere } from '../crownShade';
 import { ShadowSun } from '../shadowSun';
 import { softNormals, softScalar } from '../softNormals';
-import { LAKE_DEPTH, buildLakeIsle, buildLakeShore, buildMountains, type MountainRange } from './lakeGeometry';
-import { createLakeSkyMaterial, createLakeWater, createMountainMaterial } from './lakeMaterials';
+import { buildLakeShore } from './lakeForest';
+import { LAKE_DEPTH, buildLakeIsle } from './lakeGeometry';
+import { createForestMaterial, createLakeSkyMaterial, createLakeWater, createMountainMaterial } from './lakeMaterials';
 import { lakeMirrorOf } from './lakeMirror';
-import { LAKE_LAND, LAKE_PAINT, LAKE_PAINTS, type LakeTheme } from './lakePalette';
+import { LAKE_PAINT, LAKE_PAINTS, type LakeTheme } from './lakePalette';
+import { buildMountains, type MountainWedge } from './lakeRange';
 
 /** Гостріше за цей кут — злам: скелі озера гранчасті, на відміну від трави. */
 const ROCK_CREASE_DEG = 24;
@@ -31,14 +33,17 @@ function islandGeometry(mesh: IslandMesh, crease: number) {
   return g;
 }
 
-function rangeGeometry(range: MountainRange) {
+/** Далекий берег: кожна грань пласка, тож нормаль — просто її власна. */
+function facetGeometry(positions: Float32Array, scalars: Record<string, Float32Array>) {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(range.positions, 3));
-  g.setAttribute('snow', new THREE.BufferAttribute(range.snow, 1));
-  g.setAttribute('tone', new THREE.BufferAttribute(range.tone, 1));
+  g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  for (const [name, values] of Object.entries(scalars)) g.setAttribute(name, new THREE.BufferAttribute(values, 1));
   g.computeVertexNormals();
+  g.computeBoundingSphere();
   return g;
 }
+
+const mountainGeometry = ({ positions, snow, tone }: MountainWedge) => facetGeometry(positions, { snow, tone });
 
 /** Світло кристала на озері; дерево не світиться, тож у нього цього немає. */
 export interface LakeLight {
@@ -84,9 +89,9 @@ export function LakeWorld({ theme, seed, radius, groundY, quality, reduceMotion,
   const shore = useMemo(() => {
     const mountains = buildMountains(seed, level);
     return {
-      near: rangeGeometry(mountains.near),
-      far: rangeGeometry(mountains.far),
-      forest: islandGeometry(buildLakeShore(seed, level), ROCK_CREASE_DEG),
+      near: mountains.near.wedges.map(mountainGeometry),
+      far: mountains.far.wedges.map(mountainGeometry),
+      forest: buildLakeShore(seed, level).map(({ positions, paint, tone }) => facetGeometry(positions, { paint, tone })),
       mountains,
     };
   }, [seed, level]);
@@ -120,9 +125,9 @@ export function LakeWorld({ theme, seed, radius, groundY, quality, reduceMotion,
     const night = theme === 'dark';
     return {
       sky: createLakeSkyMaterial(theme, quality === 'fallback' ? null : { colour: crystal ? glow : TREE_AURORA, strength: crystal ? 0.85 : 0.5 }),
-      near: createMountainMaterial(theme, near.base, near.height, night ? 0.16 : 0.2),
-      far: createMountainMaterial(theme, far.base, far.height, 0.5),
-      forest: createIslandMaterial(LAKE_PAINTS[theme], { colour: LAKE_LAND[theme].mist, from: 60, to: 130, strength: night ? 0.45 : 0.6 }),
+      near: createMountainMaterial(theme, near.base, near.height, night ? 0.12 : 0.16),
+      far: createMountainMaterial(theme, far.base, far.height, 0.36),
+      forest: createForestMaterial(theme, near.base, night ? 0.1 : 0.14),
     };
   }, [shore, theme, quality, crystal, glow]);
   const water = useMemo(() => createLakeWater({
@@ -154,7 +159,7 @@ export function LakeWorld({ theme, seed, radius, groundY, quality, reduceMotion,
     return made;
   }, [crystal, glow, theme, groundY, height, radius, grain, shadows, crown]);
 
-  useEffect(() => () => { shore.near.dispose(); shore.far.dispose(); shore.forest.dispose(); }, [shore]);
+  useEffect(() => () => { for (const g of [...shore.near, ...shore.far, ...shore.forest]) g.dispose(); }, [shore]);
   useEffect(() => () => { isle.rock.dispose(); isle.ground?.dispose(); }, [isle]);
   useEffect(() => () => { for (const m of Object.values(scenery)) m.dispose(); }, [scenery]);
   useEffect(() => () => { for (const m of Object.values(stone)) m.dispose(); }, [stone]);
@@ -180,9 +185,10 @@ export function LakeWorld({ theme, seed, radius, groundY, quality, reduceMotion,
       <mesh material={scenery.sky} renderOrder={-10} frustumCulled={false}>
         <sphereGeometry args={[80, 48, 32]} />
       </mesh>
-      <mesh geometry={shore.far} material={scenery.far} renderOrder={-9} frustumCulled={false} />
-      <mesh geometry={shore.near} material={scenery.near} renderOrder={-8} frustumCulled={false} />
-      <mesh geometry={shore.forest} material={scenery.forest} frustumCulled={false} />
+      {/* Клинами: поза кадром їх відсіює сам рендерер (ADR-0292). */}
+      {shore.far.map((g, k) => <mesh key={`far${k}`} geometry={g} material={scenery.far} renderOrder={-9} />)}
+      {shore.near.map((g, k) => <mesh key={`near${k}`} geometry={g} material={scenery.near} renderOrder={-8} />)}
+      {shore.forest.map((g, k) => <mesh key={`forest${k}`} geometry={g} material={scenery.forest} />)}
       <primitive object={water.mesh} />
       {shadows && <ShadowSun direction={LAKE_KEY} radius={radius} groundY={groundY} version={isle} />}
       <group position={[0, groundY, 0]}>

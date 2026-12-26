@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { CELL_NOISE } from '../cellNoise';
 import type { LakeMirror } from './lakeMirror';
-import { AIR_STOPS, LAKE_LAND, LAKE_SKY, type LakeTheme } from './lakePalette';
+import { AIR_STOPS, LAKE_LAND, LAKE_PAINTS, LAKE_SKY, type LakeTheme } from './lakePalette';
 
 const END = /* glsl */ `
     #include <tonemapping_fragment>
@@ -188,18 +188,45 @@ export function createLakeSkyMaterial(theme: LakeTheme, aurora: LakeAurora | nul
   });
 }
 
+/*
+ * Серпанок спільний для гір і лісу: дерево на схилі мусить тонути в тому
+ * самому тумані, що й схил під ним. Туман лежить над водою пасмами, а не
+ * рівною смугою, інакше підніжжя гір просто зникає.
+ */
+const DISTANCE = /* glsl */ `
+  uniform vec3 uMist;
+  uniform float uBase;
+  uniform float uHaze;
+  vec3 lakeHaze(vec3 c, vec3 world) {
+    vec3 d = normalize(world - cameraPosition);
+    vec3 air = airAt(vec3(d.x, 0.02, d.z));
+    c = mix(c, air, uHaze);
+    float turn = atan(world.z, world.x) / 6.2831853;
+    float up = world.y - uBase;
+    float bed = ringNoise(turn, 34.0, 3.0, up * 0.16) * 0.65 + ringNoise(turn, 96.0, 9.0, up * 0.4) * 0.35;
+    float mist = (1.0 - smoothstep(0.6, 2.2 + 4.6 * bed, up)) * (0.3 + 0.62 * bed);
+    // Берег біля самої води стоїть перед туманом, а не в ньому.
+    mist *= 0.16 + 0.84 * smoothstep(90.0, 104.0, length(world.xz));
+    return mix(c, mix(air, uMist, 0.35), mist);
+  }
+`;
+
+const landLight = (theme: LakeTheme) => ({
+  ...airUniforms(theme),
+  uMist: { value: new THREE.Color(LAKE_LAND[theme].mist) },
+  uKey: { value: KEY.clone() },
+});
+
 /** Гори: камінь і сніг цілими гранями, підніжжя в тумані, усе — у небі. */
 export function createMountainMaterial(theme: LakeTheme, base: number, height: number, haze: number): THREE.ShaderMaterial {
   const land = LAKE_LAND[theme];
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: {
-      ...airUniforms(theme),
+      ...landLight(theme),
       uRock: { value: new THREE.Color(land.rock) },
       uLow: { value: new THREE.Color(land.rockLow) },
       uSnow: { value: new THREE.Color(land.snow) },
-      uMist: { value: new THREE.Color(land.mist) },
-      uKey: { value: KEY.clone() },
       uBase: { value: base },
       uHeight: { value: height },
       uHaze: { value: haze },
@@ -228,24 +255,70 @@ export function createMountainMaterial(theme: LakeTheme, base: number, height: n
       uniform vec3 uRock;
       uniform vec3 uLow;
       uniform vec3 uSnow;
-      uniform vec3 uMist;
       uniform vec3 uKey;
-      uniform float uBase;
       uniform float uHeight;
-      uniform float uHaze;
       ${AIR}
+      ${DISTANCE}
       void main() {
         vec3 n = normalize(vNormal);
         if (n.y < 0.0) n = -n;
         float h = (vWorld.y - uBase) / uHeight;
-        vec3 c = mix(mix(uLow, uRock, smoothstep(0.12, 0.42, h)), uSnow, vSnow) * vTone;
+        // Пласти породи: темніші й світліші смуги, трохи похилені, з хвилею.
+        float along = dot(vWorld.xz, vec2(0.16, -0.12));
+        float layer = noise21(vec2(vWorld.y * 1.7 + along * 1.3 + 1.6 * noise21(vWorld.xz * 0.22), along * 0.8));
+        vec3 rock = mix(uLow, uRock, smoothstep(0.14, 0.44, h)) * (0.72 + 0.56 * layer);
+        vec3 c = mix(rock, uSnow, vSnow) * vTone;
         vec3 fromSun = normalize(vec3(uSun.x, 0.55, uSun.z));
-        c *= 0.42 + 0.85 * max(0.0, dot(n, normalize(uKey + fromSun * 0.8)));
-        vec3 d = normalize(vWorld - cameraPosition);
-        vec3 air = airAt(vec3(d.x, 0.02, d.z));
-        c = mix(c, air, uHaze);
-        c = mix(c, mix(air, uMist, 0.35), (1.0 - smoothstep(0.0, 0.34, h)) * 0.8);
-        gl_FragColor = vec4(c, 1.0);
+        float lit = max(0.0, dot(n, normalize(uKey + fromSun * 0.8)));
+        c *= mix(vec3(0.34, 0.4, 0.45), vec3(1.42, 1.36, 1.28), lit);
+        gl_FragColor = vec4(lakeHaze(c, vWorld), 1.0);
+        ${END}
+      }
+    `,
+  });
+}
+
+/** Ліс на березі: ті самі фарби, що на острові, у тому самому тумані, що й гори. */
+export function createForestMaterial(theme: LakeTheme, base: number, haze: number): THREE.ShaderMaterial {
+  const paints = LAKE_PAINTS[theme];
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      ...landLight(theme),
+      uPaint: { value: paints.map((hex) => new THREE.Color(hex)) },
+      uBase: { value: base },
+      uHaze: { value: haze },
+    },
+    vertexShader: /* glsl */ `
+      attribute float paint;
+      attribute float tone;
+      uniform vec3 uPaint[${paints.length}];
+      varying vec3 vWorld;
+      varying vec3 vNormal;
+      varying vec3 vColour;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vWorld = w.xyz;
+        vNormal = normal;
+        vColour = uPaint[int(paint + 0.5)] * tone;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec3 vWorld;
+      varying vec3 vNormal;
+      varying vec3 vColour;
+      uniform vec3 uKey;
+      ${AIR}
+      ${DISTANCE}
+      void main() {
+        vec3 n = normalize(vNormal);
+        if (dot(n, cameraPosition - vWorld) < 0.0) n = -n;
+        float lit = 0.5 + 0.5 * dot(n, uKey);
+        vec3 c = vColour * mix(vec3(0.34, 0.4, 0.44), vec3(1.3, 1.24, 1.12), lit * lit);
+        float far = smoothstep(84.0, 122.0, length(vWorld.xz));
+        c = mix(c, airAt(vec3(vWorld.x, 0.02 * length(vWorld.xz), vWorld.z) / length(vWorld.xz)), far * uHaze);
+        gl_FragColor = vec4(lakeHaze(c, vWorld), 1.0);
         ${END}
       }
     `,
