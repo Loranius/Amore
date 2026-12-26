@@ -153,7 +153,7 @@ export function useScheduleBatchMutation(yr: number, mo: number) {
       return { previous };
     },
     onSuccess: (_data, input) => {
-      if (input.successMessage) toast.show(input.successMessage);
+      if (input.successMessage) toast.show(input.successMessage, 'success');
     },
     onError: (_error, _input, context) => {
       if (context?.previous) client.setQueryData(key, context.previous);

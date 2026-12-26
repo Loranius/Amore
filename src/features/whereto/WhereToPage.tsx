@@ -31,11 +31,6 @@ export function WhereToPage() {
   const [embed, setEmbed] = useState<WhereToEvent | null>(null);
   const avoid = useRef<string[]>([]);
 
-  // Перший вхід без міста — одразу пропонуємо обрати.
-  useEffect(() => {
-    if (location === null) setCityModal(true);
-  }, [location]);
-
   // При наявній локації — підхоплюємо денний кеш.
   useEffect(() => {
     if (!location) return;
@@ -76,7 +71,7 @@ export function WhereToPage() {
     <section className="whereto">
       <PageHeader
         title="Куди піти"
-        meta={location ? location.city : 'Концерти, вистави й місця у вашому місті'}
+        {...(location ? { meta: location.city } : {})}
         action={location ? (
           <button type="button" className="page-head__tool" onClick={() => setCityModal(true)} aria-label={`Змінити місто, зараз ${location.city}`} title="Змінити місто">
             <MapPinIcon size={20} />
@@ -122,7 +117,7 @@ export function WhereToPage() {
                Місто й так стоїть на кнопці просто над цим текстом. */
             hint={location
               ? 'Пошук збере концерти, вистави й цікаві місця на найближчі дні.'
-              : 'Події шукаються по місту — оберіть його, і портал знайде, куди піти.'}
+              : 'Оберіть його, і портал знайде концерти, вистави й місця на найближчі дні.'}
             action={location ? undefined : (
               <button type="button" className="btn" onClick={() => setCityModal(true)}>
                 Обрати місто

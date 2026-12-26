@@ -197,7 +197,7 @@ export function WishlistPage() {
         const refreshed = await refetchItems();
         const freshItem = (refreshed.data ?? []).find((item) => item.id === id);
         if (freshItem) setEditing(freshItem);
-        toast.show('Партнер щойно оновив цю мрію. Ми завантажили актуальну версію.');
+        toast.show('Партнер щойно оновив цю мрію. Ми завантажили актуальну версію.', 'warn');
         throw new Error('Перевір оновлені дані та збережи мрію ще раз.');
       }
       throw error;

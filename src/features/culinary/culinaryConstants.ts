@@ -1,7 +1,7 @@
 // ============================================================
 // Culinary — константи (порт DISH_CATS / CUL_STEPS / RCP_UNITS)
 // ============================================================
-import type { DishCategory, CulinaryStepDef } from '@/types';
+import type { CulinaryStepKey, DishCategory, CulinaryStepDef } from '@/types';
 
 /*
  * Категорії страв. Підпис — словами, без емодзі.
@@ -50,3 +50,34 @@ export const CUL_STEPS: CulinaryStepDef[] = [
     options: ['Здивуй мене', 'Українська', 'Італійська', 'Грузинська', 'Азійська', 'Мексиканська', 'Близькосхідна', 'Французька', 'Авторська вигадка Клода'],
   },
 ];
+
+/**
+ * Замовлення одним реченням (ADR-0290): слова перед пропуском, саме
+ * запитання в пропуску й розділовий знак після нього. Речення складене так, щоб варіанти ставали в нього
+ * без відмінювання: портал не вміє відмінювати й не вдає, що вміє.
+ */
+export const CUL_SENTENCE: Record<CulinaryStepKey, { before: string; blank: string; after: string }> = {
+  type: { before: 'Хочемо', blank: 'що саме?', after: ',' },
+  taste: { before: 'щоб було', blank: 'який смак?', after: '.' },
+  base: { before: 'Головне тут —', blank: 'з чого?', after: '.' },
+  ingredients: { before: 'Продукти —', blank: 'які?', after: ',' },
+  effort: { before: 'час —', blank: 'скільки?', after: ',' },
+  cuisine: { before: 'кухня —', blank: 'чия?', after: '.' },
+};
+
+/** Варіанти, що в реченні звучать інакше, ніж на чипі. */
+const IN_SENTENCE: Record<string, string> = {
+  'Основна страва': 'основну страву',
+  'Тільки базові — все є в АТБ, Сільпо чи Варусі': 'звичайні, з найближчого магазину',
+  'Можна щось особливе, пошукаємо': 'можна й пошукати',
+  'Просте, до 30 хвилин': 'до 30 хвилин',
+  'Середнє, до години': 'до години',
+  'Можна заморочитись': 'скільки треба',
+  'Здивуй мене': 'будь-яка, здивуй',
+  'Авторська вигадка Клода': 'вигадка Клода',
+};
+
+export function inSentence(chosen: readonly string[]): string {
+  const words = chosen.map((option) => IN_SENTENCE[option] ?? option.charAt(0).toLowerCase() + option.slice(1));
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} й ${words[words.length - 1]!}`;
+}

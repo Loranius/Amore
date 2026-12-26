@@ -100,7 +100,7 @@ export function useSaveProfile() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: qk.settings() });
       void client.invalidateQueries({ queryKey: qk.events() });
-      toast.show('Профіль збережено');
+      toast.show('Профіль збережено', 'success');
     },
     onError: (error) => {
       console.error('useSaveProfile:', error);

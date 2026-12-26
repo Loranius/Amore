@@ -1,13 +1,14 @@
 // ============================================================
-// Constructor — майстер конструктора страв (порт renderCulStep/Result)
+// Constructor — замовлення страви одним реченням (ADR-0290) і її рецепт
 // ------------------------------------------------------------
 // Стан цілком у useCulinaryConstructor. Дії результату: в улюблені,
 // в покупки, інший варіант, спочатку.
 // ============================================================
+import { Fragment } from 'react';
 import { CartIcon } from '@/components/icons/NavIcon';
 import { useCulinaryConstructor } from './useCulinaryConstructor';
 import { useDishMutations } from './useDishes';
-import { StepBar } from '@/components/ui/StepBar';
+import { CUL_SENTENCE, inSentence } from './culinaryConstants';
 
 export function Constructor() {
   const c = useCulinaryConstructor();
@@ -92,43 +93,61 @@ export function Constructor() {
     );
   }
 
-  // status === 'wizard'
+  // status === 'wizard': замовлення одним реченням (ADR-0290).
   const step = c.current;
   return (
-    <div className="cul-wizard">
-      <span className="sr-only">Крок {c.step + 1} з {c.steps.length}</span>
-      <StepBar done={c.step + 1} total={c.steps.length} />
-      <h2 className="cul-step-title">{step.title}</h2>
-      <p className="cul-step-hint">{step.hint}</p>
+    <div className="cul-order">
+      <p className="cul-sentence">
+        {c.steps.map((one, i) => {
+          const words = inSentence(c.answers[one.key] ?? []);
+          const { before, blank, after } = CUL_SENTENCE[one.key];
+          return (
+            <Fragment key={one.key}>
+              {before}{' '}
+              {/* Розділовий знак тримається пропуску: сам на новий рядок не йде. */}
+              <span className="cul-slot">
+                <button
+                  type="button"
+                  className="cul-blank"
+                  data-empty={words === '' || undefined}
+                  aria-pressed={i === c.step}
+                  aria-label={`${one.title} ${words || 'не обрано'}`}
+                  onClick={() => c.goTo(i)}
+                >
+                  {words || blank}
+                </button>{after}
+              </span>{' '}
+            </Fragment>
+          );
+        })}
+      </p>
 
-      <div className="cul-chips">
-        {step.options.map((o) => (
-          <button
-            key={o}
-            type="button"
-            className="chip"
-            aria-pressed={c.chosen.includes(o)}
-            onClick={() => c.select(o)}
-          >
-            {o}
-          </button>
-        ))}
+      <div className="cul-pick" key={step.key} role="group" aria-label={step.title}>
+        <p className="cul-step-hint">{step.title} <span>{step.hint}</span></p>
+        <div className="cul-chips">
+          {step.options.map((o) => (
+            <button
+              key={o}
+              type="button"
+              className="chip"
+              aria-pressed={c.chosen.includes(o)}
+              onClick={() => c.select(o)}
+            >
+              {o}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="cul-nav">
-        {c.step > 0 && (
-          <button type="button" className="btn btn-ghost" onClick={c.back}>
-            Назад
-          </button>
+        {c.complete ? (
+          <button type="button" className="btn" onClick={c.generate}>Створити страву</button>
+        ) : (
+          <>
+            <button type="button" className="btn btn-ghost" onClick={c.fillRest}>Решту навмання</button>
+            {step.multi && <button type="button" className="btn" disabled={!c.canNext} onClick={c.next}>Далі</button>}
+          </>
         )}
-        <button
-          type="button"
-          className="btn"
-          disabled={!c.canNext}
-          onClick={() => (c.isLast ? c.generate() : c.next())}
-        >
-          {c.isLast ? 'Створити страву' : 'Далі'}
-        </button>
       </div>
     </div>
   );

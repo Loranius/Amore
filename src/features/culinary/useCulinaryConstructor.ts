@@ -12,8 +12,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { invokeFn } from '@/lib/supabase';
 import { isCulinaryDish } from '@/lib/guards';
+import { pickOne } from '@/lib/entropy';
 import { CUL_STEPS } from './culinaryConstants';
-import type { CulinaryDish, CulinaryAnswers, CulinaryPersistedState } from '@/types';
+import type { CulinaryDish, CulinaryAnswers, CulinaryPersistedState, CulinaryStepKey } from '@/types';
 
 const LS_KEY = 'amore:culinary';
 
@@ -48,30 +49,39 @@ export function useCulinaryConstructor() {
 
   const current = CUL_STEPS[step]!;
   const chosen = answers[current.key] ?? [];
-  const isLast = step === CUL_STEPS.length - 1;
-  const canNext = chosen.length > 0;
+  const answered = (key: CulinaryStepKey) => (answers[key] ?? []).length > 0;
+  const complete = CUL_STEPS.every((one) => answered(one.key));
+  /** Наступний порожній пропуск після цього; заповнено все — −1. */
+  const nextEmpty = (from: number) => {
+    const order = CUL_STEPS.map((_, i) => (from + 1 + i) % CUL_STEPS.length);
+    return order.find((i) => i !== from && !answered(CUL_STEPS[i]!.key)) ?? -1;
+  };
 
   // Вибір чипа: multi (toggle з лімітом max) або single.
-  const select = useCallback(
-    (option: string) => {
-      setAnswers((prev) => {
-        const sel = prev[current.key] ?? [];
-        let next: string[];
-        if (current.multi) {
-          if (sel.includes(option)) next = sel.filter((x) => x !== option);
-          else if (sel.length < (current.max ?? 99)) next = [...sel, option];
-          else next = sel;
-        } else {
-          next = [option];
-        }
-        return { ...prev, [current.key]: next };
-      });
-    },
-    [current],
-  );
+  const select = (option: string) => {
+    const sel = answers[current.key] ?? [];
+    const picked = !current.multi ? [option]
+      : sel.includes(option) ? sel.filter((x) => x !== option)
+        : sel.length < (current.max ?? 99) ? [...sel, option] : sel;
+    setAnswers({ ...answers, [current.key]: picked });
+    // Один варіант — одне рішення: речення саме веде до наступного пропуску.
+    if (!current.multi) next();
+  };
 
-  const next = useCallback(() => setStep((s) => Math.min(s + 1, CUL_STEPS.length - 1)), []);
-  const back = useCallback(() => setStep((s) => Math.max(s - 1, 0)), []);
+  const next = () => {
+    const after = nextEmpty(step);
+    if (after >= 0) setStep(after);
+  };
+
+  /** Порожні пропуски — навмання; вже обране лишається. */
+  const fillRest = () => {
+    const filled = { ...answers };
+    for (const one of CUL_STEPS) {
+      const option = pickOne(one.options);
+      if ((filled[one.key] ?? []).length === 0 && option !== null) filled[one.key] = [option];
+    }
+    setAnswers(filled);
+  };
 
   const generateMut = useMutation({
     mutationFn: async (): Promise<CulinaryDish> => {
@@ -126,13 +136,14 @@ export function useCulinaryConstructor() {
     chosen,
     answers,
     dish,
-    isLast,
-    canNext,
+    complete,
+    canNext: chosen.length > 0 && nextEmpty(step) >= 0,
     status,
     error: generateMut.error instanceof Error ? generateMut.error.message : null,
     select,
     next,
-    back,
+    goTo: setStep,
+    fillRest,
     generate,
     reset,
   };

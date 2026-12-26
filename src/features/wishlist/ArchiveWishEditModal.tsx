@@ -96,12 +96,12 @@ export function ArchiveWishEditModal({
     try {
       await updateWishlistItem(item.id, item.version, payload);
       await queryClient.invalidateQueries({ queryKey: ['wishlist'] });
-      toast.show('Виконане бажання оновлено.');
+      toast.show('Виконане бажання оновлено.', 'success');
     } catch (error) {
       const message = (error as Error).message;
       if (message.includes('wish_version_conflict')) {
         await query.refetch();
-        toast.show('Партнер щойно змінив це бажання. Ми завантажили актуальну версію.');
+        toast.show('Партнер щойно змінив це бажання. Ми завантажили актуальну версію.', 'warn');
       } else if (message.includes('wish_not_editable')) {
         toast.show('Це бажання більше не доступне для редагування.');
       } else {

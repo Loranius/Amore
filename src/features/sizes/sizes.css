@@ -1,9 +1,9 @@
 /* ============================================================
    «Заміри» (вигляд — ADR-0279): знайти число й прочитати його.
-   Підпис тихий, число велике; рядок цілком — кнопка «скопіювати».
+   Підпис тихий, число велике; кожне число — кнопка «скопіювати».
    ============================================================ */
 
-.sizes-count { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sizes-count { color: var(--text); font-weight: 600; }
 .sizes-people { max-width: 420px; }
 .sizes-loading { min-height: 220px; }
 
@@ -11,32 +11,60 @@
 @keyframes sizes-swap { from { opacity: 0.4; } }
 .sizes-sheet { animation: sizes-swap 180ms ease-out; }
 
-.sizes-list { margin: 0; padding: 0; list-style: none; }
-.sizes-item { border-top: 1px solid var(--border); }
-.sizes-item:last-child { border-bottom: 1px solid var(--border); }
-.sizes-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  min-height: 54px;
-  padding: 6px 0;
+/* ── Манекен зі стрічкою (ADR-0290) ──────────────────────── */
+.sizes-sheet:not(.sizes-sheet--edit) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sizes-figure { position: relative; grid-column: 1 / -1; width: 100%; max-width: 460px; margin: 4px auto 8px; }
+.sizes-figure svg { display: block; width: 100%; }
+.sizes-form { fill: var(--surface-2); }
+.sizes-form--lit { fill: var(--surface-3); }
+.sizes-cap { fill: var(--muted); }
+.sizes-stand { fill: none; stroke: var(--muted); stroke-width: 4; stroke-linecap: round; }
+.sizes-tape path { fill: none; stroke: var(--text); stroke-width: 3; stroke-linecap: round; transition: stroke 160ms ease-out; }
+.sizes-tape .sizes-tick { stroke-width: 1.5; }
+.sizes-tape .sizes-lead { stroke: var(--border); stroke-width: 1.5; stroke-dasharray: 2 5; }
+.sizes-tape[data-on] path:not(.sizes-lead) { stroke: var(--accent); }
+/* Стрічка обіймає манекен заново щоразу, як замір узяли. */
+.sizes-tape[data-on] path[pathLength] { stroke-dasharray: 1; animation: sizes-measure 420ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes sizes-measure { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.sizes-mark {
+  position: absolute;
+  left: 64%;
+  display: grid;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-hair);
   background: none;
   color: var(--text);
   font: inherit;
-  text-align: left;
+  line-height: 1.1;
+  text-align: start;
   cursor: pointer;
+  translate: 0 -50%;
 }
-.sizes-row:active { opacity: 0.7; }
-.sizes-label { min-width: 0; font-size: var(--fs-body); color: var(--muted); }
-.sizes-value { flex: none; font-size: var(--fs-headline); font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.sizes-mark--height { top: 12%; }
+.sizes-mark:active, .sizes-tag button:active { opacity: 0.7; }
+.sizes-label { min-width: 0; font-size: var(--fs-label); color: var(--muted); }
+.sizes-value { font-size: var(--fs-number); font-weight: 700; letter-spacing: -0.03em; }
 /* Одиниця тихіша за число: шукають «38», а не «38 см». */
-.sizes-value .sizes-unit { color: var(--muted); font-size: var(--fs-label); font-weight: 500; letter-spacing: 0; }
+.sizes-unit { color: var(--muted); font-size: var(--fs-label); font-weight: 500; letter-spacing: 0; }
 
-.sizes-missing { max-width: 60ch; margin: 24px 0 0; color: var(--muted); font-size: var(--fs-label); line-height: 1.5; }
+/* ── Бирки ───────────────────────────────────────────────── */
+.sizes-tag { position: relative; display: grid; align-content: start; padding: 34px 16px 10px; border-radius: var(--radius-lg); background: var(--surface); }
+/* Дірка під мотузку: крізь неї видно сторінку. */
+.sizes-tag::before { position: absolute; top: 14px; left: 50%; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); content: ''; translate: -50% 0; }
+.sizes-tag-title { margin: 0; font-size: var(--fs-body); font-weight: 600; }
+.sizes-tag button { padding: 0; border: 0; border-radius: var(--radius-hair); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.sizes-tag .sizes-tag-lead { display: grid; padding-block: 8px 12px; }
+.sizes-tag-number { font-size: var(--fs-display); font-weight: 700; line-height: 1; letter-spacing: -0.04em; }
+.sizes-tag .sizes-tag-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; border-top: 1px solid var(--border); font-size: var(--fs-body); }
+.sizes-rings { grid-column: 1 / -1; padding-bottom: 18px; }
+.sizes-rings-row { display: flex; justify-content: space-around; gap: 16px; padding-top: 14px; }
+.sizes-ring { display: grid; justify-items: center; align-content: end; gap: 10px; }
+.sizes-ring-band { display: grid; place-items: center; box-sizing: content-box; border: 5px solid var(--accent); border-radius: 50%; font-size: var(--fs-headline); font-weight: 700; letter-spacing: -0.02em; }
+
+.sizes-missing { grid-column: 1 / -1; max-width: 60ch; margin: 12px 0 0; color: var(--muted); font-size: var(--fs-label); line-height: 1.5; }
 .sizes-missing-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 
 /* ── Форма ───────────────────────────────────────────────── */
@@ -63,11 +91,12 @@
 @media (min-width: 560px) {
   .sizes-fields { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 }
-/* Один стовпець на всю ширину розводив би підпис і число на пів екрана. */
+/* На широкому манекен стоїть ліворуч, бирки — поруч із ним. */
 @media (min-width: 900px) {
-  .sizes-sheet:not(.sizes-sheet--edit) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 48px; }
-  .sizes-missing { grid-column: 1 / -1; }
+  .sizes-sheet:not(.sizes-sheet--edit) { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; max-width: 1080px; }
+  .sizes-figure { grid-column: 1; grid-row: 1 / span 3; }
+  .sizes-rings { grid-column: span 2; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sizes-sheet { animation: none; }
+  .sizes-sheet, .sizes-tape[data-on] path[pathLength] { animation: none; }
 }

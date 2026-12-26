@@ -46,7 +46,7 @@ export function useCreateManualArchiveGift() {
     mutationFn: (payload: ManualArchiveGiftPayload) => createManualArchiveGift(payload),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['wishlist'] });
-      toast.show('Подарунок додано до архіву.');
+      toast.show('Подарунок додано до архіву.', 'success');
     },
     onError: (error) => {
       const message = (error as Error).message;

@@ -25,16 +25,13 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PencilIcon } from '@/components/icons/UiIcon';
 import { useCurrentUser } from '@/providers/AuthProvider';
-import { useToast } from '@/providers/ToastProvider';
 import { usePeople } from '@/features/_shared/useUsers';
+import { SizesBoard } from './SizesBoard';
 import { SizesForm } from './SizesForm';
 import {
   FEMALE_NAME,
   missingSizeLabels,
-  readSize,
-  sizeGroupsFor,
   sizesFilled,
-  type SizeField,
 } from './sizesModel';
 import { useUserSizes } from './useSizes';
 import type { UserSizesRow } from '@/types';
@@ -132,7 +129,6 @@ function SizesView({
   loading: boolean;
   onEdit: () => void;
 }) {
-  const groups = sizeGroupsFor(isFemale);
   const missing = missingSizeLabels(sizes, isFemale);
   const { filled } = sizesFilled(sizes, isFemale);
 
@@ -154,20 +150,7 @@ function SizesView({
 
   return (
     <div className="sizes-sheet">
-      {groups.map((group) => {
-        const rows = group.fields.filter((field) => readSize(sizes, field.key) !== null);
-        if (rows.length === 0) return null;
-        return (
-          <section className="sizes-block" key={group.title}>
-            <h2 className="section-title">{group.title}</h2>
-            <ul className="sizes-list">
-              {rows.map((field) => (
-                <SizeRow key={field.key} field={field} value={readSize(sizes, field.key)!} />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      <SizesBoard sizes={sizes} isFemale={isFemale} />
 
       {missing.length > 0 && (
         <p className="sizes-missing">
@@ -178,43 +161,5 @@ function SizesView({
         </p>
       )}
     </div>
-  );
-}
-
-/**
- * Рядок заміру — кнопка, бо його головна дія це «скопіювати».
- *
- * Копіюється ЗНАЧЕННЯ БЕЗ ОДИНИЦІ: у поле пошуку магазину треба «38», а
- * «38 см» там нічого не знайде.
- */
-function SizeRow({ field, value }: { field: SizeField; value: string }) {
-  const toast = useToast();
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.show(`Скопійовано: ${value}`);
-    } catch {
-      // Буфер може бути закритий (не той контекст, відмова в дозволі).
-      // Тоді значення однаково треба показати — вголос, а не мовчки.
-      toast.show(`Не вдалося скопіювати. ${field.label}: ${value}`);
-    }
-  };
-
-  return (
-    <li className="sizes-item">
-      <button
-        type="button"
-        className="sizes-row"
-        onClick={() => void copy()}
-        aria-label={`Скопіювати ${field.label.toLowerCase()}: ${value}`}
-      >
-        <span className="sizes-label">{field.label}</span>
-        <span className="sizes-value">
-          {value}
-          {field.unit && <span className="sizes-unit"> {field.unit}</span>}
-        </span>
-      </button>
-    </li>
   );
 }
