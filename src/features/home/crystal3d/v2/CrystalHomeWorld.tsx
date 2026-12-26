@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { DayTime } from '@/lib/dayPart';
 import { useThree } from '@react-three/fiber';
 import type { CrystalV2Geometry } from '@/engine/species/crystalV2/geometry';
 import type { CrystalV2Model } from '@/engine/species/crystalV2/model';
@@ -19,7 +20,7 @@ interface CrystalHomeWorldProps {
   frame: CrystalV2Frame;
   /** Радіус верхівки острова в сцені (`dioramaIslandRadius`). */
   island: number;
-  theme: 'light' | 'dark';
+  time: DayTime;
   /** Профіль пристрою: від нього дзеркало озера (ADR-0282). */
   quality: CrystalMaterialQuality;
   reduceMotion: boolean;
@@ -39,7 +40,7 @@ interface CrystalHomeWorldProps {
  * (`crystal-home-lab.html`), тож те, що інспектує DevTools у лабораторії, —
  * ті самі об'єкти, що бачить пара, а не схожа копія.
  */
-export function CrystalHomeWorld({ model, geometry, frame, island, theme, quality, reduceMotion, shadows = false, celebrate, celebrateAt, colourFlows = false }: CrystalHomeWorldProps) {
+export function CrystalHomeWorld({ model, geometry, frame, island, time, quality, reduceMotion, shadows = false, celebrate, celebrateAt, colourFlows = false }: CrystalHomeWorldProps) {
   // Карта тіней малюється лише на зміну (острів нерухомий): колонія на іншу
   // дату хроніки — інша тінь.
   const gl = useThree((state) => state.gl);
@@ -50,14 +51,14 @@ export function CrystalHomeWorld({ model, geometry, frame, island, theme, qualit
     <>
       <Diorama
         species="crystal"
-        theme={theme}
+        part={time.part}
         seed={model.startDate}
         radius={island}
         groundY={CRYSTAL_GROUND_BASELINE}
         reduceMotion={reduceMotion}
       />
       <LakeWorld
-        theme={theme}
+        time={time}
         seed={model.startDate}
         radius={island}
         groundY={CRYSTAL_GROUND_BASELINE}
@@ -76,7 +77,7 @@ export function CrystalHomeWorld({ model, geometry, frame, island, theme, qualit
         model={model}
         geometry={geometry}
         scale={frame.scale}
-        theme={theme}
+        part={time.part}
         quality={quality}
         reduceMotion={reduceMotion}
         colourFlows={colourFlows}

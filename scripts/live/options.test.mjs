@@ -89,6 +89,9 @@ describe('arguments', () => {
     expect(() => parseShotArgs(['--device=watch'])).toThrow(OptionError);
     expect(() => parseShotArgs(['--tier=ultra'])).toThrow(OptionError);
     expect(() => parseShotArgs(['--theme=neon'])).toThrow(OptionError);
+    expect(() => parseShotArgs(['--hour=24'])).toThrow(OptionError);
+    expect(() => parseShotArgs(['--hour=ранок'])).toThrow(OptionError);
+    expect(parseShotArgs(['--hour=7.5']).hour).toBe(7.5);
     expect(() => parseShotArgs(['--port=nope'])).toThrow(OptionError);
     expect(() => parseShotArgs(['--settle=-1'])).toThrow(OptionError);
     /*

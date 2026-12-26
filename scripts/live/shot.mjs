@@ -49,7 +49,8 @@ const USAGE = `
 Прапорці:
   --device=phone|pixel|tablet|wide   можна кілька через кому (типово phone)
   --tier=high|balanced|low           профіль пристрою (типово high)
-  --theme=dark|light                 тема порталу
+  --theme=dark|light                 тема порталу (усе, крім Головної)
+  --hour=0…24                        година доби для сцени Головної (ADR-0295)
   --probe=<css>                      порахувати й обміряти елементи; можна кілька
   --ink=<css>                        колір елемента числом: чорнило, тло, контраст, відтінок
   --tap=<css>                        тапнути перший збіг і зняти кадр; можна кілька,
@@ -113,6 +114,7 @@ async function main() {
         device,
         tier: options.tier,
         theme: options.theme,
+        hour: options.hour,
         headed: options.headed,
         still: options.still,
         seed: options.seed,

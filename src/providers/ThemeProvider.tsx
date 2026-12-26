@@ -12,10 +12,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react';
+
+import { dayTimeOf, themeOfPart } from '@/lib/dayPart';
 
 export type Theme = 'light' | 'dark';
 
@@ -39,22 +42,39 @@ function readStored(): Theme {
   }
 }
 
+/**
+ * Портал відкривають на Головній, а її світло — від годинника (ADR-0295). Без
+ * цього вдень темна тема блимала б чорним до першого кадру. Той самий вибір
+ * робить скрипт в `index.html`.
+ */
+export function homeThemeAtStart(): Theme | null {
+  return /^#?\/?$/.test(window.location.hash) ? themeOfPart(dayTimeOf(new Date()).part) : null;
+}
+
 interface ThemeContextValue {
   theme: Theme;
   toggle: () => void;
   setTheme: (t: Theme) => void;
+  /** Тема поверх обраної, поки відкрита сторінка зі своїм світлом. */
+  setHere: (t: Theme | null) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeProvider({ children, startHere = null }: { children: ReactNode; startHere?: Theme | null }) {
   const [theme, setThemeState] = useState<Theme>(readStored);
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+  const [here, setHere] = useState<Theme | null>(startHere);
+  const shown = here ?? theme;
+
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute('data-theme', shown);
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', STATUS_BAR[theme]);
+      ?.setAttribute('content', STATUS_BAR[shown]);
+  }, [shown]);
+
+  useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, theme);
     } catch {
@@ -68,7 +88,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const value = useMemo(() => ({ theme, toggle, setTheme }), [theme, toggle, setTheme]);
+  const value = useMemo(() => ({ theme, toggle, setTheme, setHere }), [theme, toggle, setTheme]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
@@ -76,4 +96,17 @@ export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
   if (!ctx) throw new Error('useTheme має викликатись усередині <ThemeProvider>');
   return ctx;
+}
+
+/**
+ * Світло цієї сторінки замість обраної теми; `null` — обрана тема. Головна
+ * живе за годинником (ADR-0295): її чорнило мусить читатись на небі, яке
+ * зараз у сцені. Вибір людини не змінюється, і решта сторінок стоять на ньому.
+ */
+export function useThemeHere(here: Theme | null): void {
+  const { setHere } = useTheme();
+  useLayoutEffect(() => {
+    setHere(here);
+    return () => setHere(null);
+  }, [here, setHere]);
 }

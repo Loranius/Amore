@@ -18,6 +18,7 @@
 //     пари (її минулих років), і росте з маленького до повного.
 // Переходи — не стрибки: кожен острівець тягнеться до цілі щокадру.
 // ============================================================
+import { partOfTheme } from '@/lib/dayPart';
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import type * as THREE from 'three';
@@ -74,11 +75,11 @@ function SpeciesIsland({ demo, theme, reduceMotion }: IslandProps) {
             reduceMotion={reduceMotion}
             druses={built.model.druses}
           />
-          <CrystalV2Object model={built.model} geometry={built.geometry} scale={built.frame.scale} theme={theme} reduceMotion={reduceMotion} />
+          <CrystalV2Object model={built.model} geometry={built.geometry} scale={built.frame.scale} part={partOfTheme(theme)} reduceMotion={reduceMotion} />
         </>
       )}
       {built.kind === 'tree' && (
-        <TreeV2World seed={seed} geometry={built.geometry} scale={built.frame.scale} theme={theme} reduceMotion={reduceMotion} island={built.island} />
+        <TreeV2World seed={seed} geometry={built.geometry} scale={built.frame.scale} time={{ part: partOfTheme(theme), progress: 0 }} reduceMotion={reduceMotion} island={built.island} />
       )}
     </group>
   );

@@ -29,7 +29,9 @@
     </style>
     <script>
       try {
-        if (localStorage.getItem('amore:theme') === 'light') {
+        // Головна живе за годинником (ADR-0295), решта — за обраною темою.
+        var home = /^#?\/?$/.test(location.hash);
+        if (home ? new Date().getHours() >= 6 : localStorage.getItem('amore:theme') === 'light') {
           document.documentElement.setAttribute('data-theme', 'light');
           document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f5f8f9');
         }

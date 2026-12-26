@@ -48,7 +48,7 @@ describe('небо порталу (ADR-0165)', () => {
     const css = readFileSync(fileURLToPath(new URL('../../portalBackdrop.css', import.meta.url)), 'utf8');
     const component = readFileSync(fileURLToPath(new URL('../../PortalBackdrop.tsx', import.meta.url)), 'utf8');
     expect(css).not.toContain('portal-backdrop__painting');
-    expect(component).toContain('lakeBackdrop(theme)');
+    expect(component).toContain('lakeBackdrop(part)');
     for (const layer of ['sky', 'horizon', 'water', 'deep']) {
       expect(component).toContain(`'--lake-${layer}': colours.${layer}`);
       expect(css).toContain(`var(--lake-${layer})`);

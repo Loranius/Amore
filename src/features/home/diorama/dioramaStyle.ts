@@ -8,6 +8,8 @@
 // дерево були з однієї гри.
 // ============================================================
 
+import type { DayPart } from '@/lib/dayPart';
+
 export type DioramaSpecies = 'crystal' | 'tree';
 
 export interface DioramaPalette {
@@ -19,14 +21,18 @@ export interface DioramaPalette {
 }
 
 /* Небо, гори й воду описує `lake/lakePalette.ts` (ADR-0282). */
-export const DIORAMA_PALETTES: Record<DioramaSpecies, Record<'light' | 'dark', DioramaPalette>> = {
+export const DIORAMA_PALETTES: Record<DioramaSpecies, Record<DayPart, DioramaPalette>> = {
   crystal: {
-    light: { ground: '#93947f', mote: '#ffffff', moteStrength: 0.35 },
-    dark: { ground: '#3f5243', mote: '#f3d3a2', moteStrength: 0.6 },
+    morning: { ground: '#9b9574', mote: '#fff0b8', moteStrength: 0.5 },
+    day: { ground: '#93947f', mote: '#ffffff', moteStrength: 0.35 },
+    evening: { ground: '#9a8260', mote: '#ffd08a', moteStrength: 0.55 },
+    night: { ground: '#3f5243', mote: '#f3d3a2', moteStrength: 0.6 },
   },
   tree: {
-    light: { ground: '#7f9f5c', mote: '#ffffff', moteStrength: 0.35 },
-    dark: { ground: '#435a3c', mote: '#f3d3a2', moteStrength: 0.6 },
+    morning: { ground: '#879f54', mote: '#fff0b8', moteStrength: 0.5 },
+    day: { ground: '#7f9f5c', mote: '#ffffff', moteStrength: 0.35 },
+    evening: { ground: '#878a48', mote: '#ffd08a', moteStrength: 0.55 },
+    night: { ground: '#435a3c', mote: '#f3d3a2', moteStrength: 0.6 },
   },
 };
 

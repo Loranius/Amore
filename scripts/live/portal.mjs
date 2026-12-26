@@ -306,7 +306,7 @@ async function relay(route) {
  * Пишеться до завантаження застосунку, тим самим `addInitScript`, що й
  * тема: після старту гак уже прочитав сховище й другого разу не читає.
  */
-export async function openPortal({ baseUrl, device, tier, theme = null, headed = false, still = false, seed = [], login = true }) {
+export async function openPortal({ baseUrl, device, tier, theme = null, hour = null, headed = false, still = false, seed = [], login = true }) {
   const executablePath = resolveChromium();
   const browser = await chromium.launch({
     ...(executablePath ? { executablePath } : {}),
@@ -400,6 +400,23 @@ export async function openPortal({ baseUrl, device, tier, theme = null, headed =
     logs.push({ type: message.type(), text: withUrl });
   });
   page.on('pageerror', (error) => logs.push({ type: 'pageerror', text: error.message }));
+
+  /*
+   * Головна живе за годинником пристрою (ADR-0295): без `--hour` знімок о
+   * третій ночі покаже ніч, хоч яку тему просили. Зсувається лише година;
+   * день і хід часу справжні, тож сеанс і дати пари не ламаються.
+   */
+  if (hour !== null) {
+    await page.addInitScript((wanted) => {
+      const Real = Date;
+      const now = new Real();
+      const shift = new Real(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(wanted), Math.round((wanted % 1) * 60)).getTime() - now.getTime();
+      globalThis.Date = class extends Real {
+        constructor(...args) { if (args.length === 0) super(Real.now() + shift); else super(...args); }
+        static now() { return Real.now() + shift; }
+      };
+    }, hour);
+  }
 
   await page.addInitScript(({ memory, cores, wanted, entries }) => {
     Object.defineProperty(navigator, 'deviceMemory', { get: () => memory });

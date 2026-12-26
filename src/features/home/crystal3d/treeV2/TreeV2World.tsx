@@ -2,6 +2,7 @@ import { softNormals } from '@/features/home/diorama/softNormals';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { themeOfPart, type DayTime } from '@/lib/dayPart';
 import { unit } from '@/engine/species/crystalV2/hash';
 import type { TreeForm, TreeV2Geometry } from '@/engine/species/treeV2/geometry';
 import { PORTAL_GROUND_Y } from '../scene/portalScene';
@@ -17,8 +18,6 @@ import { TreeIsland } from './TreeIsland';
 import { treeIslandBase, treeIslandGround } from './treeIsland';
 import {
   FLOWER_COLOURS,
-  TREE_FORM_LEAVES,
-  TREE_PALETTES,
   createBlossomMaterial,
   createFallingLeafMaterial,
   createWishMaterial,
@@ -26,6 +25,7 @@ import {
   createGrassMaterial,
   createLeafMaterial,
   createWoodMaterial,
+  treePaletteAt,
 } from './treeV2Materials';
 
 /** Кулачки листя згладжуються цілком; гострі складки «спідничок» ялини лишаються. */
@@ -139,7 +139,7 @@ interface TreeV2WorldProps {
   geometry: TreeV2Geometry;
   /** Одиниці моделі → одиниці сцени (див. `treeV2Frame`). */
   scale: number;
-  theme: 'light' | 'dark';
+  time: DayTime;
   reduceMotion: boolean;
   /** Радіус острівця діорами в одиницях сцени (ADR-0220). */
   island: number;
@@ -160,11 +160,9 @@ interface TreeV2WorldProps {
  * (`PORTAL_GROUND_Y`), тож камера порталу кадрує дерево тими самими
  * правилами, що й кристал, і жест повороту той самий.
  */
-export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island, quality, form = 'oak' }: TreeV2WorldProps) {
-  const palette = useMemo(
-    () => (form === 'oak' ? TREE_PALETTES[theme] : { ...TREE_PALETTES[theme], ...TREE_FORM_LEAVES[form][theme] }),
-    [form, theme],
-  );
+export function TreeV2World({ seed, geometry, scale, time, reduceMotion, island, quality, form = 'oak' }: TreeV2WorldProps) {
+  const { part } = time;
+  const palette = useMemo(() => treePaletteAt(part, form), [part, form]);
 
   // ── Світ (не залежить від дерева) ────────────────────────
   // Під самим стовбуром трави немає: густі пучки там читались «бахромою»
@@ -237,18 +235,18 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
 
   // ── Матеріали ───────────────────────────────────────────
   const materials = useMemo(() => ({
-    grass: createGrassMaterial(palette, crown, theme === 'dark'),
-    falling: createFallingLeafMaterial(palette, PORTAL_GROUND_Y, theme === 'dark', leafSize * 1.15, LEAF_WIDTH[form]),
-    wood: createWoodMaterial(palette, PORTAL_GROUND_Y, theme === 'dark'),
-    bark: createWoodMaterial(palette, PORTAL_GROUND_Y, theme === 'dark', true),
-    leaves: createLeafMaterial(palette, PORTAL_GROUND_Y, theme === 'dark'),
-    cards: createLeafMaterial(palette, PORTAL_GROUND_Y, theme === 'dark', { width: LEAF_WIDTH[form] }),
+    grass: createGrassMaterial(palette, crown, part === 'night'),
+    falling: createFallingLeafMaterial(palette, PORTAL_GROUND_Y, part, leafSize * 1.15, LEAF_WIDTH[form]),
+    wood: createWoodMaterial(palette, PORTAL_GROUND_Y, part),
+    bark: createWoodMaterial(palette, PORTAL_GROUND_Y, part, true),
+    leaves: createLeafMaterial(palette, PORTAL_GROUND_Y, part),
+    cards: createLeafMaterial(palette, PORTAL_GROUND_Y, part, { width: LEAF_WIDTH[form] }),
     blossoms: createWishMaterial(PORTAL_GROUND_Y),
     flowers: createBlossomMaterial(FLOWER_COLOURS),
     // Плоди віх — ягоди, що світяться рожевим (власник, 2026-10-05).
     fruits: createGlowPointsMaterial('#ff8fc0', 1.3, 0.3, false),
     fireflies: createGlowPointsMaterial(palette.firefly, palette.fireflyStrength, 0.12, true),
-  }), [palette, theme, form, crown, leafSize]);
+  }), [palette, part, form, crown, leafSize]);
 
   useEffect(() => {
     const mesh = grassRef.current;
@@ -293,11 +291,11 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
     <>
       {quality ? (
         <>
-          <LakeWorld seed={seed} theme={theme} radius={island} groundY={PORTAL_GROUND_Y} quality={quality} reduceMotion={reduceMotion} crown={crown} />
-          <Diorama species="tree" theme={theme} seed={seed} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} shadowLift={treeIslandBase(island)} />
+          <LakeWorld seed={seed} time={time} radius={island} groundY={PORTAL_GROUND_Y} quality={quality} reduceMotion={reduceMotion} crown={crown} />
+          <Diorama species="tree" part={part} seed={seed} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} shadowLift={treeIslandBase(island)} />
         </>
       ) : (
-        <TreeIsland seed={seed} theme={theme} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} />
+        <TreeIsland seed={seed} theme={themeOfPart(part)} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} />
       )}
       <group position={[0, PORTAL_GROUND_Y, 0]}>
         <instancedMesh ref={grassRef} args={[tuft, materials.grass, grass.length]} frustumCulled={false} />

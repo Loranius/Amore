@@ -4,6 +4,7 @@ import { buildCrystalGround } from '@/features/home/crystal3d/v2/sanctuary/cryst
 import { portalCameraFrame } from '@/features/home/crystal3d/scene/portalScene';
 import { DIORAMA_FRAME_HEIGHT } from '../dioramaStyle';
 import { TREE_LINE, buildLakeShore } from './lakeForest';
+import { buildLakeFog } from './lakeMaterials';
 import { LAKE_CLEAR, LAKE_DEPTH, LAKE_DRAW_CALLS, LAKE_TRIANGLES, buildLakeIsle } from './lakeGeometry';
 import { LAKE_PAINT } from './lakePalette';
 import { LAKE_WEDGES, buildMountains, lakeShoreLand, wedgeOf } from './lakeRange';
@@ -217,8 +218,8 @@ describe('вартість', () => {
     return { all, seen: all.filter(({ sphere }) => pyramid.intersectsSphere(sphere)) };
   };
   const sum = (list: { triangles: number }[]) => list.reduce((n, { triangles }) => n + triangles, 0);
-  /** Купол неба 48×32, коло води 96, площина тіні, острів і друзи. */
-  const fixed = (seed: string) => 48 * 2 * 31 + 96 + 2 + buildLakeIsle('crystal', seed, R, 'winter').positions.length / 9 + buildCrystalGround(seed, R, 24).positions.length / 9;
+  /** Купол неба 48×32, коло води 96, площина тіні, ранковий туман, острів і друзи. */
+  const fixed = (seed: string) => 48 * 2 * 31 + 96 + 2 + buildLakeFog(R).getAttribute('position').count / 3 + buildLakeIsle('crystal', seed, R, 'winter').positions.length / 9 + buildCrystalGround(seed, R, 24).positions.length / 9;
 
   it('телефон малює лише клини в кадрі й укладається в оголошений бюджет', () => {
     let most = 0;
@@ -228,7 +229,7 @@ describe('вартість', () => {
       for (let k = 0; k < 24; k += 1) {
         const { all, seen } = inFrame(seed, 412 / 915, (k / 24) * Math.PI * 2);
         most = Math.max(most, sum(seen) + rest);
-        calls = Math.max(calls, seen.length + 6);
+        calls = Math.max(calls, seen.length + 7);
         expect(sum(seen)).toBeLessThan(sum(all) * 0.3);
       }
     }

@@ -10,6 +10,9 @@
 // Світло — те саме, що над гірським озером (ADR-0282): світла тема — ранок,
 // темна — місячна ніч.
 // ============================================================
+import { themeOfPart, type DayPart } from '@/lib/dayPart';
+import type { TreeForm } from '@/engine/species/treeV2/geometry';
+import { underSun } from '@/features/home/diorama/lake/lakePalette';
 import { SOFT_NORMAL_GLSL } from '@/features/home/diorama/softNormals';
 import * as THREE from 'three';
 import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
@@ -88,6 +91,30 @@ export const TREE_PALETTES: Record<'light' | 'dark', TreePalette> = {
   },
 };
 
+/** Світло й небо на корі та листі за порою доби (ADR-0295). */
+const TREE_LIGHT: Record<DayPart, { key: string; sky: string; strength: number }> = {
+  night: { key: '#d5e6f2', sky: '#22485e', strength: 1.75 },
+  morning: { key: '#ffe6a6', sky: '#bfd0b4', strength: 1.3 },
+  day: { key: '#ffe9c8', sky: '#9cc8dc', strength: 1.25 },
+  evening: { key: '#ffc98a', sky: '#a08a72', strength: 1.3 },
+};
+
+/** Палітра дерева цієї пори: денні барви під ранковим чи вечірнім сонцем. */
+export function treePaletteAt(part: DayPart, form: TreeForm): TreePalette {
+  const theme = themeOfPart(part);
+  const base = form === 'oak' ? TREE_PALETTES[theme] : { ...TREE_PALETTES[theme], ...TREE_FORM_LEAVES[form][theme] };
+  if (part === 'day' || part === 'night') return base;
+  const lit = (hex: string) => underSun(hex, part);
+  return {
+    ...base,
+    barkDeep: lit(base.barkDeep), bark: lit(base.bark), barkLit: lit(base.barkLit), moss: lit(base.moss),
+    leafDeep: lit(base.leafDeep), leaf: lit(base.leaf), leafLit: lit(base.leafLit), leafAutumn: lit(base.leafAutumn),
+    grass: lit(base.grass), key: TREE_LIGHT[part].key,
+    // Надвечір світлячки прокидаються, але ніч лишається їхньою.
+    fireflyStrength: part === 'evening' ? 0.9 : base.fireflyStrength,
+  };
+}
+
 /** Ключ — ліворуч згори спереду, як у кристала й у двійника. */
 const TREE_KEY = new THREE.Vector3(-0.55, 0.75, 0.4).normalize();
 
@@ -134,14 +161,14 @@ const END = /* glsl */ `
  * саме, що в листя, і лягає на ПЛАСКУ грань: кругле гладке світло робило
  * стовбур пластмасовим поруч із гранчастою сценою.
  */
-export function createWoodMaterial(p: TreePalette, ground: number, night: boolean, plates = false): THREE.ShaderMaterial {
+export function createWoodMaterial(p: TreePalette, ground: number, part: DayPart, plates = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     defines: plates ? { PLATES: '' } : {},
     uniforms: {
       uKey: { value: TREE_KEY.clone() },
-      uKeyColour: { value: colour(night ? '#d5e6f2' : '#ffe9c8') },
-      uSky: { value: colour(night ? '#22485e' : '#9cc8dc') },
-      uKeyStrength: { value: night ? 1.75 : 1.25 },
+      uKeyColour: { value: colour(TREE_LIGHT[part].key) },
+      uSky: { value: colour(TREE_LIGHT[part].sky) },
+      uKeyStrength: { value: TREE_LIGHT[part].strength },
       uDeep: { value: colour(p.barkDeep) },
       uBark: { value: colour(p.bark) },
       uLit: { value: colour(p.barkLit) },
@@ -221,22 +248,22 @@ export function createWoodMaterial(p: TreePalette, ground: number, night: boolea
  * сидять. Тон — рампа «тінь → листя → освітлений верх»; світло лягає на
  * купку цілком (нормаль назовні від неї), а не миготить на кожному листку.
  */
-export function createLeafMaterial(p: TreePalette, ground: number, night: boolean, cards?: { width: number }): THREE.ShaderMaterial {
+export function createLeafMaterial(p: TreePalette, ground: number, part: DayPart, cards?: { width: number }): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: cards ? THREE.DoubleSide : THREE.FrontSide,
     defines: cards ? { CARDS: '' } : {},
     uniforms: {
       uKey: { value: TREE_KEY.clone() },
-      uKeyColour: { value: colour(night ? '#d5e6f2' : '#ffe9c8') },
-      uSky: { value: colour(night ? '#22485e' : '#9cc8dc') },
-      uKeyStrength: { value: night ? 1.75 : 1.25 },
+      uKeyColour: { value: colour(TREE_LIGHT[part].key) },
+      uSky: { value: colour(TREE_LIGHT[part].sky) },
+      uKeyStrength: { value: TREE_LIGHT[part].strength },
       uDeep: { value: colour(p.leafDeep) },
       uLeaf: { value: colour(p.leaf) },
       uLit: { value: colour(p.leafLit) },
       uAutumn: { value: colour(p.leafAutumn) },
       uWidth: { value: cards?.width ?? 1 },
       // Уночі край крони світлий від місяця й сяйва: інакше вона тоне у воді.
-      uRim: { value: night ? 2.6 : 1 },
+      uRim: { value: part === 'night' ? 2.6 : 1 },
       uTime: { value: 0 },
       uWind: { value: 1 },
       uGround: { value: ground },
@@ -338,13 +365,13 @@ export function createLeafMaterial(p: TreePalette, ground: number, night: boolea
 }
 
 /** Листок, що падає (ADR-0289): гойдається, перевертається й гасне на землі. */
-export function createFallingLeafMaterial(p: TreePalette, ground: number, night: boolean, size: number, width: number): THREE.ShaderMaterial {
+export function createFallingLeafMaterial(p: TreePalette, ground: number, part: DayPart, size: number, width: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: {
       uLeaf: { value: colour(p.leaf) },
       uLit: { value: colour(p.leafLit) },
-      uKeyColour: { value: colour(night ? '#d5e6f2' : '#ffe9c8') },
+      uKeyColour: { value: colour(TREE_LIGHT[part].key) },
       uGround: { value: ground },
       uSize: { value: size },
       uWidth: { value: width },

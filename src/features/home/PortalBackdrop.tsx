@@ -6,17 +6,17 @@
 // колись тут жило небо попереднього кристала, і власник бачив його між
 // перемиканнями видів («сміття, яке лишилось від попереднього варіанту»).
 // Кольори рахує `lakeBackdrop` із палітри озера (ADR-0282) — одні на
-// кристал і дерево, бо й озеро в них одне.
+// кристал і дерево, бо й озеро в них одне, — і тієї ж пори доби (ADR-0295).
 // ============================================================
 import { type CSSProperties } from 'react';
-import { useTheme } from '@/providers/ThemeProvider';
+import { useDayTime } from '@/lib/useDayTime';
 import { lakeBackdrop } from './diorama/lake/lakePalette';
 import type { HomeArtifact } from './homeArtifact';
 import './portalBackdrop.css';
 
 export function PortalBackdrop({ artifact }: { artifact: HomeArtifact }) {
-  const { theme } = useTheme();
-  const colours = lakeBackdrop(theme);
+  const { part } = useDayTime();
+  const colours = lakeBackdrop(part);
   return (
     <div
       className="portal-backdrop"

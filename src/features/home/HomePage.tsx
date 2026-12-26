@@ -7,6 +7,9 @@
 import { Hero } from './Hero';
 import { HomeArtifactSwitcher } from './HomeArtifactSwitcher';
 import { canSwitchArtifact } from './artifactChoice';
+import { useThemeHere } from '@/providers/ThemeProvider';
+import { themeOfPart } from '@/lib/dayPart';
+import { useDayTime } from '@/lib/useDayTime';
 import { useAuth } from '@/providers/AuthProvider';
 import { useArtifactWorld } from '../world/artifactWorldContext';
 import { useWorldVisibleRoute } from '../world/useWorldVisibleRoute';
@@ -20,6 +23,7 @@ export function HomePage() {
   // Перемикач видів — лише власнику; пара бачить свій обраний вид (ADR-0234).
   const explorer = canSwitchArtifact(useAuth().user?.id);
   useWorldVisibleRoute();
+  useThemeHere(themeOfPart(useDayTime().part));
   // Хроніка росту (ADR-0238) належить головній: пішли з неї або змінили
   // вид — камера повертається до звичайного кадру.
   useEffect(() => closeChronicle, [artifact]);

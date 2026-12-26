@@ -16,7 +16,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import { storedPhotos } from '@/lib/storedPhotos';
-import { ThemeProvider } from '@/providers/ThemeProvider';
+import { ThemeProvider, homeThemeAtStart } from '@/providers/ThemeProvider';
 import { ToastProvider } from '@/providers/ToastProvider';
 import { ConfirmProvider } from '@/providers/ConfirmProvider';
 import { AuthProvider } from '@/providers/AuthProvider';
@@ -41,7 +41,7 @@ void storedPhotos.dropPublicCaches();
 
 createRoot(rootEl).render(
   <StrictMode>
-    <ThemeProvider>
+    <ThemeProvider startHere={homeThemeAtStart()}>
       <ToastProvider>
         <ConfirmProvider>
           <QueryClientProvider client={queryClient}>

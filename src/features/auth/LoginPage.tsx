@@ -20,7 +20,7 @@ import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from
 import { Link } from 'react-router-dom';
 import { ChevronLeftIcon, CloseIcon } from '@/components/icons/UiIcon';
 import { useAuth, type LinkResult } from '@/providers/AuthProvider';
-import { useTheme } from '@/providers/ThemeProvider';
+import { useTheme, useThemeHere } from '@/providers/ThemeProvider';
 import type { PortalSeat } from '@/types';
 import { PortalConfetti } from './PortalConfetti';
 import { NewCoupleFlow } from './NewCoupleFlow';
@@ -60,6 +60,7 @@ const RESEND_SECONDS = 60;
 /** `initialStep` — лише для лабораторії (`new-couple-lab.html`); портал його не передає. */
 export function LoginPage({ initialStep = { kind: 'form' } }: { initialStep?: Step } = {}) {
   const { theme } = useTheme();
+  useThemeHere(null);
   const [tab, setTab] = useState<Tab>(initialStep.kind === 'form' ? 'login' : 'register');
   const [step, setStep] = useState<Step>(initialStep);
   const [view, setView] = useState<IslandsView>(BACKDROP);

@@ -10,11 +10,12 @@
 // нормаль мусить бути однією на всю грань — інтерпольована дала б
 // «обмилок», якого власник не хоче.
 // ============================================================
+import type { DayPart } from '@/lib/dayPart';
 import { LAKE_PAINT, LAKE_PAINTS } from '@/features/home/diorama/lake/lakePalette';
 import * as THREE from 'three';
 import { SOFT_NORMAL_GLSL } from '@/features/home/diorama/softNormals';
 import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
-import { LAKE_LAND, LAKE_SKY, type LakeTheme } from '@/features/home/diorama/lake/lakePalette';
+import { LAKE_LAND, LAKE_SKY } from '@/features/home/diorama/lake/lakePalette';
 import { GEM_COLUMNS, type GemPlanes } from './gemPlanes';
 
 const VERTEX = /* glsl */ `
@@ -247,11 +248,11 @@ export function linearColour(rgb: readonly [number, number, number]): THREE.Colo
   return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 }
 
-export function createCrystalV2Material(tint: THREE.Color, glow: number, theme: LakeTheme, gem: GemPlanes): THREE.ShaderMaterial {
+export function createCrystalV2Material(tint: THREE.Color, glow: number, part: DayPart, gem: GemPlanes): THREE.ShaderMaterial {
   const planes = new THREE.DataTexture(gem.data, GEM_COLUMNS, gem.bodies, THREE.RGBAFormat, THREE.FloatType);
   planes.needsUpdate = true;
-  const sky = LAKE_SKY[theme];
-  const land = LAKE_LAND[theme];
+  const sky = LAKE_SKY[part];
+  const land = LAKE_LAND[part];
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -265,7 +266,7 @@ export function createCrystalV2Material(tint: THREE.Color, glow: number, theme: 
       uHorizon: { value: new THREE.Color(sky.horizon) },
       uDeep: { value: new THREE.Color(land.deep) },
       uSnow: { value: new THREE.Color(land.snow) },
-      uNight: { value: theme === 'dark' ? 1 : 0 },
+      uNight: { value: part === 'night' ? 1 : 0 },
       uGlow: { value: glow },
       uPulse: { value: 1 },
       uTime: { value: 0 },
@@ -287,7 +288,7 @@ export const COLOUR_FLOW_S = 2.6;
 export function createGeodeMaterial(
   rgb: readonly [number, number, number],
   glow: number,
-  theme: 'light' | 'dark',
+  part: DayPart,
   ground: number,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -296,7 +297,7 @@ export function createGeodeMaterial(
     uniforms: {
       // Уламки — з того самого теплого осипу, що й земля острова (ADR-0282):
       // холодний камінь під рожевим світлом кристала ставав бузковим.
-      uRock: { value: new THREE.Color(LAKE_PAINTS[theme][LAKE_PAINT.stone]) },
+      uRock: { value: new THREE.Color(LAKE_PAINTS[part][LAKE_PAINT.stone]) },
       uAmbient: { value: 0.55 },
       uColour: { value: linearColour(rgb) },
       uKey: { value: KEY.clone() },

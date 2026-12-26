@@ -243,6 +243,7 @@ export function parseShotArgs(argv) {
     out: DEFAULTS.out,
     settle: DEFAULTS.settle,
     theme: null,
+    hour: null,
     keepServer: false,
     headed: false,
     still: false,
@@ -292,6 +293,7 @@ export function parseShotArgs(argv) {
       // Контекст не відновлюється сам — саме так поводиться айфон.
       case 'lose-context': options.loseContext = Number(value); break;
       case 'theme': options.theme = value; break;
+      case 'hour': options.hour = Number(value); break;
       // Сховище ДО запуску застосунку: свіжий контекст браузера — це завжди
       // «перший раз», а частина порталу побудована саме на пам'яті між
       // візитами (підпис «У кристалі N нових митей» на першому візиті мовчить
@@ -329,6 +331,9 @@ export function parseShotArgs(argv) {
   if (!Number.isFinite(options.again) || options.again < 0) {
     throw new OptionError('--again має бути невід’ємним числом мілісекунд.');
   }
+  if (options.hour !== null && !(options.hour >= 0 && options.hour < 24)) {
+    throw new OptionError('--hour приймає годину доби від 0 до 24, напр. --hour=7.5.');
+  }
   if (options.theme !== null && options.theme !== 'dark' && options.theme !== 'light') {
     throw new OptionError('--theme приймає лише dark або light.');
   }
@@ -352,6 +357,7 @@ export function parseShotArgs(argv) {
     drags,
     seed,
     theme: options.theme,
+    hour: options.hour,
     keepServer: options.keepServer,
     headed: options.headed,
     still: options.still,

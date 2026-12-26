@@ -1,3 +1,4 @@
+import type { DayPart } from '@/lib/dayPart';
 import { softNormals, softScalar } from '@/features/home/diorama/softNormals';
 import { ISLAND_CREASE_DEG } from './CrystalIsland';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
@@ -18,7 +19,7 @@ interface CrystalV2ObjectProps {
   model: CrystalV2Model;
   geometry: CrystalV2Geometry;
   scale: number;
-  theme: 'light' | 'dark';
+  part: DayPart;
   reduceMotion: boolean;
   /**
    * Профіль пристрою: скільки разів ламається промінь у камені (ADR-0283).
@@ -46,7 +47,7 @@ interface CrystalV2ObjectProps {
  * (`CRYSTAL_GROUND_BASELINE`), тож острів, храм і вода порталу не знають,
  * котра зі сцен кристала зараз у них стоїть.
  */
-export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, quality = 'low', celebrate = NO_KINDS, celebrateAt, colourFlows = false }: CrystalV2ObjectProps) {
+export function CrystalV2Object({ model, geometry, scale, part, reduceMotion, quality = 'low', celebrate = NO_KINDS, celebrateAt, colourFlows = false }: CrystalV2ObjectProps) {
   // Один колір на все: кристали, сяйво, порошинки, відблиск на каменях (ADR-0293).
   const rgb = model.colour.rgb;
   const glow = model.monarch.glow;
@@ -80,8 +81,8 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, q
   }, [geometry]);
 
   const crystalMaterial = useMemo(
-    () => createCrystalV2Material(linearColour(rgb), glow, theme, buildGemPlanes(model.startDate, geometry.crystals)),
-    [rgb, glow, theme, model.startDate, geometry],
+    () => createCrystalV2Material(linearColour(rgb), glow, part, buildGemPlanes(model.startDate, geometry.crystals)),
+    [rgb, glow, part, model.startDate, geometry],
   );
   // У дзеркалі води камінь дрібний і розмитий брижами — там кроків менше.
   const bounces = gemBounces(quality);
@@ -102,8 +103,8 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, q
     (crystalMaterial.uniforms.uTint!.value as THREE.Color).copy(flow.current?.from ?? to);
   }, [colourFlows, crystalMaterial, model, rgb, reduceMotion]);
   const rockMaterial = useMemo(
-    () => createGeodeMaterial(rgb, glow, theme, CRYSTAL_GROUND_BASELINE),
-    [rgb, glow, theme],
+    () => createGeodeMaterial(rgb, glow, part, CRYSTAL_GROUND_BASELINE),
+    [rgb, glow, part],
   );
   // Іскри віх лежать на осі кристала року, а кристал тепер суцільний
   // (ADR-0227): кожну виносимо до камери на радіус найтовщого тіла року,
@@ -154,7 +155,7 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, q
    * каменю. Сила — від сяйва моделі (медіа, ADR-0217) і теми: на світлому
    * небі він тихіший.
    */
-  const haloStrength = (theme === 'dark' ? 0.5 : 0.3) * (0.6 + 0.4 * glow);
+  const haloStrength = (part === 'night' ? 0.5 : 0.3) * (0.6 + 0.4 * glow);
   const haloSize = useMemo(() => [geometry.reach * 1.25, geometry.height * 0.75] as const, [geometry]);
   const haloMaterial = useMemo(() => new THREE.ShaderMaterial({
     transparent: true,
@@ -222,7 +223,7 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, q
       uRise: { value: geometry.height * 1.15 },
       uSize: { value: 0.06 },
       uHalfHeight: { value: 400 },
-      uStrength: { value: theme === 'dark' ? 1.0 : 0.8 },
+      uStrength: { value: part === 'night' ? 1.0 : 0.8 },
       uLift: { value: 0 },
       uBurst: { value: 0 },
     },
@@ -257,7 +258,7 @@ export function CrystalV2Object({ model, geometry, scale, theme, reduceMotion, q
         gl_FragColor = vec4(uColour * a, a);
       }
     `,
-  }), [rgb, theme, geometry.height]);
+  }), [rgb, part, geometry.height]);
 
   useEffect(() => () => {
     motes.dispose();

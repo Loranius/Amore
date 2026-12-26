@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { CELL_NOISE } from '../cellNoise';
 import type { LakeMirror } from './lakeMirror';
-import { AIR_STOPS, LAKE_LAND, LAKE_PAINTS, LAKE_SKY, type LakeTheme } from './lakePalette';
+import type { DayPart } from '@/lib/dayPart';
+import { AIR_STOPS, LAKE_LAND, LAKE_LOOK, LAKE_PAINTS, LAKE_SKY } from './lakePalette';
 
 const END = /* glsl */ `
     #include <tonemapping_fragment>
@@ -38,17 +39,21 @@ const AIR = /* glsl */ `
   ${CELL_NOISE}
 `;
 
-const airUniforms = (theme: LakeTheme) => {
-  const sky = LAKE_SKY[theme];
+/** `sun` — спільний вектор сцени: сонце рухається, а матеріали не перезбираються. */
+const airUniforms = (part: DayPart, sun?: THREE.Vector3) => {
+  const sky = LAKE_SKY[part];
   return {
     uZenith: { value: new THREE.Color(sky.zenith) },
     uMid: { value: new THREE.Color(sky.mid) },
     uHorizon: { value: new THREE.Color(sky.horizon) },
     uWarm: { value: new THREE.Color(sky.warm) },
     uWarmK: { value: sky.warmK },
-    uSun: { value: new THREE.Vector3(...sky.sun).normalize() },
+    uSun: { value: sun ?? new THREE.Vector3(...sky.sun).normalize() },
   };
 };
+
+/** Сяйво неба (`LakeLook.shine`): спільне з водою, бо на час відбиття вона його гасить. */
+export type Shine = { value: number };
 
 /** Полярне сяйво: колір — той самий об'єкт, що світить на воду, тож перетікає разом. */
 export interface LakeAurora {
@@ -90,6 +95,8 @@ const AURORA = /* glsl */ `
  * суцільний: форму дають дві низькі октави, дві високі лише м'яко рвуть край.
  */
 const CLOUDS = /* glsl */ `
+  uniform vec3 uCloudLit;
+  uniform vec3 uCloudShade;
   const mat2 CLOUD_TURN = mat2(1.6, 1.2, -1.2, 1.6);
   float cloudMass(vec2 p) {
     return 0.64 * noise21(p) + 0.36 * noise21(CLOUD_TURN * p + 7.0);
@@ -103,27 +110,28 @@ const CLOUDS = /* glsl */ `
     float cover = smoothstep(0.47, 0.7, body) * smoothstep(0.02, 0.12, up) * (1.0 - smoothstep(0.42, 0.72, up));
     // Де в бік сонця хмари тонша — край світиться; у товщі й знизу вона в тіні неба.
     float lit = smoothstep(-0.16, 0.2, mass - cloudMass(p + normalize(uSun.xz) * 0.3));
-    // Тінь блакитна, а не тепла: рожеве поверх синього неба давало бузок.
-    vec3 shade = vec3(0.72, 0.92, 1.06);
-    vec3 light = vec3(2.5, 2.4, 2.25);
-    vec3 tint = mix(shade, light, 0.25 + 0.75 * lit);
+    vec3 tint = mix(uCloudShade, uCloudLit, 0.25 + 0.75 * lit);
     // Біля обрію хмара тоне в тому самому теплому серпанку, що й гори.
     tint = mix(uHorizon * 1.25, tint, smoothstep(0.08, 0.26, up));
     return mix(sky, tint, cover * 0.9);
   }
 `;
 
-export function createLakeSkyMaterial(theme: LakeTheme, aurora: LakeAurora | null = null): THREE.ShaderMaterial {
-  const sky = LAKE_SKY[theme];
+export function createLakeSkyMaterial(part: DayPart, aurora: LakeAurora | null = null, sun?: THREE.Vector3, shine: Shine = { value: LAKE_LOOK[part].shine }): THREE.ShaderMaterial {
+  const sky = LAKE_SKY[part];
+  const look = LAKE_LOOK[part];
   const shines = sky.stars && aurora !== null;
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     defines: { ...(sky.stars ? { NIGHT: '' } : {}), ...(shines ? { AURORA: '' } : {}) },
     uniforms: {
-      ...airUniforms(theme),
+      ...airUniforms(part, sun),
+      uCloudLit: { value: new THREE.Vector3(...look.cloudLit) },
+      uCloudShade: { value: new THREE.Vector3(...look.cloudShade) },
       uOrb: { value: new THREE.Color(sky.orb) },
       uHalo: { value: sky.halo },
+      uShine: shine,
       uTime: { value: 0 },
       ...(shines ? { uAurora: { value: aurora.colour }, uAuroraK: { value: aurora.strength } } : {}),
     },
@@ -140,6 +148,7 @@ export function createLakeSkyMaterial(theme: LakeTheme, aurora: LakeAurora | nul
       varying vec3 vDir;
       uniform vec3 uOrb;
       uniform float uHalo;
+      uniform float uShine;
       uniform float uTime;
       ${AIR}
       ${shines ? AURORA : ''}
@@ -181,7 +190,8 @@ export function createLakeSkyMaterial(theme: LakeTheme, aurora: LakeAurora | nul
           float twinkle = 0.75 + 0.25 * sin(uTime * (0.6 + h) + h * 40.0);
           c += vec3(1.0, 0.95, 0.9) * spark * smoothstep(0.1, 0.35, d.y) * (0.35 + 0.65 * hash21(cell + 13.0)) * twinkle;
         #endif
-        gl_FragColor = vec4(c, 1.0);
+        // Ціль дзеркала 8-бітна й обрізала б сяйво до зеленавого: туди — самі фарби.
+        gl_FragColor = vec4(c * uShine, 1.0);
         ${END}
       }
     `,
@@ -195,6 +205,7 @@ export function createLakeSkyMaterial(theme: LakeTheme, aurora: LakeAurora | nul
  */
 const DISTANCE = /* glsl */ `
   uniform vec3 uMist;
+  uniform float uFootMist;
   uniform float uBase;
   uniform float uHaze;
   vec3 lakeHaze(vec3 c, vec3 world) {
@@ -207,23 +218,24 @@ const DISTANCE = /* glsl */ `
     float mist = (1.0 - smoothstep(0.6, 2.2 + 4.6 * bed, up)) * (0.3 + 0.62 * bed);
     // Берег біля самої води стоїть перед туманом, а не в ньому.
     mist *= 0.16 + 0.84 * smoothstep(90.0, 104.0, length(world.xz));
-    return mix(c, mix(air, uMist, 0.35), mist);
+    return mix(c, mix(air, uMist, 0.35), min(mist * uFootMist, 0.96));
   }
 `;
 
-const landLight = (theme: LakeTheme) => ({
-  ...airUniforms(theme),
-  uMist: { value: new THREE.Color(LAKE_LAND[theme].mist) },
+const landLight = (part: DayPart, sun?: THREE.Vector3) => ({
+  ...airUniforms(part, sun),
+  uMist: { value: new THREE.Color(LAKE_LAND[part].mist) },
+  uFootMist: { value: LAKE_LOOK[part].footMist },
   uKey: { value: KEY.clone() },
 });
 
 /** Гори: камінь і сніг цілими гранями, підніжжя в тумані, усе — у небі. */
-export function createMountainMaterial(theme: LakeTheme, base: number, height: number, haze: number): THREE.ShaderMaterial {
-  const land = LAKE_LAND[theme];
+export function createMountainMaterial(part: DayPart, base: number, height: number, haze: number, sun?: THREE.Vector3): THREE.ShaderMaterial {
+  const land = LAKE_LAND[part];
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: {
-      ...landLight(theme),
+      ...landLight(part, sun),
       uRock: { value: new THREE.Color(land.rock) },
       uLow: { value: new THREE.Color(land.rockLow) },
       uSnow: { value: new THREE.Color(land.snow) },
@@ -279,12 +291,12 @@ export function createMountainMaterial(theme: LakeTheme, base: number, height: n
 }
 
 /** Ліс на березі: ті самі фарби, що на острові, у тому самому тумані, що й гори. */
-export function createForestMaterial(theme: LakeTheme, base: number, haze: number): THREE.ShaderMaterial {
-  const paints = LAKE_PAINTS[theme];
+export function createForestMaterial(part: DayPart, base: number, haze: number, sun?: THREE.Vector3): THREE.ShaderMaterial {
+  const paints = LAKE_PAINTS[part];
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: {
-      ...landLight(theme),
+      ...landLight(part, sun),
       uPaint: { value: paints.map((hex) => new THREE.Color(hex)) },
       uBase: { value: base },
       uHaze: { value: haze },
@@ -354,6 +366,10 @@ const WATER_FRAGMENT = /* glsl */ `
   uniform float uIsle;
   uniform vec3 uOrb;
   uniform float uPath;
+  #ifdef FOG
+    uniform vec3 uMist;
+    uniform float uFog;
+  #endif
   ${AIR}
   void main() {
     vec3 view = cameraPosition - vWorld;
@@ -396,6 +412,12 @@ const WATER_FRAGMENT = /* glsl */ `
     float blink = sin(uTime * (0.7 + 1.3 * hash21(cell + 4.0)) + seed * 40.0);
     float dash = smoothstep(1.0, 0.1, length(at / vec2(0.24 + 0.24 * seed, 0.12)));
     c += uOrb * uPath * dash * step(1.0 - 0.75 * path, hash21(cell + 9.0)) * smoothstep(-0.1, 0.9, blink) * path;
+    #ifdef FOG
+      // Ранковий туман стелиться пасмами: навскіс крізь нього більше, ніж згори.
+      vec2 bank = p * vec2(0.16, 0.34) + vec2(uTime * 0.02, uTime * 0.008);
+      float veil = 0.6 * noise21(bank) + 0.4 * noise21(bank * 2.7 + 5.0);
+      c = mix(c, uMist, uFog * smoothstep(0.24, 0.72, veil) * smoothstep(uIsle * 1.1, uIsle * 4.0, r) * (1.0 - 0.6 * view.y));
+    #endif
     c = mix(c, airAt(vec3(-view.x, 0.015, -view.z)), smoothstep(35.0, 130.0, r) * 0.75);
     gl_FragColor = vec4(c, 1.0);
     ${END}
@@ -417,7 +439,7 @@ const MIRROR_IDLE_FRAMES = 3;
  * Поки камера стоїть, відбиття оновлюється раз на три кадри: рухаються лише
  * брижі, а вони — у шейдері води. Так спокійна головна не малює сцену двічі.
  */
-function createMirror(geometry: THREE.BufferGeometry, mirror: LakeMirror, uniforms: Record<string, THREE.IUniform>, everyFrame: boolean): Reflector {
+function createMirror(geometry: THREE.BufferGeometry, mirror: LakeMirror, uniforms: Record<string, THREE.IUniform>, defines: Record<string, string>, everyFrame: boolean, shine: Shine): Reflector {
   const lake = new Reflector(geometry, {
     textureWidth: mirror.size,
     textureHeight: mirror.size,
@@ -434,7 +456,7 @@ function createMirror(geometry: THREE.BufferGeometry, mirror: LakeMirror, unifor
   texture.type = THREE.UnsignedByteType;
   texture.colorSpace = THREE.SRGBColorSpace;
   const material = lake.material as THREE.ShaderMaterial;
-  material.defines = { MIRROR: '' };
+  material.defines = { ...defines, MIRROR: '' };
   // `Reflector` клонує юніформи шейдера, а колір світла тут спільний з островом.
   Object.assign(material.uniforms, uniforms);
 
@@ -449,7 +471,10 @@ function createMirror(geometry: THREE.BufferGeometry, mirror: LakeMirror, unifor
     age = 0;
     seen.world.copy(camera.matrixWorld);
     seen.projection.copy(camera.projectionMatrix);
+    const { value } = shine;
+    shine.value = 1;
     render(...args);
+    shine.value = value;
   };
   return lake;
 }
@@ -461,7 +486,10 @@ export interface LakeWater {
 }
 
 interface LakeWaterOptions {
-  theme: LakeTheme;
+  part: DayPart;
+  /** Спільний напрям на світило (див. `airUniforms`). */
+  sun?: THREE.Vector3;
+  shine?: Shine;
   mirror: LakeMirror | null;
   /** Радіус острова й рівень води у сцені. */
   isle: number;
@@ -473,21 +501,25 @@ interface LakeWaterOptions {
   everyFrame: boolean;
 }
 
-export function createLakeWater({ theme, mirror, isle, level, glow, glowStrength, everyFrame }: LakeWaterOptions): LakeWater {
+export function createLakeWater({ part, sun, shine = { value: 1 }, mirror, isle, level, glow, glowStrength, everyFrame }: LakeWaterOptions): LakeWater {
+  const { path, fog } = LAKE_LOOK[part];
   const own = {
-    uDeep: { value: new THREE.Color(LAKE_LAND[theme].deep) },
+    uDeep: { value: new THREE.Color(LAKE_LAND[part].deep) },
     uGlow: { value: glow },
     uGlowStrength: { value: glowStrength },
     uTime: { value: 0 },
     uIsle: { value: isle },
-    uOrb: { value: new THREE.Color(LAKE_SKY[theme].orb) },
-    uPath: { value: theme === 'dark' ? 0.9 : 0.75 },
+    uOrb: { value: new THREE.Color(LAKE_SKY[part].orb) },
+    uPath: { value: path },
+    uMist: { value: new THREE.Color(LAKE_LAND[part].mist) },
+    uFog: { value: fog },
   };
-  const uniforms = { ...airUniforms(theme), ...own };
+  const uniforms = { ...airUniforms(part, sun), ...own };
+  const defines: Record<string, string> = fog > 0 ? { FOG: '' } : {};
   const geometry = new THREE.CircleGeometry(WATER_RADIUS, 96);
   const mesh = mirror
-    ? createMirror(geometry, mirror, uniforms, everyFrame)
-    : new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VERTEX, fragmentShader: WATER_FRAGMENT }));
+    ? createMirror(geometry, mirror, uniforms, defines, everyFrame, shine)
+    : new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms, defines, vertexShader: WATER_VERTEX, fragmentShader: WATER_FRAGMENT }));
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = level;
   mesh.name = 'Lake water';
@@ -500,4 +532,76 @@ export function createLakeWater({ theme, mirror, isle, level, glow, glowStrength
       else (mesh.material as THREE.Material).dispose();
     },
   };
+}
+
+/**
+ * Легкий туман над водою (ADR-0295): кілька низьких завіс довкола острова.
+ * Видно лише дальню стінку кожної — вона за островом, тож між камерою й
+ * героєм туману немає ніколи.
+ */
+const FOG_RINGS = [
+  { reach: 2.6, tall: 0.16 },
+  { reach: 6, tall: 0.42 },
+  { reach: 14, tall: 1.1 },
+  { reach: 30, tall: 2.3 },
+] as const;
+const FOG_SEGMENTS = 48;
+
+export function buildLakeFog(isle: number): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const at: number[] = [];
+  FOG_RINGS.forEach(({ reach, tall }, k) => {
+    for (let j = 0; j < FOG_SEGMENTS; j += 1) {
+      const corner = (i: number, up: number) => {
+        const a = (i / FOG_SEGMENTS) * Math.PI * 2;
+        positions.push(Math.cos(a) * reach * isle, up * tall * isle, Math.sin(a) * reach * isle);
+        at.push(up, k);
+      };
+      for (const [i, up] of [[j, 0], [j, 1], [j + 1, 1], [j, 0], [j + 1, 1], [j + 1, 0]] as const) corner(i, up);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+  g.setAttribute('at', new THREE.BufferAttribute(new Float32Array(at), 2));
+  return g;
+}
+
+export function createFogMaterial(part: DayPart): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.BackSide,
+    uniforms: {
+      uMist: { value: new THREE.Color(LAKE_LAND[part].mist) },
+      uFog: { value: LAKE_LOOK[part].fog },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec2 at;
+      varying vec2 vAt;
+      varying vec3 vPlace;
+      void main() {
+        vAt = at;
+        vPlace = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uMist;
+      uniform float uFog;
+      uniform float uTime;
+      varying vec2 vAt;
+      varying vec3 vPlace;
+      ${CELL_NOISE}
+      void main() {
+        float turn = atan(vPlace.z, vPlace.x) / 6.2831853;
+        float drift = uTime * 0.02 * (1.0 + vAt.y * 0.4) + vAt.y * 5.0;
+        float bank = 0.62 * ringNoise(turn, 16.0, drift, uTime * 0.02 + vAt.y) + 0.38 * ringNoise(turn, 47.0, drift * 2.3, vAt.x * 1.4 + vAt.y);
+        // Верх завіси рваний, низ тане у воді: рівної смуги немає ніде.
+        float body = smoothstep(0.0, 0.16, vAt.x) * (1.0 - smoothstep(0.1, 0.35 + 0.65 * bank, vAt.x));
+        gl_FragColor = vec4(uMist, body * smoothstep(0.25, 0.7, bank) * uFog);
+        ${END}
+      }
+    `,
+  });
 }

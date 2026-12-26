@@ -148,6 +148,7 @@ function ThemeSection() {
           Темна
         </button>
       </div>
+      <p className="settings-section-desc">На Головній світло змінює час доби.</p>
     </section>
   );
 }

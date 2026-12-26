@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { unit } from '@/engine/species/crystalV2/hash';
-import { TREE_FORM_LEAVES, TREE_PALETTES } from '@/features/home/crystal3d/treeV2/treeV2Materials';
+import { treePaletteAt } from '@/features/home/crystal3d/treeV2/treeV2Materials';
 import { treeIslandGround } from '@/features/home/crystal3d/treeV2/treeIsland';
 import { buildCrystalGround, druseAt } from '@/features/home/crystal3d/v2/sanctuary/crystalGround';
 import { PORTAL_GROUND_Y, portalCameraFrame } from '@/features/home/crystal3d/scene/portalScene';
 import { DIORAMA_PALETTES } from '../dioramaStyle';
 import { LAKE_DEPTH, buildLakeIsle, type LakeSpecies } from './lakeGeometry';
 import { cut } from './crystalIsle';
-import { createLakeSkyMaterial } from './lakeMaterials';
+import { buildLakeFog, createFogMaterial, createLakeSkyMaterial, createLakeWater } from './lakeMaterials';
 import { lakeMirrorOf } from './lakeMirror';
-import { LAKE_LAND, LAKE_PAINT, LAKE_PAINTS, LAKE_SKY, lakeBackdrop } from './lakePalette';
+import { LAKE_LAND, LAKE_PAINT, LAKE_PAINTS, LAKE_SKY, LAKE_LOOK, lakeBackdrop, sunAt, underSun } from './lakePalette';
 
 // ============================================================
 // Гірське озеро навколо кристала й дерева (ADR-0282). Тести тримають те,
@@ -22,7 +22,7 @@ const SEED = '2022-12-26';
 const SEEDS = [SEED, '1990-03-14', '2019-07-01'];
 const R = 1.3;
 const WATER = -R * LAKE_DEPTH;
-const THEMES = ['dark', 'light'] as const;
+const PARTS = ['night', 'morning', 'day', 'evening'] as const;
 const SPECIES: LakeSpecies[] = ['crystal', 'tree'];
 
 const each = (positions: Float32Array, see: (x: number, y: number, z: number, v: number) => void) => {
@@ -166,13 +166,13 @@ describe('сяйво над озером (ADR-0289)', () => {
   const colour = new THREE.Color('#e04040');
 
   it('тримає сам колір кристала, а не копію: змінився кристал — змінилось небо', () => {
-    const sky = createLakeSkyMaterial('dark', { colour, strength: 1 });
+    const sky = createLakeSkyMaterial('night', { colour, strength: 1 });
     expect(sky.uniforms.uAurora!.value).toBe(colour);
   });
 
   it('удень і без профілю пристрою сяйва немає', () => {
-    expect(createLakeSkyMaterial('light', { colour, strength: 1 }).defines).not.toHaveProperty('AURORA');
-    expect(createLakeSkyMaterial('dark').defines).not.toHaveProperty('AURORA');
+    for (const part of ['morning', 'day', 'evening'] as const) expect(createLakeSkyMaterial(part, { colour, strength: 1 }).defines).not.toHaveProperty('AURORA');
+    expect(createLakeSkyMaterial('night').defines).not.toHaveProperty('AURORA');
   });
 });
 
@@ -216,20 +216,20 @@ describe('кольори', () => {
   };
 
   it('жодного фіолетового: небо, гори, вода, острів, дерево (власник, 2026-12-25)', () => {
-    for (const theme of THEMES) {
-      const { zenith, mid, horizon, warm, orb } = LAKE_SKY[theme];
-      const leaves = [TREE_FORM_LEAVES.spruce[theme], TREE_FORM_LEAVES.sakura[theme]].flatMap((l) => [l.leafDeep, l.leaf, l.leafLit, l.leafAutumn]);
-      const { barkDeep, bark, barkLit, moss, leafDeep, leaf, leafLit, leafAutumn, grass, key } = TREE_PALETTES[theme];
-      const palettes = SPECIES.flatMap((s) => [DIORAMA_PALETTES[s][theme].ground, DIORAMA_PALETTES[s][theme].mote]);
-      for (const hex of [zenith, mid, horizon, warm, orb, ...Object.values(LAKE_LAND[theme]), ...LAKE_PAINTS[theme], barkDeep, bark, barkLit, moss, leafDeep, leaf, leafLit, leafAutumn, grass, key, ...leaves, ...palettes]) {
-        expect(violet(hex), `${theme} ${hex}`).toBe(false);
+    for (const part of PARTS) {
+      const { zenith, mid, horizon, warm, orb } = LAKE_SKY[part];
+      const leaves = [treePaletteAt(part, 'spruce'), treePaletteAt(part, 'sakura')].flatMap((l) => [l.leafDeep, l.leaf, l.leafLit, l.leafAutumn]);
+      const { barkDeep, bark, barkLit, moss, leafDeep, leaf, leafLit, leafAutumn, grass, key } = treePaletteAt(part, 'oak');
+      const palettes = SPECIES.flatMap((s) => [DIORAMA_PALETTES[s][part].ground, DIORAMA_PALETTES[s][part].mote]);
+      for (const hex of [zenith, mid, horizon, warm, orb, ...Object.values(LAKE_LAND[part]), ...LAKE_PAINTS[part], barkDeep, bark, barkLit, moss, leafDeep, leaf, leafLit, leafAutumn, grass, key, ...leaves, ...palettes]) {
+        expect(violet(hex), `${part} ${hex}`).toBe(false);
       }
     }
   });
 
   it('поки сцена вантажиться, під нею те саме озеро (ADR-0224)', () => {
-    for (const theme of THEMES) {
-      const lake = lakeBackdrop(theme);
+    for (const part of PARTS) {
+      const lake = lakeBackdrop(part);
       for (const hex of Object.values(lake)) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
       // Горизонт світліший за небо над ним і за глибину: це й читається озером.
       const light = (hex: string) => [1, 3, 5].reduce((sum, i) => sum + parseInt(hex.slice(i, i + 2), 16), 0);
@@ -243,12 +243,56 @@ describe('кольори', () => {
     // починається на 302px; місяць на горизонталі камери — це x/z напряму.
     const frame = portalCameraFrame(412 / 915, 1.3, 1.7);
     const half = Math.tan((frame.fov * Math.PI) / 360) * (412 / 915);
-    for (const theme of THEMES) {
-      const [x, , z] = LAKE_SKY[theme].sun;
-      const px = (0.5 + (0.5 * (x / -z)) / half) * 412;
-      expect(px).toBeGreaterThan(97 + 40);
-      expect(px).toBeLessThan(302 - 40);
+    for (const part of PARTS) {
+      for (const progress of [0, 0.5, 1]) {
+        const [x, , z] = sunAt({ part, progress });
+        const px = (0.5 + (0.5 * (x / -z)) / half) * 412;
+        expect(px).toBeGreaterThan(97 + 40);
+        expect(px).toBeLessThan(302 - 40);
+      }
     }
+  });
+});
+
+describe('пора доби (ADR-0295)', () => {
+  it('сонце сходить увесь ранок, стоїть удень і сідає ввечері — без стрибків між порами', () => {
+    const height = (part: (typeof PARTS)[number], progress: number) => sunAt({ part, progress })[1];
+    expect(height('morning', 0)).toBeLessThan(height('morning', 0.5));
+    expect(height('morning', 1)).toBeCloseTo(height('day', 0), 9);
+    expect(height('day', 0)).toBe(height('day', 1));
+    expect(height('evening', 0)).toBeCloseTo(height('day', 1), 9);
+    expect(height('evening', 1)).toBeLessThan(height('evening', 0.5));
+  });
+
+  it('туман над водою лише вранці, а ввечері його немає й під горами', () => {
+    expect(PARTS.filter((part) => LAKE_LOOK[part].fog > 0)).toEqual(['morning']);
+    expect(LAKE_LOOK.evening.footMist).toBeLessThan(0.2);
+    const water = (part: (typeof PARTS)[number]) => (createLakeWater({ part, mirror: null, isle: 1, level: 0, glow: new THREE.Color(), glowStrength: 0, everyFrame: false }).mesh.material as THREE.ShaderMaterial).defines;
+    expect(water('morning')).toHaveProperty('FOG');
+    expect(water('evening')).not.toHaveProperty('FOG');
+  });
+
+  it('туман не стає між камерою й героєм: видно лише дальню стінку, і вона нижча за героя', () => {
+    expect(createFogMaterial('morning').side).toBe(THREE.BackSide);
+    const { array } = buildLakeFog(R).getAttribute('position') as THREE.BufferAttribute;
+    // Намотка дивиться назовні, тож BackSide — це стінка за островом.
+    for (let t = 0; t < array.length; t += 9) {
+      const [a, b, c] = [0, 3, 6].map((k) => new THREE.Vector3(array[t + k], array[t + k + 1], array[t + k + 2])) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+      const n = b.clone().sub(a).cross(c.clone().sub(a));
+      expect(n.x * a.x + n.z * a.z).toBeGreaterThan(0);
+      if (Math.hypot(a.x, a.z) < R * 4) expect(Math.max(a.y, b.y, c.y)).toBeLessThan(R * LAKE_DEPTH);
+    }
+  });
+
+  it('ранок жовтіший за день, вечір тепліший за ранок, день і ніч — ті самі, що були темами', () => {
+    const warmth = (hex: string) => parseInt(hex.slice(1, 3), 16) - parseInt(hex.slice(5, 7), 16);
+    for (const slot of [LAKE_PAINT.stone, LAKE_PAINT.snow, LAKE_PAINT.grass]) {
+      const [day, morning, evening] = (['day', 'morning', 'evening'] as const).map((part) => warmth(LAKE_PAINTS[part][slot]!)) as [number, number, number];
+      expect(morning).toBeGreaterThan(day);
+      expect(evening).toBeGreaterThan(morning);
+    }
+    expect(underSun('#779c54', 'day')).toBe('#779c54');
+    expect(underSun('#4b6b4a', 'night')).toBe('#4b6b4a');
   });
 });
 

@@ -11,9 +11,9 @@ import { createLakeSkyMaterial, createLakeWater } from './lake/lakeMaterials';
  * числа на різних відеочипах; цілочисельний — той самий усюди (ADR-0289).
  */
 const SHADERS: [string, string][] = [
-  ['небо вдень', createLakeSkyMaterial('light').fragmentShader],
-  ['небо вночі', createLakeSkyMaterial('dark', { colour: new THREE.Color(), strength: 1 }).fragmentShader],
-  ['вода', (createLakeWater({ theme: 'light', mirror: null, isle: 1, level: 0, glow: new THREE.Color(), glowStrength: 0, everyFrame: false }).mesh.material as THREE.ShaderMaterial).fragmentShader],
+  ['небо вдень', createLakeSkyMaterial('day').fragmentShader],
+  ['небо вночі', createLakeSkyMaterial('night', { colour: new THREE.Color(), strength: 1 }).fragmentShader],
+  ['вода', (createLakeWater({ part: 'morning', mirror: null, isle: 1, level: 0, glow: new THREE.Color(), glowStrength: 0, everyFrame: false }).mesh.material as THREE.ShaderMaterial).fragmentShader],
   ['тінь крони', CROWN_SHADE_GLSL],
 ];
 

@@ -10,7 +10,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { Canvas } from '@react-three/fiber';
 import { crystalRenderScale } from '@/engine/renderer';
 import { hash32 } from '@/engine/species/crystalV2/hash';
-import { useTheme } from '@/providers/ThemeProvider';
+import { themeOfPart } from '@/lib/dayPart';
+import { useDayTime } from '@/lib/useDayTime';
 import { useWorldPose } from '@/features/world/useWorldPose';
 import { useWorldMotionMode } from '@/features/world/useWorldMotionMode';
 import { useWorldFrameloop } from '@/features/world/useWorldVisibleRoute';
@@ -39,7 +40,7 @@ const EvolutionTreePreviewScene = lazy(() => import('../evolution/EvolutionTreeP
  * тій самій камері й тих самих жестах порталу, що й кристал.
  */
 export default function TreeV2Scene() {
-  const { theme } = useTheme();
+  const time = useDayTime();
   const { freeCameraActive } = useEvolutionSandbox();
   const [reduceMotion] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -103,7 +104,7 @@ export default function TreeV2Scene() {
     console.error('[Tree v2] rollback to the previous tree:', error);
     return (
       <Suspense fallback={<CrystalPlaceholder />}>
-        <EvolutionTreePreviewScene theme={theme} />
+        <EvolutionTreePreviewScene theme={themeOfPart(time.part)} />
       </Suspense>
     );
   }
@@ -117,6 +118,7 @@ export default function TreeV2Scene() {
       data-evolution-renderer="tree-v2"
       data-evolution-species="tree"
       data-evolution-quality={quality}
+      data-day-part={time.part}
       data-evolution-runtime={runtime ? 'ready' : 'warming'}
       data-evolution-draw-calls={runtime?.drawCalls ?? ''}
       data-evolution-rendered-triangles={runtime?.triangles ?? ''}
@@ -135,7 +137,7 @@ export default function TreeV2Scene() {
       >
         <PortalStage
           seed={hash32(model.startDate)}
-          theme={theme}
+          theme={themeOfPart(time.part)}
           quality={quality}
           reduceMotion={reduceMotion}
           artifactSceneRadius={sceneRadius}
@@ -156,7 +158,7 @@ export default function TreeV2Scene() {
             seed={model.startDate}
             geometry={shownGeometry}
             scale={frame.scale}
-            theme={theme}
+            time={time}
             quality={quality}
             reduceMotion={reduceMotion}
             island={island}

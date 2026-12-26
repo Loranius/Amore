@@ -27,6 +27,7 @@ import { PortalStage } from '@/features/home/crystal3d/scene/PortalStage';
 import { CrystalHomeWorld } from '@/features/home/crystal3d/v2/CrystalHomeWorld';
 import { crystalV2Frame } from '@/features/home/crystal3d/v2/crystalV2Frame';
 import { DIORAMA_FRAME_HEIGHT, dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
+import { dayTimeOf, partOfTheme, themeOfPart, type DayTime } from '@/lib/dayPart';
 import type { CrystalMaterialQuality } from '@/engine/material/types';
 import { labSnapshot, storySnapshot } from './labSnapshot';
 import '@/index.css';
@@ -34,7 +35,13 @@ import '@/index.css';
 const NO_BEARINGS: readonly number[] = [];
 
 // Тема сторінки — раз, до рендера: у тілі компонента це був би побічний ефект.
-const THEME: 'light' | 'dark' = new URLSearchParams(window.location.search).get('theme') === 'light' ? 'light' : 'dark';
+// `?hour=7.5` — пора доби (ADR-0295); без неї світла тема — день, темна — ніч.
+const QUERY = new URLSearchParams(window.location.search);
+const HOUR = QUERY.get('hour');
+const TIME: DayTime = HOUR === null
+  ? { part: partOfTheme(QUERY.get('theme') === 'light' ? 'light' : 'dark'), progress: 0 }
+  : dayTimeOf(new Date(2026, 0, 1, Math.floor(Number(HOUR)), (Number(HOUR) % 1) * 60));
+const THEME = themeOfPart(TIME.part);
 document.documentElement.dataset.theme = THEME;
 
 function Lab() {
@@ -90,7 +97,7 @@ function Lab() {
             geometry={geometry}
             frame={frame}
             island={island}
-            theme={theme}
+            time={TIME}
             quality={quality}
             reduceMotion={params.has('still')}
             shadows={!params.has('noshadows')}

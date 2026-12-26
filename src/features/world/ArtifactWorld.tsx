@@ -42,6 +42,7 @@ import {
 } from './sharedArtifact';
 import { canSwitchArtifact } from '../home/artifactChoice';
 import { useAuth } from '@/providers/AuthProvider';
+import { useDayTime } from '@/lib/useDayTime';
 import './artifactWorld.css';
 
 const CrystalScene = lazy(() => import('../home/crystal3d/CrystalSceneEntry'));
@@ -156,6 +157,7 @@ export function ArtifactWorldProvider({ children }: { children: ReactNode }) {
  */
 export function ArtifactWorld() {
   const { artifact, webglSupported, retryWebgl } = useArtifactWorld();
+  const { part } = useDayTime();
 
   // Never substitute another artifact's silhouette for the selected one. If
   // WebGL is unavailable or the renderer throws, the world keeps its sky and
@@ -171,7 +173,7 @@ export function ArtifactWorld() {
   );
 
   return (
-    <div className="artifact-world" data-artifact-world={artifact} aria-hidden="true">
+    <div className="artifact-world" data-artifact-world={artifact} data-day-part={part} aria-hidden="true">
       <PortalBackdrop artifact={artifact} />
       <div className="artifact-world__scene">
         {webglSupported ? (

@@ -7,7 +7,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { Canvas } from '@react-three/fiber';
 import { crystalRenderScale } from '@/engine/renderer';
 import { hash32 } from '@/engine/species/crystalV2/hash';
-import { useTheme } from '@/providers/ThemeProvider';
+import { themeOfPart } from '@/lib/dayPart';
+import { useDayTime } from '@/lib/useDayTime';
 import { useWorldPose } from '@/features/world/useWorldPose';
 import { useWorldMotionMode } from '@/features/world/useWorldMotionMode';
 import { useWorldFrameloop } from '@/features/world/useWorldVisibleRoute';
@@ -39,7 +40,7 @@ const EvolutionCrystalPreviewScene = lazy(() => import('../evolution/EvolutionCr
  * (`PortalStage`), а на ньому — колонія, яку рахує одна модель.
  */
 export default function CrystalV2Scene() {
-  const { theme } = useTheme();
+  const time = useDayTime();
   const { freeCameraActive } = useEvolutionSandbox();
   const [reduceMotion] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -106,6 +107,7 @@ export default function CrystalV2Scene() {
       data-evolution-preview="ready"
       data-evolution-renderer="crystal-v2"
       data-evolution-quality={quality}
+      data-day-part={time.part}
       data-evolution-bodies={1 + model.children.length}
       data-evolution-meshes={state.geometry.sparks.length > 0 ? 3 : 2}
       data-evolution-triangles={state.geometry.crystals.triangles + state.geometry.rocks.triangles}
@@ -133,7 +135,7 @@ export default function CrystalV2Scene() {
       >
         <PortalStage
           seed={hash32(model.startDate)}
-          theme={theme}
+          theme={themeOfPart(time.part)}
           quality={quality}
           reduceMotion={reduceMotion}
           artifactSceneRadius={Math.max(frame.reach, island * 0.95)}
@@ -155,7 +157,7 @@ export default function CrystalV2Scene() {
             geometry={shown.geometry}
             frame={frame}
             island={island}
-            theme={theme}
+            time={time}
             quality={quality}
             reduceMotion={reduceMotion}
             shadows={castsShadows(quality)}

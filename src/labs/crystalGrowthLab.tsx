@@ -10,6 +10,7 @@
 //
 // Сторінка не входить у збірку продукту: лише dev-сервер.
 // ============================================================
+import { partOfTheme } from '@/lib/dayPart';
 import { useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas } from '@react-three/fiber';
@@ -50,7 +51,7 @@ function Island({ years, fill, days, theme, x, form }: { years: number; fill: nu
           reduceMotion
           druses={built.model.druses}
         />
-        <CrystalV2Object model={built.model} geometry={built.geometry} scale={built.frame.scale} theme={theme} reduceMotion />
+        <CrystalV2Object model={built.model} geometry={built.geometry} scale={built.frame.scale} part={partOfTheme(theme)} reduceMotion />
       </group>
     </group>
   );

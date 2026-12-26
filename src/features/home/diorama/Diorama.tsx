@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { unit } from '@/engine/species/crystalV2/hash';
+import type { DayPart } from '@/lib/dayPart';
 import { DIORAMA_PALETTES, type DioramaSpecies } from './dioramaStyle';
 
 const KEY = new THREE.Vector3(-0.45, 0.8, 0.4).normalize();
@@ -89,7 +90,7 @@ function createMoteMaterial(tint: string, strength: number): THREE.ShaderMateria
 
 interface DioramaProps {
   species: DioramaSpecies;
-  theme: 'light' | 'dark';
+  part: DayPart;
   seed: string;
   /** Радіус верхівки острівця в одиницях сцени. */
   radius: number;
@@ -108,8 +109,8 @@ interface DioramaProps {
  * Спільне для кристала й дерева (ADR-0220): контактна тінь під предметом і
  * частинки світла довкола. Озеро й острів — `lake/LakeWorld.tsx` (ADR-0282).
  */
-export function Diorama({ species, theme, seed, radius, groundY, reduceMotion, shadowLift = 0 }: DioramaProps) {
-  const palette = DIORAMA_PALETTES[species][theme];
+export function Diorama({ species, part, seed, radius, groundY, reduceMotion, shadowLift = 0 }: DioramaProps) {
+  const palette = DIORAMA_PALETTES[species][part];
   const size = useThree((state) => state.size);
   const motes = useMemo(() => {
     const count = 70;
