@@ -26,7 +26,7 @@ const AURA_TALL_SHARE = 1.9;
 import { portalLevitation } from './portalLevitation';
 import { portalAuraTexture } from './portalAura';
 import { portalSpinStep } from './portalSpin';
-import type { PortalSpinHandle } from './usePortalSpinGesture';
+import type { PortalHandHandle } from './usePortalHandGesture';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { CRYSTAL_CENTRE_POSE, type WorldCameraPose } from '@/features/world/crystalAtlas';
 import {
@@ -430,8 +430,8 @@ export function PortalCameraRig({
   spin?: number | undefined;
   /** Коли true, OrbitControls одноосібно володіє камерою для огляду сцени. */
   freeCamera?: boolean | undefined;
-  /** Поворот рукою (ADR-0211): плавний, з інерцією й доводкою. */
-  handSpin?: MutableRefObject<PortalSpinHandle> | undefined;
+  /** Рука: плавний поворот з інерцією (ADR-0211) і відстань (ADR-0298). */
+  handSpin?: MutableRefObject<PortalHandHandle> | undefined;
   reduceMotion?: boolean | undefined;
 }) {
   const camera = useThree((state) => state.camera);
@@ -439,7 +439,7 @@ export function PortalCameraRig({
   // Що директор написав минулого кадру. Різниця між цим і тим, де камера
   // насправді опинилась, — і є те, що зробив палець через OrbitControls:
   // інакше кожен кадр стирав би ручний оберт.
-  const written = useRef<{ azimuth: number; elevation: number; distance: number } | null>(null);
+  const written = useRef<{ azimuth: number; elevation: number } | null>(null);
   const wasFreeCamera = useRef(freeCamera);
   // Що жест уже віддав директорові: директор бере ПРИРІСТ, а не кут.
   const handGiven = useRef<{ azimuth: number; elevation: number } | null>(null);
@@ -473,13 +473,7 @@ export function PortalCameraRig({
       drift = {
         azimuth: shortestTurn(written.current.azimuth, actual.azimuth),
         elevation: actual.elevation - written.current.elevation,
-        /*
-         * Масштаб — ВІДНОШЕННЯ, а не різниця, бо `distance` пози сама є
-         * множником кадру. Знаменник береться з того, що директор
-         * написав минулого кадру, тож зведення пальців на 10% лишається
-         * десятьма відсотками і зблизька, і здалеку.
-         */
-        zoom: written.current.distance > 1e-6 ? actual.distance / written.current.distance : 1,
+        zoom: 1,
       };
     }
 
@@ -491,6 +485,10 @@ export function PortalCameraRig({
     if (handSpin) {
       const hand = handSpin.current;
       hand.state = portalSpinStep(hand.state, performance.now() / 1000, reduceMotion);
+      // Відстань — ВІДНОШЕННЯ, а не різниця, бо `distance` пози сама є
+      // множником кадру: 10% лишаються десятьма і зблизька, і здалеку.
+      drift = { ...drift, zoom: hand.zoom };
+      hand.zoom = 1;
       const given = handGiven.current;
       if (given !== null) {
         drift = {

@@ -36,28 +36,19 @@ describe('вільна камера конструктора', () => {
 
     /*
      * ПОВОРОТ ПОДІЛЕНО (ADR-0211). У вільній камері, як і раніше, крутить
-     * `OrbitControls`. У керованій — власний жест `usePortalSpinGesture`:
+     * `OrbitControls`. У керованій — власний жест `usePortalHandGesture`:
      * власник скаржився на ривки, а їх давало згасання орбіти на кадр.
      * Тож ознака вільної камери тут — `enableRotate={freeCamera}`, а
      * керований поворот вмикається рівно навпаки.
      */
     expect(stage).toMatch(/enableRotate=\{freeCamera\}/);
-    expect(stage).toMatch(/usePortalSpinGesture\(\s*allowOrbit && !freeCamera,/);
-    /*
-     * МАСШТАБ БІЛЬШЕ НЕ ОЗНАКА ЦЬОГО РЕЖИМУ (ADR-0160).
-     *
-     * Тут стояло `enableZoom={freeCamera}`, і це було вірно, поки масштаб
-     * існував ТІЛЬКИ в конструкторі. Власник попросив зум на головній
-     * («на х5 вперед і назад»), тож ознакою став `handZoom` — вільна
-     * камера АБО дозволена орбіта. Що лишилось ознакою саме цього режиму —
-     * зсув: він зрушує точку прицілу, тобто дозволяє загубити артефакт за
-     * краєм кадру, і парі такого жесту не дають.
-     */
-    expect(stage).toMatch(/const handZoom = freeCamera \|\| allowOrbit;/);
-    expect(stage).toMatch(/enableZoom=\{handZoom\}/);
+    expect(stage).toMatch(/usePortalHandGesture\(\s*allowOrbit && !freeCamera,/);
+    // Щипок у керованій камері веде та сама рука, що й поворот (ADR-0298),
+    // тож в `OrbitControls` масштаб знову є лише тут.
+    expect(stage).toMatch(/enableZoom=\{freeCamera\}/);
     expect(stage).toMatch(/enablePan=\{freeCamera\}/);
-    // Власні межі огляду конструктора не з'їдені спільною ×5: 0.16 ближче
-    // за 1/5, і саме заради цього числа режим існує.
+    // Власні межі огляду конструктора: 0.16 ближче за 1/5 у пари, і саме
+    // заради цього числа режим існує.
     expect(stage).toContain('Math.max(0.6, frame.distance * 0.16)');
     expect(stage).toContain('frame.distance * 3.2');
     expect(rig).toMatch(/if \(freeCamera\) \{[\s\S]*?return;/);

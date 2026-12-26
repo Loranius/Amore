@@ -8,7 +8,8 @@ import { CRYSTAL_CENTRE_POSE, crystalPoseForRegion } from './crystalAtlas';
 import {
   advanceSceneDirector,
   createSceneDirector,
-  MANUAL_ZOOM_RANGE,
+  MANUAL_ZOOM_FAR,
+  MANUAL_ZOOM_NEAR,
   MODULE_SPIN_RATE,
   effectiveMotionMode,
   sceneDirectorPose,
@@ -300,7 +301,7 @@ describe('reading the camera back (ADR-0022)', () => {
 });
 
 // ============================================================
-// Масштаб рукою — ×5 вперед і ×5 назад (ADR-0160).
+// Масштаб рукою — ×5 ближче, трохи далі (ADR-0160, ADR-0298).
 // ------------------------------------------------------------
 // Прохання власника дослівно: «додай можливість зуму кристала і сцени на х5
 // вперед і назад». Тут стережеться те, чого не видно на екрані: що жест
@@ -309,7 +310,7 @@ describe('reading the camera back (ADR-0022)', () => {
 // повертає кадр маршрутові.
 // ============================================================
 describe('масштаб рукою (ADR-0160)', () => {
-  /** Один кадр із заданим відношенням відстані — те, що звітує орбіта. */
+  /** Один кадр із заданим відношенням відстані — те, що звітує рука. */
   function pinch(state: SceneDirectorState, zoom: number, mode: Exclude<WorldMotionMode, 'navigation'> = 'interaction') {
     return advanceSceneDirector(state, {
       target: CRYSTAL_CENTRE_POSE, mode, dt: FRAME_MS, drift: { azimuth: 0, elevation: 0, zoom },
@@ -332,18 +333,20 @@ describe('масштаб рукою (ADR-0160)', () => {
     expect(state.manual.zoom).toBeCloseTo(0.9 ** 10, 6);
   });
 
-  it('не пускає далі за ×5 у жоден бік', () => {
+  it("ближче — у п'ять разів, далі — лише трохи", () => {
     let near = run(createSceneDirector(CRYSTAL_CENTRE_POSE), CRYSTAL_CENTRE_POSE, 0.2);
     let far = near;
     for (let step = 0; step < 200; step += 1) {
       near = pinch(near, 0.9);
       far = pinch(far, 1.1);
     }
-    expect(near.manual.zoom).toBeCloseTo(1 / MANUAL_ZOOM_RANGE, 9);
-    expect(far.manual.zoom).toBeCloseTo(MANUAL_ZOOM_RANGE, 9);
+    expect(near.manual.zoom).toBeCloseTo(1 / 5, 9);
+    expect(far.manual.zoom).toBeCloseTo(MANUAL_ZOOM_FAR, 9);
+    // Герой лишається героєм: далі за це він губиться серед озера.
+    expect(MANUAL_ZOOM_FAR).toBeLessThanOrEqual(1.4);
     // Затиснуто в самому збереженому числі, а не лише в позі: інакше
     // зворотний жест спершу з'їдав би невидимий запас.
-    expect(sceneDirectorPose(near).distance).toBeCloseTo(CRYSTAL_CENTRE_POSE.distance / MANUAL_ZOOM_RANGE, 3);
+    expect(sceneDirectorPose(near).distance).toBeCloseTo(CRYSTAL_CENTRE_POSE.distance * MANUAL_ZOOM_NEAR, 3);
   });
 
   it('повертає кадр маршрутові, щойно пара кудись їде', () => {
@@ -364,7 +367,7 @@ describe('масштаб рукою (ADR-0160)', () => {
     // із базою, на ×5 те саме число стало б п'ятивідсотковим гойданням —
     // рівно там, де пара розглядає грань.
     let state = run(createSceneDirector(CRYSTAL_CENTRE_POSE), CRYSTAL_CENTRE_POSE, 3);
-    state = pinch(state, 1 / MANUAL_ZOOM_RANGE, 'idle');
+    state = pinch(state, MANUAL_ZOOM_NEAR, 'idle');
     state = run(state, CRYSTAL_CENTRE_POSE, 6);
     let low = Infinity;
     let high = -Infinity;

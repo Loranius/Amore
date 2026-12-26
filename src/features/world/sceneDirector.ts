@@ -51,16 +51,14 @@ const IDLE_GAIN: Readonly<Record<WorldMotionMode, number>> = {
 export const MODULE_SPIN_RATE = (2 * Math.PI) / 120;
 
 /**
- * How far the couple may zoom by hand, either way.
+ * How far the couple may zoom by hand.
  *
- * Прохання власника, дослівно: «додай можливість зуму кристала і сцени на
- * х5 вперед і назад». П'ять — не смак і не запас: це те число, яке він
- * назвав, і воно тут єдиним місцем, бо ту саму межу мусять знати двоє —
- * директор (щоб не пустити далі) і `OrbitControls` (щоб жест зупинився
- * там сам, а не пружинив назад). Два числа розійшлись би, і між ними
- * з'явилась би мертва зона, у якій палець тягне, а камера стоїть.
+ * Ближче — у п'ять разів, число власника («зум … на х5», ADR-0160). Далі —
+ * лише трохи: він же попросив «прибрати цей зум такий далекий» (ADR-0298),
+ * бо здалеку героя серед озера не видно. Тримає межі директор, і лише він.
  */
-export const MANUAL_ZOOM_RANGE = 5;
+export const MANUAL_ZOOM_NEAR = 1 / 5;
+export const MANUAL_ZOOM_FAR = 1.3;
 
 /**
  * What the couple did by hand, on top of whatever the route asked for.
@@ -313,7 +311,7 @@ export function advanceSceneDirector(
 /** Масштаб руки в межах, які назвав власник. */
 function clampZoom(zoom: number): number {
   if (!Number.isFinite(zoom) || zoom <= 0) return 1;
-  return Math.min(MANUAL_ZOOM_RANGE, Math.max(1 / MANUAL_ZOOM_RANGE, zoom));
+  return Math.min(MANUAL_ZOOM_FAR, Math.max(MANUAL_ZOOM_NEAR, zoom));
 }
 
 /** Кут у межах одного оберту, щоб число не росло без кінця. */

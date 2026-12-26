@@ -15,12 +15,11 @@ import {
   PORTAL_ORBIT_DAMPING,
   PORTAL_ZOOM_SPEED,
   coarsePointerNow,
-  portalHandZoomBounds,
   portalOrbitRotateSpeed,
 } from './portalOrbit';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { PortalCameraRig, PortalEnvironment } from './PortalEnvironment';
-import { usePortalSpinGesture } from './usePortalSpinGesture';
+import { usePortalHandGesture } from './usePortalHandGesture';
 import { PortalSky } from './PortalSky';
 import { CRYSTAL_CENTRE_POSE, type WorldCameraPose } from '@/features/world/crystalAtlas';
 import type { WorldMotionMode } from '@/features/world/sceneDirector';
@@ -209,52 +208,19 @@ export function PortalStage({
     };
   }, [inspect, pose, frame]);
   /*
-   * Від чого відлічується ×5 (ADR-0160).
-   *
-   * Від відстані, на якій маршрут ЩОЙНО закадрував артефакт, а не від
-   * сталої в одиницях сцени. Кадр і так їде за віком кристала, тож стала
-   * означала б, що на молодій парі «×5 назад» показує пів неба, а на
-   * дорослій — ледве відступ. Множник кадру тримає жест тим самим у будь-
-   * якому віці.
-   *
-   * ТІ САМІ ЧИСЛА ЗНАЄ Й ДИРЕКТОР (`MANUAL_ZOOM_RANGE`), і саме тому вони
-   * одна стала на двох. Орбіта зупиняє жест, директор зберігає результат;
-   * розійшлись би — між ними з'явилась би мертва зона, у якій палець
-   * тягне, а камера стоїть.
-   */
-  // Від пози МАРШРУТУ, а не хроніки: найближчий підхід хроніки (0.42) лежить
-  // усередині ручних меж маршруту (÷5), тож орбіта з ним не сперечається.
-  const zoomAnchor = frame.distance * (pose?.distance ?? CRYSTAL_CENTRE_POSE.distance);
-  const handZoom = freeCamera || allowOrbit;
-  /*
-   * ПОВОРОТ У КЕРОВАНІЙ КАМЕРІ — НАШ, А НЕ `OrbitControls` (ADR-0211).
+   * У КЕРОВАНІЙ КАМЕРІ РУКА — НАША, А НЕ `OrbitControls` (ADR-0211, ADR-0298).
    * Той рухав камеру подіями й гасив на кадр, і на телефоні це давало
-   * ривки. Тепер палець веде `portalSpin.ts` — за часом, з інерцією й
-   * доводкою різкого свайпу. `OrbitControls` лишився щипку й вільній
-   * камері конструктора, де директор камеру не тримає.
+   * ривки; а щипок рахував пальці окремо від повороту, і герой застигав.
+   * Межі відстані тримає директор (`clampZoom`), один на всіх.
+   * `OrbitControls` лишився вільній камері конструктора, де директор
+   * камеру не тримає, — зі своїми межами (0.16…3.2), щоб підійти впритул
+   * до грані.
    */
-  const handSpin = usePortalSpinGesture(
+  const hand = usePortalHandGesture(
     allowOrbit && !freeCamera,
     portalOrbitRotateSpeed(coarsePointer, false),
     reduceMotion,
   );
-  /*
-   * Режим огляду конструктора лишається зі СВОЇМИ межами (0.16…3.2), і це
-   * навмисне виключення. Вони старші за це прохання й вирішують іншу
-   * задачу: підійти впритул до грані (0.6 одиниці — там, де камера ще не
-   * пірнула в тіло) у режимі, де директор камеру не тримає взагалі.
-   * Накинути на них ×5 означало б ВІДІБРАТИ 0.16.
-   */
-  /*
-   * Ручні межі рахує спільна функція (ADR-0193): ті самі ×5 тепер мають
-   * риф і дерево, і три копії однієї арифметики розійшлись би — рівно
-   * так, як розійшлись дванадцять копій приймального присуду.
-   */
-  const handBounds = portalHandZoomBounds(zoomAnchor);
-  const nearest = freeCamera
-    ? Math.max(0.6, frame.distance * 0.16)
-    : handBounds.nearest;
-  const farthest = freeCamera ? frame.distance * 3.2 : handBounds.farthest;
 
   return (
     <>
@@ -327,7 +293,7 @@ export function PortalStage({
         mode={motionMode}
         spin={spin}
         freeCamera={freeCamera}
-        handSpin={handSpin}
+        handSpin={hand}
         reduceMotion={reduceMotion}
       />
 
@@ -337,7 +303,7 @@ export function PortalStage({
         key={freeCamera ? 'free-camera' : 'directed-camera'}
         ref={controls}
         enablePan={freeCamera}
-        enableZoom={handZoom}
+        enableZoom={freeCamera}
         enableRotate={freeCamera}
         enableDamping={!reduceMotion}
         /*
@@ -349,26 +315,11 @@ export function PortalStage({
          */
         dampingFactor={PORTAL_ORBIT_DAMPING}
         rotateSpeed={portalOrbitRotateSpeed(coarsePointer, freeCamera)}
-        /*
-         * ЩИПОК ТЕПЕР НАШ, І ЦЕ ЦІНА, А НЕ ДРІБНИЦЯ.
-         *
-         * Тут стояло, що масштаб на головній вимкнено, «а перевизначати
-         * жести двома пальцями означало б забрати в сторінки щипок». Так
-         * і є: над полотном пара більше не збільшить сторінку двома
-         * пальцями. Власник попросив зум прямо, і плата названа, а не
-         * схована. Поза полотном щипок лишається сторінці — `OrbitControls`
-         * слухає лише елемент `<canvas>`.
-         *
-         * Зсув НЕ вмикається разом із масштабом. Зсув зрушує точку
-         * прицілу, тобто дозволяє вивести артефакт із кадру й лишити пару
-         * дивитись у порожнє небо без способу повернутись; масштаб цього
-         * зробити не може.
-         */
         zoomSpeed={PORTAL_ZOOM_SPEED}
         panSpeed={0.68}
         screenSpacePanning={freeCamera}
-        minDistance={handZoom ? nearest : 0}
-        maxDistance={handZoom ? farthest : Infinity}
+        minDistance={freeCamera ? Math.max(0.6, frame.distance * 0.16) : 0}
+        maxDistance={freeCamera ? frame.distance * 3.2 : Infinity}
         // Сцена стоїть на землі: дозволити камері пірнути під підлогу
         // означало б показати виворіт подіуму й вивернуті нормалі поля.
         minPolarAngle={Math.PI * (freeCamera ? 0.06 : 0.22)}

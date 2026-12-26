@@ -1,91 +1,49 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MANUAL_ZOOM_RANGE } from '@/features/world/sceneDirector';
+import { MANUAL_ZOOM_FAR, MANUAL_ZOOM_NEAR } from '@/features/world/sceneDirector';
+import { portalHandZoomBounds } from './portalOrbit';
 
 // ============================================================
-// Зум рукою — провід від жесту до директора (ADR-0160).
+// Зум рукою — провід від жесту до директора (ADR-0160, ADR-0298).
 // ------------------------------------------------------------
-// Що саме зум РОБИТЬ із камерою, перевіряє `sceneDirector.test.ts`
-// арифметикою. Тут стережеться інше — те, чого без WebGL не видно взагалі:
-// що жест увімкнено, що межа в орбіти й у директора ОДНА, і що директор
-// справді питає камеру про відстань.
-//
-// Розрив саме такого проводу — найдорожча вада цього класу: усе
-// компілюється, тести арифметики зелені, а на екрані нічого не рухається.
-// Вільна камера конструктора вже жила так (`freeCameraMode.test.ts`).
+// Що зум РОБИТЬ із камерою, перевіряє `sceneDirector.test.ts`, хто з пальців
+// його веде — `portalFingers.test.ts`. Тут — провід між ними: розірваний, він
+// компілюється, арифметика зелена, а на екрані нічого не рухається.
 // ============================================================
 
-const scene = __dirname;
-const read = (name: string) => readFileSync(join(scene, name), 'utf8');
+const read = (name: string) => readFileSync(join(__dirname, name), 'utf8');
 
 describe('зум рукою', () => {
-  it('увімкнений там, де пара вже може крутити сцену', () => {
-    // Той самий дозвіл, що й на оберт: удома можна, у модулі камера стає в
-    // позу маршруту й лишається там. Окрема ознака означала б екран, на
-    // якому сцену крутити можна, а наблизити ні, — і жодної причини, чому.
+  it('поворот і щипок веде ОДНА рука', () => {
+    // Поки щипок рахував пальці окремо, загублене «піднято» лишало героя
+    // застиглим: поворот чекав, а одним пальцем їздила відстань.
     const stage = read('PortalStage.tsx');
-    expect(stage).toMatch(/const handZoom = freeCamera \|\| allowOrbit;/);
-    expect(stage).toMatch(/enableZoom=\{handZoom\}/);
+    expect(stage).toMatch(/usePortalHandGesture\(\s*allowOrbit && !freeCamera,/);
+    expect(stage).toMatch(/enableZoom=\{freeCamera\}/);
+    expect(stage).toMatch(/enableRotate=\{freeCamera\}/);
   });
 
   it('не вмикає разом із масштабом ЗСУВ', () => {
     // Зсув рухає точку прицілу, тобто дозволяє вивести артефакт за край
     // кадру й лишити пару дивитись у порожнє небо без способу повернутись.
-    const stage = read('PortalStage.tsx');
-    expect(stage).toMatch(/enablePan=\{freeCamera\}/);
+    expect(read('PortalStage.tsx')).toMatch(/enablePan=\{freeCamera\}/);
   });
 
-  it('міряє межу від кадру маршруту, а не від сталої в одиницях сцени', () => {
-    // Кадр їде за віком кристала. Стала означала б, що «×5 назад» на
-    // молодій парі показує пів неба, а на дорослій — ледве відступ.
-    const stage = read('PortalStage.tsx');
-    expect(stage).toMatch(
-      /const zoomAnchor = frame\.distance \* \(pose\?\.distance \?\? CRYSTAL_CENTRE_POSE\.distance\);/,
-    );
-    expect(stage).toMatch(/portalHandZoomBounds\(zoomAnchor\)/);
+  it('риг забирає відстань у руки й віддає директорові рівно раз', () => {
+    expect(read('PortalEnvironment.tsx')).toMatch(/zoom: hand\.zoom \};\s*hand\.zoom = 1;/);
   });
 
-  it('орбіта й директор тримають ОДНУ межу, а не дві однакові', () => {
-    // Два числа розійшлись би, і між ними з'явилась би мертва зона: орбіта
-    // вже спинилась, директор іще ні — палець тягне, камера стоїть.
-    //
-    // Арифметика переїхала у `portalOrbit.ts` (ADR-0193), бо ті самі ×5
-    // тепер мають риф і дерево. Межа лишилась одна — просто тепер вона
-    // одна на ТРИ види, а не на один.
-    const orbit = read('portalOrbit.ts');
-    expect(orbit).toContain("import { MANUAL_ZOOM_RANGE } from '@/features/world/sceneDirector'");
-    expect(orbit).toMatch(/nearest: anchor \/ MANUAL_ZOOM_RANGE/);
-    expect(orbit).toMatch(/anchor \* MANUAL_ZOOM_RANGE/);
-    expect(MANUAL_ZOOM_RANGE).toBe(5);
-  });
-
-  it('обидва види беруть межу з ОДНІЄЇ функції', () => {
-    /*
-     * **ВИМОГА ВЛАСНИКА (ADR-0193): «додай можливість зуму на риф і
-     * дерево, як на кристалі».** Дослівно «як на кристалі» — тобто не
-     * свої числа кожному виду.
-     *
-     * Тест дивиться в текст, бо саме поява ДРУГОЇ арифметики й була б
-     * вадою: три копії ×5 розійшлись би так само тихо, як розійшлись
-     * дванадцять копій приймального присуду дерева (ADR-0192 §3c).
-     */
-    const sources = {
-      кристал: read('PortalStage.tsx'),
-      дерево: readFileSync(join(scene, '../treeScene/TreeTexturedStage.tsx'), 'utf8'),
-    };
-    for (const [species, source] of Object.entries(sources)) {
-      expect(source, species).toMatch(/portalHandZoomBounds\(/);
-      expect(source, species).toMatch(/zoomSpeed=\{PORTAL_ZOOM_SPEED\}/);
-      expect(source, species).not.toMatch(/enableZoom=\{false\}/);
+  it('жест забуває пальці, коли застосунок згорнули', () => {
+    const hand = read('usePortalHandGesture.ts');
+    for (const event of ['pointercancel', 'lostpointercapture', 'blur', 'visibilitychange']) {
+      expect(hand).toContain(`addEventListener('${event}'`);
     }
   });
 
-  it('директор питає камеру про відстань, а не лише про кути', () => {
-    // Без цього зчитування жест стерся б наступним же кадром — рівно так,
-    // як стирався б оберт до ADR-0022.
-    const rig = read('PortalEnvironment.tsx');
-    expect(rig).toMatch(/written = useRef<\{ azimuth: number; elevation: number; distance: number \}/);
-    expect(rig).toMatch(/zoom: written\.current\.distance > 1e-6 \? actual\.distance \/ written\.current\.distance : 1/);
+  it('межі в одиницях сцени — ті самі, що в директора', () => {
+    const bounds = portalHandZoomBounds(10);
+    expect(bounds.nearest).toBeCloseTo(10 * MANUAL_ZOOM_NEAR, 9);
+    expect(bounds.farthest).toBeCloseTo(10 * MANUAL_ZOOM_FAR, 9);
   });
 });
