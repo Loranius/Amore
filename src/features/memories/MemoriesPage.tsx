@@ -7,9 +7,8 @@
 // інша: одиницею архіву було ФОТО, згруповане по днях.
 //
 // Тепер одиниця — СПОГАД: назва, дата, місце, кілька слів і альбом знімків.
-// Галерея — «нитка часу» (ADR-0249): вузол із віялом фото на лінії, де
-// відстань між спогадами — це час між ними. Усе інше відкривається на
-// власній сторінці.
+// Галерея — «політ» (ADR-0286): фото підіймаються з року внизу екрана,
+// рік міняється каруселлю. Усе інше відкривається на власній сторінці.
 //
 // Полароїда тут більше немає (ADR-0248): грань «Фотографії» кристала тепер
 // живлять фото самих спогадів, тож другий, безіменний шлях для фото став
@@ -21,24 +20,18 @@
 // Розподіл між сусідніми модулями, щоб ніхто не додав сюди зайвого:
 // «Спогади» — що вже було; «Наш шлях» — віхи; «Плани» — чого ще хочеться.
 // ============================================================
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { useNavigate, useNavigationType } from 'react-router-dom';
 import { pluralUA } from '@/lib/utils';
 import { useSettledPending } from '@/lib/useSettledPending';
-import {
-  hasMoreMemories,
-  nextMemoriesCount,
-  readGalleryPlace,
-  restoredShown,
-  writeGalleryPlace,
-} from './memoriesPaging';
+import { readGalleryPlace, writeGalleryPlace } from './memoriesPlace';
 import { unseenFromPartner } from './memoryThread';
 import { useSeenSince } from './useSeenSince';
 import { useCurrentUser } from '@/providers/AuthProvider';
 import { FoldedMapIcon } from '@/components/icons/ViewIcon';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { MemoryThread } from './MemoryThread';
+import { MemoryFlight } from './MemoryFlight';
 import { MomentComposer } from './MomentComposer';
 import { useMoments } from './useMoments';
 import type { PlaceCandidate } from './momentPlace';
@@ -67,69 +60,17 @@ export function MemoriesPage() {
   // мусить лишатись однаковим.
   const skeletonVisible = useSettledPending(isPending);
 
-  const total = data?.moments.length ?? 0;
   /*
-   * Місце на нитці (ADR-0251). Повертаючись «назад» зі спогаду, пара
+   * Місце в архіві (ADR-0251). Повертаючись «назад» зі спогаду, пара
    * опиняється там, де була, а не на початку року. Лише на «назад»
-   * (`POP`): відкриваючи «Спогади» з меню, нитка починається згори.
+   * (`POP`): відкриті з меню, «Спогади» починаються з найновішого.
    */
   const navigationType = useNavigationType();
-  const [savedPlace] = useState(() => (
+  const [startId] = useState(() => (
     navigationType === 'POP' ? readGalleryPlace(sessionStorageOrNull()) : null
   ));
-  const [shown, setShown] = useState(() => restoredShown(total, savedPlace));
-  const shownRef = useRef(shown);
-  shownRef.current = shown;
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
-  const placeRestored = useRef(false);
+  const keepPlace = useCallback((id: number) => writeGalleryPlace(sessionStorageOrNull(), id), []);
   const seenSince = useSeenSince(me.id);
-
-  // Архів приїхав (або змінився) — рахуємо першу пачку від його розміру.
-  useEffect(() => {
-    setShown(restoredShown(total, savedPlace));
-  }, [total, savedPlace]);
-
-  // Прокрутка відстежується, поки нитка на екрані, а пишеться при виході:
-  // на момент прибирання новий маршрут уже змінив висоту вмісту, і читати
-  // `scrollTop` тоді означало б прочитати вже обрізане число.
-  useEffect(() => {
-    const content = sectionRef.current?.closest('.content');
-    if (!content || total === 0) return undefined;
-    let top = content.scrollTop;
-    const onScroll = () => { top = content.scrollTop; };
-    content.addEventListener('scroll', onScroll, { passive: true });
-
-    if (savedPlace && !placeRestored.current) {
-      placeRestored.current = true;
-      // Два кадри: `Layout` прокручує нагору у своєму ефекті після наших,
-      // а вузли нитки мусять встигнути отримати висоту.
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        content.scrollTo({ top: savedPlace.top });
-      }));
-    }
-
-    return () => {
-      content.removeEventListener('scroll', onScroll);
-      writeGalleryPlace(sessionStorageOrNull(), { top, shown: shownRef.current });
-    };
-  }, [total, savedPlace]);
-
-  // Пара догортала до позначки — додаємо наступну пачку.
-  //
-  // `rootMargin` знизу навмисно щедрий: пачка мусить приїхати ДО того, як
-  // список скінчиться під пальцем, інакше нарощування читається як ривок
-  // саме там, де ми його й прибираємо.
-  useEffect(() => {
-    const node = sentinelRef.current;
-    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      setShown((current) => nextMemoriesCount(current, total));
-    }, { rootMargin: '600px 0px' });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [total, shown]);
 
   // Порядок гілок тут вирішує все, і це виміряно.
   //
@@ -144,18 +85,8 @@ export function MemoriesPage() {
   if (skeletonVisible) {
     return (
       <section className="memories">
-        <div className="mt-list mt-list--skeleton" aria-hidden="true">
-          {(['left', 'right', 'left'] as const).map((side, i) => (
-            <div key={i} className={`mt-node mt-node--${side}`}>
-              <span className="mt-link">
-                <span className="mt-slot">
-                  <span className="mt-stack"><span className="mt-frame" /></span>
-                </span>
-                <span className="mt-dot" />
-              </span>
-            </div>
-          ))}
-        </div>
+        <PageHeader title="Спогади" />
+        <span className="mf-skeleton" aria-hidden="true" />
       </section>
     );
   }
@@ -182,41 +113,37 @@ export function MemoriesPage() {
   const moments = data?.moments ?? [];
   const earliest = moments[moments.length - 1]?.memory_date;
 
-  return (
-    <section ref={sectionRef} className="memories">
-      <PageHeader
-        title="Спогади"
-        meta={moments.length === 0
-          ? 'Тут буде ваш фотощоденник'
-          : `${moments.length} ${pluralUA(moments.length, ['спогад', 'спогади', 'спогадів'])}, ${data?.photoCount ?? 0} фото, від ${earliest?.slice(0, 4) ?? ''}`}
-        action={(
-          <button type="button" className="page-head__tool" onClick={() => setMapOpen(true)} aria-label="Карта спогадів">
-            <FoldedMapIcon size={22} />
-          </button>
-        )}
-        add={{ label: 'Новий спогад', onClick: () => { setFromMap(null); setComposing(true); } }}
-      />
+  const header = (
+    <PageHeader
+      title="Спогади"
+      meta={moments.length === 0
+        ? 'Тут буде ваш фотощоденник'
+        : `${moments.length} ${pluralUA(moments.length, ['спогад', 'спогади', 'спогадів'])}, ${data?.photoCount ?? 0} фото, від ${earliest?.slice(0, 4) ?? ''}`}
+      action={(
+        <button type="button" className="page-head__tool" onClick={() => setMapOpen(true)} aria-label="Карта спогадів">
+          <FoldedMapIcon size={22} />
+        </button>
+      )}
+      add={{ label: 'Новий спогад', onClick: () => { setFromMap(null); setComposing(true); } }}
+    />
+  );
 
+  return (
+    <section className="memories">
       {moments.length === 0 ? (
-        <EmptyState
-          title="Ще жодного спогаду"
-          hint="Фото, дата й кілька слів, і спогад ляже на вашу нитку часу."
-        />
-      ) : (
         <>
-          <MemoryThread
-            moments={moments}
-            shown={shown}
-            unseen={unseenFromPartner(moments, me.id, seenSince)}
-            onNeed={(count) => setShown((current) => Math.max(current, nextMemoriesCount(count - 1, total)))}
-          />
-          {/* Позначка кінця списку. Порожня за призначенням: вона нічого
-              не показує, лише повідомляє, що пара догортала — і тоді
-              з'являється наступна пачка (`memoriesPaging.ts`). */}
-          {hasMoreMemories(shown, moments.length) && (
-            <div ref={sentinelRef} className="mm-more-sentinel" aria-hidden="true" />
-          )}
+          {header}
+          <EmptyState title="Ще жодного спогаду" hint="Додайте перше фото, дату й кілька слів." />
         </>
+      ) : (
+        <MemoryFlight
+          moments={moments}
+          unseen={unseenFromPartner(moments, me.id, seenSince)}
+          startId={startId}
+          onPlace={keepPlace}
+        >
+          {header}
+        </MemoryFlight>
       )}
 
       {mapOpen && (

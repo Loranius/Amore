@@ -159,7 +159,6 @@ export default function CrystalV2Scene() {
             quality={quality}
             reduceMotion={reduceMotion}
             shadows={castsShadows(quality)}
-            tap={chronicle.tap}
             {...(chronicle.asOf ? {} : { celebrate: celebrateKinds, colourFlows: true })}
           />
         </PortalStage>

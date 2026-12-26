@@ -82,7 +82,7 @@ export function statusText(status: DayStatus, names: StatusNames): string {
   if (status === 'both-off') return 'Ви обоє вільні';
   if (status === 'lena-off') return pairLine(names.lena, names.dima);
   if (status === 'dima-off') return pairLine(names.dima, names.lena);
-  return 'Спільного вихідного немає';
+  return names.lena === undefined && names.dima === undefined ? 'Спільного вихідного немає' : 'Ви обоє працюєте';
 }
 
 function pairLine(resting: string | undefined, working: string | undefined): string {

@@ -1,75 +1,61 @@
-/* «Спогади»: нитка часу (ADR-0249, вигляд — ADR-0279).
-   Розкладку нитки й віяло вузла рахує `memoryThread.ts`: найбільший кут
-   листа впирається в поле збоку кадру, і цю пару стереже тест. */
-.mt { --mt-line: var(--surface-3); display: grid; grid-template-columns: minmax(0, 1fr); max-width: 720px; margin: 16px auto 0; }
-.mt[data-rail='true'] { grid-template-columns: minmax(0, 1fr) 44px; column-gap: 8px; }
-.mt-list { margin: 0; padding: 0; list-style: none; }
-
-/* Лінію малює кожен пункт сам: на паузі вона стає пунктиром. Відступ часу —
-   `padding`, а не `margin`, бо лінія мусить іти й крізь нього. */
-.mt-list > * { position: relative; padding-top: var(--mt-gap, 0px); }
-.mt-list > *::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: var(--mt-line); }
-.mt-list > :first-child::before { top: 18px; }
-.mt-list > .mt-node:last-child::before { bottom: 50%; }
-
-/* ── Вузол ───────────────────────────────────────────────── */
-.mt-link { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); align-items: center; column-gap: 10px; border-radius: var(--radius-sm); color: inherit; text-decoration: none; }
-.mt-node--left .mt-slot { grid-column: 1; justify-content: flex-end; }
-.mt-node--left .mt-caption { grid-column: 3; }
-.mt-node--right .mt-slot { grid-area: 1 / 3; }
-.mt-node--right .mt-caption { grid-area: 1 / 1; text-align: end; }
-
-/* Слот сталої висоти: тоді відстань між вузлами каже про час, а не про
-   кількість фото того дня. */
-.mt-slot { display: flex; align-items: center; aspect-ratio: 10 / 9; }
-.mt-stack { position: relative; flex: none; width: calc(var(--mt-frame, 0.9) * 100%); }
-.mt-frame, .mt-leaf { display: block; overflow: hidden; border-radius: var(--radius-sm); }
-.mt-frame { position: relative; aspect-ratio: 1; background: var(--surface-2); }
-.mt-frame img, .mt-leaf img { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* Лист крутиться навколо нижнього краю, як карта в руці. */
-.mt-leaf { position: absolute; inset: 0; transform-origin: 50% 100%; }
-.mt-leaf::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 42%, transparent); }
+/* «Спогади»: політ крізь фото (ADR-0286). Де стоїть кожен кадр, рахує
+   `memoryFlight.ts`; тут лише сам відбиток, рік унизу й карусель років. */
 .mt-blank { display: block; width: 100%; height: 100%; background: var(--surface-2); }
-.mt-count { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: var(--radius-xs); background: var(--bg); color: var(--text); font-size: var(--fs-label); font-weight: 600; }
 
-/* Залитий акцентом лише спогад партнера, якого ще не бачили (ADR-0251). */
-.mt-dot { position: relative; grid-area: 1 / 2; justify-self: center; width: 12px; height: 12px; border: 2px solid var(--muted); border-radius: 50%; background: var(--bg); }
-.is-unseen .mt-dot { border-color: var(--select); background: var(--select); }
-.is-unseen .mt-caption b::after { content: ' · нове'; color: var(--accent); }
+.content[data-flight='true'] { scroll-snap-type: y mandatory; scrollbar-width: none; }
+.content[data-flight='true']::-webkit-scrollbar { display: none; }
+.mf { position: relative; margin: -16px calc(-1 * var(--page-x)) calc(-1 * (var(--dock-h) + 24px)); min-height: calc(100dvh - var(--dock-h)); }
+.mf-stop { position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; pointer-events: none; }
+/* Липкість рахується від поля `.content`, тож −16px вертає сцену до краю. */
+.mf-stage { position: sticky; top: -16px; height: calc(100dvh - var(--dock-h)); overflow: hidden; overflow: clip; }
+.mf-stage > .page-head { position: relative; z-index: 2; margin: 0; padding: 22px var(--page-x) 0; }
 
-.mt-caption { min-width: 0; }
-.mt-caption :is(b, i, q) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.mt-caption b { font-size: var(--fs-title); font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
-.mt-caption i { margin-top: 3px; color: var(--muted); font-size: var(--fs-label); font-style: normal; line-height: 1.35; }
-.mt-caption i:empty { display: none; }
-.mt-caption q { margin-top: 6px; font-size: var(--fs-body); line-height: 1.4; quotes: none; }
+/* Без глибини фото йдуть звичайною стрічкою, тож шапка й рік мають тло. */
+.content[data-flight='true']:has(.mf[data-flat]) { scroll-snap-type: none; }
+.mf[data-flat] .page-head { padding-bottom: 14px; background: var(--bg); }
+.mf[data-flat] .yd-row, .mf[data-flat] .yd-only { background: var(--bg); }
 
-/* ── Рік і пауза ─────────────────────────────────────────── */
-.mt-year { display: flex; justify-content: center; padding-bottom: 14px; }
-.mt-year:not(:first-child) { padding-top: calc(var(--mt-gap, 0px) + 22px); }
-.mt-year h2 { position: relative; margin: 0; padding: 4px 12px; background: var(--bg); font-size: var(--fs-headline); font-weight: 700; line-height: 1.2; letter-spacing: -0.03em; }
-.mt-pause { height: 72px; }
-.mt-list > .mt-pause::before { background: repeating-linear-gradient(to bottom, var(--mt-line) 0 4px, transparent 4px 10px); }
-.mt-pause span { position: absolute; top: 50%; left: calc(50% + 14px); translate: 0 -50%; color: var(--muted); font-size: var(--fs-label); white-space: nowrap; }
+/* ── Відбиток ────────────────────────────────────────────── */
+.mf-prints { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; isolation: isolate; }
+.mf-print { position: absolute; top: 0; left: calc(50% - var(--mf-w) / 2); width: var(--mf-w); height: var(--mf-h); will-change: transform; }
+.mf-link { position: relative; display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-md); color: var(--text); text-decoration: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mf-link::after { content: ''; position: absolute; inset: 0; background: var(--bg); opacity: var(--mf-shade, 0); pointer-events: none; }
+.mf-shots { display: flex; flex: 1; min-height: 0; overflow-x: hidden; background: var(--surface-2); scrollbar-width: none; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+.mf-shots::-webkit-scrollbar { display: none; }
+.mf-print[data-front='true'] .mf-shots { overflow-x: auto; }
+.mf-shots img { flex: 0 0 100%; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; }
+.mf-count { position: absolute; top: 10px; right: 10px; min-width: 30px; padding: 4px 9px; border-radius: var(--radius-xs); background: var(--bg); font-size: var(--fs-label); font-weight: 600; text-align: center; }
+.mf-caption { display: grid; flex: none; align-content: center; gap: 2px; min-height: 68px; padding: 10px 14px 12px; }
+.mf-caption :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mf-caption b { font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.01em; }
+.mf-caption span { color: var(--muted); font-size: var(--fs-label); }
+.mf-caption em { color: var(--accent); font-style: normal; font-weight: 600; }
 
-/* ── Повзунок років ──────────────────────────────────────── */
-.mt-rail { position: sticky; top: 12px; align-self: start; display: grid; max-height: calc(100dvh - 220px); overflow-y: auto; scrollbar-width: none; }
-.mt-rail-year { min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font: inherit; font-size: var(--fs-label); cursor: pointer; }
-.mt-rail-year[aria-current='true'] { background: var(--surface-2); color: var(--text); font-weight: 700; }
+/* ── Рік і карусель років ────────────────────────────────── */
+.yd { position: absolute; inset: auto 0 0; z-index: 3; }
+.yd::before { content: ''; position: absolute; inset: -100dvh 0 0; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity 200ms ease; }
+.yd:not([data-mode='closed'])::before { opacity: 0.86; }
+.yd-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; height: 84px; }
+.yd-near { color: var(--muted); font-size: var(--fs-title); pointer-events: none; }
+.yd-near:first-child { text-align: end; }
+.yd-now, .yd-only { margin: 0; padding: 0 22px; color: var(--text); font: inherit; font-size: var(--fs-display); font-weight: 700; line-height: 60px; letter-spacing: -0.03em; }
+.yd-only { padding-bottom: 12px; text-align: center; }
+.yd-now { min-height: 60px; border: 0; border-radius: var(--radius-md); background: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.yd-now:active { cursor: grabbing; }
 
-.mt-list--skeleton .mt-node { padding-top: 28px; }
-/* Позначка кінця пачки (`memoriesPaging.ts`): показувати їй нічого. */
-.mm-more-sentinel { height: 1px; }
+.yd-wheel { position: relative; height: 218px; perspective: 900px; touch-action: none; cursor: grab; animation: yd-rise 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+.yd-card { position: absolute; top: 0; left: calc(50% - 74px); display: grid; grid-template-rows: 148px auto auto; width: 148px; padding: 0 0 10px; overflow: hidden; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; transform: translateX(calc(var(--away) * 132px)) rotateY(calc(var(--away) * -26deg)) scale(calc(1 - var(--far) * 0.12)); transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1); }
+.yd-card::after { content: ''; position: absolute; inset: 0; background: var(--bg); opacity: calc(var(--far) * 0.45); pointer-events: none; }
+.yd[data-dragging='true'] .yd-card { transition: none; }
+.yd-card[aria-current='true'] { outline: 2px solid var(--select); outline-offset: -2px; }
+.yd-card img { width: 100%; height: 148px; object-fit: cover; pointer-events: none; }
+.yd-card b { margin-top: 8px; font-size: var(--fs-title); font-weight: 700; }
+.yd-card span:not(.mt-blank) { color: var(--muted); font-size: var(--fs-label); }
+@keyframes yd-rise { from { opacity: 0; translate: 0 40px; } }
 
-:is(.mt-link, .mt-rail-year):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-@media (hover: hover) { .mt-link:hover .mt-caption b { text-decoration: underline; text-underline-offset: 3px; } }
+.mf-skeleton { display: block; width: min(74vw, 340px); aspect-ratio: 1 / 1.24; margin: 8px auto 0; border-radius: var(--radius-md); background: var(--surface); }
 
-/* Рухається лише те, що з'явилось, поки екран відкритий, і одне кільце
-   навколо нового від партнера. Обидва — раз. */
-.mt-node.is-new .mt-stack { animation: mt-rise 260ms cubic-bezier(0.16, 1, 0.3, 1); }
-.is-unseen .mt-dot::after { content: ''; position: absolute; inset: -2px; border: 2px solid var(--accent); border-radius: 50%; opacity: 0; animation: mt-ring 900ms cubic-bezier(0.16, 1, 0.3, 1) 240ms 1; }
-@keyframes mt-rise { from { opacity: 0; translate: 0 18px; } }
-@keyframes mt-ring { from { opacity: 0.9; scale: 1; } to { opacity: 0; scale: 2.6; } }
+.mf-link:focus-visible, .yd :is(.yd-now, .yd-card):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* Кадр стає спогадом (ADR-0253): торкнутий знімок виростає в обкладинку. */
 ::view-transition-group(mm-cover) { animation-duration: 380ms; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
@@ -78,5 +64,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  .mt-node.is-new .mt-stack, .is-unseen .mt-dot::after { animation: none; }
+  .yd-wheel { animation: none; }
+  .yd-card { transition: none; transform: translateX(calc(var(--away) * 132px)) !important; }
 }

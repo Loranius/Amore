@@ -79,6 +79,10 @@ describe('statusText — імена пари, без роду й відмінк�
     expect(statusText('dima-off', other)).toBe('Тільки Олексій відпочиває, Marie працює');
   });
 
+  it('день без вихідних робочий для обох (ADR-0285)', () => {
+    expect(statusText('none', pair)).toBe('Ви обоє працюєте');
+  });
+
   it('без списку користувачів не вигадує імені', () => {
     const empty = { lena: undefined, dima: undefined };
     expect(statusText('lena-off', empty)).toBe('Вільний лише один із вас');

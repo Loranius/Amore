@@ -5,7 +5,7 @@
 /* Ім'я переходу: у неї виростає кадр, якого торкнулись (`coverMorph.ts`). */
 .mm-hero-shot { view-transition-name: mm-cover; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 /* Пропорція тримає місце до приїзду фото; поки повний кадр іде — той самий
-   кадр із нитки, уже в кеші (`--mm-hero-thumb`, ADR-0253). */
+   кадр із галереї, уже в кеші (`--mm-hero-thumb`, ADR-0253). */
 .mm-hero-shot img { display: block; width: 100%; aspect-ratio: 4 / 5; max-height: 56vh; object-fit: cover; background: var(--mm-hero-thumb, none) center / cover no-repeat, var(--surface-2); }
 .mm-hero-bar { position: absolute; inset: calc(env(safe-area-inset-top, 0px) + 12px) 12px auto; display: flex; justify-content: space-between; }
 .mm-hero > .mm-hero-bar:first-child { position: static; padding: 12px; }

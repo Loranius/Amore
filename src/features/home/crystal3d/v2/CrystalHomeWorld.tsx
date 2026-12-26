@@ -1,4 +1,4 @@
-import { useEffect, type ComponentProps } from 'react';
+import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
 import type { CrystalV2Geometry } from '@/engine/species/crystalV2/geometry';
 import type { CrystalV2Model } from '@/engine/species/crystalV2/model';
@@ -31,8 +31,6 @@ interface CrystalHomeWorldProps {
   celebrateAt?: number;
   /** Справжні тіні (ADR-0243); полотно мусить бути створене з `shadows`. */
   shadows?: boolean;
-  /** Дотик хроніки росту (ADR-0238) — лише на справжній головній. */
-  tap?: ComponentProps<'group'>;
 }
 
 /**
@@ -41,7 +39,7 @@ interface CrystalHomeWorldProps {
  * (`crystal-home-lab.html`), тож те, що інспектує DevTools у лабораторії, —
  * ті самі об'єкти, що бачить пара, а не схожа копія.
  */
-export function CrystalHomeWorld({ model, geometry, frame, island, theme, quality, reduceMotion, shadows = false, tap, celebrate, celebrateAt, colourFlows = false }: CrystalHomeWorldProps) {
+export function CrystalHomeWorld({ model, geometry, frame, island, theme, quality, reduceMotion, shadows = false, celebrate, celebrateAt, colourFlows = false }: CrystalHomeWorldProps) {
   // Карта тіней малюється лише на зміну (острів нерухомий): колонія на іншу
   // дату хроніки — інша тінь.
   const gl = useThree((state) => state.gl);
@@ -74,19 +72,17 @@ export function CrystalHomeWorld({ model, geometry, frame, island, theme, qualit
           flows: colourFlows,
         }}
       />
-      <group {...tap}>
-        <CrystalV2Object
-          model={model}
-          geometry={geometry}
-          scale={frame.scale}
-          theme={theme}
-          quality={quality}
-          reduceMotion={reduceMotion}
-          colourFlows={colourFlows}
-          {...(celebrate ? { celebrate } : {})}
-          {...(celebrateAt !== undefined ? { celebrateAt } : {})}
-        />
-      </group>
+      <CrystalV2Object
+        model={model}
+        geometry={geometry}
+        scale={frame.scale}
+        theme={theme}
+        quality={quality}
+        reduceMotion={reduceMotion}
+        colourFlows={colourFlows}
+        {...(celebrate ? { celebrate } : {})}
+        {...(celebrateAt !== undefined ? { celebrateAt } : {})}
+      />
     </>
   );
 }

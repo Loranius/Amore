@@ -1,39 +1,45 @@
 // ============================================================
-// «Улюблене» — улюблені речі кожного з пари, поруч (ADR-0264).
+// «Улюблене» — портрет однієї людини, що перевертається (ADR-0288).
 // ------------------------------------------------------------
-// Мова модуля — ПОРІВНЯННЯ. Кожна категорія — одна картка з двома
-// половинами: її і його. Так відповідь на «а що любить вона?» і «а ми
-// любимо те саме?» читається одним поглядом, без перемикача людей.
+// Власник, 2026-12-26: «треба зробити більш виразнішим, бо важко
+// орієнтуватись де що». До цього було п'ятнадцять однакових рядків на
+// волосинах у два стовпці: знайти щось можна було лише читаючи.
 //
-//   • ПАРТНЕР ЛІВОРУЧ. Як у замірах: своє людина знає, сюди заходять за
-//     чужим. Ліва половина — перше, куди падає око.
-//   • РЕДАГУЄТЬСЯ НА МІСЦІ. Дотик до половини — поле просто в ній. Окремої
-//     форми на п'ятнадцять полів немає: улюблене дописують по одному,
-//     коли згадали, а не анкетою.
-//   • ПИСАТИ МОЖУТЬ ОБОЄ ЗА ОБОХ — так просив власник. Тому під значенням,
-//     вписаним не самою людиною, тихо стоїть, чиєю рукою.
+//   • ОДНА ЛЮДИНА ЗА РАЗ, але плитка стоїть на тому самому місці для
+//     обох: дотик до імені (чи помах убік) перевертає дошку хвилею, і
+//     порівняння — це те, що змінилось під тим самим малюнком.
+//   • ЧОТИРИ ГРУПИ, ЧОТИРИ ТОНИ й великий малюнок: плитку впізнають,
+//     не читаючи. Плитка кольору пофарбована самим кольором.
+//   • ПАРТНЕР ПЕРШИЙ: своє людина знає, сюди заходять по чуже.
+//   • Невідоме про обох — тихі кнопки під групою, а не порожні плитки.
 //
-// Режим — Operate (`amore-visual-direction`): успіх — «знайшов і
-// прочитав» або «дописав за дві секунди».
+// Писати можуть обоє за обох (ADR-0264) — у аркуші, де відповіді поруч.
 // ============================================================
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { PlusIcon } from '@/components/icons/UiIcon';
 import { useCurrentUser } from '@/providers/AuthProvider';
 import { usePeople } from '@/features/_shared/useUsers';
-import { ukrainianGenitive } from '@/lib/ukrainianGenitive';
 import type { Person } from '@/features/profile/profileModel';
+import { FavoriteArt } from './FavoriteArt';
+import { FavoriteSheet } from './FavoriteSheet';
 import {
   FAVORITE_KINDS,
-  FAVORITE_MAX_LENGTH,
-  favoriteChange,
+  favoriteBoard,
+  favoriteMatch,
   favoritesFilled,
   groupFavorites,
-  writtenByOther,
+  inkOn,
+  namedColor,
+  seasonOf,
   type FavoriteKind,
   type FavoritesByPerson,
 } from './favoritesModel';
-import { useFavorites, useSaveFavorite } from './useFavorites';
+import { useFavorites } from './useFavorites';
 import './favorites.css';
+
+/** Помах убік: далі за це й помітно пологіший за вертикаль. */
+const SWIPE_PX = 48;
 
 export function FavoritesPage() {
   const people = usePeople();
@@ -41,177 +47,179 @@ export function FavoritesPage() {
   const { data: rows = [], isPending } = useFavorites();
   const byPerson = useMemo(() => groupFavorites(rows), [rows]);
 
-  // Партнер ліворуч, я праворуч. Поки список людей не приїхав — лише я.
   const pair = useMemo(() => {
     const partner = people.filter((one) => one.id !== me.id);
     const self = people.filter((one) => one.id === me.id);
     return [...partner, ...self].slice(0, 2);
   }, [people, me.id]);
+  const ids = useMemo(() => pair.map((one) => one.id), [pair]);
 
-  const total = FAVORITE_KINDS.length;
+  const [side, setSide] = useState(0);
+  const shown = Math.min(side, Math.max(0, pair.length - 1));
+  const [opened, setOpened] = useState<{ kind: FavoriteKind; tone: string } | null>(null);
+  const board = useMemo(() => favoriteBoard(byPerson, ids), [byPerson, ids]);
+
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const onPointerDown = (event: ReactPointerEvent) => {
+    swiped.current = false;
+    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+  const onPointerMove = (event: ReactPointerEvent) => {
+    const from = swipe.current;
+    if (from?.id !== event.pointerId) return;
+    const dx = event.clientX - from.x;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(event.clientY - from.y) * 1.5) return;
+    swipe.current = null;
+    swiped.current = true;
+    setSide(dx < 0 ? 1 : 0);
+  };
+  const endSwipe = () => { swipe.current = null; };
+
+  const onTabKey = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next = event.key === 'ArrowRight' ? Math.min(1, pair.length - 1) : 0;
+    setSide(next);
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+  };
+
+  let order = 0;
 
   return (
     <section className="fav-page">
-      <PageHeader
-        title="Улюблене"
-        meta={
-          isPending || pair.length === 0
-            ? 'Дивлюсь…'
-            : (
-              <span className="fav-meta">
-                {pair.map((one, index) => (
-                  <span key={one.id}>
-                    {index > 0 && ' · '}
-                    {one.displayName} <b className="fav-count">{favoritesFilled(byPerson, one.id)}</b> із {total}
-                  </span>
-                ))}
-              </span>
-            )
-        }
-      />
+      <PageHeader title="Улюблене" />
 
       {pair.length > 0 && (
-        <>
-          <div className="fav-heads" aria-hidden="true">
-            {pair.map((one) => (
-              <span key={one.id} className="fav-head">{one.displayName}</span>
-            ))}
-          </div>
+        <div className="fav-people" role="tablist" aria-label="Чиє улюблене" onKeyDown={onTabKey}>
+          {pair.map((one, index) => (
+            <button
+              key={one.id}
+              type="button"
+              role="tab"
+              id={`fav-tab-${one.id}`}
+              aria-controls="fav-board"
+              aria-selected={index === shown}
+              tabIndex={index === shown ? 0 : -1}
+              onClick={() => setSide(index)}
+            >
+              <b>{one.displayName}</b>
+              <span>{isPending ? ' ' : `${favoritesFilled(byPerson, one.id)} з ${FAVORITE_KINDS.length}`}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
-          {isPending ? (
-            <div className="fav-loading" aria-hidden="true" />
-          ) : (
-            <ul className="fav-list">
-              {FAVORITE_KINDS.map((kind) => (
-                <FavoriteCard key={kind.key} kind={kind} pair={pair} byPerson={byPerson} people={people} />
-              ))}
-            </ul>
-          )}
-        </>
+      {pair.length > 0 && !isPending && (
+        <div
+          className="fav-board"
+          id="fav-board"
+          role="tabpanel"
+          aria-labelledby={`fav-tab-${pair[shown]!.id}`}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endSwipe}
+          onPointerCancel={endSwipe}
+          onClickCapture={(event) => {
+            if (!swiped.current) return;
+            swiped.current = false;
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        >
+          {board.map((group) => (
+            <section key={group.key} className="fav-group" data-tone={group.key} aria-label={group.label}>
+              <h2 className="section-title">{group.label}</h2>
+              {group.tiles.length > 0 && (
+                <ul className="fav-tiles">
+                  {group.tiles.map((kind) => (
+                    <li key={kind.key}>
+                      <FavoriteTile
+                        kind={kind}
+                        pair={pair}
+                        side={shown}
+                        order={order++}
+                        byPerson={byPerson}
+                        match={favoriteMatch(byPerson, ids, kind.key)}
+                        onOpen={() => setOpened({ kind, tone: group.key })}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {group.unknown.length > 0 && (
+                <div className="fav-unknown">
+                  {group.unknown.map((kind) => (
+                    <button key={kind.key} type="button" onClick={() => setOpened({ kind, tone: group.key })} aria-label={`Дописати: ${kind.label}`}>
+                      <PlusIcon size={16} />{kind.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+
+      {opened && (
+        <FavoriteSheet
+          kind={opened.kind}
+          tone={opened.tone}
+          pair={pair}
+          first={pair[shown]!.id}
+          byPerson={byPerson}
+          onClose={() => setOpened(null)}
+        />
       )}
     </section>
   );
 }
 
-function FavoriteCard({
-  kind,
-  pair,
-  byPerson,
-  people,
-}: {
+function FavoriteTile({ kind, pair, side, order, byPerson, match, onOpen }: {
   kind: FavoriteKind;
   pair: readonly Person[];
+  side: number;
+  /** Черга в хвилі перевертання. */
+  order: number;
   byPerson: FavoritesByPerson;
-  people: readonly Person[];
+  match: boolean;
+  onOpen: () => void;
 }) {
-  return (
-    <li className="fav-card">
-      <h2 className="fav-kind">{kind.label}</h2>
-      <div className="fav-halves">
-        {pair.map((person) => (
-          <FavoriteCell
-            key={person.id}
-            kind={kind}
-            person={person}
-            byPerson={byPerson}
-            people={people}
-          />
-        ))}
-      </div>
-    </li>
-  );
-}
-
-function FavoriteCell({
-  kind,
-  person,
-  byPerson,
-  people,
-}: {
-  kind: FavoriteKind;
-  person: Person;
-  byPerson: FavoritesByPerson;
-  people: readonly Person[];
-}) {
-  const row = byPerson.get(person.id)?.get(kind.key);
-  const value = row?.value ?? null;
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
-  const save = useSaveFavorite();
-
-  const authorId = writtenByOther(row);
-  const author = authorId === null ? null : people.find((one) => one.id === authorId);
-
-  const open = () => {
-    setDraft(value ?? '');
-    setEditing(true);
-  };
-
-  const commit = () => {
-    setEditing(false);
-    const change = favoriteChange(value, draft);
-    if (change.type === 'none') return;
-    save.mutate({
-      userId: person.id,
-      kind: kind.key,
-      value: change.type === 'clear' ? null : change.value,
-    });
-  };
-
-  const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      commit();
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      setEditing(false);
-    }
-  };
-
-  const whose = `${kind.label} — ${person.displayName}`;
-
-  if (editing) {
-    return (
-      <div className="fav-half fav-half--edit">
-        <input
-          className="fav-input"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
-          onKeyDown={onKey}
-          placeholder={kind.hint}
-          maxLength={FAVORITE_MAX_LENGTH}
-          aria-label={whose}
-          enterKeyHint="done"
-          autoComplete="off"
-          // Поле з'являється рівно тому, що його торкнулись: фокус —
-          // продовження того самого дотику, а не стрибок.
-          autoFocus
-        />
-      </div>
-    );
-  }
-
-  // Поки йде запис, показується вже нове значення: інакше половина на мить
-  // поверталась би до старого й пара думала б, що не збереглось.
-  const pending = save.isPending ? save.variables : undefined;
-  const shown = pending ? pending.value : value;
-
+  const person = pair[side]!;
+  const value = byPerson.get(person.id)?.get(kind.key)?.value;
   return (
     <button
       type="button"
-      className={`fav-half${shown === null ? ' fav-half--empty' : ''}`}
-      onClick={open}
-      aria-label={shown === null ? `${whose}: додати` : `${whose}: ${shown}. Змінити`}
+      className="fav-tile"
+      data-side={side}
+      style={{ '--wave': `${Math.min(order, 9) * 34}ms` } as CSSProperties}
+      aria-label={`${kind.label}, ${person.displayName}: ${value ?? 'ще не знаємо'}${match ? '. У вас однаково' : ''}. Змінити`}
+      onClick={onOpen}
     >
-      {shown === null ? (
-        <span className="fav-add">додати</span>
-      ) : (
-        <span className="fav-value">{shown}</span>
-      )}
-      {shown !== null && author && !pending && (
-        <span className="fav-author">рукою {ukrainianGenitive(author.displayName)}</span>
-      )}
+      {pair.map((one, index) => (
+        <TileFace key={one.id} kind={kind} value={byPerson.get(one.id)?.get(kind.key)?.value ?? null} back={index === 1} match={match} />
+      ))}
     </button>
+  );
+}
+
+function TileFace({ kind, value, back, match }: { kind: FavoriteKind; value: string | null; back: boolean; match: boolean }) {
+  const paint = kind.key === 'color' && value ? namedColor(value) : null;
+  return (
+    <span
+      className="fav-face"
+      data-back={back || undefined}
+      data-empty={value === null || undefined}
+      data-long={value !== null && (value.length > 22 || value.split(/[\s-]+/).some((word) => word.length > 11)) || undefined}
+      style={paint ? { '--face': paint, '--tone': inkOn(paint), '--ink': inkOn(paint), '--soft': inkOn(paint) } as CSSProperties : undefined}
+      aria-hidden="true"
+    >
+      <span className="fav-face-top">
+        <FavoriteArt kind={kind.key} season={value ? seasonOf(value) : null} size={46} />
+        {match && <i>в обох</i>}
+      </span>
+      <span className="fav-face-kind">{kind.label}</span>
+      <b>{value ?? 'ще не знаємо'}</b>
+    </span>
   );
 }

@@ -161,7 +161,6 @@ export default function TreeV2Scene() {
             reduceMotion={reduceMotion}
             island={island}
             form={form}
-            treeEvents={chronicle.tap}
           />
         </PortalStage>
         <EvolutionRuntimeProbe onMetrics={onRuntimeMetrics} />

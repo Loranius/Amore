@@ -1,180 +1,97 @@
-import { plural } from '@/lib/plural';
-import { useEffect, useMemo, useState } from 'react';
-import { daysInMonth, stepMonth, ymd } from '@/features/_shared/month';
+// ============================================================
+// Вихідні на місяць: торкнувся дня — вихідний, торкнувся ще раз — робочий.
+// ------------------------------------------------------------
+// Станів лишилось два (ADR-0285), тож зникли вибір «який стан ставити»,
+// режим «кілька днів» і лічильник пропусків: кожен дотик уже й є вибір.
+// ============================================================
+import { DAYS_UA, daysInMonth, firstMondayOffset, stepMonth, ymd } from '@/features/_shared/month';
 import type { Person } from '@/features/profile/profileModel';
-import {
-  useSchedule,
-  useScheduleBatchMutation,
-  useScheduleMutation,
-  type MarksMap,
-  type ScheduleChange,
-  type ScheduleMark,
-} from './useSchedule';
-import {
-  buildClearChanges,
-  buildCopyChanges,
-  buildTemplateChanges,
-  markLabel,
-  normalizeMark,
-  templateLabel,
-  type TemplateKind,
-} from './scheduleEditorModel';
-import { ScheduleEditorControls } from './ScheduleEditorControls';
-import { ScheduleEditorCalendar } from './ScheduleEditorCalendar';
-import { ScheduleEditorTemplates } from './ScheduleEditorTemplates';
+import { useSchedule, useScheduleBatchMutation, useScheduleMutation, type MarksMap, type ScheduleChange } from './useSchedule';
+import { TEMPLATE_LABEL, buildClearChanges, buildCopyChanges, buildTemplateChanges, type TemplateKind } from './scheduleEditorModel';
 
-export function ScheduleEditor({
-  user,
-  yr,
-  mo,
-  marks,
-  today,
-  onPendingSelectionChange,
-}: {
+const TEMPLATES: TemplateKind[] = ['weekend', 'two-two', 'three-three'];
+
+export function ScheduleEditor({ user, yr, mo, marks, today }: {
   user: Person;
   yr: number;
   mo: number;
   marks: MarksMap;
   today: string;
-  onPendingSelectionChange: (pending: boolean) => void;
 }) {
-  const [selectedMark, setSelectedMark] = useState<ScheduleMark>('Х');
-  const [bulkMode, setBulkMode] = useState(false);
-  const [selectedDates, setSelectedDates] = useState<Set<string>>(() => new Set());
-
-  const total = daysInMonth(yr, mo);
   const userMarks = marks[user.id] ?? {};
-  const previousMonth = stepMonth(yr, mo, -1);
-  const { data: previousMarks = {}, isPending: previousMonthPending } = useSchedule(previousMonth.yr, previousMonth.mo);
-  const singleMutation = useScheduleMutation(yr, mo);
-  const batchMutation = useScheduleBatchMutation(yr, mo);
-  const isPending = singleMutation.isPending || batchMutation.isPending;
-  const missingDates = useMemo(
-    () => Array.from({ length: total }, (_, index) => ymd(yr, mo, index + 1))
-      .filter((date) => normalizeMark(userMarks[date]) === ''),
-    [mo, total, userMarks, yr],
-  );
+  const previous = stepMonth(yr, mo, -1);
+  const { data: previousMarks, isPending: previousPending } = useSchedule(previous.yr, previous.mo);
+  const single = useScheduleMutation(yr, mo);
+  const batch = useScheduleBatchMutation(yr, mo);
+  const hasAny = Object.values(userMarks).some((mark) => mark === 'Х');
 
-  useEffect(() => {
-    const hasPendingSelection = selectedDates.size > 0;
-    onPendingSelectionChange(hasPendingSelection);
-    if (!hasPendingSelection) return;
-
-    const protectFromReload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', protectFromReload);
-    return () => {
-      window.removeEventListener('beforeunload', protectFromReload);
-      onPendingSelectionChange(false);
-    };
-  }, [onPendingSelectionChange, selectedDates.size]);
-
-  const applyChanges = (changes: ScheduleChange[], successMessage: string) => {
-    if (changes.length === 0 || isPending) return;
-    batchMutation.mutate({ changes, successMessage });
-  };
-
-  const onDay = (date: string) => {
-    if (isPending) return;
-    if (!bulkMode) {
-      singleMutation.mutate({ userId: user.id, date, mark: selectedMark });
-      return;
-    }
-    setSelectedDates((current) => {
-      const next = new Set(current);
-      if (next.has(date)) next.delete(date);
-      else next.add(date);
-      return next;
-    });
-  };
-
-  const toggleBulkMode = () => {
-    if (bulkMode && selectedDates.size > 0) {
-      const discard = window.confirm('Скасувати вибір позначених днів без застосування?');
-      if (!discard) return;
-    }
-    setBulkMode((current) => !current);
-    setSelectedDates(new Set());
-  };
-
-  const selectMissingDates = () => {
-    if (missingDates.length === 0 || isPending) return;
-    setBulkMode(true);
-    setSelectedDates((current) => new Set([...current, ...missingDates]));
-  };
-
-  const applySelected = () => {
-    const changes = [...selectedDates].map((date) => ({ userId: user.id, date, mark: selectedMark }));
-    if (changes.length === 0 || isPending) return;
-    batchMutation.mutate(
-      { changes, successMessage: `${markLabel(selectedMark)}: оновлено ${changes.length} ${plural(changes.length, 'день', 'дні', 'днів')}` },
-      { onSuccess: () => setSelectedDates(new Set()) },
-    );
-  };
-
-  const applyTemplate = (kind: TemplateKind) => {
-    if (!window.confirm('Шаблон замінить усі позначки цього місяця. Продовжити?')) return;
-    applyChanges(
-      buildTemplateChanges(user.id, yr, mo, kind),
-      `Шаблон «${templateLabel(kind)}» застосовано.`,
-    );
-  };
-
-  const copyPreviousMonth = () => {
-    if (previousMonthPending) return;
-    if (!window.confirm('Поточний місяць буде замінено графіком попереднього. Продовжити?')) return;
-    applyChanges(
-      buildCopyChanges({
-        userId: user.id,
-        yr,
-        mo,
-        previousYr: previousMonth.yr,
-        previousMo: previousMonth.mo,
-        previousMarks: previousMarks[user.id] ?? {},
-      }),
-      'Графік попереднього місяця скопійовано.',
-    );
-  };
-
-  const clearMonth = () => {
-    if (!window.confirm('Очистити всі позначки цього місяця?')) return;
-    applyChanges(buildClearChanges(user.id, yr, mo), 'Графік місяця очищено.');
+  // Заміна цілого місяця питає, лише коли є що втратити.
+  const replaceMonth = (changes: ScheduleChange[], successMessage: string) => {
+    if (batch.isPending) return;
+    if (hasAny && !window.confirm('Вихідні цього місяця буде замінено. Продовжити?')) return;
+    batch.mutate({ changes, successMessage });
   };
 
   return (
     <div className="sched-editor">
-      <ScheduleEditorControls
-        selectedMark={selectedMark}
-        onMarkChange={setSelectedMark}
-        bulkMode={bulkMode}
-        selectedCount={selectedDates.size}
-        missingCount={missingDates.length}
-        onToggleBulk={toggleBulkMode}
-        onSelectMissing={selectMissingDates}
-        onApplySelected={applySelected}
-        isPending={isPending}
-      />
-      <ScheduleEditorCalendar
-        user={user}
-        yr={yr}
-        mo={mo}
-        today={today}
-        userMarks={userMarks}
-        selectedMark={selectedMark}
-        bulkMode={bulkMode}
-        selectedDates={selectedDates}
-        isPending={isPending}
-        onDay={onDay}
-      />
-      <ScheduleEditorTemplates
-        isPending={isPending}
-        onTemplate={applyTemplate}
-        onCopyPrevious={copyPreviousMonth}
-        onClear={clearMonth}
-        copyDisabled={isPending || previousMonthPending}
-      />
+      <p className="sched-editor-hint">Торкніться дня, щоб зробити його вихідним. Решта днів робочі.</p>
+      <div className="sched-board">
+        <div className="sched-grid" role="group" aria-label={`Вихідні: ${user.displayName}`}>
+          {DAYS_UA.map((dayName) => <div key={dayName} className="sched-dow">{dayName}</div>)}
+          {Array.from({ length: firstMondayOffset(yr, mo) }, (_, index) => <span key={`empty-${index}`} />)}
+          {Array.from({ length: daysInMonth(yr, mo) }, (_, index) => {
+            const date = ymd(yr, mo, index + 1);
+            const isOff = userMarks[date] === 'Х';
+            return (
+              <button
+                key={date}
+                type="button"
+                className={`sched-cell sched-editor-cell${isOff ? ' is-off' : ''}${date === today ? ' sched-cell--today' : ''}`}
+                aria-pressed={isOff}
+                aria-label={`${index + 1}, ${isOff ? 'вихідний' : 'робочий'}`}
+                onClick={() => single.mutate({ userId: user.id, date, mark: isOff ? '' : 'Х' })}
+              >
+                <span className="sched-cell-num">{index + 1}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <h2 className="section-title">Увесь місяць одразу</h2>
+      <div className="sched-editor-row">
+        {TEMPLATES.map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            className="btn btn-ghost"
+            disabled={batch.isPending}
+            onClick={() => replaceMonth(buildTemplateChanges(user.id, yr, mo, kind), `Вихідні: ${TEMPLATE_LABEL[kind].toLowerCase()}`)}
+          >
+            {TEMPLATE_LABEL[kind]}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={batch.isPending || previousPending}
+          onClick={() => replaceMonth(buildCopyChanges({
+            userId: user.id, yr, mo, previousYr: previous.yr, previousMo: previous.mo, previousMarks: previousMarks?.[user.id] ?? {},
+          }), 'Вихідні минулого місяця скопійовано.')}
+        >
+          Як минулого місяця
+        </button>
+        {hasAny && (
+          <button
+            type="button"
+            className="btn btn-ghost sched-editor-clear"
+            disabled={batch.isPending}
+            onClick={() => replaceMonth(buildClearChanges(user.id, yr, mo), 'Вихідні прибрано.')}
+          >
+            Прибрати всі
+          </button>
+        )}
+      </div>
     </div>
   );
 }

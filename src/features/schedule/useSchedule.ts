@@ -1,6 +1,9 @@
 // ============================================================
-// useSchedule — графік роботи
+// useSchedule — вихідні пари
 // ------------------------------------------------------------
+// Записують лише вихідні; решта днів робочі самі (ADR-0285). Старі рядки
+// робочих змін лишаються в базі, але сюди не приходять.
+//
 // Місячний запит work_schedule → мапа { user_id: { date: mark } }.
 // Окрема одиночна мутація лишається для простих змін, а batch-мутація
 // обслуговує масове редагування, шаблони та копіювання місяця.
@@ -12,7 +15,8 @@ import { monthRange, monthKeyOf } from '@/features/_shared/month';
 import { useToast } from '@/providers/ToastProvider';
 import type { WorkScheduleRow } from '@/types';
 
-export type ScheduleMark = '' | 'Р' | 'Х';
+/** 'Х' — вихідний, '' — звичайний робочий день. */
+export type ScheduleMark = '' | 'Х';
 
 /** user_id → (date → mark). */
 export type MarksMap = Record<number, Record<string, string>>;
@@ -99,6 +103,7 @@ export function useSchedule(yr: number, mo: number) {
       const { data, error } = await supabase
         .from('work_schedule')
         .select('date,user_id,mark')
+        .eq('mark', 'Х')
         .gte('date', from)
         .lte('date', to);
       if (error) throw error;

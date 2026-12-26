@@ -7,31 +7,18 @@
 //   event — дата / свято / день народження; лишається позначкою в календарі
 //           й отримує Telegram-нагадування, але НЕ стає планом.
 //
-// ЩО ЗМІНИЛОСЬ І ЧОМУ. Власник: «не подобається взагалі все». Три напрями
-// зняті в `plans-lab.html`, обрано C — вісь РІШЕННЯ. Теза не зі смаку, а
-// з заміру бази: **п'ять із шести відкритих записів не мають дати**, а
-// сітка місяця займала 40% першого вікна, щоб показати одну крапку.
+// План — це квиток, і весь екран складений із квитків (ADR-0287):
+// найближчий великий, далі менші, задуми без дати — порожні квитки, які
+// кладуть на день, прожите — відірвані корінці. Станів три — Задум /
+// Заплановано / Прожито (`planStage.ts`).
 //
-// Тепер зверху стоїть один план, заради якого модуль відкривають, під ним
-// колода задумів з однією дією — дати дату, — а списки живуть за тихими
-// лічильниками.
-//
-// КАЛЕНДАР НЕ ВИДАЛЕНИЙ, І ЦЕ ВАЖЛИВО. Макет C його не показував, але
-// перевірка маршрутів перед роботою знайшла, що `/calendar` — це
-// **редирект сюди**: іншого місяця в порталі немає. Викинути сітку
-// означало б забрати в пари єдиний календар. Тому вона спустилась у свій
-// лічильник, а `/calendar` веде на `?view=calendar` і розкриває її одразу.
-//
-// ADR-0256 (власник: «модуль дуже великий і важкий»). Під шапкою —
-// смуга тижня, що розгортається в той самий місяць; колода лишилась як є;
-// велику картку плану й три рядки-лічильники замінив один список
-// «Заплановано» за датою й тихий рядок «Прожито разом». Станів три —
-// Задум / Заплановано / Прожито (`planStage.ts`).
+// Календар тут єдиний на весь портал: `/calendar` — редирект сюди, тож
+// смуга тижня під шапкою розгортається в місяць.
 // ============================================================
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSettledPending } from '@/lib/useSettledPending';
-import { CalendarIcon, ChevronRightIcon } from '@/components/icons/UiIcon';
+import { CalendarIcon } from '@/components/icons/UiIcon';
 import { currentYearMonth, stepMonth } from '@/features/_shared/month';
 import { useCalendarMutations, useEvents } from '@/features/calendar/useCalendar';
 import { enrichEvent, sortEnriched } from '@/features/calendar/calendarUtils';
@@ -39,9 +26,8 @@ import { CalendarMonthView } from '@/features/calendar/CalendarViews';
 import { AddEventModal } from '@/features/calendar/AddEventModal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { AddPlanModal } from './AddPlanModal';
-import { PlanLead } from './PlanLead';
+import { LeadTicket, LivedStubs, PastTicket, PlanTickets } from './PlanTicket';
 import { PlanIdeaDeck } from './PlanIdeaDeck';
-import { PlanStageList } from './PlanStageList';
 import { PlanWeekStrip } from './PlanWeekStrip';
 import { stageIdeas, stageLived, planAgenda, weekDays } from './planStage';
 import { usePlanMutations, usePlans } from './usePlans';
@@ -59,6 +45,9 @@ type EventModal = {
 
 /** Що розгорнуто: місяць у смузі тижня й список прожитого. Календар приходить із рядка запиту. */
 type OpenSection = 'lived' | 'calendar';
+
+/** Два ряди корінців; решта — за кнопкою. */
+const LIVED_FIRST = 6;
 
 export function PlansPage() {
   const navigate = useNavigate();
@@ -96,7 +85,9 @@ export function PlansPage() {
 
   const plansQuery = usePlans();
   const eventsQuery = useEvents();
-  const { addPlan, confirmPlan, updatePlan } = usePlanMutations();
+  const { addPlan, confirmPlan, updatePlan, setStatus } = usePlanMutations();
+  /** Щойно відірваний корінець: помилковий рух можна одразу повернути. */
+  const [torn, setTorn] = useState<PlanRow | null>(null);
   const { addEvent, updateEvent } = useCalendarMutations();
 
   const plans = useMemo(() => plansQuery.data ?? [], [plansQuery.data]);
@@ -215,25 +206,42 @@ export function PlansPage() {
             />
           </PlanWeekStrip>
 
-          {agenda.lead && <PlanLead plan={agenda.lead} today={today} />}
+          {agenda.lead && <LeadTicket plan={agenda.lead} today={today} />}
+
+          {(agenda.past.length > 0 || torn) && (
+            <>
+              <h2 className="section-title">Дата минула</h2>
+              <ul className="tk-list">
+                {agenda.past.map((plan) => (
+                  <PastTicket
+                    key={plan.id}
+                    plan={plan}
+                    onLived={(id) => { setTorn(plan); setStatus.mutate({ id, status: 'done' }); }}
+                  />
+                ))}
+              </ul>
+              {torn && !agenda.past.some((plan) => plan.id === torn.id) && (
+                <p className="pf-torn" role="status">
+                  <span>«{torn.title}» прожито</span>
+                  <button type="button" className="btn btn-ghost" onClick={() => { setStatus.mutate({ id: torn.id, status: torn.status }); setTorn(null); }}>
+                    Повернути
+                  </button>
+                </p>
+              )}
+            </>
+          )}
 
           {agenda.next.length > 0 && (
             <>
               <h2 className="section-title">{agenda.lead ? 'Далі' : 'Заплановано'}</h2>
-              <PlanStageList plans={agenda.next} onConfirm={(id) => confirmPlan.mutate(id)} />
-            </>
-          )}
-
-          {agenda.past.length > 0 && (
-            <>
-              <h2 className="section-title">Дата минула. Прожили?</h2>
-              <PlanStageList plans={agenda.past} />
+              <PlanTickets plans={agenda.next} onConfirm={(id) => confirmPlan.mutate(id)} />
             </>
           )}
 
           {ideas.length > 0 && (
               <PlanIdeaDeck
                 ideas={ideas}
+                plans={plans}
                 busy={updatePlan.isPending}
                 /*
                  * `date_precision: 'day'` разом зі `start_date` — саме та
@@ -267,17 +275,13 @@ export function PlansPage() {
 
           {lived.length > 0 && (
             <>
-              <button
-                type="button"
-                className="fold-row pf-lived"
-                aria-expanded={open.has('lived')}
-                onClick={() => toggle('lived')}
-              >
-                <span>Прожито разом</span>
-                <b>{lived.length}</b>
-                <ChevronRightIcon size={18} />
-              </button>
-              {open.has('lived') && <PlanStageList plans={lived} lived />}
+              <h2 className="section-title">Прожито разом</h2>
+              <LivedStubs plans={open.has('lived') ? lived : lived.slice(0, LIVED_FIRST)} />
+              {lived.length > LIVED_FIRST && (
+                <button type="button" className="btn btn-ghost pf-lived" aria-expanded={open.has('lived')} onClick={() => toggle('lived')}>
+                  {open.has('lived') ? 'Згорнути' : `Усі ${lived.length}`}
+                </button>
+              )}
             </>
           )}
         </div>

@@ -188,7 +188,7 @@ describe('колода «Що наступне?» гортається свай�
   it('картка слухає жест і клавіатуру, а вертикаль на ній належить колоді', () => {
     expect(deck).toContain('onPointerDown={onPointerDown}');
     expect(deck).toContain("event.key === 'ArrowDown'");
-    expect(css).toMatch(/\.pf-card--swipe\s*\{[^}]*touch-action:\s*pan-x/);
+    expect(css).toMatch(/\.pf-card\s*\{[^}]*touch-action:\s*pan-x/);
   });
 
   it('після свайпу відпускання над кнопкою — не клік', () => {

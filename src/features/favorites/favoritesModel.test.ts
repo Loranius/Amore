@@ -5,11 +5,17 @@ import { MORE_ITEMS, MORE_PREFIXES } from '@/app/nav';
 import { qk, realtimeInvalidation } from '@/lib/queryKeys';
 import type { UserFavoriteRow } from '@/types';
 import {
+  FAVORITE_GROUPS,
   FAVORITE_KINDS,
   FAVORITE_MAX_LENGTH,
+  favoriteBoard,
   favoriteChange,
+  favoriteMatch,
   favoritesFilled,
   groupFavorites,
+  inkOn,
+  namedColor,
+  seasonOf,
   writtenByOther,
 } from './favoritesModel';
 
@@ -138,4 +144,54 @@ describe('зміни партнера видно одразу (ADR-0264, поп�
     expect(realtimeMigration).toContain('alter publication supabase_realtime add table public.user_favorites');
     expect(realtimeInvalidation.user_favorites).toEqual([qk.favorites()]);
   });
+});
+
+describe('дошка (ADR-0288)', () => {
+  const map = groupFavorites([
+    row({ user_id: 1, kind: 'food', value: 'Вареники' }),
+    row({ user_id: 2, kind: 'food', value: 'вареники!' }),
+    row({ user_id: 2, kind: 'city', value: 'Львів' }),
+  ]);
+
+  it('групи покривають увесь каталог рівно раз', () => {
+    const keys = FAVORITE_GROUPS.flatMap((group) => [...group.kinds]);
+    expect([...keys].sort()).toEqual(FAVORITE_KINDS.map((kind) => kind.key).sort());
+  });
+
+  it('місце плитки не залежить від того, чию сторону видно', () => {
+    expect(favoriteBoard(map, [1, 2])).toEqual(favoriteBoard(map, [2, 1]));
+    const world = favoriteBoard(map, [1, 2]).find((group) => group.key === 'world')!;
+    expect(world.tiles.map((kind) => kind.key)).toEqual(['city']);
+    expect(world.unknown.map((kind) => kind.key)).toEqual(['place', 'dream']);
+  });
+
+  it('збіг — однакова відповідь обох, без огляду на регістр і розділові', () => {
+    expect(favoriteMatch(map, [1, 2], 'food')).toBe(true);
+    expect(favoriteMatch(map, [1, 2], 'city')).toBe(false);
+    expect(favoriteMatch(map, [1, 2], 'book')).toBe(false);
+  });
+});
+
+describe('колір словами', () => {
+  it('упізнає корінь у будь-якій формі, а в складеній назві — головне слово', () => {
+    expect(namedColor('Смарагдовий')).toBe(namedColor('темно-смарагдова'));
+    expect(namedColor('бузковий')).not.toBeNull();
+    expect(namedColor("м'ятний")).toBe('#8fd0b4');
+    expect(namedColor('жовто-зелений')).toBe(namedColor('зелений'));
+  });
+
+  it('невідоме не вигадує', () => {
+    expect(namedColor('мобільний')).toBeNull();
+    expect(namedColor('колір першого снігу')).toBeNull();
+  });
+
+  it('напис на кожній плитці читається', () => {
+    expect(inkOn('#f5f3ee')).toBe('#101417');
+    expect(inkOn('#17181a')).toBe('#ffffff');
+    expect(inkOn('#6d1f2c')).toBe('#ffffff');
+  });
+});
+
+it('пора року впізнається за словом', () => {
+  expect(['рання осінь', 'Літо', 'весна', 'зима', 'усі'].map(seasonOf)).toEqual(['autumn', 'summer', 'spring', 'winter', null]);
 });

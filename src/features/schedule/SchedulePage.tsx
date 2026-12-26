@@ -35,7 +35,6 @@ export function SchedulePage() {
   const [{ yr, mo }, setYm] = useState(() => initialYearMonth(searchParams));
   const [editMode, setEditMode] = useState(() => searchParams.get('edit') === '1');
   const [editUserId, setEditUserId] = useState<number | null>(null);
-  const [hasPendingBulkSelection, setHasPendingBulkSelection] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [remindedKeys, setRemindedKeys] = useState<Set<string>>(() => new Set());
 
@@ -95,20 +94,6 @@ export function SchedulePage() {
     const nextMonth = yearMonthFromParam(requestedMonth);
     if (!nextMonth && !requestedEdit) return;
 
-    if (hasPendingBulkSelection) {
-      const discard = window.confirm(
-        'Є вибрані дні, до яких зміни ще не застосовано. Скасувати цей вибір і відкрити нагадування?',
-      );
-      if (!discard) {
-        const cleaned = new URLSearchParams(searchParams);
-        cleaned.delete('month');
-        cleaned.delete('edit');
-        setSearchParams(cleaned, { replace: true });
-        return;
-      }
-    }
-
-    setHasPendingBulkSelection(false);
     if (nextMonth) setYm(nextMonth);
     if (requestedEdit) {
       setEditUserId(null);
@@ -120,7 +105,7 @@ export function SchedulePage() {
     cleaned.delete('month');
     cleaned.delete('edit');
     setSearchParams(cleaned, { replace: true });
-  }, [hasPendingBulkSelection, requestedEdit, requestedMonth, searchParams, setSearchParams]);
+  }, [requestedEdit, requestedMonth, searchParams, setSearchParams]);
 
   const statusOf = useMemo(() => {
     const map = new Map<string, DayStatus>();
@@ -163,36 +148,14 @@ export function SchedulePage() {
     [allPlans],
   );
 
-  const canDiscardPendingSelection = () => {
-    if (!hasPendingBulkSelection) return true;
-    return window.confirm('Є вибрані дні, до яких зміни ще не застосовано. Скасувати цей вибір?');
-  };
-
   const toggleEditMode = () => {
-    if (editMode && !canDiscardPendingSelection()) return;
     if (!editMode && editUserId === null) setEditUserId(currentUser?.id ?? users[0]?.id ?? null);
-    setHasPendingBulkSelection(false);
     setEditMode((current) => !current);
     setSelectedDate(null);
   };
 
-  const changeMonth = (next: { yr: number; mo: number }) => {
-    if (!canDiscardPendingSelection()) return;
-    setHasPendingBulkSelection(false);
-    setYm(next);
-  };
-
-  const changeEditUser = (userId: number) => {
-    if (userId === activeEditUser?.id) return;
-    if (!canDiscardPendingSelection()) return;
-    setHasPendingBulkSelection(false);
-    setEditUserId(userId);
-  };
-
   const openEditorForUser = (userId: number) => {
     if (editMode && userId === activeEditUser?.id) return;
-    if (!canDiscardPendingSelection()) return;
-    setHasPendingBulkSelection(false);
     setEditUserId(userId);
     setEditMode(true);
     setSelectedDate(null);
@@ -224,8 +187,8 @@ export function SchedulePage() {
 
   return (
     <section className="sched">
-      {/* «Заповнити» — те, чого картка дня не вміє: шаблони, копія минулого
-          місяця, очищення й кілька днів одразу (ADR-0208). */}
+      {/* Те, чого картка дня не вміє: багато днів підряд, шаблони й копія
+          минулого місяця (ADR-0208). */}
       <PageHeader
         title="Графік"
         action={(
@@ -234,9 +197,9 @@ export function SchedulePage() {
             className="btn btn-ghost"
             onClick={toggleEditMode}
             aria-pressed={editMode}
-            aria-label={editMode ? 'Завершити заповнення місяця' : 'Заповнити місяць гуртом'}
+            aria-label={editMode ? 'Завершити' : 'Додати вихідні на місяць'}
           >
-            {editMode ? 'Готово' : 'Заповнити'}
+            {editMode ? 'Готово' : 'Додати вихідні'}
           </button>
         )}
       />
@@ -254,18 +217,17 @@ export function SchedulePage() {
           ) : (
             <>
               <h2>Спільного вихідного поки немає</h2>
-              <p>Заповніть найближчі дні обоє, і перша вільна дата з’явиться тут.</p>
+              <p>Додайте вихідні обоє, і перша спільна дата з’явиться тут.</p>
             </>
           )}
         </section>
       )}
 
-      <ScheduleMonthNav yr={yr} mo={mo} onChange={changeMonth} />
+      <ScheduleMonthNav yr={yr} mo={mo} onChange={setYm} />
 
       <ScheduleCompletionStatus
         users={users}
         marks={marks}
-        total={total}
         currentUserId={currentUser?.id ?? null}
         canRemind={canRemindForMonth}
         remindingUserId={remindingUserId}
@@ -276,9 +238,9 @@ export function SchedulePage() {
 
       {editMode ? (
         <div className="sched-edit-panel">
-          <div className="segmented" role="tablist" aria-label="Чий графік заповнювати">
+          <div className="segmented" role="tablist" aria-label="Чиї вихідні">
             {users.map((user) => (
-              <button key={user.id} type="button" role="tab" aria-selected={activeEditUser?.id === user.id} onClick={() => changeEditUser(user.id)}>
+              <button key={user.id} type="button" role="tab" aria-selected={activeEditUser?.id === user.id} onClick={() => setEditUserId(user.id)}>
                 {user.displayName}
               </button>
             ))}
@@ -291,7 +253,6 @@ export function SchedulePage() {
               mo={mo}
               marks={marks}
               today={today}
-              onPendingSelectionChange={setHasPendingBulkSelection}
             />
           )}
         </div>

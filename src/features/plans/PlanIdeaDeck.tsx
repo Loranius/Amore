@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { Link } from 'react-router-dom';
 import { PLAN_CATEGORIES } from './planConstants';
 import { formatDateUA } from '@/features/_shared/month';
+import { PlanLanding, landingDayAt, type HeldTicket } from './PlanLanding';
+import { StubDate } from './PlanTicket';
 import type { PlanRow } from '@/types';
 import {
   DECK_DRAG_SLOP,
@@ -13,46 +15,28 @@ import {
 } from './ideaDeckSwipe';
 
 // ============================================================
-// Колода задумів: екран, який перетворює задум на план.
+// Колода задумів: квитки без дати (ADR-0207, ADR-0287).
 // ------------------------------------------------------------
-// ЦЕ СЕРЦЕ ВАРІАНТА C, і воно виросло з заміру, а не зі смаку: у базі пари
-// **п'ять із шести відкритих записів не мають дати**. Список, який показує
-// їх плитками поруч із датованими, ставить не те питання. Питання одне —
-// «а коли?», — і тут на нього є рівно одна кнопка.
+// Питання до задуму одне — «а коли?». Відповідь тепер можна дати рукою:
+// затиснути квиток, винести його на поле днів і покласти. Кнопка
+// «Запланувати» відкриває те саме поле для дотику.
 //
-// ЧОМУ КОЛОДА, А НЕ СПИСОК. Список із п'яти однакових карток просить
-// вибрати; колода показує ОДИН і питає про нього. Порядок не випадковий:
-// `stageIdeas` кладе першим той, що лежить найдовше (`Гончарство` — від
-// 29 липня). Тобто екран сам піднімає найзанедбаніше, а не те, що згори.
+// Гортання лишилось, як просив власник (ADR-0213): вгору — наступний,
+// вниз — попередній, по колу. За переднім видно два наступні — це справжні
+// задуми зі своїми назвами, і дотик по назві виводить його наперед.
 //
-// ЧОМУ НАТИВНИЙ `input[type=date]`, А НЕ ВЛАСНИЙ КАЛЕНДАР. Той самий
-// елемент уже стоїть на сторінці плану (`PlanDetailsPage`), і другий
-// спосіб вибрати дату означав би дві різні поведінки на одне поле. Плюс
-// нативний віджет — це календар телефона з його мовою, розміром дотику й
-// доступністю, які ми не переписуємо краще.
-//
-// ЩО ВІН ПИШЕ. `date_precision: 'day'` разом зі `start_date` — саме та
-// пара, якої чекає `hasPreciseDate`, тобто задум одразу стає видимим і в
-// сітці місяця, і у відліку. Без `date_precision` план лишився б «без
-// точної дати» й зник би з обох.
+// На самій картці сторінка вертикально не гортається
+// (`touch-action: pan-x`); над і під нею — як завжди.
 // ============================================================
 
-/*
- * СВАЙП ЗАМІСТЬ «ДАЛІ» (ADR-0213). Власник: «свайп вверх — наступний план,
- * вниз — попередній, каруселлю; прибери кнопку "далі"». Рішення «гортати чи
- * ні» — чисте й під тестом (`ideaDeckSwipe.ts`); тут лише жест і рух.
- *
- * ЦІНА НАЗВАНА. Вертикальний свайп і прокрутка сторінки — один і той самий
- * рух пальця, тож на самій картці сторінка вертикально не гортається
- * (`touch-action: pan-x`). Над і під карткою — гортається як завжди.
- *
- * Клавіатура не втрачає нічого: картка фокусується, ↓ — наступний, ↑ —
- * попередній, а лічильник оголошує, де ти.
- */
 /** Відколи задум чекає — для підпису в колоді. */
 function waitingSince(createdAt: string): string {
   return formatDateUA(createdAt.slice(0, 10));
 }
+
+/** Скільки тримати, щоб квиток піднявся. */
+const LIFT_MS = 260;
+const LAND_MS = 200;
 
 type DeckPhase =
   | { kind: 'idle' }
@@ -66,14 +50,16 @@ function reducedMotion(): boolean {
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
+export function PlanIdeaDeck({ ideas, plans, onPickDate, busy }: {
   ideas: readonly PlanRow[];
+  plans: readonly PlanRow[];
   onPickDate: (id: number, iso: string) => void;
   busy: boolean;
 }) {
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<DeckPhase>({ kind: 'idle' });
-  const dateRef = useRef<HTMLInputElement>(null);
+  const [landing, setLanding] = useState<{ idea: PlanRow; held: HeldTicket | null } | null>(null);
+  const lift = useRef<{ id: number; timer: number; x: number; y: number; up: boolean } | null>(null);
   const cardRef = useRef<HTMLElement>(null);
   const gesture = useRef<{
     id: number; startY: number; startX: number; lastY: number; lastT: number; velocity: number; dragging: boolean;
@@ -85,6 +71,7 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
 
   useEffect(() => () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
+    if (lift.current) window.clearTimeout(lift.current.timer);
   }, []);
 
   const count = ideas.length;
@@ -111,6 +98,18 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
     }, DECK_TRANSITION_MS);
   }, [count]);
 
+  /*
+   * Піднятий квиток веде палець, а не браузер: без цього телефон на перший
+   * горизонтальний рух починає прокрутку й скасовує вказівник.
+   */
+  useEffect(() => {
+    const hold = (event: TouchEvent) => { if (lift.current?.up && event.cancelable) event.preventDefault(); };
+    document.addEventListener('touchmove', hold, { passive: false });
+    return () => document.removeEventListener('touchmove', hold);
+  }, []);
+
+  const closeLanding = useCallback(() => setLanding(null), []);
+
   if (count === 0) return null;
 
   // Індекс може пережити зміну списку (задум дістав дату й пішов), тож
@@ -118,10 +117,32 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
   const position = index % count;
   const idea = ideas[position]!;
   const cat = PLAN_CATEGORIES[idea.category];
+  // Дальший перший: ближчий лягає поверх нього.
+  const behind = [2, 1].filter((step) => step < count);
+
+  const pick = (iso: string) => {
+    setLanding(null);
+    onPickDate(idea.id, iso);
+  };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (count < 2 || phase.kind === 'leave') return;
+    if (phase.kind === 'leave' || landing) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    swallowClick.current = false;
+    const card = event.currentTarget;
+    const { pointerId, clientX: x, clientY: y } = event;
+    lift.current = {
+      id: pointerId, x, y, up: false,
+      timer: window.setTimeout(() => {
+        if (!lift.current) return;
+        lift.current.up = true;
+        gesture.current = null;
+        swallowClick.current = true;
+        navigator.vibrate?.(12);
+        try { card.setPointerCapture(pointerId); } catch { /* вказівник уже зник */ }
+        setLanding({ idea, held: { x, y, over: null, landed: null } });
+      }, LIFT_MS),
+    };
     gesture.current = {
       id: event.pointerId,
       startY: event.clientY,
@@ -134,6 +155,19 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const l = lift.current;
+    if (l?.id === event.pointerId) {
+      if (l.up) {
+        const over = landingDayAt(event.clientX, event.clientY)?.iso ?? null;
+        if (over && over !== landing?.held?.over) navigator.vibrate?.(8);
+        setLanding({ idea, held: { x: event.clientX, y: event.clientY, over, landed: null } });
+        return;
+      }
+      if (Math.hypot(event.clientX - l.x, event.clientY - l.y) > DECK_DRAG_SLOP) {
+        window.clearTimeout(l.timer);
+        lift.current = null;
+      }
+    }
     const g = gesture.current;
     if (g === null || g.id !== event.pointerId) return;
     const dy = event.clientY - g.startY;
@@ -143,7 +177,7 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
         if (Math.abs(event.clientX - g.startX) > DECK_DRAG_SLOP) gesture.current = null;
         return;
       }
-      if (Math.abs(dy) < DECK_DRAG_SLOP) return;
+      if (count < 2 || Math.abs(dy) < DECK_DRAG_SLOP) return;
       g.dragging = true;
       swallowClick.current = true;
       try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* вказівник уже зник */ }
@@ -157,6 +191,23 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
   };
 
   const finish = (event: ReactPointerEvent<HTMLElement>, cancelled: boolean) => {
+    const l = lift.current;
+    if (l?.id === event.pointerId) {
+      window.clearTimeout(l.timer);
+      lift.current = null;
+      if (l.up) {
+        const target = cancelled ? null : landingDayAt(event.clientX, event.clientY);
+        // Не донесли до дня — поле лишається, день можна обрати дотиком.
+        if (!target) { setLanding(cancelled ? null : { idea, held: null }); return; }
+        const box = target.cell.getBoundingClientRect();
+        setLanding({ idea, held: {
+          x: event.clientX, y: event.clientY, over: target.iso,
+          landed: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+        } });
+        window.setTimeout(() => pick(target.iso), reducedMotion() ? 0 : LAND_MS);
+        return;
+      }
+    }
     const g = gesture.current;
     gesture.current = null;
     if (g === null || g.id !== event.pointerId || !g.dragging) return;
@@ -196,9 +247,18 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
         <span aria-live="polite">{position + 1} з {count}</span>
       </header>
       <div className="pf-deck-stack">
+      {behind.map((step) => {
+        const next = ideas[(position + step) % count]!;
+        return (
+          <button key={next.id} type="button" className="pf-peek" data-step={step} aria-label={`Показати: ${next.title}`} onClick={() => setIndex((position + step) % count)}>
+            {next.title}
+          </button>
+        );
+      })}
       <article
         ref={cardRef}
-        className={`pf-card${count > 1 ? ' pf-card--swipe' : ''}`}
+        className="tk tk--idea pf-card"
+        data-lifted={landing?.held ? 'true' : undefined}
         style={cardStyle}
         tabIndex={count > 1 ? 0 : undefined}
         aria-label={count > 1 ? `${idea.title}. Свайп угору — наступний задум, униз — попередній.` : undefined}
@@ -206,6 +266,7 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
         onPointerMove={onPointerMove}
         onPointerUp={(event) => finish(event, false)}
         onPointerCancel={(event) => finish(event, true)}
+        onContextMenu={(event) => { if (lift.current) event.preventDefault(); }}
         onClickCapture={(event) => {
           if (!swallowClick.current) return;
           swallowClick.current = false;
@@ -218,38 +279,22 @@ export function PlanIdeaDeck({ ideas, onPickDate, busy }: {
           if (event.key === 'ArrowUp') { event.preventDefault(); go('prev'); }
         }}
       >
-        <h3 className="pf-card-title">
-          <Link to={`/plans/${idea.id}`}>{idea.title}</Link>
-        </h3>
-        <p className="pf-card-why"><cat.Icon size={16} /> Чекає від {waitingSince(idea.created_at)}</p>
-        <button
-          type="button"
-          className="btn pf-card-date"
-          disabled={busy}
-          onClick={() => {
-            const input = dateRef.current;
-            if (!input) return;
-            // `showPicker` є не всюди; без нього лишається фокус на полі.
-            if (typeof input.showPicker === 'function') input.showPicker();
-            else input.focus();
-          }}
-        >
-          Запланувати
-        </button>
-
-        <input
-          key={idea.id}
-          ref={dateRef}
-          className="pf-card-input"
-          type="date"
-          aria-label={`Дата для «${idea.title}»`}
-          onChange={(event) => {
-            const iso = event.target.value;
-            if (iso) onPickDate(idea.id, iso);
-          }}
-        />
+        <div className="tk-main">
+          <div className="tk-stub"><StubDate plan={idea} /></div>
+          <div className="tk-body">
+            <h3><Link to={`/plans/${idea.id}`} draggable={false}>{idea.title}</Link></h3>
+            <p className="tk-when"><cat.Icon size={16} /> Чекає від {waitingSince(idea.created_at)}</p>
+            <button type="button" className="btn pf-card-date" disabled={busy} onClick={() => setLanding({ idea, held: null })}>
+              Запланувати
+            </button>
+          </div>
+        </div>
       </article>
       </div>
+      <p className="pf-deck-hint">Затисніть квиток і покладіть на день</p>
+      {landing && (
+        <PlanLanding idea={landing.idea} plans={plans} held={landing.held} onPick={pick} onClose={closeLanding} />
+      )}
     </section>
   );
 }

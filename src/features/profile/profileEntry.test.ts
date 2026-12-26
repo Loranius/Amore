@@ -95,7 +95,7 @@ describe('підпис доходить до екранів', () => {
   const displaySites: ReadonlyArray<readonly [string, string[], string]> = [
     ['вкладки графіка', ['features', 'schedule', 'SchedulePage.tsx'], 'user.displayName'],
     ['картки заповнення графіка', ['features', 'schedule', 'ScheduleCompletionStatus.tsx'], 'user.displayName'],
-    ['заголовок редактора графіка', ['features', 'schedule', 'ScheduleEditorCalendar.tsx'], 'user.displayName'],
+    ['заголовок редактора графіка', ['features', 'schedule', 'ScheduleEditor.tsx'], 'user.displayName'],
     ['перемикач людей у «Замірах»', ['features', 'sizes', 'SizesPage.tsx'], 'one.displayName'],
     ['чий день народження в календарі', ['features', 'calendar', 'AddEventModal.tsx'], 'user.displayName'],
     ['вкладки бажань', ['features', 'wishlist', 'WishlistPage.tsx'], 'partner.displayName'],

@@ -1,19 +1,19 @@
 // ============================================================
-// Хроніка в сцені (ADR-0238): що кожна з трьох сцен робить однаково.
+// Хроніка в сцені (ADR-0238): що кожна сцена робить однаково.
 // ------------------------------------------------------------
 //   * публікує вид і знімок, з якого він виріс, — шторці головної;
-//   * відкриває хроніку дотиком (не перетягуванням) по об'єкту;
 //   * віддає дату, на яку малювати об'єкт (повзунок часу);
 //   * переводить опорну точку запису в координати сцени для камери.
+//
+// Дотик по об'єкту нічого не відкриває (власник, 2026-12-26): хроніка
+// починається лише з «Історії росту» вгорі, а об'єкт можна крутити вільно.
 // ============================================================
-import { useEffect, useMemo, useRef } from 'react';
-import type { ThreeEvent } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
 import type { CrystalV2Snapshot } from '@/engine/species/crystalV2/model';
-import { isCrystalTap, type CrystalPointerSample } from '@/features/home/crystal3d/evolution/tapGesture';
 import type { PortalInspect } from '@/features/home/crystal3d/scene/PortalStage';
 import type { HomeArtifact } from '@/features/home/homeArtifact';
 import type { ChronicleAnchor, V3 } from './anchors';
-import { openChronicle, publishChronicleSubject, useChronicle } from './chronicleStore';
+import { publishChronicleSubject, useChronicle } from './chronicleStore';
 
 /** Куди вид ставить об'єкт у сцені: з одиниць моделі й з часток острова. */
 export interface ChroniclePlacement {
@@ -37,20 +37,6 @@ export function useChronicleScene(
     if (home && snapshot) publishChronicleSubject({ species, snapshot });
   }, [home, snapshot, species]);
 
-  const down = useRef<CrystalPointerSample | null>(null);
-  const tap = useMemo(() => ({
-    onPointerDown: (event: ThreeEvent<PointerEvent>) => {
-      down.current = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY, at: performance.now() };
-    },
-    onClick: (event: ThreeEvent<MouseEvent>) => {
-      const start = down.current;
-      down.current = null;
-      if (!home) return;
-      if (!isCrystalTap(start, { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY, at: performance.now() })) return;
-      openChronicle();
-    },
-  }), [home]);
-
   const open = home && chronicle.open;
   const inspect = useMemo<PortalInspect | null>(() => {
     if (!open) return null;
@@ -60,8 +46,5 @@ export function useChronicleScene(
     return { azimuth: chronicle.azimuth, point, zoom: anchor.zoom };
   }, [open, chronicle.azimuth, chronicle.focus, placement]);
 
-  /** Для сцени, що вже сама розрізняє дотик і поворот (вулкан). */
-  const onTap = useMemo(() => (home ? openChronicle : undefined), [home]);
-
-  return { tap, onTap, inspect, asOf: open ? chronicle.asOf : null };
+  return { inspect, asOf: open ? chronicle.asOf : null };
 }

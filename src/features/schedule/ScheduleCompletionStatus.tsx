@@ -1,24 +1,16 @@
+// ============================================================
+// Кому ще нагадати про вихідні цього місяця.
+// ------------------------------------------------------------
+// Рядок з'являється, лише коли в людини на місяць жодного вихідного. Один
+// уже означає, що людина тут була: «заповнено 8 з 31» більше не рахується,
+// бо дні без позначки робочі, а не пропущені (ADR-0285).
+// ============================================================
 import type { Person } from '@/features/profile/profileModel';
 import type { MarksMap } from './useSchedule';
 
-function countFilled(userId: number, marks: MarksMap): number {
-  return Object.values(marks[userId] ?? {}).filter((mark) => mark === 'Р' || mark === 'Х').length;
-}
-
-export function ScheduleCompletionStatus({
-  users,
-  marks,
-  total,
-  currentUserId,
-  canRemind,
-  remindingUserId,
-  remindedUserIds,
-  onEditUser,
-  onRemindUser,
-}: {
+export function ScheduleCompletionStatus({ users, marks, currentUserId, canRemind, remindingUserId, remindedUserIds, onEditUser, onRemindUser }: {
   users: Person[];
   marks: MarksMap;
-  total: number;
   currentUserId: number | null;
   canRemind: boolean;
   remindingUserId: number | null;
@@ -26,15 +18,12 @@ export function ScheduleCompletionStatus({
   onEditUser: (userId: number) => void;
   onRemindUser: (userId: number) => void;
 }) {
-  // Заповнений графік не потребує рядка: про нього каже сама сітка.
-  const open = users
-    .map((user) => ({ user, filled: countFilled(user.id, marks) }))
-    .filter(({ filled }) => filled < total);
+  const open = users.filter((user) => !Object.values(marks[user.id] ?? {}).includes('Х'));
   if (open.length === 0) return null;
 
   return (
-    <section className="sched-gaps" aria-label="Незаповнені дні">
-      {open.map(({ user, filled }) => {
+    <section className="sched-gaps" aria-label="Без вихідних цього місяця">
+      {open.map((user) => {
         const isPartner = currentUserId !== null && user.id !== currentUserId;
         const reminded = remindedUserIds.has(user.id);
         const reminding = remindingUserId === user.id;
@@ -42,15 +31,15 @@ export function ScheduleCompletionStatus({
           <article key={user.id} className="sched-gap">
             <p>
               <strong>{user.displayName}</strong>
-              <span>{filled === 0 ? 'місяць ще порожній' : `заповнено ${filled} з ${total} днів`}</span>
+              <span>вихідних ще немає</span>
             </p>
             {isPartner && canRemind && (
               <button type="button" className="btn btn-ghost" onClick={() => onRemindUser(user.id)} disabled={reminded || reminding}>
                 {reminded ? 'Надіслано сьогодні' : reminding ? 'Надсилаємо…' : 'Нагадати'}
               </button>
             )}
-            <button type="button" className="btn btn-ghost" onClick={() => onEditUser(user.id)} aria-label={`Заповнити графік: ${user.displayName}`}>
-              Заповнити
+            <button type="button" className="btn btn-ghost" onClick={() => onEditUser(user.id)} aria-label={`Додати вихідні: ${user.displayName}`}>
+              Додати
             </button>
           </article>
         );
