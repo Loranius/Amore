@@ -82,13 +82,13 @@ class OneEffectPerModule(unittest.TestCase):
                             "memories": [{"id": i, "date": "2030-01-01"} for i in range(400)]})
         m = rich["monarch"]
         self.assertGreaterEqual(m["height"] / (2 * m["radius"]), 2.5)
-        # Кристал року: тихий — тонка голка, насичений — товстий самоцвіт
-        # (ADR-0291); ні той, ні той не «пеньок» (0.205 — межа).
+        # Кристал року: насичений товстіший і довший за тихий (ADR-0291); ні
+        # той, ні той не «пеньок» (0.165 — межа, ADR-0293).
         for child in live["children"]:
-            self.assertGreaterEqual(child["radius"] / child["height"], 0.13 - 1e-5)
-            self.assertLessEqual(child["radius"] / child["height"], 0.205 + 1e-5)
+            self.assertGreaterEqual(child["radius"] / child["height"], 0.12 - 1e-5)
+            self.assertLessEqual(child["radius"] / child["height"], 0.165 + 1e-5)
         by_year = {c["year"]: c for c in live["children"]}
-        self.assertGreater(by_year[1]["radius"], by_year[2]["radius"] * 1.8)
+        self.assertGreater(by_year[1]["radius"], by_year[2]["radius"] * 1.6)
 
     def test_memories_only_widen(self):
         a = build_model(self.base)
@@ -119,10 +119,11 @@ class OneEffectPerModule(unittest.TestCase):
                              events=[{"id": 1, "date": "2024-03-01", "isMilestone": True}],
                              places=[{"id": 1, "date": "2024-03-02"}]))
         year1 = next(c for c in b["children"] if c["year"] == 1)
+        before = next(c for c in build_model(self.base)["children"] if c["year"] == 1)
         year0 = next(c for c in b["children"] if c["year"] == 0)
         self.assertEqual(year1["sparks"], 1)
         self.assertEqual(year0["sparks"], 0)
-        self.assertGreater(year1["lean"], year0["lean"])
+        self.assertGreater(year1["lean"], before["lean"])
 
 
 class ThePastIsNotRewritten(unittest.TestCase):
@@ -145,7 +146,7 @@ class ThePastIsNotRewritten(unittest.TestCase):
 
 
 class ColourRule(unittest.TestCase):
-    """ADR-0281: кожен кристал свого кольору; головний — за останніми бажаннями."""
+    """ADR-0293: один колір на всю колонію — за останніми бажаннями."""
 
     @staticmethod
     def wish(i, date, by):
@@ -159,27 +160,23 @@ class ColourRule(unittest.TestCase):
 
     HISTORY = [("2023-06-01", "red")] * 3 + [("2024-06-01", "blue")] * 3 + [("2025-06-01", "green")] * 4
 
-    def test_each_year_has_its_own_channel(self):
+    def test_one_colour_for_the_whole_colony(self):
         model = self.build(*self.HISTORY)
-        self.assertEqual([c["colour"]["channel"] for c in model["children"]], ["red", "blue", "green", None])
+        self.assertEqual(model["colour"]["channel"], "green")
+        for body in model["children"] + model["rosette"]:
+            self.assertNotIn("colour", body)
 
-    def test_two_new_wishes_repaint_the_monarch(self):
+    def test_two_new_wishes_repaint_the_colony(self):
         before = self.build(*self.HISTORY)["colour"]
         one = self.build(*self.HISTORY, ("2026-07-01", "red"))["colour"]
         two = self.build(*self.HISTORY, ("2026-07-01", "red"), ("2026-08-01", "red"))["colour"]
         self.assertEqual((before["channel"], one["channel"], two["channel"]), ("green", "green", "red"))
         self.assertGreater(before["saturation"] - one["saturation"], 0.05)
 
-    def test_a_memory_deepens_only_its_own_year(self):
-        before = self.build(*self.HISTORY)
-        after = self.build(*self.HISTORY, memories=[{"id": 1, "date": "2026-07-01"}])
-        self.assertEqual([c["colour"] for c in before["children"][:3]], [c["colour"] for c in after["children"][:3]])
-        self.assertGreater(after["children"][3]["colour"]["saturation"], before["children"][3]["colour"]["saturation"])
-
     def test_never_citrine_never_violet(self):
         for name in ("empty", "busy", "gifts_red"):
             model = build_model(fixture(name))
-            for colour in [model["colour"]] + [c["colour"] for c in model["children"]]:
+            for colour in [model["colour"]]:
                 self.assertFalse(40 <= colour["hue"] <= 80, colour)
                 self.assertFalse(230 <= colour["hue"] <= 335, colour)
 
@@ -257,7 +254,8 @@ class Geometry(unittest.TestCase):
         `geometry.test.ts`: граней угору не менше, ніж сторін, і найбільша
         щонайменше вдвічі більша за найменшу."""
         for name in ("busy", "empty", "gifts_red", "leap_day"):
-            for b in colony(build_model(fixture(name)))[1:]:
+            model = build_model(fixture(name))
+            for b in colony(model)[1:1 + len(model["children"])]:
                 up: dict[int, float] = {}
                 for tri, _, _, shade in b["faces"]:
                     n = np.cross(tri[1] - tri[0], tri[2] - tri[0])
@@ -268,14 +266,14 @@ class Geometry(unittest.TestCase):
                 self.assertGreater(max(up.values()) / min(up.values()), 2, b["kind"])
 
     def test_monarch_crown_is_a_gem_not_a_cap(self):
-        """Корона самоцвіта (ADR-0247): та сама висота, корона — 20…30 %,
+        """Вершина самоцвіту (ADR-0293): та сама висота, вершина — 36…42 %,
         шов клинами, плечі майже на всю ширину тіла."""
         for name in ("busy", "empty", "gifts_red", "leap_day"):
             model = build_model(fixture(name))
             m = model["monarch"]
             crown = monarch_crown_height(m["height"], sum(m["tierHeights"]))
-            self.assertGreaterEqual(crown / m["height"], 0.2 - 1e-9)
-            self.assertLessEqual(crown / m["height"], 0.3 + 1e-9)
+            self.assertGreaterEqual(crown / m["height"], 0.36 - 1e-9)
+            self.assertLessEqual(crown / m["height"], 0.42 + 1e-9)
             faces = monarch_body(model["startDate"], m["sides"], m["height"], sum(m["tierHeights"]),
                                  m["tiers"], 0.12 * m["height"], monarch_profile(model["startDate"]))
             pts = np.array([p for tri, *_ in faces for p in tri])

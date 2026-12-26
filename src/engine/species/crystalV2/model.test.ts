@@ -83,8 +83,8 @@ describe('догми власника — і в порталі теж', () => {
   });
 });
 
-// Колір за роками (ADR-0281, вибір власника: «Кожен кристал свого кольору»).
-describe('кожен кристал свого кольору', () => {
+// Один колір на всю колонію (ADR-0293, власник: «всі кристали мають бути одного спільного кольору»).
+describe('колонія одного кольору', () => {
   const RED = 2;
   const BLUE = 1;
   const base: CrystalV2Snapshot = { startDate: '2022-12-26', asOf: '2026-12-20', partners: { red: RED, blue: BLUE } };
@@ -97,13 +97,13 @@ describe('кожен кристал свого кольору', () => {
   const history = [...many(3, '2023-06-01', 'red'), ...many(3, '2024-06-01', 'blue'), ...many(4, '2025-06-01', 'green')];
   const colours = (wishes: readonly Wish[], extra: Partial<CrystalV2Snapshot> = {}) => buildCrystalV2Model({ ...base, wishes, ...extra });
 
-  it('кристал року має колір того, хто того року виконував бажання', () => {
+  it('колір один на модель: у кристала року й у вінчика свого немає', () => {
     const model = colours(history);
-    expect(model.children.map((child) => child.colour.channel)).toEqual(['red', 'blue', 'green', null]);
-    expect(new Set(model.children.map((child) => child.colour.rgb.join())).size).toBe(4);
+    expect(model.colour.channel).toBe('green');
+    for (const body of [...model.children, ...model.rosette]) expect(body).not.toHaveProperty('colour');
   });
 
-  it('два нові бажання перефарбовують головний кристал, одне — робить його блідішим', () => {
+  it('два нові бажання перефарбовують колонію, одне — робить її блідішою', () => {
     const before = colours(history).colour;
     const one = colours([...history, wish('2026-07-01', 'red')]).colour;
     const two = colours([...history, wish('2026-07-01', 'red'), wish('2026-08-01', 'red')]).colour;
@@ -124,40 +124,17 @@ describe('кожен кристал свого кольору', () => {
     expect(colours([...mixed].reverse())).toEqual(colours(mixed));
   });
 
-  it('спогад, план і місце змінюють колір свого року — і лише свого', () => {
-    const before = colours(history);
-    for (const extra of [
-      { memories: [{ id: 1, date: '2026-07-01' }] },
-      { plans: [{ id: 1, date: '2026-07-01' }] },
-      { places: [{ id: 1, date: '2026-07-01' }] },
-    ]) {
-      const after = colours(history, extra);
-      expect(after.children[3]!.colour.rgb).not.toEqual(before.children[3]!.colour.rgb);
-      expect(after.children.slice(0, 3).map((c) => c.colour)).toEqual(before.children.slice(0, 3).map((c) => c.colour));
-    }
-  });
-
-  it('рік без жодного запису — майже прозорий кварц', () => {
-    const { saturation } = colours([]).children[1]!.colour;
-    expect(saturation).toBeLessThan(0.1);
-  });
-
-  it('нічия року дістається тому, чиє бажання новіше, а не сірому посередині', () => {
-    expect(colours([wish('2023-03-01', 'red'), wish('2023-05-01', 'blue')]).children[0]!.colour.channel).toBe('blue');
-    expect(colours([wish('2023-05-01', 'red'), wish('2023-03-01', 'blue')]).children[0]!.colour.channel).toBe('red');
+  it('без бажань — майже прозорий кварц', () => {
+    expect(colours([]).colour.saturation).toBeLessThan(0.1);
   });
 
   it('ніде немає ні цитрину, ні фіолетового', () => {
     const kinds = ['red', 'blue', 'green'] as const;
     for (let n = 0; n < 27; n += 1) {
       const wishes = [n % 3, Math.floor(n / 3) % 3, Math.floor(n / 9)].flatMap((k, i) => many(i + 1, `202${3 + i}-06-01`, kinds[k]!));
-      for (const memories of [[], [{ id: 1, date: '2024-01-01' }]]) {
-        const model = colours(n === 0 ? [] : wishes, { memories });
-        for (const { hue } of [model.colour, ...model.children.map((c) => c.colour)]) {
-          expect(hue >= 40 && hue <= 80, `жовтий ${hue}`).toBe(false);
-          expect(hue >= 230 && hue <= 335, `фіолетовий ${hue}`).toBe(false);
-        }
-      }
+      const { hue } = colours(n === 0 ? [] : wishes).colour;
+      expect(hue >= 40 && hue <= 80, `жовтий ${hue}`).toBe(false);
+      expect(hue >= 230 && hue <= 335, `фіолетовий ${hue}`).toBe(false);
     }
   });
 });
@@ -181,42 +158,67 @@ describe('один рік — один самоцвіт (ADR-0291, вибір в
     expect(yearRichness(1e9)).toBeLessThanOrEqual(1);
   });
 
-  it('кристал року не вищий за дві третини головного', () => {
+  it('кристал року не довший за чотири п’ятих головного: лідер один, а другий — справжній суперник (ADR-0293)', () => {
     for (const year of [2005, 2008, 2014, 2024, 2044]) {
       const m = at(`${year}-12-20`, rows(Array.from({ length: 40 }, () => 200)));
-      for (const c of m.children) expect(c.height / m.monarch.height).toBeLessThanOrEqual(2 / 3);
+      for (const c of m.children) expect(c.height / m.monarch.height).toBeLessThanOrEqual(0.8);
+    }
+    const now = at('2024-12-25');
+    expect(Math.max(...now.children.map((c) => c.height)) / now.monarch.height).toBeGreaterThan(0.6);
+  });
+
+  const ray = (c: { azimuth: number; lean: number }) => {
+    const [a, l] = [(c.azimuth * Math.PI) / 180, (c.lean * Math.PI) / 180];
+    return [Math.sin(l) * Math.cos(a), Math.cos(l), Math.sin(l) * Math.sin(a)] as const;
+  };
+  const gap = (a: Parameters<typeof ray>[0], b: Parameters<typeof ray>[0]) => {
+    const [p, q] = [ray(a), ray(b)];
+    return (Math.acos(Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])) * 180) / Math.PI;
+  };
+  const PAIRS = ['2004-11-01', '2003-02-14', '2002-06-30', '2001-09-09'];
+
+  it('усі роки ростуть променями з одного кореня (ADR-0293): стопи — під головним кристалом', () => {
+    for (const startDate of PAIRS) {
+      const m = buildCrystalV2Model({ startDate, asOf: '2026-10-30', partners: {}, memories: rows(YEARS) });
+      for (const c of m.children) {
+        expect(c.distance - c.radius * 0.6).toBeLessThan(m.monarch.radius * 0.7);
+        expect(c.lean).toBeGreaterThanOrEqual(20);
+        expect(c.lean).toBeLessThanOrEqual(75);
+      }
     }
   });
 
-  it('жоден рік не схований усередині іншого: тонка голка тихого року не тоне в товстому самоцвіті (регресія)', () => {
-    const histories = [YEARS, [...YEARS].reverse(), YEARS.map((_, k) => (k < 4 ? 150 : 0)), YEARS.map(() => 60), YEARS.map(() => 0)];
-    for (const history of histories) {
-      for (const seedYear of [2004, 2003, 2002]) {
-        const m = buildCrystalV2Model({
-          startDate: `${seedYear}-11-0${(seedYear % 7) + 1}`, asOf: '2023-10-30', partners: {},
-          memories: rows(history).filter((r) => r.date < '2023-10-30'),
-        });
-        const feet = m.children.map((c) => {
-          const a = (c.azimuth * Math.PI) / 180;
-          return { x: Math.cos(a) * c.distance, z: Math.sin(a) * c.distance, r: c.radius };
-        });
-        feet.forEach((a, i) => feet.slice(0, i).forEach((b) => {
-          // Осі двох кристалів — не ближче, ніж дві третини товщого: у друзі
-          // сусіди врізаються один в одного, але не зникають один в одному.
-          expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(Math.max(a.r, b.r) * 0.66);
-        }));
+  it('жоден рік не схований усередині іншого: промені розходяться (регресія)', () => {
+    for (const startDate of PAIRS) {
+      for (const [asOf, apart] of [['2012-10-30', 20], ['2024-10-30', 14]] as const) {
+        const { children } = buildCrystalV2Model({ startDate, asOf, partners: {} });
+        children.forEach((a, i) => children.slice(0, i).forEach((b) => expect(gap(a, b)).toBeGreaterThan(apart)));
       }
     }
   });
 
   it('новий рік і записи в ньому не зсувають кристалів минулих років', () => {
-    const step = (m: ReturnType<typeof at>, k: number) => m.children[k]!.distance - 0.66 * m.monarch.radius - 0.85 * m.children[k]!.radius;
     const before = at('2015-06-01');
     const after = at('2023-06-01');
     for (let k = 0; k < before.children.length - 1; k += 1) {
       expect(after.children[k]!.azimuth).toBe(before.children[k]!.azimuth);
-      expect(step(after, k)).toBeCloseTo(step(before, k), 4);
+      expect(after.children[k]!.lean).toBe(before.children[k]!.lean);
     }
+  });
+
+  it('вінчик біля підніжжя є завжди, спогади його густішають, а наявні самоцвіти не переїжджають', () => {
+    const sizes = [0, 1, 5, 30, 200, 5000].map((n) => at('2024-12-25', rows([n])).rosette);
+    expect(sizes[0]!.length).toBeGreaterThanOrEqual(4);
+    expect(sizes.at(-1)!.length).toBeLessThanOrEqual(9);
+    for (let k = 1; k < sizes.length; k += 1) {
+      const [less, more] = [sizes[k - 1]!, sizes[k]!];
+      expect(more.length).toBeGreaterThanOrEqual(less.length);
+      less.forEach((gem, i) => expect([more[i]!.azimuth, more[i]!.lean, more[i]!.height]).toEqual([gem.azimuth, gem.lean, gem.height]));
+    }
+    expect(sizes[4]!.length).toBeGreaterThan(sizes[0]!.length);
+    const young = at('2006-12-25', []).rosette;
+    at('2024-12-25', []).rosette.forEach((gem, i) => expect(gem.height).toBeGreaterThan(young[i]!.height));
+    for (const gem of sizes[3]!) expect(gem.lean).toBeGreaterThan(50);
   });
 
   it('головний кристал — не стовп: висота до товщини тримається від 2.2 до 4 за будь-якого віку', () => {

@@ -60,7 +60,7 @@ export interface CrystalV2Mesh {
   edge: Float32Array;
   /** Висота вершини в частках свого тіла — для градієнта від основи до вершини. */
   rise: Float32Array;
-  /** Чиє тіло: 0 — монарх, далі `model.children[owner - 1]`; одне на вершину. */
+  /** Чиє тіло: 0 — монарх, далі роки, за ними самоцвіти вінчика; одне на вершину. */
   owner: Uint16Array;
   triangles: number;
 }
@@ -87,10 +87,10 @@ export interface CrystalV2Geometry {
  * Фаску на ребрах прибрано: у жодному еталоні її немає, і вузькі смужки між
  * гранями разом із кантом читались згинами паперу.
  */
-// 2026-10-06 (власник: «кристали більш реалістично фасетованими»):
-// 0.5 → 0.72. Звуження вдвічі читалось веретеном-олівцем; справжня призма
-// кварцу майже паралельна й лише трохи тоншає до місця, звідки росте.
-const FOOT = 0.72;
+// Еталон ADR-0293: плече майже вдвічі ширше за стопу, і вістря довге. Саме
+// разом вони дають самоцвіт, а не олівець: коли вістря було коротке, те саме
+// звуження (0.5) читалось веретеном і його довелось випрямляти до 0.72.
+const FOOT = 0.58;
 
 function ring(sides: readonly (readonly [number, number])[]): V3[] {
   return sides.map(([angle, reach]) => {
@@ -247,6 +247,15 @@ function termination(
   return { roofAt, faces };
 }
 
+/** Трикутник, що дивиться геть від точки `inside`. */
+function awayFrom(inside: V3, a: V3, b: V3, c: V3): [V3, V3, V3] {
+  const e1: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const e2: V3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const nrm: V3 = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+  const d: V3 = [(a[0] + b[0] + c[0]) / 3 - inside[0], (a[1] + b[1] + c[1]) / 3 - inside[1], (a[2] + b[2] + c[2]) / 3 - inside[2]];
+  return nrm[0] * d[0] + nrm[1] * d[1] + nrm[2] * d[2] >= 0 ? [a, b, c] : [a, c, b];
+}
+
 /** Тонова група граней вершини — окремо від груп стовбура. */
 const ROOF_SHADE = 100000;
 
@@ -265,13 +274,7 @@ function roofTris(
   const top = shaft.rings[shaft.rings.length - 1]!;
   const n = top.length;
   const tiers = shaft.rings.length - 1;
-  const facing = (a: V3, b: V3, c: V3): [V3, V3, V3] => {
-    const e1: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const e2: V3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const nrm: V3 = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
-    const d: V3 = [(a[0] + b[0] + c[0]) / 3 - inside[0], (a[1] + b[1] + c[1]) / 3 - inside[1], (a[2] + b[2] + c[2]) / 3 - inside[2]];
-    return nrm[0] * d[0] + nrm[1] * d[1] + nrm[2] * d[2] >= 0 ? [a, b, c] : [a, c, b];
-  };
+  const facing = (a: V3, b: V3, c: V3) => awayFrom(inside, a, b, c);
   const out: Tri[] = [];
   let face = firstFace;
   roof.faces.forEach((poly, k) => {
@@ -318,27 +321,21 @@ interface ProfileRing {
 }
 
 /**
- * Монарх — монументальний кристал, що виріс, а не видавлений багатокутник
- * (власник, 2026-10-05: «природно вирослий монумент … нижня частина має
- * вагу … легка асиметрія»). Три кільця замість двох: важка основа (0.86
- * плеча, а не 0.72), ледь ширший пояс на третині висоти, де кристал
- * набирав масу, і плече, зсунуте від осі. Кожна грань стовбура ділиться на
- * дві великі пласкі грані з різним нахилом — більше читаних граней без
- * дрібних трикутників. Зсуви — з хешу дати, тож кожна пара має свій монарх.
+ * Профіль монарха (ADR-0293): стопа — 0.62 плеча, далі бік іде ПРЯМО до плеча
+ * (власник, 2026-10-06: «кристал не має скручувати дугою»), злам грані один.
+ * Плече ледь зсунуте від осі, тож силует не симетричний; зсув — із хешу дати.
  */
 export function monarchProfile(seed: string): ProfileRing[] {
   const jitter = (key: string, span: number) => (unit(seed, `monarch:profile:${key}`) - 0.5) * span;
-  // Бік — ПРЯМА від основи до плеча (власник, 2026-10-06: «кристал не має
-  // скручувати дугою»): проміжні кільця лежать на прямій, пояса-бочки
-  // немає. Асиметрія — у зсуві плеча й нахилі осі, не у вигині.
-  const foot = { at: 0, scale: 0.86, shift: [0, 0] as [number, number] };
+  const foot = { at: 0, scale: 0.62, shift: [0, 0] as [number, number] };
   const shoulder = { at: 1, scale: 0.97, shift: [jitter('shoulder:x', 0.14), jitter('shoulder:z', 0.14)] as [number, number] };
-  const on = (at: number): ProfileRing => ({
+  const at = 0.5 + jitter('belly:at', 0.16);
+  const belly: ProfileRing = {
     at,
     scale: foot.scale + (shoulder.scale - foot.scale) * at,
     shift: [shoulder.shift[0] * at, shoulder.shift[1] * at],
-  });
-  return [foot, on(0.32 + jitter('belly:at', 0.08)), on(0.68 + jitter('upper:at', 0.06)), shoulder];
+  };
+  return [foot, belly, shoulder];
 }
 
 /**
@@ -372,19 +369,19 @@ function brokenShaft(
   const foot = profile[0]!;
   const top = profile[last]!;
   const span = y1 - y0;
-  // Основа рівна (вона в жеоді); плече — кожна вершина на ±6 % проміжку й ±3 %
+  // Основа рівна (вона в жеоді); плече — кожна вершина на ±6 % проміжку й ±2 %
   // від осі: ребра стовбура різної довжини й нахилу, але кожне — пряме.
   const lastGap = span * (top.at - profile[last - 1]!.at);
   const footRing = base.map((p): V3 => [p[0] * foot.scale + foot.shift[0] * radius, y0, p[2] * foot.scale + foot.shift[1] * radius]);
   const topRing = base.map((p, i): V3 => {
     const key = `${tag}:ring${last}:${i}`;
-    const out = 1 + 0.06 * (unit(seed, `${key}:r`) - 0.5);
+    const out = 1 + 0.045 * (unit(seed, `${key}:r`) - 0.5);
     const lift = (unit(seed, `${key}:y`) - 0.5) * lastGap * 0.12;
     return [p[0] * top.scale * out + top.shift[0] * radius, y1 + lift - (topDrop[i] ?? 0), p[2] * top.scale * out + top.shift[1] * radius];
   });
   /*
    * Проміжні вершини лежать НА ПРЯМОМУ ребрі від основи до плеча, кожна на
-   * своїй висоті (±35 % проміжку), і лише на ±2 % відступають від осі.
+   * своїй висоті (±35 % проміжку), і лише на ±1.5 % відступають від осі.
    * Тому силует прямий — жодної дуги чи бочки (власник, 2026-10-06), — а
    * межі граней по довжині стоять на різній висоті: грані різної довжини.
    */
@@ -400,7 +397,7 @@ function brokenShaft(
       const p: V3 = [f[0] + (u[0] - f[0]) * t, f[1] + (u[1] - f[1]) * t, f[2] + (u[2] - f[2]) * t];
       const ax = (foot.shift[0] + (top.shift[0] - foot.shift[0]) * t) * radius;
       const az = (foot.shift[1] + (top.shift[1] - foot.shift[1]) * t) * radius;
-      const out = 1 + 0.04 * (unit(seed, `${key}:r`) - 0.5);
+      const out = 1 + 0.03 * (unit(seed, `${key}:r`) - 0.5);
       return [ax + (p[0] - ax) * out, p[1], az + (p[2] - az) * out];
     }));
   }
@@ -443,72 +440,83 @@ const CHILD_PROFILE: readonly ProfileRing[] = [
 ];
 
 /**
- * Габітус кристала року (ADR-0259, ADR-0260): той самий ріст, інший малюнок
- * вершини. Власник, 2026-11-10: «різноманіття форм — різні нахили граней».
- * З хешу року:
- *   * `tip` — гострота вістря: 0.8 (тупе) … 1.55 (гостре) від кварцових 52°;
+ * Габітус кристала року (ADR-0259, ADR-0293): той самий ріст, інше вістря.
+ *   * `tip` — частка вістря в кристалі: від третини до двох п'ятих. У еталоні
+ *     вістря довге, і саме воно робить тіло самоцвітом, а не стовпчиком;
  *   * `contrast` — наскільки великі грані вершини більші за малі: як
  *     глибоко вони сходять у призму клинами.
  */
 export function yearHabit(seed: string, tag: string): { tip: number; contrast: number } {
   return {
-    tip: 0.8 + 0.75 * unit(seed, `${tag}:habit:tip`),
-    contrast: 0.12 + 0.2 * unit(seed, `${tag}:habit:contrast`),
+    tip: 0.32 + 0.1 * unit(seed, `${tag}:habit:tip`),
+    contrast: 0.08 + 0.1 * unit(seed, `${tag}:habit:contrast`),
   };
 }
 
 /**
- * Кристал року з вершиною з площин (ADR-0260, `termination`): над кожною
- * стороною своя площина через зміщене вістря, 1–2 фаски на кутах.
+ * Короткий самоцвіт вінчика. Вужча стопа (0.42) розхиляла короткі грані на 17°,
+ * і прямовисна стінка під вістрям відколювалась від них тонкою скалкою.
+ */
+const ROSETTE_PROFILE: readonly ProfileRing[] = [
+  { at: 0, scale: 0.62, shift: [0, 0] },
+  { at: 1, scale: 1, shift: [0, 0] },
+];
+/** Вістря самоцвіту вінчика — частка його довжини. */
+const ROSETTE_TIP = 0.5;
+
+/**
+ * Нахилене тіло замкнене й знизу (ADR-0293): коли кристал хилиться, край його
+ * стопи підіймається, і відкритий зріз міг би визирнути з-під кореня.
+ */
+function footTris(foot: readonly V3[], firstFace: number): Tri[] {
+  const y = foot[0]![1];
+  const radius = Math.max(...foot.map((p) => Math.hypot(p[0], p[2])));
+  const inside: V3 = [0, y + radius, 0];
+  return foot.map((p, i) => ({
+    points: awayFrom(inside, p, foot[(i + 1) % foot.length]!, [0, y - 0.5 * radius, 0]),
+    face: firstFace + i,
+    edges: TRI,
+    shade: FOOT_SHADE + i,
+  }));
+}
+/** Тонова група дна — окремо від стовбура й вершини. */
+const FOOT_SHADE = 200000;
+
+/**
+ * Нахилений кристал — року або вінчика — з вершиною з площин (ADR-0260,
+ * `termination`): над кожною стороною своя площина через зміщене вістря, 1–2
+ * фаски на кутах. `tip` — частка вістря в довжині; довжина вся — модельна.
  */
 function body(
   seed: string,
   tag: string,
   sides: readonly (readonly [number, number])[],
   height: number,
-  tip: number,
+  habit: { tip: number; contrast: number },
   apex: readonly [number, number],
   ridge: number,
   bury: number,
   profile: readonly ProfileRing[] = CHILD_PROFILE,
 ): Tri[] {
   const base = ring(sides);
-  const habit = yearHabit(seed, tag);
-  // Висота кристала та сама (модель): габітус лише перерозподіляє її між
-  // призмою й вершиною, і вершина не забирає більше 45 % тіла.
-  const tipHeight = Math.min(tip * habit.tip, height * 0.45);
+  const tipHeight = height * habit.tip;
   const y0 = -bury;
   const y1 = height - tipHeight;
   const radius = Math.max(...base.map((p) => Math.hypot(p[0], p[2])));
-  const shoulder = profile[profile.length - 1]!;
-  // Кінчик іде за плечем: зсунуте плече з кінчиком на осі читалось би зламом.
-  const tipAt: XZ = [apex[0] + shoulder.shift[0] * radius, apex[1] + shoulder.shift[1] * radius];
+  const tipAt: XZ = [apex[0], apex[1]];
   const flat = brokenShaft(seed, tag, base, profile, y0, y1, radius, 0);
   const top0 = flat.rings[flat.rings.length - 1]!;
   const roof = termination(seed, tag, top0, base.map((_, i) => i), tipAt, height, tipHeight, habit.contrast, ridge);
   const shaft = brokenShaft(seed, tag, base, profile, y0, y1, radius, 0, top0.map((p) => p[1] - roof.roofAt(p[0], p[2])));
-  return [...shaft.tris, ...roofTris(shaft, roof, [tipAt[0], y1 - 0.2 * tipHeight, tipAt[1]], shaft.face, ROOF_SHADE)];
+  const up = roofTris(shaft, roof, [tipAt[0], y1 - 0.2 * tipHeight, tipAt[1]], shaft.face, ROOF_SHADE);
+  return [...shaft.tris, ...up, ...footTris(shaft.rings[0]!, shaft.face + up.length)];
 }
 
 /**
- * Монарх як великий гранчастий кристал (ADR-0244), а не призма з пірамідою.
- *
- * Власник, 2026-10-05: «оригінальний монарх Amore, змодельований
- * професійно»: багато поздовжніх граней різної ширини, нерівна вершина з
- * кількох великих граней, що перетинаються, і пласкі грані без шуму.
- *
- *   * Стовбур — 12 поздовжніх граней із 6 сторін моделі: кожну сторону
- *     ділить неглибоке ребро в нерівному місці (0.35…0.65), трохи винесене
- *     назовні. Ширина граней різна, силует — кристал, а не шестигранник.
- *     Кільця профілю — масштабовані копії того самого 12-кутника, тож кожна
- *     грань пласка за побудовою.
- *   * Вершина — корона самоцвіта (ADR-0247, замість двох ярусів ADR-0244):
- *     верхня п'ята частина кристала, шов клинами, широкі плечі, зірка граней
- *     на півкроку й рівне кільце з точок планів (ADR-0217) під вістрям.
- *     Вістря — рівно над центром плеча: зсув вершини моделі (`apex`) для
- *     монарха не береться, бо косив верхівку вбік (власник, 2026-10-05).
- *   * Кант лише на поздовжніх ребрах, ребрі плеча й вершині: горизонтальний
- *     злам поясу без канта, бо смуги поперек призми власник відкинув.
+ * Монарх як великий гранчастий кристал (ADR-0244, ADR-0293), а не призма з
+ * пірамідою: шість сторін, кожну ділить ребро біля одного з кутів, тож поруч
+ * стоять широка грань і вузька скошена; вершина — перетин площин (ADR-0260),
+ * третина довжини. Грані вершини дають плани (ADR-0217).
  */
 /**
  * На яких сторонах монарха стоїть додаткове поздовжнє ребро.
@@ -520,20 +528,20 @@ function body(
  * стовбура — монарх читався стовпом. Циліндром він не стає, бо циліндр давала
  * рівність, а не кількість: ребро стоїть у нерівному місці сторони
  * (`SPLIT_T`), і злам на ньому свій (`SPLIT_FOLD`), тож поруч завжди стоять
- * широка й вузька грані, а кути призми лишаються найгострішими ребрами.
+ * широка й вузька грані. ADR-0293 посунув ребро до кута: у еталоні кристал —
+ * кілька великих площин, а вузькі скоси між ними ловлять світло.
  */
 export function monarchSplits(_seed: string, sides: readonly (readonly [number, number])[]): boolean[] {
   return sides.map(() => true);
 }
 
 /**
- * Висота корони монарха (ADR-0247): верхня п'ята частина кристала, але не
- * менше за кінчик моделі × 1.2 (пологі плечі потребують висоти) і не більше
- * за 30 % (молодий кристал не стає самою короною). Висота всього кристала
- * та сама — корона забирає верх стовбура, а не додається зверху.
+ * Довжина вершини монарха (ADR-0293): понад третину кристала, як в еталоні.
+ * До того була п'ята частина, і тіло під нею читалось стовпом. Кінчик моделі
+ * × 1.2 — нижня межа для зовсім молодого й товстого кристала, 0.42 — верхня.
  */
 export function monarchCrownHeight(height: number, tip: number): number {
-  return Math.min(0.3 * height, Math.max(0.2 * height, tip * 1.2));
+  return Math.min(0.42 * height, Math.max(0.36 * height, tip * 1.2));
 }
 
 /**
@@ -566,8 +574,11 @@ function splitPoint(a: V3, b: V3, t: number, foldDeg: number): V3 {
   return [a[0] + dx * t + nx * h, 0, a[2] + dz * t + nz * h];
 }
 
-/** Місце додаткового ребра на стороні: нерівні половини (ADR-0258). */
-const SPLIT_T: readonly [number, number] = [0.35, 0.65];
+/**
+ * Місце додаткового ребра: відступ від ближчого кута в частках сторони. Від
+ * котрого з двох кутів — вирішує хеш (ADR-0258, ADR-0293).
+ */
+const SPLIT_T: readonly [number, number] = [0.2, 0.32];
 /** Злам на додатковому ребрі, градуси: завжди вище за `FOLD_DEG`. */
 const SPLIT_FOLD: readonly [number, number] = [20, 28];
 
@@ -594,7 +605,8 @@ function monarchBody(
     cornerAt.push(ring12.length);
     ring12.push(a);
     if (splits[i]) {
-      const t = SPLIT_T[0] + (SPLIT_T[1] - SPLIT_T[0]) * unit(seed, `monarch:split${i}:t`);
+      const near = SPLIT_T[0] + (SPLIT_T[1] - SPLIT_T[0]) * unit(seed, `monarch:split${i}:t`);
+      const t = unit(seed, `monarch:split${i}:side`) < 0.5 ? near : 1 - near;
       const fold = SPLIT_FOLD[0] + (SPLIT_FOLD[1] - SPLIT_FOLD[0]) * unit(seed, `monarch:split${i}:b`);
       splitAt.push(ring12.length);
       ring12.push(splitPoint(a, b, t, fold));
@@ -616,7 +628,7 @@ function monarchBody(
   // ніж у дітей, — монарх головний; фасок на кутах стільки, скільки ярусів
   // дали плани (ADR-0217).
   const roof = termination(seed, 'monarch', top0, cornerAt, apex, height, crownHeight,
-    0.2 + 0.1 * unit(seed, 'monarch:roof:contrast'), Math.max(1, ridge));
+    0.1 + 0.06 * unit(seed, 'monarch:roof:contrast'), Math.max(1, ridge));
   const shaft = brokenShaft(seed, 'monarch', ring12, profile, y0, y1, radius, 0,
     top0.map((p) => p[1] - roof.roofAt(p[0], p[2])));
   return [...shaft.tris, ...roofTris(shaft, roof, [apex[0], y1 - 0.2 * crownHeight, apex[1]], shaft.face, ROOF_SHADE)];
@@ -757,11 +769,6 @@ function foldFacets(tris: readonly Tri[]): Tri[] {
   }));
 }
 
-/** Нахил тіл року в друзі — частка модельного (ADR-0245). */
-const CHILD_LEAN = 0.5;
-/** На скільки радіусів тіла року його основа відходить від монарха. */
-const CHILD_STEP_OUT = 0.35;
-
 /**
  * Форма кристала (ADR-0237 §4.3): ТОЙ САМИЙ ріст — монарх, кристал на рік,
  * колір, нахил — інший малюнок. `druse` — теперішня друза кварцу,
@@ -838,9 +845,6 @@ export function buildCrystalV2Geometry(model: CrystalV2Model, form: CrystalForm 
   const m = model.monarch;
   const bodies: { key: string; tris: Tri[]; height: number }[] = [{
     key: 'monarch',
-    // Вершина зміщена вчетверо далі, ніж у моделі: ±0.08 радіуса на екрані
-    // не читались зовсім, кінчик стояв по центру. Точок кінчика — стільки,
-    // скільки ярусів дали плани (ADR-0217).
     // Плани — у друзи точки кінчика, у сталагміта кільця натеку (ADR-0237).
     tris: form === 'stalagmite'
       ? stalagmite(seed, 'monarch', m.radius, m.height, 3 + m.tiers, 0.12 * m.height)
@@ -851,29 +855,24 @@ export function buildCrystalV2Geometry(model: CrystalV2Model, form: CrystalForm 
   const sparks: number[] = [];
   let reach = m.radius;
   for (const child of model.children) {
-    const tip = child.radius * 1.28;
-    // Кінчик кристала року — теж не рівна піраміда: зміщена вершина й одна
-    // або дві точки, з хешу року.
+    // Вершина зміщена: кінчик — не рівна піраміда, а своя в кожного року.
     const key = `year${child.year}`;
     const apexShift: [number, number] = [
-      (unit(seed, `${key}:apex:x`) - 0.5) * 0.5 * child.radius,
-      (unit(seed, `${key}:apex:z`) - 0.5) * 0.5 * child.radius,
+      (unit(seed, `${key}:apex:x`) - 0.5) * 0.36 * child.radius,
+      (unit(seed, `${key}:apex:z`) - 0.5) * 0.36 * child.radius,
     ];
     const tris = form === 'stalagmite'
       ? stalagmite(seed, key, child.radius * 1.6, child.height * 0.8, 3, 0.12 * child.height)
-      : foldFacets(body(seed, key, child.sides, child.height, tip, apexShift,
+      : foldFacets(body(seed, key, child.sides, child.height, yearHabit(seed, key), apexShift,
         1 + Math.floor(unit(seed, `${key}:ridge`) * 2), 0.12 * child.height));
     const az = (child.azimuth * Math.PI) / 180;
-    const distance = form === 'stalagmite' ? child.distance : child.distance + child.radius * CHILD_STEP_OUT;
+    // Сталагміти ростуть прямо вгору — краплі падають згори, — тож промінь
+    // друзи стає для них відступом: що далі хилився б рік, то далі він стоїть.
+    const distance = form === 'stalagmite'
+      ? 0.66 * m.radius + 0.85 * child.radius + 2.1 * Math.max(0, ((child.lean - 20) * Math.PI) / 180)
+      : child.distance;
     const offset: V3 = [Math.cos(az) * distance, 0, Math.sin(az) * distance];
-    // Сталагміт росте прямо вгору — краплі падають згори; нахил місць лишається
-    // натяком (третина), а не віялом, як у друзи.
-    // Друза — щільний пучок майже вертикальних кристалів (ADR-0245, еталон:
-    // нахил 0…7°): віяло під 30–40° розкидало дітей від монарха. Нахил
-    // місць лишається — удвічі м'якший, і більше місць досі нахиляє більше.
-    // Щоб пряміший кристал не врізався в монарха, основа відходить на
-    // третину власного радіуса.
-    const lean = form === 'stalagmite' ? child.lean * 0.3 : child.lean * CHILD_LEAN;
+    const lean = form === 'stalagmite' ? child.lean * 0.12 : child.lean;
     const place = (p: V3): V3 => {
       const q = leanOutward(p, lean, child.azimuth);
       return [q[0] + offset[0], q[1], q[2] + offset[2]];
@@ -888,6 +887,20 @@ export function buildCrystalV2Geometry(model: CrystalV2Model, form: CrystalForm 
       sparks.push(...place([0, h, 0]));
     }
     reach = Math.max(reach, distance + Math.sin((lean * Math.PI) / 180) * child.height + child.radius * (form === 'stalagmite' ? 2 : 1.25));
+  }
+  // Вінчик біля підніжжя (ADR-0293) — лише в друзи: сталагміт має широку п'яту.
+  for (const [i, gem] of (form === 'druse' ? model.rosette : []).entries()) {
+    const key = `rosette${i}`;
+    const az = (gem.azimuth * Math.PI) / 180;
+    const place = (p: V3): V3 => {
+      const q = leanOutward(p, gem.lean, gem.azimuth);
+      return [q[0] + Math.cos(az) * gem.distance, q[1], q[2] + Math.sin(az) * gem.distance];
+    };
+    // `rise` лежачого тіла міряється половиною довжини: вище воно не сягає.
+    const tris = foldFacets(body(seed, key, gem.sides, gem.height, { tip: ROSETTE_TIP, contrast: 0.12 }, [0, 0], 1,
+      0.12 * gem.height, ROSETTE_PROFILE));
+    bodies.push({ key, tris: tris.map((tri) => ({ ...tri, points: tri.points.map(place) as [V3, V3, V3] })), height: 0.5 * gem.height });
+    reach = Math.max(reach, gem.distance + Math.sin((gem.lean * Math.PI) / 180) * gem.height);
   }
 
   const total = bodies.reduce((sum, b) => sum + b.tris.length, 0);
@@ -915,15 +928,18 @@ export function buildCrystalV2Geometry(model: CrystalV2Model, form: CrystalForm 
     }
   }
 
-  // ── Жеода: купа битих каменів, не диск і не плита ──────────
-  const geodeRadius = m.radius + 0.3 + Math.max(0, ...model.children.map((c) => c.distance)) * 0.4;
+  // ── Уламки породи довкола вінчика ─────────────────────────
+  // Колись купа каменів закривала стопи кристалів; тепер це робить вінчик
+  // (ADR-0293), а каміння лише стоїть навколо й кристалів не ховає.
+  const foot = Math.max(0, ...model.rosette.map((gem) => gem.distance + 0.8 * gem.height));
+  const geodeRadius = Math.max(m.radius + 0.3, foot);
   const rockTris: number[] = [];
   const rockTone: number[] = [];
-  const COUNT = 16;
+  const COUNT = 9;
   for (let i = 0; i < COUNT; i += 1) {
     const a = ((i + unit(seed, `rock${i}:a`)) / COUNT) * Math.PI * 2;
-    const d = geodeRadius * (0.55 + 0.5 * unit(seed, `rock${i}:d`));
-    const size = 0.14 + 0.12 * unit(seed, `rock${i}:s`);
+    const d = geodeRadius * (0.95 + 0.4 * unit(seed, `rock${i}:d`));
+    const size = 0.09 + 0.09 * unit(seed, `rock${i}:s`);
     const cx = Math.cos(a) * d;
     const cz = Math.sin(a) * d;
     // Гранчасті брили, а не пласкі скалки: у діорамі (ADR-0220) низькі

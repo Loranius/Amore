@@ -122,7 +122,7 @@ export function chronicleAnchor(subject: ChronicleSubject, trace: ChronicleTrace
  */
 export const MODULE_TRACE: Record<'crystal' | 'tree', Record<ActivityKind, string>> = {
   crystal: {
-    memories: 'Спогади роблять головний кристал ширшим',
+    memories: 'Спогади роблять головний кристал ширшим і додають самоцвітів біля підніжжя',
     plans: 'Виконані плани додають граней його вершині',
     wishes: 'Виконані бажання фарбують усю колонію',
     milestones: 'Віхи — іскри в кристалі свого року',

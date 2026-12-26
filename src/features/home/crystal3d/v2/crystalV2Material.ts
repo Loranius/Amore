@@ -4,14 +4,13 @@
 // Світло справді йде крізь камінь: промінь погляду заломлюється на грані,
 // кілька разів відбивається від внутрішніх стінок (`gemPlanes.ts`) і виходить
 // у небо озера. Небо дає лише СВІТЛО: відтінок — завжди кольору кристала,
-// заслужений парою (ADR-0004, ADR-0281).
+// заслужений парою (ADR-0004, ADR-0293).
 //
 // Нормаль рахується з похідних позиції: грань пласка за побудовою, і
 // нормаль мусить бути однією на всю грань — інтерпольована дала б
 // «обмилок», якого власник не хоче.
 // ============================================================
 import * as THREE from 'three';
-import type { CrystalV2Model } from '@/engine/species/crystalV2/model';
 import { SOFT_NORMAL_GLSL } from '@/features/home/diorama/softNormals';
 import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
 import { LAKE_LAND, LAKE_SKY, type LakeTheme } from '@/features/home/diorama/lake/lakePalette';
@@ -22,15 +21,11 @@ const VERTEX = /* glsl */ `
   attribute vec3 edge;
   attribute float rise;
   attribute float body;
-  attribute vec3 tint;
-  attribute vec3 tintBefore;
-  uniform float uTintMix;
   varying vec3 vLocal;
   varying vec3 vEye;
   varying float vTone;
   varying vec3 vEdge;
   varying float vRise;
-  varying vec3 vTint;
   flat varying int vBody;
   void main() {
     vLocal = position;
@@ -39,7 +34,6 @@ const VERTEX = /* glsl */ `
     vEdge = edge;
     vRise = rise;
     vBody = int(body + 0.5);
-    vTint = mix(tintBefore, tint, smoothstep(0.0, 1.0, uTintMix));
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
@@ -49,6 +43,8 @@ const FRAGMENT = /* glsl */ `
   // Стеля циклу; скільки кроків справді — вирішують пристрій і дзеркало води.
   #define MAX_BOUNCES 4
   uniform sampler2D uPlanes;
+  // Один колір на всю колонію (ADR-0293).
+  uniform vec3 uTint;
   uniform int uBounces;
   uniform mat4 modelMatrix;
   uniform vec3 uKey;
@@ -71,7 +67,6 @@ const FRAGMENT = /* glsl */ `
   varying float vTone;
   varying vec3 vEdge;
   varying float vRise;
-  varying vec3 vTint;
   flat varying int vBody;
 
   /*
@@ -115,7 +110,7 @@ const FRAGMENT = /* glsl */ `
     if (dot(n, view) < 0.0) n = -n;
     float facing = max(0.0, dot(n, view));
 
-    vec3 hue = vTint / max(vTint.r, max(vTint.g, vTint.b));
+    vec3 hue = uTint / max(uTint.r, max(uTint.g, uTint.b));
     // Кварц без бажань має бути прозорим, а товща підсилила б і його ледь
     // теплий тон до лососевого: у блідого каменю відтінок гаситься.
     float pale = smoothstep(0.3, 0.6, min(hue.r, min(hue.g, hue.b)));
@@ -154,21 +149,27 @@ const FRAGMENT = /* glsl */ `
     // Тон грані з моделі: сусідні грані різняться, навіть коли бачать те саме.
     colour *= mix(1.0, vTone, 0.28);
 
-    float sheen = 0.05 + 0.95 * pow(1.0 - facing, 5.0);
-    colour = mix(colour, surroundings(reflect(-view, n)), min(sheen, 0.6));
+    // Темне в камені темніше, світле яскравіше (ADR-0293): у еталоні грань — це
+    // плями глибокого й майже білого тону, а не рівна заливка.
+    float level = dot(colour, vec3(0.3, 0.5, 0.2));
+    colour *= mix(0.66, 1.16, smoothstep(0.12, 0.62, level));
 
-    // Біля породи кварц каламутний, як справжній.
-    float milk = 1.0 - smoothstep(0.0, 0.3, vRise);
-    float light = max(0.0, dot(normalize(mat3(modelMatrix) * n), uKey));
-    colour = mix(colour, mix(vTint, vec3(1.0), 0.25) * (0.35 + 0.4 * light), milk * 0.55);
+    // Відблиск неба бере відтінок каменю: чисте небо на бічних гранях давало
+    // сірий, і скошені площини випадали з кристала.
+    float sheen = 0.05 + 0.95 * pow(1.0 - facing, 5.0);
+    vec3 mirrored = surroundings(reflect(-view, n));
+    colour = mix(colour, mix(mirrored, mirrored * hue, 0.6), min(sheen, 0.5));
+
+    // Корінь — у тіні самої друзи: там кристали тісняться один до одного.
+    colour *= mix(0.6, 1.0, smoothstep(0.0, 0.3, vRise));
 
     // Кант у пікселях екрана. Похідна знизу обмежена: придушене ребро має
     // 1 у всіх кутах, fwidth = 0, і smoothstep(0, 0, x) дав би NaN.
     vec3 width = max(fwidth(vEdge) * 1.1, vec3(1e-5));
     vec3 near = 1.0 - smoothstep(vec3(0.0), width, vEdge);
     float rim = max(near.x, max(near.y, near.z));
-    vec3 line = mix(vTint, vec3(1.0), 0.6);
-    colour += line * rim * 0.22;
+    vec3 line = mix(uTint, vec3(1.0), 0.6);
+    colour += line * rim * 0.36;
 
     /*
      * ВІДГУК НА НОВЕ (ADR-0261). Один раз за візит: хвиля світла знизу вгору
@@ -186,7 +187,7 @@ const FRAGMENT = /* glsl */ `
      * виводить у лавандовий; у синьому камені зеленого тримаємо понад дві п'ятих
      * синього, а червоного — менше за зелене. Червоного й зеленого каменю це не торкається.
      */
-    float blueLed = smoothstep(0.0, 0.12, (vTint.b - vTint.r) / max(vTint.b, 1e-4));
+    float blueLed = smoothstep(0.0, 0.12, (uTint.b - uTint.r) / max(uTint.b, 1e-4));
     colour.g = mix(colour.g, max(colour.g, colour.b * 0.43), blueLed);
     colour.r = mix(colour.r, min(colour.r, colour.g * 0.8), blueLed);
 
@@ -242,18 +243,7 @@ export function linearColour(rgb: readonly [number, number, number]): THREE.Colo
   return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 }
 
-/**
- * Колір кожної вершини колонії — колір її кристала (ADR-0281): монарх і
- * кожен рік свого тону. Один на все тіло, тож грань лишається однотонною.
- */
-export function colonyTint(model: Pick<CrystalV2Model, 'colour' | 'children'>, owner: Uint16Array): Float32Array {
-  const colours = [model.colour, ...model.children.map((child) => child.colour)].map(({ rgb }) => linearColour(rgb));
-  const tint = new Float32Array(owner.length * 3);
-  owner.forEach((body, vertex) => colours[body]!.toArray(tint, vertex * 3));
-  return tint;
-}
-
-export function createCrystalV2Material(glow: number, theme: LakeTheme, gem: GemPlanes): THREE.ShaderMaterial {
+export function createCrystalV2Material(tint: THREE.Color, glow: number, theme: LakeTheme, gem: GemPlanes): THREE.ShaderMaterial {
   const planes = new THREE.DataTexture(gem.data, GEM_COLUMNS, gem.bodies, THREE.RGBAFormat, THREE.FloatType);
   planes.needsUpdate = true;
   const sky = LAKE_SKY[theme];
@@ -275,7 +265,7 @@ export function createCrystalV2Material(glow: number, theme: LakeTheme, gem: Gem
       uGlow: { value: glow },
       uPulse: { value: 1 },
       uTime: { value: 0 },
-      uTintMix: { value: 1 },
+      uTint: { value: tint.clone() },
       uWave: { value: 0 },
       uWaveAt: { value: 0 },
       uCrown: { value: 0 },
@@ -287,7 +277,7 @@ export function createCrystalV2Material(glow: number, theme: LakeTheme, gem: Gem
   return material;
 }
 
-/** За скільки секунд новий колір витісняє старий (ADR-0281): кристал і озеро. */
+/** За скільки секунд новий колір витісняє старий (ADR-0293): кристал і озеро. */
 export const COLOUR_FLOW_S = 2.6;
 
 export function createGeodeMaterial(

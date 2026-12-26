@@ -27,10 +27,10 @@ const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 const norm = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
 
 describe('кристал v2: геометрія', () => {
-  it('кожна грань знає свій кристал: монарх і по одному на рік (ADR-0281)', () => {
+  it('кожна грань знає свій кристал: монарх, роки, вінчик', () => {
     const { owner, triangles } = geometry.crystals;
     expect(owner).toHaveLength(triangles * 3);
-    expect([...new Set(owner)]).toEqual([0, ...busy.children.map((_, k) => k + 1)]);
+    expect([...new Set(owner)]).toEqual(Array.from({ length: 1 + busy.children.length + busy.rosette.length }, (_, k) => k));
   });
 
   it('у колонії є монарх і по кристалу на кожен рік', () => {
@@ -113,42 +113,49 @@ describe('кристал v2: геометрія', () => {
     // майже однаково. Збіг тону лишається можливим лише на крутому ребрі.
     for (const name of FIXTURE_NAMES) {
       const edges = sharedEdges(buildCrystalV2Geometry(buildCrystalV2Model(fixture(name))).crystals);
-      // Поріг 22°: корона з площин (ADR-0260) дала одну пару на 24° (leap_day).
-      for (const e of edges) if (!e.sameFacet && e.fold < 22) expect(e.sameTone).toBe(false);
+      // Поріг 21°: корона з площин (ADR-0260) дала одну пару на 24° (leap_day),
+      // вершина ADR-0293 — одну на 21.5° (busy).
+      for (const e of edges) if (!e.sameFacet && e.fold < 21) expect(e.sameTone, `${name}: ${e.fold.toFixed(1)}°`).toBe(false);
     }
   });
 
-  it('тіло замкнене: відкриті ребра — лише в заглибленій основі (ADR-0259, правило цілісності кріплення)', () => {
-    // Огранена вершина кристала року (зірка, клини, кінчик) не лишає щілин:
-    // кожне ребро вище землі ділять рівно два трикутники.
+  it('тіло замкнене: відкриті ребра — лише в стопі монарха під землею (ADR-0259, ADR-0293)', () => {
+    // Нахилені кристали замкнені й знизу: край їхньої стопи підіймається, і
+    // зріз визирав би з-під кореня. Відкрита лише стопа прямого монарха.
     for (const name of FIXTURE_NAMES) {
-      const { positions, triangles } = buildCrystalV2Geometry(buildCrystalV2Model(fixture(name))).crystals;
+      const { positions, triangles, owner } = buildCrystalV2Geometry(buildCrystalV2Model(fixture(name))).crystals;
       const key = (p: V3) => p.map((x) => x.toFixed(5)).join(',');
-      const count = new Map<string, { n: number; y: number }>();
+      const count = new Map<string, { n: number; y: number; body: number }>();
       for (let t = 0; t < triangles; t += 1) {
         for (let s = 0; s < 3; s += 1) {
           const a = point(positions, t * 3 + ((s + 1) % 3));
           const b = point(positions, t * 3 + ((s + 2) % 3));
-          const k = key(a) < key(b) ? `${key(a)}|${key(b)}` : `${key(b)}|${key(a)}`;
+          const body = owner[t * 3]!;
+          const k = `${body}|${key(a) < key(b) ? `${key(a)}|${key(b)}` : `${key(b)}|${key(a)}`}`;
           const was = count.get(k);
-          count.set(k, { n: (was?.n ?? 0) + 1, y: Math.max(a[1], b[1]) });
+          count.set(k, { n: (was?.n ?? 0) + 1, y: Math.max(a[1], b[1]), body });
         }
       }
-      for (const { n, y } of count.values()) if (n !== 2) expect(y).toBeLessThan(0);
+      for (const { n, y, body } of count.values()) {
+        if (n === 2) continue;
+        expect(body).toBe(0);
+        expect(y).toBeLessThan(0);
+      }
     }
   });
 
   it('вершина кристала року — з нерівних площин (ADR-0260): щонайменше стільки граней, скільки сторін, найбільша щонайменше вдвічі більша', () => {
     for (const name of FIXTURE_NAMES) {
       const model = buildCrystalV2Model(fixture(name));
-      const monarch = buildCrystalV2Geometry({ ...model, children: [] }).crystals.triangles;
+      const monarch = buildCrystalV2Geometry({ ...model, children: [], rosette: [] }).crystals.triangles;
       for (const child of model.children) {
-        const mesh = buildCrystalV2Geometry({ ...model, children: [{ ...child, lean: 0 }] }).crystals;
+        const mesh = buildCrystalV2Geometry({ ...model, children: [{ ...child, lean: 0 }], rosette: [] }).crystals;
         const area = new Map<number, number>();
         for (let t = monarch; t < mesh.triangles; t += 1) {
           const a = point(mesh.positions, t * 3);
           const n = cross(sub(point(mesh.positions, t * 3 + 1), a), sub(point(mesh.positions, t * 3 + 2), a));
-          if (n[1] / norm(n) < 0.2) continue;
+          // Стовбур ширшає догори, тож його грані дивляться вниз: усе, що вгору, — вершина.
+          if (n[1] / norm(n) < 0.05) continue;
           area.set(mesh.faceTone[t * 3]!, (area.get(mesh.faceTone[t * 3]!) ?? 0) + norm(n) / 2);
         }
         // Пологу площину сусідні крутіші можуть зрізати цілком (виміряно: busy,
@@ -162,20 +169,23 @@ describe('кристал v2: геометрія', () => {
   it('кристали років — різного габітусу (ADR-0259): гострота вістря розходиться між роками', () => {
     // Власник, 2026-11-10: «різноманіття форм — різні нахили граней».
     const tips = Array.from({ length: 12 }, (_, k) => yearHabit(busy.startDate, `year${k}`).tip);
-    expect(Math.max(...tips) - Math.min(...tips)).toBeGreaterThan(0.75 / 2);
+    expect(Math.max(...tips) - Math.min(...tips)).toBeGreaterThan(0.05);
+    // Вістря довге, як в еталоні ADR-0293: від третини до двох п'ятих.
     for (const tip of tips) {
-      expect(tip).toBeGreaterThanOrEqual(0.8);
-      expect(tip).toBeLessThanOrEqual(1.55);
+      expect(tip).toBeGreaterThanOrEqual(0.32);
+      expect(tip).toBeLessThanOrEqual(0.42);
     }
     expect(yearHabit(busy.startDate, 'year3')).toEqual(yearHabit(busy.startDate, 'year3'));
   });
 
-  it('монарх спереду — не стовп (ADR-0258): з будь-якого боку видно ≥ 4 граней стовбура, найширша ≤ 40 %', () => {
+  it('монарх спереду — не стовп (ADR-0258): з будь-якого боку видно ≥ 3 грані стовбура, найширша ≤ 60 %', () => {
     // Регресія: з боку сторони без додаткового ребра було видно 2–3 грані, і
-    // середня займала до 66 % ширини стовбура.
+    // середня займала до 66 % ширини стовбура. ADR-0293 зробив грані нерівнішими
+    // (широка площина й вузький скіс), тож межі м'якші; стовпом тіло не дає
+    // бути звужена стопа й довге вістря (тест нижче).
     for (const name of FIXTURE_NAMES) {
       const model = buildCrystalV2Model(fixture(name));
-      const mesh = buildCrystalV2Geometry({ ...model, children: [] }).crystals;
+      const mesh = buildCrystalV2Geometry({ ...model, children: [], rosette: [] }).crystals;
       const y = model.monarch.height * 0.5;
       for (let deg = 0; deg < 360; deg += 15) {
         const a = (deg * Math.PI) / 180;
@@ -201,8 +211,8 @@ describe('кристал v2: геометрія', () => {
         }
         const widths = [...spans.values()].map(([lo, hi]) => hi - lo);
         const total = widths.reduce((sum, w) => sum + w, 0);
-        expect(widths.filter((w) => w / total > 0.06).length).toBeGreaterThanOrEqual(4);
-        expect(Math.max(...widths) / total).toBeLessThanOrEqual(0.4);
+        expect(widths.filter((w) => w / total > 0.06).length).toBeGreaterThanOrEqual(3);
+        expect(Math.max(...widths) / total).toBeLessThanOrEqual(0.6);
       }
     }
   });
@@ -211,8 +221,8 @@ describe('кристал v2: геометрія', () => {
     // Еталон: вершини кристала на 9–17 висотах. Рівна смуга дала б 2–4.
     for (const name of ['busy', 'empty']) {
       const model = buildCrystalV2Model(fixture(name));
-      const { positions } = buildCrystalV2Geometry({ ...model, children: [] }).crystals;
-      const shoulder = model.monarch.height - model.monarch.tierHeights.reduce((sum, h) => sum + h, 0);
+      const { positions } = buildCrystalV2Geometry({ ...model, children: [], rosette: [] }).crystals;
+      const shoulder = model.monarch.height - monarchCrownHeight(model.monarch.height, model.monarch.tierHeights.reduce((sum, h) => sum + h, 0));
       const heights = new Set<string>();
       for (let v = 0; v < positions.length / 3; v += 1) {
         const y = positions[v * 3 + 1]!;
@@ -227,11 +237,11 @@ describe('кристал v2: геометрія', () => {
     // на тій самій висоті, плюс 4 % радіуса (злам грані ±2 %, ребро ±3 %).
     for (const name of ['busy', 'empty', 'gifts_red', 'leap_day']) {
       const model = buildCrystalV2Model(fixture(name));
-      const { positions } = buildCrystalV2Geometry({ ...model, children: [] }).crystals;
+      const { positions } = buildCrystalV2Geometry({ ...model, children: [], rosette: [] }).crystals;
       const m = model.monarch;
       const radius = Math.max(...m.sides.map((side) => side[1]));
       const bury = 0.12 * m.height;
-      const shoulder = m.height - m.tierHeights.reduce((sum, h) => sum + h, 0);
+      const shoulder = m.height - monarchCrownHeight(m.height, m.tierHeights.reduce((sum, h) => sum + h, 0));
       const profile = monarchProfile(model.startDate);
       const foot = profile[0]!;
       const top = profile[profile.length - 1]!;
@@ -251,7 +261,7 @@ describe('кристал v2: геометрія', () => {
     // Живий кадр показав монарх, крізь який видно дальню стінку й ауру сцени:
     // three відсікав передні грані як задні. Перевіряємо монарха окремо —
     // його вісь проходить через початок координат.
-    const alone = buildCrystalV2Geometry({ ...busy, children: [] });
+    const alone = buildCrystalV2Geometry({ ...busy, children: [], rosette: [] });
     const { positions, triangles } = alone.crystals;
     for (let t = 0; t < triangles; t += 1) {
       const a = point(positions, t * 3);
@@ -279,9 +289,9 @@ describe('кристал v2: геометрія', () => {
   it('верхівка НЕ рівна (регресія: «не подобається верхівка з геометрично рівними гранями»)', () => {
     // Колишні яруси були кільцями плеча, стиснутими до осі: грані вершини
     // виходили однаковими поясами. Тепер кінчик зміщений, а грані — різні.
-    const alone = buildCrystalV2Geometry({ ...busy, children: [] });
+    const alone = buildCrystalV2Geometry({ ...busy, children: [], rosette: [] });
     const { positions, triangles } = alone.crystals;
-    const shoulder = busy.monarch.height - busy.monarch.tierHeights.reduce((s, h) => s + h, 0);
+    const shoulder = busy.monarch.height - monarchCrownHeight(busy.monarch.height, busy.monarch.tierHeights.reduce((s, h) => s + h, 0));
     const areas: number[] = [];
     let apex: V3 = [0, -Infinity, 0];
     for (let t = 0; t < triangles; t += 1) {
@@ -327,8 +337,8 @@ describe('кристал v2: геометрія', () => {
     expect(geometry.sparks.length).toBe(milestones * 3);
   });
 
-  it('жеода — купа каменів, а не диск: 16 каменів по 10 трикутників', () => {
-    expect(geometry.rocks.triangles).toBe(160);
+  it('уламки породи — дев’ять каменів навколо вінчика, а не купа на корені (ADR-0293)', () => {
+    expect(geometry.rocks.triangles).toBe(90);
     expect(geometry.reach).toBeGreaterThanOrEqual(geometry.geodeRadius);
   });
 
@@ -345,20 +355,54 @@ describe('кристал v2: геометрія', () => {
     for (const value of empty.crystals.positions) expect(Number.isFinite(value)).toBe(true);
   });
 
-  it('монарх — профіль (ADR-0242, ADR-0245): важка основа, ширший пояс, плече зсунуте від осі', () => {
+  it('монарх — профіль (ADR-0293): вузька стопа, найширше на плечі, один злам грані, плече зсунуте від осі', () => {
     const profile = monarchProfile(busy.startDate);
-    // Чотири кільця (ADR-0245): основа, пояс, верхній злам, плече.
-    expect(profile.map((r) => r.at)).toEqual([0, profile[1]!.at, profile[2]!.at, 1]);
-    expect(profile[2]!.at).toBeGreaterThan(profile[1]!.at);
-    expect(profile[0]!.scale).toBeGreaterThan(0.8);
-    expect(profile[1]!.scale).toBeGreaterThan(profile[0]!.scale);
-    expect(profile[1]!.at).toBeGreaterThan(0.2);
-    expect(profile[1]!.at).toBeLessThan(0.45);
+    expect(profile).toHaveLength(3);
+    expect(profile[0]!.scale / profile[2]!.scale).toBeLessThan(0.7);
+    expect(profile[1]!.at).toBeGreaterThan(0.4);
+    expect(profile[1]!.at).toBeLessThan(0.6);
     for (const ring of profile) for (const s of ring.shift) expect(Math.abs(s)).toBeLessThanOrEqual(0.07);
     expect(monarchProfile(busy.startDate)).toEqual(profile);
   });
 
-  it('монарх має вдвічі більше граней стовбура, ніж кристал року: два пояси замість одного', () => {
+  it('кожен кристал — самоцвіт, а не стовпчик (ADR-0293): найширше на плечі, до кореня вужчає, вище плеча — понад третина', () => {
+    for (const name of FIXTURE_NAMES) {
+      const model = buildCrystalV2Model(fixture(name));
+      const bodies = [
+        { height: model.monarch.height, mesh: buildCrystalV2Geometry({ ...model, children: [], rosette: [] }).crystals, body: 0 },
+        ...model.children.map((child) => ({
+          height: child.height,
+          mesh: buildCrystalV2Geometry({ ...model, children: [{ ...child, lean: 0, distance: 0 }], rosette: [] }).crystals,
+          body: 1,
+        })),
+      ];
+      for (const { height, mesh, body } of bodies) {
+        let widest: V3 = [0, 0, 0];
+        let foot = 0;
+        for (let v = 0; v < mesh.owner.length; v += 1) {
+          if (mesh.owner[v] !== body) continue;
+          const p = point(mesh.positions, v);
+          if (Math.hypot(p[0], p[2]) > Math.hypot(widest[0], widest[2])) widest = p;
+          if (p[1] < 0) foot = Math.max(foot, Math.hypot(p[0], p[2]));
+        }
+        expect(widest[1] / height).toBeGreaterThan(0.4);
+        expect(widest[1] / height).toBeLessThan(0.75);
+        expect(foot / Math.hypot(widest[0], widest[2])).toBeLessThan(0.72);
+      }
+    }
+  });
+
+  it('вістря кожного року — нижче за вістря монарха, хоч який він довгий', () => {
+    for (const name of FIXTURE_NAMES) {
+      const model = buildCrystalV2Model(fixture(name));
+      const { positions, owner } = buildCrystalV2Geometry(model).crystals;
+      let highest = -Infinity;
+      owner.forEach((body, v) => { if (body > 0) highest = Math.max(highest, positions[v * 3 + 1]!); });
+      expect(highest).toBeLessThan(model.monarch.height * 0.8);
+    }
+  });
+
+  it('стовбур монарха дробиться на більше граней, ніж має сторін', () => {
     const sides = busy.monarch.sides.length;
     // Перші 2·sides·2 трикутники — два пояси монарха; кожен пояс — sides граней.
     const tones = new Set<number>();
@@ -366,22 +410,22 @@ describe('кристал v2: геометрія', () => {
     expect(tones.size).toBeGreaterThan(sides);
   });
 
-  it('монарх — гранчастий кристал (ADR-0244, ADR-0245, ADR-0260): стовбур у три пояси, корона з площин', () => {
-    const alone = buildCrystalV2Geometry({ ...busy, children: [] });
+  it('монарх — гранчастий кристал (ADR-0244, ADR-0245, ADR-0260): стовбур у два пояси, вершина з площин', () => {
+    const alone = buildCrystalV2Geometry({ ...busy, children: [], rosette: [] });
     const sides = busy.monarch.sides.length;
     const splits = monarchSplits(busy.startDate, busy.monarch.sides).filter(Boolean).length;
     // Ребро на кожній стороні (ADR-0258): інакше з боку сторони без ребра
     // монарх читався стовпом.
     expect(splits).toBe(sides);
-    // Стовбур: 3 пояси × грані × 2 трикутники; решта — корона й стінки.
-    expect(alone.crystals.triangles).toBeGreaterThan(3 * (sides + splits) * 2 + sides);
+    // Стовбур: 2 пояси × грані × 2 трикутники; решта — корона й стінки.
+    expect(alone.crystals.triangles).toBeGreaterThan(2 * (sides + splits) * 2 + sides);
   });
 
   describe('корона самоцвіта (ADR-0247)', () => {
     const FIXTURES = ['busy', 'empty', 'gifts_red', 'leap_day'];
     const monarchOf = (name: string) => {
       const model = buildCrystalV2Model(fixture(name));
-      const { positions } = buildCrystalV2Geometry({ ...model, children: [] }).crystals;
+      const { positions } = buildCrystalV2Geometry({ ...model, children: [], rosette: [] }).crystals;
       const pts: V3[] = [];
       for (let v = 0; v < positions.length / 3; v += 1) pts.push(point(positions, v));
       const m = model.monarch;
@@ -393,12 +437,12 @@ describe('кристал v2: геометрія', () => {
       return { model, pts, crown, R: radius * last.scale, axis };
     };
 
-    it('кристал не вищий: вістря — на висоті моделі, корона — 20…30 % висоти', () => {
+    it('кристал не вищий: вістря — на висоті моделі, вершина — 36…42 % висоти (ADR-0293)', () => {
       for (const name of FIXTURES) {
         const { model, pts, crown } = monarchOf(name);
         expect(Math.max(...pts.map((p) => p[1]))).toBeCloseTo(model.monarch.height, 5);
-        expect(crown / model.monarch.height).toBeGreaterThanOrEqual(0.2 - 1e-9);
-        expect(crown / model.monarch.height).toBeLessThanOrEqual(0.3 + 1e-9);
+        expect(crown / model.monarch.height).toBeGreaterThanOrEqual(0.36 - 1e-9);
+        expect(crown / model.monarch.height).toBeLessThanOrEqual(0.42 + 1e-9);
       }
     });
 
@@ -419,7 +463,7 @@ describe('кристал v2: геометрія', () => {
      * Грані корони — ті, що дивляться вгору, кожна одна площина й один тон.
      */
     const crownFacets = (model: ReturnType<typeof buildCrystalV2Model>) => {
-      const mesh = buildCrystalV2Geometry({ ...model, children: [] }).crystals;
+      const mesh = buildCrystalV2Geometry({ ...model, children: [], rosette: [] }).crystals;
       const area = new Map<number, number>();
       for (let t = 0; t < mesh.triangles; t += 1) {
         const a = point(mesh.positions, t * 3);
@@ -451,7 +495,7 @@ describe('кристал v2: геометрія', () => {
         const model = buildCrystalV2Model(fixture(name));
         const sides = model.monarch.sides.length;
         const splits = monarchSplits(model.startDate, model.monarch.sides).filter(Boolean).length;
-        const triangles = buildCrystalV2Geometry({ ...model, children: [] }).crystals.triangles - 6 * (sides + splits);
+        const triangles = buildCrystalV2Geometry({ ...model, children: [], rosette: [] }).crystals.triangles - 4 * (sides + splits);
         expect(triangles).toBeLessThanOrEqual(70);
       }
     });
@@ -469,7 +513,7 @@ describe('кристал v2: геометрія', () => {
   it('вістря монарха дивиться прямо вгору (власник, 2026-10-05): одна точка над віссю плеча, де сходяться грані корони', () => {
     for (const name of ['busy', 'empty', 'gifts_red', 'leap_day']) {
       const model = buildCrystalV2Model(fixture(name));
-      const { positions } = buildCrystalV2Geometry({ ...model, children: [] }).crystals;
+      const { positions } = buildCrystalV2Geometry({ ...model, children: [], rosette: [] }).crystals;
       const pts: V3[] = [];
       for (let v = 0; v < positions.length / 3; v += 1) pts.push(point(positions, v));
       const top = pts.reduce((best, p) => (p[1] > best[1] ? p : best));

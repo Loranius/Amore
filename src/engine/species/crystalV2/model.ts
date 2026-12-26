@@ -5,16 +5,19 @@
 //
 //   час разом (дні)       → висота монарха; кожен дочірній росте зі своїм віком
 //   роки разом            → по одному дочірньому кристалу на рік
-//   спогади               → ширина монарха
+//   спогади               → ширина монарха й вінчик самоцвітів біля підніжжя
 //   виконані плани        → грані монарха (яруси вершини)
-//   виконані бажання      → колір: кристал року — за бажаннями свого року,
-//                           монарх — за останніми (ADR-0281)
+//   виконані бажання      → один колір на всю колонію, за останніми бажаннями
+//                           (ADR-0293)
 //   події «Нашого шляху»  → добриво року; віхи — іскри в кристалі свого року
 //   місця на мапі         → нахил кристала свого року назовні
 //   переглянуте (медіа)   → внутрішнє сяйво колонії (і нічого більше)
 //   спільні вихідні       → друзи-самоцвіти на острові (ADR-0237)
-//   активність року       → висота й товщина кристала свого року, глибина кольору
+//   активність року       → висота й товщина кристала свого року
 //                           (ADR-0291: рік читається розміром)
+//
+// Будова (ADR-0293): усі кристали ростуть променями з одного кореня. Головний
+// стоїть прямо, роки розходяться навколо нього, корінь закриває вінчик.
 //
 // Той самий запис живе в Python (`tools/crystal_twin/crystal_twin/model.py`);
 // звірка — `model.test.ts` проти `tools/crystal_twin/golden/*.json`. Правка
@@ -36,7 +39,7 @@ import {
 } from './calendar';
 import { unit } from './hash';
 
-const CRYSTAL_V2_VERSION = 'crystal-v2/2026-12-26';
+const CRYSTAL_V2_VERSION = 'crystal-v2/2026-12-27';
 
 const SIDES = 6;
 
@@ -80,11 +83,10 @@ const STONES: Record<GiftChannel, readonly [number, number, number]> = {
  * Тепліший, що густішав від записів, читався брудним бежем.
  */
 const QUARTZ_HUE = 200;
-/** Скільки добрива дає половину глибини кольору: кристалу року й монарху. */
-const YEAR_DEPTH_HALF = 6;
-const MONARCH_DEPTH_HALF = 24;
+/** Скільки добрива дає половину глибини тону, поки бажань немає. */
+const QUARTZ_DEPTH_HALF = 24;
 /**
- * Монарх дивиться на останні бажання, і кожне попереднє важить 0.7 від
+ * Колонія дивиться на останні бажання, і кожне попереднє важить 0.7 від
  * наступного. Тож два нові переважують будь-яку довгу історію, а одне — ні:
  * відгук однаковий і на десятому бажанні, і на трьохсотому.
  */
@@ -92,8 +94,12 @@ const RECENT_WISHES = 8;
 const RECENT_DECAY = 0.7;
 /** Скільки добрива дає рокові половину багатства (див. `yearRichness`). */
 const YEAR_RICH_HALF = 30;
-/** Кристал року не вищий за цю частку монарха: головний лишається головним. */
-export const CHILD_HEIGHT_CAP = 0.66;
+/**
+ * Кристал року не довший за цю частку монарха. Три чверті, а не дві третини
+ * (ADR-0293): справжній суперник робить друзу друзою, а лідера тримає нахил —
+ * вістря нахиленого року однаково стоїть нижче.
+ */
+export const CHILD_HEIGHT_CAP = 0.78;
 
 /**
  * Багатство року 0…1 (ADR-0291) — спільна міра кристала й дерева. Насичується
@@ -106,51 +112,78 @@ export function yearRichness(activity: number): number {
   return a / (a + YEAR_RICH_HALF);
 }
 
-/** Місце кристала року на землі: напрямок, відступ від монарха, товщина. */
-interface Footing {
+/** Напрямок кристала з кореня колонії, градуси. */
+interface Ray {
   azimuth: number;
-  step: number;
-  radius: number;
+  lean: number;
 }
 
-/** Плече монарха й висота, за якими рахується місце: дорослі, а не теперішні. */
-const MATURE_FOOT = 0.6;
-const MATURE_CHILD_HEIGHT = 3.7;
+/** Найменший і найбільший власний нахил року; місця додають до `PLACES_LEAN`. */
+const LEAN_FROM = 22;
+const LEAN_SPREAD = 12;
+const LEAN_LAST = 62;
+const PLACES_LEAN = 10;
+/** Кут між сусідніми променями: два самоцвіти стоять поруч, а не один в одному. */
+const RAY_GAP = 24;
 
-/** Товщина кристала року, коли він виросте: від багатства, не від віку. */
-function matureRadius(rich: number): number {
-  return MATURE_CHILD_HEIGHT * (0.3 + 0.48 * rich) * (0.13 + 0.075 * rich);
+const radians = (deg: number) => (deg * Math.PI) / 180;
+
+/** Косинус кута між променями, округлений однаково з Python. */
+function rayCos(a: Ray, b: Ray): number {
+  const [la, lb] = [radians(a.lean), radians(b.lean)];
+  return r6(Math.cos(la) * Math.cos(lb) + Math.sin(la) * Math.sin(lb) * Math.cos(radians(a.azimuth - b.azimuth)));
 }
 
 /**
- * Відступ кристала нового року (ADR-0291): найближче до монарха місце, де його
- * не ховає старший. Сусіди в друзі врізаються один в одного, але осі їхні окремо. Без цього тонка голка тихого року опинялась усередині
- * товстого самоцвіту й зникала — а з нею і рік.
+ * Куди росте кристал нового року (ADR-0293). Усі роки виходять з одного
+ * кореня, як у справжній друзі, тож тіснота вирішується кутом, а не відступом:
+ * рік хиляється далі, поки не стане вільно. Коли в його бік місця вже немає,
+ * бере найвільніший напрямок.
  *
- * Залежить лише від СТАРШИХ років і від їхніх дорослих розмірів, тож новий рік
- * нікого не зсуває, а час не змушує кристал перескочити на інше місце.
+ * Залежить лише від дати пари й номера року — ні записи, ні час місця не міняють.
  */
-function stepOut(planted: readonly Footing[], azimuth: number): number {
-  let step = 0.06;
-  // Кожен крок лише віддаляє, тож кіл не більше, ніж старших років.
-  for (let pass = 0; pass < planted.length; pass += 1) {
-    let moved = false;
-    for (const other of planted) {
-      const reach = MATURE_FOOT + other.step + 0.85 * other.radius;
-      const turn = ((azimuth - other.azimuth) * Math.PI) / 180;
-      const clear = 0.72 * other.radius + 0.1;
-      const chord = clear * clear - (reach * Math.sin(turn)) ** 2;
-      if (chord <= 0) continue;
-      const near = reach * Math.cos(turn) - Math.sqrt(chord);
-      const far = reach * Math.cos(turn) + Math.sqrt(chord);
-      const at = MATURE_FOOT + step + 0.12;
-      if (at <= near || at >= far - 1e-9) continue;
-      step = far - MATURE_FOOT - 0.12;
-      moved = true;
-    }
-    if (!moved) break;
+function rayOfYear(seed: string, k: number, taken: readonly Ray[]): Ray {
+  const azimuth = mod(k * 137.508 + (unit(seed, `child${k}:az`) - 0.5) * 20, 360);
+  const nearest = (ray: Ray) => taken.reduce((most, other) => Math.max(most, rayCos(ray, other)), -1);
+  const enough = r6(Math.cos(radians(RAY_GAP)));
+  for (let lean = LEAN_FROM + LEAN_SPREAD * unit(seed, `child${k}:lean`); lean <= LEAN_LAST; lean += 2) {
+    if (nearest({ azimuth, lean }) <= enough) return { azimuth, lean };
   }
-  return step;
+  let best: Ray = { azimuth, lean: LEAN_LAST };
+  let closest = nearest(best);
+  for (let lean = LEAN_FROM; lean <= LEAN_LAST; lean += 4) {
+    for (let turn = 0; turn < 360; turn += 8) {
+      const ray = { azimuth: turn, lean };
+      const near = nearest(ray);
+      if (near < closest) { best = ray; closest = near; }
+    }
+  }
+  return best;
+}
+
+/**
+ * Вінчик біля підніжжя (ADR-0293): короткі самоцвіти лежать навколо кореня й
+ * закривають місце, звідки ростуть кристали. Чотири є завжди — це тіло
+ * колонії, а не дані; решту, до дев'яти, додають спогади.
+ */
+const ROSETTE_FROM = 4;
+const ROSETTE_MOST = 9;
+
+function rosetteOf(seed: string, height: number, root: number, memories: number): CrystalV2Gem[] {
+  const count = Math.min(ROSETTE_MOST, ROSETTE_FROM + Math.floor(0.7 * Math.log2(1 + memories)));
+  return Array.from({ length: count }, (_, i) => {
+    const u = (tag: string) => unit(seed, `rosette${i}:${tag}`);
+    const length = height * (0.2 + 0.08 * u('h'));
+    const radius = length * (0.27 + 0.06 * u('r'));
+    return {
+      azimuth: r6(mod(64 + i * 137.508 + (u('az') - 0.5) * 24, 360)),
+      lean: r6(56 + 16 * u('lean')),
+      height: r6(length),
+      radius: r6(radius),
+      distance: r6(0.5 * root),
+      sides: sides(seed, `rosette${i}`, radius),
+    };
+  });
 }
 
 export interface CrystalV2Snapshot {
@@ -177,9 +210,9 @@ export interface CrystalV2Colour {
   saturation: number;
   /** Чиї бажання дали колір; `null` — бажань не було, камінь прозорий. */
   channel: GiftChannel | null;
-  /** 0…1: глибина року або відрив останніх бажань монарха. */
+  /** 0…1: відрив останніх бажань; без бажань — глибина кварцу. */
   strength: number;
-  /** Усі виконані бажання: року — в кристала року, пари — в монарха. */
+  /** Усі виконані бажання пари. */
   gifts: Record<GiftChannel, number>;
   rgb: [number, number, number];
 }
@@ -196,7 +229,16 @@ export interface CrystalV2Child {
   lean: number;
   sparks: number;
   sides: [number, number][];
-  colour: CrystalV2Colour;
+}
+
+/** Короткий самоцвіт вінчика біля підніжжя. */
+export interface CrystalV2Gem {
+  azimuth: number;
+  lean: number;
+  height: number;
+  radius: number;
+  distance: number;
+  sides: [number, number][];
 }
 
 export interface CrystalV2Model {
@@ -215,9 +257,10 @@ export interface CrystalV2Model {
     sides: [number, number][];
     glow: number;
   };
-  /** Колір монарха, а з ним сяйва, порошинок і відблиску на острові. */
+  /** Один колір на все: кристали, сяйво, порошинки, відблиск на острові (ADR-0293). */
   colour: CrystalV2Colour;
   children: CrystalV2Child[];
+  rosette: CrystalV2Gem[];
   /** Друзи-самоцвіти на острові — спільні вихідні (ADR-0237). */
   druses: number;
 }
@@ -342,22 +385,9 @@ function quartz(depth: number): CrystalV2Colour {
   return stone(null, 0.02 + 0.05 * depth, depth, { red: 0, blue: 0, green: 0 });
 }
 
-/**
- * Кристал року: канал — у кого того року більше бажань, нічия — за
- * найновішим; глибина — від усіх записів року, тож кожен новий її додає.
- */
-function yearColour(gifts: readonly Gift[], activity: number): CrystalV2Colour {
-  const depth = activity / (activity + YEAR_DEPTH_HALF);
-  if (gifts.length === 0) return quartz(depth);
-  const counts = countGifts(gifts);
-  const most = Math.max(...GIFT_ORDER.map((channel) => counts[channel]));
-  const leader = [...gifts].reverse().find((gift) => counts[gift.channel] === most)!;
-  return stone(leader.channel, 0.65 + 0.35 * depth, depth, counts);
-}
-
-/** Монарх: останні бажання, новіше важить більше. */
-function monarchColour(gifts: readonly Gift[], activity: number): CrystalV2Colour {
-  if (gifts.length === 0) return quartz(activity / (activity + MONARCH_DEPTH_HALF));
+/** Колір колонії: останні бажання, новіше важить більше. */
+function colonyColour(gifts: readonly Gift[], activity: number): CrystalV2Colour {
+  if (gifts.length === 0) return quartz(activity / (activity + QUARTZ_DEPTH_HALF));
   const recent = gifts.slice(-RECENT_WISHES).reverse();
   const weight: Record<GiftChannel, number> = { red: 0, blue: 0, green: 0 };
   let w = 1;
@@ -410,7 +440,8 @@ export function buildCrystalV2Model(snapshot: CrystalV2Snapshot): CrystalV2Model
   // Час додає ширини й рівно, рік за роком (ADR-0291): висота сповільнюється,
   // і з самим логарифмом кристал на двадцять років ставав стовпом 4:1. Тепер
   // пропорція тримається біля 3:1 від четвертого року до сорокового.
-  const radius = 0.3 + 0.06 * Math.log1p(years) + 0.012 * years + 0.035 * Math.log1p(counts.memories);
+  // Спогади додають трохи менше, ніж в ADR-0291: решту їхнього сліду несе вінчик.
+  const radius = 0.3 + 0.06 * Math.log1p(years) + 0.012 * years + 0.022 * Math.log1p(counts.memories);
   const tiers = 1 + Math.min(3, Math.floor(Math.log2(1 + counts.plans)));
   const tip = radius * 1.28; // ~52°: кут кварцової вершини, а не пропорція тіла
   const weights = Array.from({ length: tiers }, (_, j) => 0.8 + 0.4 * unit(seed, `monarch:tier${j}`));
@@ -434,7 +465,7 @@ export function buildCrystalV2Model(snapshot: CrystalV2Snapshot): CrystalV2Model
 
   const gifts = giftsInOrder(snapshot.wishes ?? [], partners, start, asOf);
   const children: CrystalV2Child[] = [];
-  const planted: Footing[] = [];
+  const rays: Ray[] = [];
   for (let k = 0; k <= lastYear; k += 1) {
     const began = anniversary(start, k);
     const age = yearsSince(began, asOf);
@@ -442,16 +473,15 @@ export function buildCrystalV2Model(snapshot: CrystalV2Snapshot): CrystalV2Model
     const mix = perYear.get(k) ?? zeroCounts();
     const activity = ACTIVITY_KINDS.reduce((sum, kind) => sum + ACTIVITY_WEIGHTS[kind] * mix[kind], 0);
     // Один рік — один самоцвіт (ADR-0291, вибір власника): насичений рік
-    // високий і товстий, тихий — низька тонка голка. Більшість зросту
+    // високий і товстий, тихий — короткий і тонкий. Більшість зросту
     // набирається за перший рік, далі — разом із монархом.
     const rich = yearRichness(activity);
     const grown = 0.55 + 0.45 * (1 - Math.exp(-age / 0.8));
-    const childHeight = Math.min(CHILD_HEIGHT_CAP * height, (2.2 + 0.3 * height) * (0.3 + 0.48 * rich) * grown);
-    const childRadius = childHeight * (0.13 + 0.075 * rich);
+    const childHeight = Math.min(CHILD_HEIGHT_CAP * height, (2.2 + 0.3 * height) * (0.44 + 0.54 * rich) * grown);
+    const childRadius = childHeight * (0.12 + 0.045 * rich);
     const placesShare = activity > 0 ? (ACTIVITY_WEIGHTS.places * mix.places) / activity : 0;
-    const azimuth = mod(k * 137.508 + (unit(seed, `child${k}:az`) - 0.5) * 20, 360);
-    const step = stepOut(planted, azimuth);
-    planted.push({ azimuth, step, radius: matureRadius(rich) });
+    const ray = rayOfYear(seed, k, rays);
+    rays.push(ray);
     children.push({
       year: k,
       age: r6(age),
@@ -459,14 +489,12 @@ export function buildCrystalV2Model(snapshot: CrystalV2Snapshot): CrystalV2Model
       mix,
       height: r6(childHeight),
       radius: r6(childRadius),
-      azimuth: r6(azimuth),
-      // Біля ніг монарха; пізніші роки — далі, у вільне місце (`stepOut`).
-      // Нахил дають місця.
-      distance: r6(0.66 * radius + 0.85 * childRadius + step),
-      lean: r6(16 + 25 * placesShare),
+      azimuth: r6(ray.azimuth),
+      // Стопа — під головним кристалом: корінь у всіх один.
+      distance: r6(0.4 * radius + 0.3 * childRadius),
+      lean: r6(ray.lean + PLACES_LEAN * placesShare),
       sparks: Math.min(5, mix.milestones),
       sides: sides(seed, `child${k}`, childRadius),
-      colour: yearColour(gifts.filter((gift) => yearIndex(start, gift.day) === k), activity),
     });
   }
 
@@ -486,8 +514,9 @@ export function buildCrystalV2Model(snapshot: CrystalV2Snapshot): CrystalV2Model
       sides: sides(seed, 'monarch', radius),
       glow: r6(glow),
     },
-    colour: monarchColour(gifts, ACTIVITY_KINDS.reduce((sum, kind) => sum + ACTIVITY_WEIGHTS[kind] * counts[kind], 0)),
+    colour: colonyColour(gifts, ACTIVITY_KINDS.reduce((sum, kind) => sum + ACTIVITY_WEIGHTS[kind] * counts[kind], 0)),
     children,
+    rosette: rosetteOf(seed, height, radius, counts.memories),
     // Спільні вихідні — дрібні друзи на острові (ADR-0237 §3): по одній на
     // день, до двадцяти чотирьох, щоб острів не став розсипом.
     druses: Math.min(24, counts.daysOff),

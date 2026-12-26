@@ -43,7 +43,7 @@ def _camera(height: float, reach: float, width: int, h: int):
 
 def framing(model: dict[str, Any]) -> tuple[float, float]:
     m = model["monarch"]
-    reach = max([c["distance"] + c["height"] * 0.5 for c in model["children"]] + [m["radius"] * 2])
+    reach = max([c["distance"] + c["height"] * math.sin(math.radians(c["lean"])) for c in model["children"]] + [m["radius"] * 2])
     return m["height"], reach
 
 
@@ -61,9 +61,8 @@ def render(model: dict[str, Any], width: int = 480, height: int = 640,
     colour = np.broadcast_to(sky, (height, width, 3)).copy()
     depth = np.full((height, width), np.inf)
 
-    # Кожен кристал свого кольору (ADR-0281).
-    tints = {"monarch": np.array(model["colour"]["rgb"])}
-    tints.update({f"year{c['year']}": np.array(c["colour"]["rgb"]) for c in model["children"]})
+    # Один колір на всю колонію (ADR-0293).
+    tint = np.array(model["colour"]["rgb"])
     glow = model["monarch"]["glow"]
     seed = model["startDate"]
 
@@ -122,7 +121,7 @@ def render(model: dict[str, Any], width: int = 480, height: int = 640,
         draw(tri, np.array([0.20, 0.17, 0.24]), f"rock{fid}", True)
     for b in colony(model):
         for tri, _, edges, shade in b["faces"]:
-            draw(tri, tints[b['kind']], f"{b['kind']}:{shade}", False, edges, shade)
+            draw(tri, tint, f"{b['kind']}:{shade}", False, edges, shade)
 
     image = Image.fromarray((colour * 255).astype(np.uint8))
     painter = ImageDraw.Draw(image)

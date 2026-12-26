@@ -230,7 +230,7 @@ describe('форми кристала', () => {
   });
 
   it('сталагміт найширший біля основи й звужується до кінчика', () => {
-    const alone = buildCrystalV2Geometry({ ...model, children: [] }, 'stalagmite').crystals.positions;
+    const alone = buildCrystalV2Geometry({ ...model, children: [], rosette: [] }, 'stalagmite').crystals.positions;
     const widthAt = (lo: number, hi: number) => {
       let w = 0;
       for (let i = 0; i < alone.length; i += 3) {

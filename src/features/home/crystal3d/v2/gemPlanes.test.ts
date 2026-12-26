@@ -20,7 +20,7 @@ describe.each(cases)('площини самоцвіту: $form, $years р.', ({ 
   };
 
   it('у кожного тіла свій рядок, товщина й скінченні числа', () => {
-    expect(gem.bodies).toBe(model.children.length + 1);
+    expect(gem.bodies).toBe(model.children.length + 1 + (form === 'druse' ? model.rosette.length : 0));
     expect(gem.data).toHaveLength(gem.bodies * GEM_COLUMNS * 4);
     expect(gem.data.every(Number.isFinite)).toBe(true);
     for (let b = 0; b < gem.bodies; b += 1) {

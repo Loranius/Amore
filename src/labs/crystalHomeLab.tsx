@@ -44,7 +44,7 @@ function Lab() {
   const theme = THEME;
   const quality = (params.get('quality') ?? 'high') as CrystalMaterialQuality;
   const built = useMemo(() => {
-    // Колір — від того, хто виконує бажання (ADR-0281): `?gift=` фарбує всі
+    // Колір — від того, хто виконує бажання (ADR-0293): `?gift=` фарбує всі
     // роки в один канал, `?story=` називає кожен рік окремо.
     const story = params.get('story');
     const base = labSnapshot(years, fill);

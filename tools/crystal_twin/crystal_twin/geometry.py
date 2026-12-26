@@ -20,7 +20,7 @@ from .hashing import unit
 
 # Веретено, а не стовп: нижнє кільце — FOOT плеча (еталон
 # low_poly_dirt_crystals; те саме, що в `geometry.ts`). Фаски немає.
-FOOT = 0.72  # 2026-10-06: призма майже паралельна, як у кварцу
+FOOT = 0.58  # ADR-0293: стопа вузька, вістря довге
 
 
 def _ring(sides: list[list[float]]) -> np.ndarray:
@@ -135,6 +135,12 @@ def termination(seed, tag, ring, sides, apex, height, crown_height, contrast, fa
 ROOF_SHADE = 100000
 
 
+def away_from(inside, a, b, c):
+    """Трикутник, що дивиться геть від точки `inside`."""
+    nrm = np.cross(b - a, c - a)
+    return np.array((a, b, c) if np.dot(nrm, (a + b + c) / 3 - inside) >= 0 else (a, c, b))
+
+
 def roof_tris(shaft_faces, rings, roof_faces, inside, first_face, shade_base):
     """Як `roofTris` у `geometry.ts`: грані вершини віялом і стінки призми
     над верхнім кільцем до лінії даху."""
@@ -143,14 +149,13 @@ def roof_tris(shaft_faces, rings, roof_faces, inside, first_face, shade_base):
     tiers = len(rings) - 1
 
     def facing(a, b, c):
-        nrm = np.cross(b - a, c - a)
-        return (a, b, c) if np.dot(nrm, (a + b + c) / 3 - inside) >= 0 else (a, c, b)
+        return away_from(inside, a, b, c)
 
     out = []
     face = first_face
     for k, poly in enumerate(roof_faces):
         for i in range(1, len(poly) - 1):
-            out.append((np.array(facing(poly[0], poly[i], poly[i + 1])), face, TRI, shade_base + k))
+            out.append(((facing(poly[0], poly[i], poly[i + 1])), face, TRI, shade_base + k))
             face += 1
     corners = [p for poly in roof_faces for p in poly]
     for i in range(n):
@@ -173,14 +178,12 @@ def roof_tris(shaft_faces, rings, roof_faces, inside, first_face, shade_base):
         line.append(b)
         shade = shaft_faces[((tiers - 1) * n + i) * 2][3]
         for k in range(len(line) - 1):
-            out.append((np.array(facing(a, line[k], line[k + 1])), face, TRI, shade))
+            out.append(((facing(a, line[k], line[k + 1])), face, TRI, shade))
             face += 1
     return out
 
 
 CHILD_PROFILE = ((0.0, FOOT, (0.0, 0.0)), (0.5, (FOOT + 1) / 2, (0.0, 0.0)), (1.0, 1.0, (0.0, 0.0)))
-CHILD_LEAN = 0.5
-CHILD_STEP_OUT = 0.35
 
 
 def _outward(a, b, c, face, edges, shade):
@@ -201,7 +204,7 @@ def broken_shaft(seed, tag, base, profile, y0, y1, radius, first_face, top_drop=
     top_ring = []
     for i, p in enumerate(base):
         key = f"{tag}:ring{last}:{i}"
-        out = 1 + 0.06 * (unit(seed, f"{key}:r") - 0.5)
+        out = 1 + 0.045 * (unit(seed, f"{key}:r") - 0.5)
         lift = (unit(seed, f"{key}:y") - 0.5) * last_gap * 0.12
         drop = top_drop[i] if i < len(top_drop) else 0.0
         top_ring.append(np.array([p[0] * t_scale * out + tx * radius, y1 + lift - drop, p[2] * t_scale * out + tz * radius]))
@@ -217,7 +220,7 @@ def broken_shaft(seed, tag, base, profile, y0, y1, radius, first_face, top_drop=
             q = f + (u - f) * t
             ax = (fx + (tx - fx) * t) * radius
             az = (fz + (tz - fz) * t) * radius
-            out = 1 + 0.04 * (unit(seed, f"{key}:r") - 0.5)
+            out = 1 + 0.03 * (unit(seed, f"{key}:r") - 0.5)
             ring.append(np.array([ax + (q[0] - ax) * out, q[1], az + (q[2] - az) * out]))
         rings.append(ring)
     rings.append(top_ring)
@@ -245,42 +248,54 @@ def monarch_profile(seed):
     до плеча (проміжні кільця на прямій), плече зсунуте від осі."""
     def jitter(key, span):
         return (unit(seed, f"monarch:profile:{key}") - 0.5) * span
-    foot = (0.0, 0.86, (0.0, 0.0))
+    foot = (0.0, 0.62, (0.0, 0.0))
     shoulder = (1.0, 0.97, (jitter("shoulder:x", 0.14), jitter("shoulder:z", 0.14)))
-
-    def on(at):
-        return (at, foot[1] + (shoulder[1] - foot[1]) * at, (shoulder[2][0] * at, shoulder[2][1] * at))
-    return (foot, on(0.32 + jitter("belly:at", 0.08)), on(0.68 + jitter("upper:at", 0.06)), shoulder)
+    at = 0.5 + jitter("belly:at", 0.16)
+    belly = (at, foot[1] + (shoulder[1] - foot[1]) * at, (shoulder[2][0] * at, shoulder[2][1] * at))
+    return (foot, belly, shoulder)
 
 
 def year_habit(seed, tag):
-    """Габітус кристала року — як `yearHabit` у `geometry.ts` (ADR-0260)."""
+    """Габітус кристала року — як `yearHabit` у `geometry.ts` (ADR-0293)."""
     return {
-        "tip": 0.8 + 0.75 * unit(seed, f"{tag}:habit:tip"),
-        "contrast": 0.12 + 0.2 * unit(seed, f"{tag}:habit:contrast"),
+        "tip": 0.32 + 0.1 * unit(seed, f"{tag}:habit:tip"),
+        "contrast": 0.08 + 0.1 * unit(seed, f"{tag}:habit:contrast"),
     }
 
 
-def body(seed, tag, sides, height, tip, apex, ridge, bury, profile=CHILD_PROFILE) -> list[tuple]:
-    """Кристал року з вершиною з площин — як `body` у `geometry.ts`
-    (ADR-0260). Трикутники як (3×3 вершини, номер грані, які ребра
-    справжні, тонова група)."""
+# Короткий самоцвіт вінчика — як `ROSETTE_PROFILE` у `geometry.ts` (ADR-0293).
+ROSETTE_PROFILE = ((0.0, 0.62, (0.0, 0.0)), (1.0, 1.0, (0.0, 0.0)))
+ROSETTE_HABIT = {"tip": 0.5, "contrast": 0.12}
+FOOT_SHADE = 200000
+
+
+def foot_tris(foot, first_face):
+    """Нахилене тіло замкнене й знизу — як `footTris` у `geometry.ts`."""
+    y = float(foot[0][1])
+    radius = max(math.hypot(p[0], p[2]) for p in foot)
+    inside = np.array([0.0, y + radius, 0.0])
+    point = np.array([0.0, y - 0.5 * radius, 0.0])
+    return [(away_from(inside, p, foot[(i + 1) % len(foot)], point), first_face + i, TRI, FOOT_SHADE + i)
+            for i, p in enumerate(foot)]
+
+
+def body(seed, tag, sides, height, habit, apex, ridge, bury, profile=CHILD_PROFILE) -> list[tuple]:
+    """Нахилений кристал — року або вінчика — як `body` у `geometry.ts`.
+    Трикутники як (3×3 вершини, номер грані, які ребра справжні, тонова група)."""
     ring0 = _ring(sides)
-    habit = year_habit(seed, tag)
-    tip_height = min(tip * habit["tip"], height * 0.45)
+    tip_height = height * habit["tip"]
     y0 = -bury
     y1 = height - tip_height
     radius = max(math.hypot(p[0], p[2]) for p in ring0)
-    _, _, (shx, shz) = profile[-1]
-    tip_at = (apex[0] + shx * radius, apex[1] + shz * radius)
     _, flat_rings, _ = broken_shaft(seed, tag, ring0, profile, y0, y1, radius, 0)
     top0 = flat_rings[-1]
-    roof_at, roof_faces = termination(seed, tag, top0, list(range(len(ring0))), tip_at, height, tip_height,
+    roof_at, roof_faces = termination(seed, tag, top0, list(range(len(ring0))), apex, height, tip_height,
                                       habit["contrast"], ridge)
     faces, rings, face = broken_shaft(seed, tag, ring0, profile, y0, y1, radius, 0,
                                       [float(p[1]) - roof_at(float(p[0]), float(p[2])) for p in top0])
-    inside = np.array([tip_at[0], y1 - 0.2 * tip_height, tip_at[1]])
-    return faces + roof_tris(faces, rings, roof_faces, inside, face, ROOF_SHADE)
+    inside = np.array([apex[0], y1 - 0.2 * tip_height, apex[1]])
+    up = roof_tris(faces, rings, roof_faces, inside, face, ROOF_SHADE)
+    return faces + up + foot_tris(rings[0], face + len(up))
 
 
 def monarch_splits(seed, sides):
@@ -290,7 +305,7 @@ def monarch_splits(seed, sides):
 
 
 # Місце й злам додаткового ребра — як `SPLIT_T` і `SPLIT_FOLD` (ADR-0258).
-SPLIT_T = (0.35, 0.65)
+SPLIT_T = (0.2, 0.32)  # відступ від ближчого кута (ADR-0293)
 SPLIT_FOLD = (20.0, 28.0)
 
 
@@ -320,13 +335,13 @@ def split_point(a, b, t, fold_deg):
 
 
 def monarch_crown_height(height, tip):
-    """Висота корони монарха — як `monarchCrownHeight` (ADR-0247)."""
-    return min(0.3 * height, max(0.2 * height, tip * 1.2))
+    """Висота корони монарха — як `monarchCrownHeight` (ADR-0293)."""
+    return min(0.42 * height, max(0.36 * height, tip * 1.2))
 
 
 def monarch_body(seed, sides, height, tip, ridge, bury, profile):
     """Монарх як великий гранчастий кристал — те саме, що `monarchBody` у
-    `geometry.ts`: стовбур у три пояси (ADR-0244, ADR-0245) і корона з
+    `geometry.ts`: стовбур у два пояси (ADR-0293) і корона з
     площин (ADR-0260)."""
     corners = _ring(sides)
     n = len(corners)
@@ -337,7 +352,8 @@ def monarch_body(seed, sides, height, tip, ridge, bury, profile):
         corner_at.append(len(ring12))
         ring12.append(a)
         if splits[i]:
-            t = SPLIT_T[0] + (SPLIT_T[1] - SPLIT_T[0]) * unit(seed, f"monarch:split{i}:t")
+            near = SPLIT_T[0] + (SPLIT_T[1] - SPLIT_T[0]) * unit(seed, f"monarch:split{i}:t")
+            t = near if unit(seed, f"monarch:split{i}:side") < 0.5 else 1 - near
             fold = SPLIT_FOLD[0] + (SPLIT_FOLD[1] - SPLIT_FOLD[0]) * unit(seed, f"monarch:split{i}:b")
             split_at.append(len(ring12))
             ring12.append(split_point(a, b, t, fold))
@@ -353,7 +369,7 @@ def monarch_body(seed, sides, height, tip, ridge, bury, profile):
     _, flat_rings, _ = broken_shaft(seed, "monarch", ring12, profile, y0, y1, radius, 0)
     top0 = flat_rings[-1]
     roof_at, roof_faces = termination(seed, "monarch", top0, corner_at, apex, height, crown_height,
-                                      0.2 + 0.1 * unit(seed, "monarch:roof:contrast"), max(1, ridge))
+                                      0.1 + 0.06 * unit(seed, "monarch:roof:contrast"), max(1, ridge))
     faces, rings, face = broken_shaft(seed, "monarch", ring12, profile, y0, y1, radius, 0,
                                       [float(p[1]) - roof_at(float(p[0]), float(p[2])) for p in top0])
     inside = np.array([apex[0], y1 - 0.2 * crown_height, apex[1]])
@@ -488,7 +504,7 @@ def _rotate(points: np.ndarray, lean_deg: float, azimuth_deg: float) -> np.ndarr
 
 
 def colony(model: dict[str, Any]) -> list[dict[str, Any]]:
-    """Усі тіла колонії: монарх і по одному на рік."""
+    """Усі тіла колонії: монарх, по одному на рік і вінчик."""
     m = model["monarch"]
     bodies = [{
         "kind": "monarch",
@@ -498,40 +514,44 @@ def colony(model: dict[str, Any]) -> list[dict[str, Any]]:
         "sparks": [],
     }]
     seed = model["startDate"]
+
+    def place(faces, gem):
+        az = math.radians(gem["azimuth"])
+        offset = np.array([math.cos(az) * gem["distance"], 0.0, math.sin(az) * gem["distance"]])
+        return [(_rotate(tri, gem["lean"], gem["azimuth"]) + offset, f, edges, shade) for tri, f, edges, shade in faces], offset
+
     for child in model["children"]:
-        tip = child["radius"] * 1.28
         key = f"year{child['year']}"
-        apex = ((unit(seed, f"{key}:apex:x") - 0.5) * 0.5 * child["radius"],
-                (unit(seed, f"{key}:apex:z") - 0.5) * 0.5 * child["radius"])
-        faces = fold_facets(body(seed, key, child["sides"], child["height"], tip, apex,
+        apex = ((unit(seed, f"{key}:apex:x") - 0.5) * 0.36 * child["radius"],
+                (unit(seed, f"{key}:apex:z") - 0.5) * 0.36 * child["radius"])
+        faces = fold_facets(body(seed, key, child["sides"], child["height"], year_habit(seed, key), apex,
                                  1 + int(unit(seed, f"{key}:ridge") * 2), bury=0.12 * child["height"]))
-        az = math.radians(child["azimuth"])
-        # Друза — щільний пучок майже вертикальних кристалів (ADR-0245).
-        lean = child["lean"] * CHILD_LEAN
-        distance = child["distance"] + child["radius"] * CHILD_STEP_OUT
-        offset = np.array([math.cos(az) * distance, 0.0, math.sin(az) * distance])
-        placed = []
-        for tri, f, edges, shade in faces:
-            placed.append((_rotate(tri, lean, child["azimuth"]) + offset, f, edges, shade))
+        placed, offset = place(faces, child)
         sparks = []
         for s in range(child["sparks"]):
             h = child["height"] * (0.25 + 0.5 * unit(seed, f"child{child['year']}:spark{s}"))
-            p = _rotate(np.array([[0.0, h, 0.0]]), lean, child["azimuth"])[0] + offset
-            sparks.append(p)
-        bodies.append({"kind": f"year{child['year']}", "faces": placed, "sparks": sparks})
+            sparks.append(_rotate(np.array([[0.0, h, 0.0]]), child["lean"], child["azimuth"])[0] + offset)
+        bodies.append({"kind": key, "faces": placed, "sparks": sparks})
+    # Вінчик біля підніжжя (ADR-0293).
+    for i, gem in enumerate(model["rosette"]):
+        key = f"rosette{i}"
+        faces = fold_facets(body(seed, key, gem["sides"], gem["height"], ROSETTE_HABIT, (0.0, 0.0), 1,
+                                 0.12 * gem["height"], ROSETTE_PROFILE))
+        bodies.append({"kind": key, "faces": place(faces, gem)[0], "sparks": []})
     return bodies
 
 
 def geode(model: dict[str, Any]) -> list[tuple[np.ndarray, int]]:
-    """Жеода: купа битих каменів навколо основи — не диск і не плита."""
+    """Уламки породи довкола вінчика — кілька каменів, не купа (ADR-0293)."""
     seed = model["startDate"]
-    reach = model["monarch"]["radius"] + 0.3 + max([c["distance"] for c in model["children"]] + [0.0]) * 0.4
+    foot = max([g["distance"] + 0.8 * g["height"] for g in model["rosette"]] + [0.0])
+    reach = max(model["monarch"]["radius"] + 0.3, foot)
     rocks = []
-    count = 16
+    count = 9
     for i in range(count):
         a = (i + unit(seed, f"rock{i}:a")) / count * 2 * math.pi
-        d = reach * (0.55 + 0.5 * unit(seed, f"rock{i}:d"))
-        size = 0.14 + 0.12 * unit(seed, f"rock{i}:s")
+        d = reach * (0.95 + 0.4 * unit(seed, f"rock{i}:d"))
+        size = 0.09 + 0.09 * unit(seed, f"rock{i}:s")
         cx, cz = math.cos(a) * d, math.sin(a) * d
         # Гранчасті брили, а не пласкі скалки (ADR-0220), як у `geometry.ts`.
         top = np.array([cx + (unit(seed, f"rock{i}:tx") - 0.5) * size * 0.6, size * 1.0,
