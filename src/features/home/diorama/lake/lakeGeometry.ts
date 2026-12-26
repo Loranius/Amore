@@ -214,7 +214,7 @@ export function buildLakeIsle(species: LakeSpecies, seed: string, radius: number
     const q = unit(seed, `isle:f${tag}`);
     const meadow = crystal ? flat > 0.8 && y > -0.12 * R && r > 0.44 + 0.14 * patch(x, z, 5, 1) : r < 1.02 && flat > 0.55;
     let paint: number = flat > 0.75 ? LAKE_PAINT.scree : flat > 0.35 + 0.2 * q ? LAKE_PAINT.stone : LAKE_PAINT.cliff;
-    if (meadow) paint = winter && patch(x, z, 5, 4) > -0.05 ? LAKE_PAINT.snow : LAKE_PAINT.grass;
+    if (meadow) paint = winter && patch(x, z, 5, 4) > 0.12 ? LAKE_PAINT.snow : LAKE_PAINT.grass;
     if (y < -(LAKE_DEPTH - 0.025) * R) paint = LAKE_PAINT.wet;
     p.tri(a, c, b, paint, 0.9 + 0.2 * q);
   };
@@ -244,7 +244,35 @@ export function buildLakeIsle(species: LakeSpecies, seed: string, radius: number
     if (winter && c[1] > -LAKE_DEPTH * R) chunk(p, seed, `${key}:cap`, [c[0], c[1] + size * 0.5, c[2]], size * 0.7, LAKE_PAINT.snow, 0, 0.4);
   }
 
+  // ── Каміння й сухі трави на землі (ADR-0289): без них острів — тарілка ──
+  // Не ближче 0.62 радіуса: там стоїть герой, і земля мусить лишатись рівною.
+  for (let k = 0; k < (crystal ? 30 : 9); k += 1) {
+    const key = `isle:scatter${k}`;
+    // Купками: перший камінь купи більший, решта сиплеться біля нього.
+    const heap = `isle:heap${Math.floor(k / 3)}`;
+    const a = unit(seed, `${heap}:a`) * TAU + (unit(seed, `${key}:a`) - 0.5) * 0.28;
+    const t = 0.66 + 0.18 * unit(seed, `${heap}:r`) + 0.06 * (unit(seed, `${key}:r`) - 0.5);
+    const size = R * (k % 3 === 0 ? 0.045 + 0.04 * unit(seed, `${key}:s`) : 0.018 + 0.02 * unit(seed, `${key}:s`));
+    const c = polar(t * R, a, height(t, a, key) + size * 0.15);
+    chunk(p, seed, key, c, size, k % 2 === 0 ? LAKE_PAINT.stone : LAKE_PAINT.scree, 0, 0.7);
+    if (winter && k % 3 === 0) chunk(p, seed, `${key}:cap`, [c[0], c[1] + size * 0.5, c[2]], size * 0.72, LAKE_PAINT.snow, 0, 0.35);
+  }
   if (!crystal) return p.build();
+
+  for (let k = 0; k < 90; k += 1) {
+    const key = `isle:tuft${k}`;
+    const a = unit(seed, `isle:sedge${Math.floor(k / 6)}`) * TAU + (unit(seed, `${key}:a`) - 0.5) * 0.4;
+    const t = 0.64 + 0.24 * unit(seed, `${key}:r`);
+    const root = polar(t * R, a, height(t, a, key) - 0.01 * R);
+    const h = R * (0.035 + 0.045 * unit(seed, `${key}:h`));
+    for (let i = 0; i < 4; i += 1) {
+      const turn = unit(seed, `${key}:t`) * TAU + (i / 4) * Math.PI;
+      const [dx, dz] = [Math.cos(turn) * h * 0.11, Math.sin(turn) * h * 0.11];
+      const bend = (unit(seed, `${key}:b${i}`) - 0.5) * h * 0.9;
+      p.tri([root[0] - dx, root[1], root[2] - dz], [root[0] + dx, root[1], root[2] + dz], [root[0] + bend, root[1] + h * (0.7 + 0.3 * unit(seed, `${key}:u${i}`)), root[2] + bend * 0.6],
+        i === 0 ? LAKE_PAINT.scree : LAKE_PAINT.grass, 1.05 + 0.25 * unit(seed, `${key}:q${i}`));
+    }
+  }
 
   // ── Гайок за кристалом: дрібний, тож кристал поруч велетенський ──
   for (let k = 0; k < 34; k += 1) {

@@ -63,12 +63,14 @@
   position: absolute;
   z-index: 2;
   inset: auto 0 0;
-  height: 62%;
+  /* Починається під островом, а не на ньому: вища пелена вибілювала
+     вдень землю героя й усе його відбиття. */
+  height: 46%;
   background: linear-gradient(
     transparent,
-    color-mix(in srgb, var(--bg) 46%, transparent) 34%,
-    color-mix(in srgb, var(--bg) 90%, transparent) 58%,
-    var(--bg) 74%
+    color-mix(in srgb, var(--bg) 42%, transparent) 30%,
+    color-mix(in srgb, var(--bg) 90%, transparent) 50%,
+    var(--bg) 66%
   );
   content: '';
   pointer-events: none;

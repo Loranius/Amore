@@ -8,6 +8,7 @@ import { createIslandMaterial } from '@/features/home/crystal3d/v2/CrystalIsland
 import type { IslandMesh } from '@/features/home/crystal3d/v2/crystalIsland';
 import { COLOUR_FLOW_S } from '@/features/home/crystal3d/v2/crystalV2Material';
 import { buildCrystalGround } from '@/features/home/crystal3d/v2/sanctuary/crystalGround';
+import type { CrownSphere } from '../crownShade';
 import { ShadowSun } from '../shadowSun';
 import { softNormals, softScalar } from '../softNormals';
 import { LAKE_DEPTH, buildLakeIsle, buildLakeShore, buildMountains, type MountainRange } from './lakeGeometry';
@@ -62,13 +63,18 @@ interface LakeWorldProps {
   shadows?: boolean;
   /** Є — острів кристала; немає — острів дерева. */
   light?: LakeLight;
+  /** Кулі крони дерева: їхня тінь лежить на траві (ADR-0289). */
+  crown?: readonly CrownSphere[];
 }
+
+/** Сяйво над озером дерева: своє, бо дерево кольору не заробляє. */
+const TREE_AURORA = new THREE.Color('#3fd6a4');
 
 /**
  * Гірське озеро навколо героя (ADR-0282): небо, два ряди гір, ліс, вода з
  * відбиттям і скелястий острів. Героя на острів ставить сама сцена.
  */
-export function LakeWorld({ theme, seed, radius, groundY, quality, reduceMotion, shadows = false, light }: LakeWorldProps) {
+export function LakeWorld({ theme, seed, radius, groundY, quality, reduceMotion, shadows = false, light, crown }: LakeWorldProps) {
   const crystal = light !== undefined;
   const season = light?.season ?? 'summer';
   const druses = light?.druses ?? 0;
@@ -113,12 +119,12 @@ export function LakeWorld({ theme, seed, radius, groundY, quality, reduceMotion,
     const { near, far } = shore.mountains;
     const night = theme === 'dark';
     return {
-      sky: createLakeSkyMaterial(theme),
+      sky: createLakeSkyMaterial(theme, quality === 'fallback' ? null : { colour: crystal ? glow : TREE_AURORA, strength: crystal ? 0.85 : 0.5 }),
       near: createMountainMaterial(theme, near.base, near.height, night ? 0.16 : 0.2),
       far: createMountainMaterial(theme, far.base, far.height, 0.5),
       forest: createIslandMaterial(LAKE_PAINTS[theme], { colour: LAKE_LAND[theme].mist, from: 60, to: 130, strength: night ? 0.45 : 0.6 }),
     };
-  }, [shore, theme]);
+  }, [shore, theme, quality, crystal, glow]);
   const water = useMemo(() => createLakeWater({
     theme,
     mirror: lakeMirrorOf(quality),
@@ -139,14 +145,14 @@ export function LakeWorld({ theme, seed, radius, groundY, quality, reduceMotion,
     } : {};
     const { stone: rock, cliff, scree, wet } = LAKE_PAINT;
     const made = {
-      rock: createIslandMaterial(LAKE_PAINTS[theme], undefined, { grain, shadows, stonePaints: [rock, cliff, scree, wet], ground: groundY, ...spill }),
+      rock: createIslandMaterial(LAKE_PAINTS[theme], undefined, { grain, shadows, stonePaints: [rock, cliff, scree, wet], ground: groundY, ...spill, ...(crown ? { crown: { spheres: crown, night: theme === 'dark' } } : {}) }),
       ground: createIslandMaterial(LAKE_PAINTS[theme], undefined, { shadows, ...spill }),
     };
     // Спільний колір — за посиланням, а не копією (див. `glow` вище).
     for (const material of Object.values(made)) material.uniforms.uSpillColour!.value = glow;
     (made.ground.uniforms.uPaint!.value as THREE.Color[])[LAKE_PAINT.gem] = glow;
     return made;
-  }, [crystal, glow, theme, groundY, height, radius, grain, shadows]);
+  }, [crystal, glow, theme, groundY, height, radius, grain, shadows, crown]);
 
   useEffect(() => () => { shore.near.dispose(); shore.far.dispose(); shore.forest.dispose(); }, [shore]);
   useEffect(() => () => { isle.rock.dispose(); isle.ground?.dispose(); }, [isle]);
@@ -166,6 +172,7 @@ export function LakeWorld({ theme, seed, radius, groundY, quality, reduceMotion,
     scenery.sky.uniforms.uTime!.value = t;
     water.uniforms.uTime.value = t;
     stone.ground.uniforms.uTime!.value = t;
+    stone.rock.uniforms.uTime!.value = t;
   });
 
   return (

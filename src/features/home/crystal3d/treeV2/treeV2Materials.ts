@@ -13,6 +13,7 @@
 import { SOFT_NORMAL_GLSL } from '@/features/home/diorama/softNormals';
 import * as THREE from 'three';
 import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
+import { CROWN_SHADE_GLSL, crownShadeTint, crownUniform, type CrownSphere } from '@/features/home/diorama/crownShade';
 
 export interface TreePalette {
   /** Борозна між пластинами кори, сама кора і її освітлений бік (ADR-0284). */
@@ -234,6 +235,8 @@ export function createLeafMaterial(p: TreePalette, ground: number, night: boolea
       uLit: { value: colour(p.leafLit) },
       uAutumn: { value: colour(p.leafAutumn) },
       uWidth: { value: cards?.width ?? 1 },
+      // Уночі край крони світлий від місяця й сяйва: інакше вона тоне у воді.
+      uRim: { value: night ? 2.6 : 1 },
       uTime: { value: 0 },
       uWind: { value: 1 },
       uGround: { value: ground },
@@ -301,6 +304,7 @@ export function createLeafMaterial(p: TreePalette, ground: number, night: boolea
       uniform vec3 uLeaf;
       uniform vec3 uLit;
       uniform vec3 uAutumn;
+      uniform float uRim;
       varying vec3 vWorld;
       varying vec3 vNormal;
       varying float vTone;
@@ -324,9 +328,67 @@ export function createLeafMaterial(p: TreePalette, ground: number, night: boolea
         #ifdef CARDS
           // Сонце чи місяць позаду просвічують край крони.
           float through = pow(max(0.0, dot(-view, normalize(vec3(0.2, 0.25, -1.0)))), 3.0) * pow(1.0 - abs(dot(n, view)), 2.0);
-          c += base * uKeyColour * through;
+          c += base * uKeyColour * through * uRim;
         #endif
         gl_FragColor = vec4(c, 1.0);
+        ${END}
+      }
+    `,
+  });
+}
+
+/** Листок, що падає (ADR-0289): гойдається, перевертається й гасне на землі. */
+export function createFallingLeafMaterial(p: TreePalette, ground: number, night: boolean, size: number, width: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      uLeaf: { value: colour(p.leaf) },
+      uLit: { value: colour(p.leafLit) },
+      uKeyColour: { value: colour(night ? '#d5e6f2' : '#ffe9c8') },
+      uGround: { value: ground },
+      uSize: { value: size },
+      uWidth: { value: width },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 from;
+      attribute vec4 fall;
+      uniform float uGround;
+      uniform float uSize;
+      uniform float uWidth;
+      uniform float uTime;
+      varying float vTone;
+      varying vec3 vWorld;
+      void main() {
+        vec3 start = (modelMatrix * vec4(from, 1.0)).xyz;
+        // Між падіннями листок довго не існує: їх видно по кілька, не роєм.
+        float life = fract(uTime * (0.035 + 0.02 * fall.y) + fall.x) * 1.8;
+        float down = min(life, 1.0);
+        float swing = sin(down * (9.0 + 6.0 * fall.z) + fall.w * 6.28);
+        vec3 at = start;
+        at.y = mix(start.y, uGround, down * (0.75 + 0.25 * down));
+        at.x += swing * 0.16 + down * (0.35 + 0.5 * fall.z);
+        at.z += cos(down * 7.0 + fall.w * 9.0) * 0.12 + down * (fall.w - 0.5) * 0.7;
+        float a = swing * 1.1 + fall.w * 6.28;
+        float b = down * 11.0 * (fall.z - 0.3);
+        vec3 along = vec3(cos(a) * cos(b), sin(b), sin(a) * cos(b));
+        vec3 across = normalize(cross(along, vec3(0.2, 1.0, 0.1)));
+        vec3 up = cross(across, along);
+        float s = uSize * smoothstep(0.0, 0.06, life) * (1.0 - smoothstep(0.94, 1.0, life));
+        at += (along * position.x + across * position.y * uWidth + up * position.z) * s;
+        vTone = 0.55 + 0.45 * abs(up.y);
+        vWorld = at;
+        gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uLeaf;
+      uniform vec3 uLit;
+      uniform vec3 uKeyColour;
+      varying float vTone;
+      varying vec3 vWorld;
+      void main() {
+        gl_FragColor = vec4(mix(uLeaf, uLit, vTone) * uKeyColour * vTone * 1.25, 1.0);
         ${END}
       }
     `,
@@ -439,15 +501,16 @@ export function createWishMaterial(ground: number): THREE.ShaderMaterial {
 }
 
 /** Трава: пучки інстансами; верхівка світліша й гойдається. */
-export function createGrassMaterial(p: TreePalette): THREE.ShaderMaterial {
+export function createGrassMaterial(p: TreePalette, crown: readonly CrownSphere[] = [], night = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { ...litUniforms(p), uGrass: { value: colour(p.grass) }, uTime: { value: 0 }, uWind: { value: 1 } },
+    uniforms: { ...litUniforms(p), uGrass: { value: colour(p.grass) }, uTime: { value: 0 }, uWind: { value: 1 }, uCrown: { value: crownUniform(crown) }, uCrownTint: { value: crownShadeTint(night) } },
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform float uWind;
       varying vec3 vWorld;
       varying float vTip;
+      varying float vHue;
       void main() {
         vec4 local = vec4(position, 1.0);
         #ifdef USE_INSTANCING
@@ -455,6 +518,8 @@ export function createGrassMaterial(p: TreePalette): THREE.ShaderMaterial {
         #endif
         vec4 w = modelMatrix * local;
         vTip = position.y;
+        // Сусідні пучки одного тону, далекі — іншого: луг, а не килим.
+        vHue = 0.5 + 0.5 * sin(w.x * 5.3 + sin(w.z * 4.1) * 1.7);
         w.x += sin(uTime * 1.6 + w.x * 2.1 + w.z * 1.7) * 0.04 * position.y * uWind;
         vWorld = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
@@ -462,12 +527,15 @@ export function createGrassMaterial(p: TreePalette): THREE.ShaderMaterial {
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uGrass;
+      uniform float uTime;
       varying vec3 vWorld;
       varying float vTip;
+      varying float vHue;
       ${LIT}
+      ${CROWN_SHADE_GLSL}
       void main() {
-        vec3 base = uGrass * mix(0.7, 1.25, clamp(vTip * 4.0, 0.0, 1.0));
-        vec3 c = base * (uAmbient + uKeyColour * uKeyStrength * 0.55);
+        vec3 base = uGrass * mix(0.72, 1.3, clamp(vTip, 0.0, 1.0)) * mix(vec3(0.9, 0.97, 1.0), vec3(1.16, 1.06, 0.82), vHue);
+        vec3 c = crownShade(base * (uAmbient + uKeyColour * uKeyStrength * 0.55), vWorld, uKey, uTime);
         gl_FragColor = vec4(c, 1.0);
         ${END}
       }

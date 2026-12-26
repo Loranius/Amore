@@ -8,35 +8,35 @@
 import { unit } from '@/engine/species/crystalV2/hash';
 import type { TreeV2Buttress } from '@/engine/species/treeV2/geometry';
 
-/** Пучок трави: три травинки-трикутники віялом. Висота 1 — масштаб дає інстанс. */
+/** Пучок трави: п'ять травинок-трикутників віялом, середня найвища. Висота 1 — масштаб дає інстанс. */
 export function buildGrassTuft(): Float32Array {
   const out: number[] = [];
-  for (let i = 0; i < 3; i += 1) {
-    const a = (i / 3) * Math.PI;
-    const c = Math.cos(a) * 0.05;
-    const s = Math.sin(a) * 0.05;
-    const lean = (i - 1) * 0.12;
-    out.push(-c, 0, -s, c, 0, s, lean, 1, lean * 0.5);
+  for (let i = 0; i < 5; i += 1) {
+    const a = (i / 5) * Math.PI;
+    const c = Math.cos(a) * 0.075;
+    const s = Math.sin(a) * 0.075;
+    const lean = (i - 2) * 0.2;
+    out.push(-c + lean * 0.3, 0, -s, c + lean * 0.3, 0, s, lean, 1 - 0.14 * Math.abs(i - 2), lean * (i % 2 ? 0.8 : -0.6));
   }
   return new Float32Array(out);
 }
 
 export interface GrassInstance { x: number; z: number; y: number; scale: number; turn: number }
 
-/** Пучки трави: густіше біля дерева, рідше до краю лугу; не на стовбурі. */
+/** Пучки трави: ледь густіше біля дерева; не на стовбурі. */
 export function grassInstances(seed: string, clear: number, reach: number, count = 200): GrassInstance[] {
   // Трава лише на острівці діорами (ADR-0220): `reach` — трохи менше за
   // його радіус, щоб пучки не звисали з краю.
   const out: GrassInstance[] = [];
   for (let k = 0; k < count; k += 1) {
     const u = unit(seed, `grass${k}:r`);
-    const r = clear + (reach - clear) * u * u;
+    const r = clear + (reach - clear) * u ** 0.85;
     const a = unit(seed, `grass${k}:a`) * Math.PI * 2;
     out.push({
       x: Math.cos(a) * r,
       z: Math.sin(a) * r,
       y: 0.02,
-      scale: 0.06 + 0.08 * unit(seed, `grass${k}:s`),
+      scale: 0.06 + 0.1 * unit(seed, `grass${k}:s`),
       turn: unit(seed, `grass${k}:t`) * Math.PI * 2,
     });
   }

@@ -60,17 +60,64 @@ const airUniforms = (theme: LakeTheme) => {
   };
 };
 
-export function createLakeSkyMaterial(theme: LakeTheme): THREE.ShaderMaterial {
+/** Полярне сяйво: колір — той самий об'єкт, що світить на воду, тож перетікає разом. */
+export interface LakeAurora {
+  colour: THREE.Color;
+  strength: number;
+}
+
+/*
+ * Сяйво й хмари рахуються за кутом довкола, а не за площиною неба: у вузькому
+ * кадрі телефона видно якихось двадцять градусів, і складка мусить бути вужча.
+ */
+const AURORA = /* glsl */ `
+  uniform vec3 uAurora;
+  uniform float uAuroraK;
+  vec3 aurora(vec3 sky, vec3 d) {
+    float az = atan(d.x, -d.z) * 6.0;
+    float veil = 0.0;
+    for (int i = 0; i < 2; i++) {
+      float k = float(i);
+      float u = az * (1.0 - 0.3 * k) + uTime * (0.018 - 0.03 * k) + 3.7 * k;
+      // Нижній край — хвиля; промені стоять на ньому й тануть догори.
+      float edge = 0.085 + 0.035 * k + 0.07 * (noise21(vec2(u * 1.1, uTime * 0.03 + k)) - 0.4);
+      float h = (d.y - edge) / (0.2 + 0.08 * k);
+      float rays = 0.45 + 0.55 * noise21(vec2(u * 9.0, uTime * 0.12));
+      rays *= 0.7 + 0.3 * noise21(vec2(u * 27.0, uTime * 0.2));
+      float fold = smoothstep(0.22, 0.62, noise21(vec2(u * 0.8 + 5.3, uTime * 0.02)));
+      veil += smoothstep(-0.02, 0.1, h) * exp(-max(h, 0.0) * 3.0) * rays * fold * (1.0 - 0.35 * k);
+    }
+    veil = min(veil, 1.0) * uAuroraK;
+    // Синє небо під сяйвом гасне: інакше червоне світло поверх нього фіолетове.
+    return mix(sky, sky * vec3(0.3, 0.3, 0.14), min(1.0, veil * 3.2)) + uAurora * veil;
+  }
+`;
+
+const CLOUDS = /* glsl */ `
+  vec3 clouds(vec3 sky, vec3 d) {
+    vec2 p = vec2(atan(d.x, -d.z) * 5.0 + uTime * 0.006, d.y * 34.0);
+    p.x += noise21(p * 0.7) * 0.8;
+    float body = 0.55 * noise21(p) + 0.28 * noise21(p * vec2(2.3, 2.0) + 4.0) + 0.17 * noise21(p * vec2(5.1, 4.2) + 9.0);
+    float cover = smoothstep(0.5, 0.74, body) * smoothstep(0.03, 0.1, d.y) * (1.0 - smoothstep(0.35, 0.6, d.y));
+    // Знизу хмару гріє сонце, згори вона біла.
+    vec3 tint = mix(uWarm * 1.05, vec3(1.0, 0.98, 0.95), smoothstep(0.52, 0.7, body));
+    return mix(sky, tint, cover * 0.62);
+  }
+`;
+
+export function createLakeSkyMaterial(theme: LakeTheme, aurora: LakeAurora | null = null): THREE.ShaderMaterial {
   const sky = LAKE_SKY[theme];
+  const shines = sky.stars && aurora !== null;
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    defines: sky.stars ? { NIGHT: '' } : {},
+    defines: { ...(sky.stars ? { NIGHT: '' } : {}), ...(shines ? { AURORA: '' } : {}) },
     uniforms: {
       ...airUniforms(theme),
       uOrb: { value: new THREE.Color(sky.orb) },
       uHalo: { value: sky.halo },
       uTime: { value: 0 },
+      ...(shines ? { uAurora: { value: aurora.colour }, uAuroraK: { value: aurora.strength } } : {}),
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -87,9 +134,17 @@ export function createLakeSkyMaterial(theme: LakeTheme): THREE.ShaderMaterial {
       uniform float uHalo;
       uniform float uTime;
       ${AIR}
+      ${shines ? AURORA : ''}
+      ${sky.stars ? '' : CLOUDS}
       void main() {
         vec3 d = normalize(vDir);
         vec3 c = airAt(d);
+        #ifdef AURORA
+          c = aurora(c, d);
+        #endif
+        #ifndef NIGHT
+          c = clouds(c, d);
+        #endif
         float near = dot(d, uSun);
         #ifdef NIGHT
           vec3 haloColour = mix(uOrb, vec3(0.45, 0.7, 0.95), 0.85);
@@ -214,6 +269,8 @@ const WATER_FRAGMENT = /* glsl */ `
   uniform float uGlowStrength;
   uniform float uTime;
   uniform float uIsle;
+  uniform vec3 uOrb;
+  uniform float uPath;
   ${AIR}
   void main() {
     vec3 view = cameraPosition - vWorld;
@@ -240,6 +297,22 @@ const WATER_FRAGMENT = /* glsl */ `
     // Світло кристала на воді: лежить біля острова й дрібниться на брижах.
     float pool = exp(-max(r - uIsle * 1.05, 0.0) * 2.3 / uIsle);
     c += uGlow * uGlowStrength * pool * (0.2 + 0.24 * max(0.0, a + b * 0.8));
+    // Доріжка від місяця чи сонця (ADR-0289): окремі лежачі відблиски, що
+    // спалахують і гаснуть. Клітинка рахується в кутах від камери, тож удалині
+    // відблиски дрібнішають рівно, а не миготять піском.
+    vec2 toSun = normalize(uSun.xz);
+    vec2 look = normalize(-view.xz);
+    float aside = look.x * toSun.y - look.y * toSun.x;
+    float width = 0.05 + 0.1 * view.y;
+    float path = exp(-aside * aside / (width * width)) * smoothstep(0.0, 0.03, view.y) * (1.0 - smoothstep(0.16, 0.42, view.y));
+    vec2 grid = vec2(aside * 75.0, log(far) * 34.0);
+    grid.x += hash21(vec2(floor(grid.y), 3.0)) * 7.0;
+    vec2 cell = floor(grid);
+    vec2 at = fract(grid) - 0.5;
+    float seed = hash21(cell);
+    float blink = sin(uTime * (0.7 + 1.3 * hash21(cell + 4.0)) + seed * 40.0);
+    float dash = smoothstep(1.0, 0.1, length(at / vec2(0.24 + 0.24 * seed, 0.12)));
+    c += uOrb * uPath * dash * step(1.0 - 0.75 * path, hash21(cell + 9.0)) * smoothstep(-0.1, 0.9, blink) * path;
     c = mix(c, airAt(vec3(-view.x, 0.015, -view.z)), smoothstep(35.0, 130.0, r) * 0.75);
     gl_FragColor = vec4(c, 1.0);
     ${END}
@@ -324,6 +397,8 @@ export function createLakeWater({ theme, mirror, isle, level, glow, glowStrength
     uGlowStrength: { value: glowStrength },
     uTime: { value: 0 },
     uIsle: { value: isle },
+    uOrb: { value: new THREE.Color(LAKE_SKY[theme].orb) },
+    uPath: { value: theme === 'dark' ? 0.9 : 0.75 },
   };
   const uniforms = { ...airUniforms(theme), ...own };
   const geometry = new THREE.CircleGeometry(WATER_RADIUS, 96);

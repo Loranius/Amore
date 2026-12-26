@@ -11,6 +11,8 @@ import { LakeWorld } from '@/features/home/diorama/lake/LakeWorld';
 import { buildGrassTuft, clearGrassFromRoots, grassInstances, tuckGrassUnderCanopy } from './meadow';
 import { LEAF_WIDTH, buildLeafCards, type LeafCards } from './leafCards';
 import { buildBarkPlates, minBarkRadius, type BarkPlates } from './barkPlates';
+import { crownSpheres } from './crownSpheres';
+import { buildFallingLeaves } from './fallingLeaves';
 import { TreeIsland } from './TreeIsland';
 import { treeIslandBase, treeIslandGround } from './treeIsland';
 import {
@@ -18,6 +20,7 @@ import {
   TREE_FORM_LEAVES,
   TREE_PALETTES,
   createBlossomMaterial,
+  createFallingLeafMaterial,
   createWishMaterial,
   createGlowPointsMaterial,
   createGrassMaterial,
@@ -27,6 +30,9 @@ import {
 
 /** Кулачки листя згладжуються цілком; гострі складки «спідничок» ялини лишаються. */
 const LEAF_CREASE_DEG = 65;
+
+/** Пучків трави: луг, а не поодинокі стеблини (ADR-0289). */
+const GRASS_COUNT: Record<CrystalMaterialQuality, number> = { high: 1400, balanced: 900, low: 450, fallback: 200 };
 
 function toneGeometry(positions: Float32Array, tone: Float32Array, extra?: Record<string, Float32Array>) {
   const g = new THREE.BufferGeometry();
@@ -165,9 +171,10 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
   // (власник, 2026-10-06); корені трава оминає (`clearGrassFromRoots`).
   const clear = Math.max(0.25, geometry.height * scale * 0.06, geometry.baseReach * scale);
   const grass = useMemo(
-    () => clearGrassFromRoots(tuckGrassUnderCanopy(grassInstances(seed, clear, island * 0.85), geometry.leaves.positions, scale), geometry.buttresses, scale),
-    [seed, clear, island, geometry, scale],
+    () => clearGrassFromRoots(tuckGrassUnderCanopy(grassInstances(seed, clear, island * 0.92, GRASS_COUNT[quality ?? 'low']), geometry.leaves.positions, scale), geometry.buttresses, scale),
+    [seed, clear, island, geometry, scale, quality],
   );
+  const crown = useMemo(() => crownSpheres(geometry, scale, PORTAL_GROUND_Y + treeIslandBase(island)), [geometry, scale, island]);
   const tuft = useMemo(() => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(buildGrassTuft(), 3));
@@ -193,7 +200,16 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
     },
     [geometry],
   );
-  const cards = useMemo(() => leafCardGeometry(buildLeafCards(seed, geometry, form, quality ?? 'low')), [seed, geometry, form, quality]);
+  const { cards, falling, leafSize } = useMemo(() => {
+    const built = buildLeafCards(seed, geometry, form, quality ?? 'low');
+    const drop = buildFallingLeaves(seed, built, reduceMotion ? 'fallback' : quality ?? 'fallback');
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(LEAF_SHAPE.position, 3));
+    g.setAttribute('from', new THREE.InstancedBufferAttribute(drop.from, 3));
+    g.setAttribute('fall', new THREE.InstancedBufferAttribute(drop.fall, 4));
+    g.instanceCount = drop.count;
+    return { cards: leafCardGeometry(built), falling: drop.count > 0 ? g : null, leafSize: (built.look[0] ?? 0) * scale };
+  }, [seed, geometry, form, quality, reduceMotion, scale]);
   const bark = useMemo(() => barkGeometry(buildBarkPlates(seed, geometry, form, quality ?? 'low')), [seed, geometry, form, quality]);
   const blossoms = useMemo(() => {
     if (geometry.wishes.positions.length === 0) return null;
@@ -221,7 +237,8 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
 
   // ── Матеріали ───────────────────────────────────────────
   const materials = useMemo(() => ({
-    grass: createGrassMaterial(palette),
+    grass: createGrassMaterial(palette, crown, theme === 'dark'),
+    falling: createFallingLeafMaterial(palette, PORTAL_GROUND_Y, theme === 'dark', leafSize * 1.15, LEAF_WIDTH[form]),
     wood: createWoodMaterial(palette, PORTAL_GROUND_Y, theme === 'dark'),
     bark: createWoodMaterial(palette, PORTAL_GROUND_Y, theme === 'dark', true),
     leaves: createLeafMaterial(palette, PORTAL_GROUND_Y, theme === 'dark'),
@@ -231,7 +248,7 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
     // Плоди віх — ягоди, що світяться рожевим (власник, 2026-10-05).
     fruits: createGlowPointsMaterial('#ff8fc0', 1.3, 0.3, false),
     fireflies: createGlowPointsMaterial(palette.firefly, palette.fireflyStrength, 0.12, true),
-  }), [palette, theme, form]);
+  }), [palette, theme, form, crown, leafSize]);
 
   useEffect(() => {
     const mesh = grassRef.current;
@@ -252,8 +269,8 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
   }, [grass, island]);
 
   useEffect(() => () => {
-    for (const g of [tuft, wood, bark, leaves, cards, blossoms, flowers, fruits, fireflies]) g?.dispose();
-  }, [tuft, wood, bark, leaves, cards, blossoms, flowers, fruits, fireflies]);
+    for (const g of [tuft, wood, bark, leaves, cards, falling, blossoms, flowers, fruits, fireflies]) g?.dispose();
+  }, [tuft, wood, bark, leaves, cards, falling, blossoms, flowers, fruits, fireflies]);
   useEffect(() => () => {
     for (const m of Object.values(materials)) m.dispose();
   }, [materials]);
@@ -265,6 +282,7 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
       m.uniforms.uTime!.value = t;
       m.uniforms.uWind!.value = wind;
     }
+    materials.falling.uniforms.uTime!.value = t;
     for (const m of [materials.fireflies, materials.fruits]) {
       m.uniforms.uTime!.value = t;
       m.uniforms.uScale!.value = size.height;
@@ -275,7 +293,7 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
     <>
       {quality ? (
         <>
-          <LakeWorld seed={seed} theme={theme} radius={island} groundY={PORTAL_GROUND_Y} quality={quality} reduceMotion={reduceMotion} />
+          <LakeWorld seed={seed} theme={theme} radius={island} groundY={PORTAL_GROUND_Y} quality={quality} reduceMotion={reduceMotion} crown={crown} />
           <Diorama species="tree" theme={theme} seed={seed} radius={island} groundY={PORTAL_GROUND_Y} reduceMotion={reduceMotion} shadowLift={treeIslandBase(island)} />
         </>
       ) : (
@@ -290,6 +308,7 @@ export function TreeV2World({ seed, geometry, scale, theme, reduceMotion, island
           <mesh geometry={leaves} material={materials.leaves} />
           {/* Екземпляри розкидані шейдером: сфери відсікання в сітки немає. */}
           <mesh geometry={cards} material={materials.cards} frustumCulled={false} />
+          {falling && <mesh geometry={falling} material={materials.falling} frustumCulled={false} />}
           {blossoms && <mesh geometry={blossoms} material={materials.blossoms} />}
           {flowers && <mesh geometry={flowers} material={materials.flowers} />}
           {fruits && <points geometry={fruits} material={materials.fruits} />}

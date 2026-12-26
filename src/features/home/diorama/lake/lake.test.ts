@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { unit } from '@/engine/species/crystalV2/hash';
 import { TREE_FORM_LEAVES, TREE_PALETTES } from '@/features/home/crystal3d/treeV2/treeV2Materials';
@@ -6,6 +7,7 @@ import { buildCrystalGround, druseAt } from '@/features/home/crystal3d/v2/sanctu
 import { PORTAL_GROUND_Y, portalCameraFrame } from '@/features/home/crystal3d/scene/portalScene';
 import { DIORAMA_PALETTES } from '../dioramaStyle';
 import { LAKE_CLEAR, LAKE_DEPTH, LAKE_DRAW_CALLS, LAKE_TRIANGLES, buildLakeIsle, buildLakeShore, buildMountains, type LakeSpecies } from './lakeGeometry';
+import { createLakeSkyMaterial } from './lakeMaterials';
 import { lakeMirrorOf } from './lakeMirror';
 import { LAKE_LAND, LAKE_PAINT, LAKE_PAINTS, LAKE_SKY, lakeBackdrop } from './lakePalette';
 
@@ -151,6 +153,20 @@ describe('острів кристала пам’ятає пару й погод
         });
       }
     }
+  });
+});
+
+describe('сяйво над озером (ADR-0289)', () => {
+  const colour = new THREE.Color('#e04040');
+
+  it('тримає сам колір кристала, а не копію: змінився кристал — змінилось небо', () => {
+    const sky = createLakeSkyMaterial('dark', { colour, strength: 1 });
+    expect(sky.uniforms.uAurora!.value).toBe(colour);
+  });
+
+  it('удень і без профілю пристрою сяйва немає', () => {
+    expect(createLakeSkyMaterial('light', { colour, strength: 1 }).defines).not.toHaveProperty('AURORA');
+    expect(createLakeSkyMaterial('dark').defines).not.toHaveProperty('AURORA');
   });
 });
 

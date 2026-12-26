@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
+import { CROWN_SHADE_GLSL, crownShadeTint, crownUniform, type CrownSphere } from '@/features/home/diorama/crownShade';
 import { rockGrainTexture } from '../scene/rockGrainTexture';
 import { SHADOW_FRAGMENT_PARS, SHADOW_TINT, SHADOW_VERTEX, SHADOW_VERTEX_PARS, shadowLightUniforms } from '@/features/home/diorama/shadowSun';
 import { PAINT, buildCrystalIsland, type IslandMesh } from './crystalIsland';
@@ -100,6 +101,8 @@ export interface IslandSurface {
    * кристала; грані, повернуті до нього, ловлять більше.
    */
   crystalSpill?: { colour: THREE.Color; strength: number; centre: THREE.Vector3; reach: number };
+  /** Тінь крони на землі (ADR-0289): кулі крони у сцені. */
+  crown?: { spheres: readonly CrownSphere[]; night: boolean };
 }
 
 
@@ -124,11 +127,13 @@ export function createIslandMaterial(paints: readonly string[], haze?: IslandHaz
     uSpillStrength: { value: surface?.crystalSpill?.strength ?? 0 },
     uSpillCentre: { value: surface?.crystalSpill?.centre.clone() ?? new THREE.Vector3() },
     uSpillReach: { value: surface?.crystalSpill?.reach ?? 1 },
+    ...(surface?.crown ? { uCrown: { value: crownUniform(surface.crown.spheres) }, uCrownTint: { value: crownShadeTint(surface.crown.night) } } : {}),
   };
   const defines: Record<string, string> = {};
   if (grain) defines.USE_STONE_GRAIN = '';
   if (surface?.mossyRuins) defines.USE_MOSSY_RUINS = '';
   if (surface?.crystalSpill) defines.USE_CRYSTAL_SPILL = '';
+  if (surface?.crown) defines.USE_CROWN_SHADE = '';
   if (shadows) defines.USE_DIORAMA_SHADOWS = '';
   return new THREE.ShaderMaterial({
     // Обидва боки: віяла кришок плит і кавалків закручені як прийдеться, а
@@ -183,6 +188,15 @@ export function createIslandMaterial(paints: readonly string[], haze?: IslandHaz
       ${SHADOW_FRAGMENT_PARS}
       ${DIORAMA_SHADE}
       ${SOFT_NORMAL_GLSL}
+      ${surface?.crown ? CROWN_SHADE_GLSL : ''}
+      #ifdef USE_CRYSTAL_SPILL
+        // Каустика (ADR-0289): самоцвіт кидає на землю не пляму, а живу сітку.
+        float gemNet(vec2 p, float t) {
+          float a = 1.0 - abs(sin(p.x + 1.1 * sin(p.y * 1.3 + t)));
+          float b = 1.0 - abs(sin(p.y * 1.1 - t * 0.7 + 1.2 * sin(p.x * 0.8 - t * 0.6)));
+          return pow(max(a, b), 7.0) + 0.6 * pow(a * b, 3.0);
+        }
+      #endif
       #ifdef USE_STONE_GRAIN
         // Зерно з трьох проєкцій, змішаних за нормаллю: без розгортки й без
         // шва; середина карти 0.86 — ділимо, щоб зерно не пригасило камінь.
@@ -225,6 +239,9 @@ export function createIslandMaterial(paints: readonly string[], haze?: IslandHaz
         #endif
         vec3 c = dioramaShade(albedo, n, view);
         c = dioramaShadow(c, n, uKey, uShadowTint);
+        #ifdef USE_CROWN_SHADE
+          if (n.y > 0.2) c = crownShade(c, vWorld, uKey, uTime);
+        #endif
         #ifdef USE_CRYSTAL_SPILL
           // Відблиск кристала (ADR-0260): спадає до \`uSpillReach\` (квадратичний
           // спад гасив його вже біля самих кристалів — виміряно кадром),
@@ -233,7 +250,8 @@ export function createIslandMaterial(paints: readonly string[], haze?: IslandHaz
           float spillDist = length(toCrystal);
           float spillFall = 1.0 - smoothstep(0.0, uSpillReach, spillDist);
           float spillFace = 0.25 + 0.75 * max(0.0, dot(n, toCrystal / max(spillDist, 1e-4)));
-          c += albedo * uSpillColour * uSpillStrength * spillFall * spillFace;
+          float net = gemNet(vWorld.xz * 6.5, uTime * 0.45) * smoothstep(0.35, 0.8, n.y);
+          c += albedo * uSpillColour * uSpillStrength * spillFall * spillFace * (0.72 + 1.5 * net);
         #endif
         // Самоцвіти в скелі світяться самі й повільно дихають.
         c = mix(c, base * (1.25 + 0.2 * sin(uTime * 1.3 + vWorld.x * 3.0)), vGlow * 0.85);
