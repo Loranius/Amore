@@ -12,9 +12,15 @@
 //
 // Прокрутка браузерна, тож кадри рухає не React: положення пишеться прямо
 // в стиль раз на кадр, а React лише міняє, які спогади взагалі намальовані.
+//
+// Плавність (власник, 2026-12-26: «спогади трошки підгальмовують»): кадр
+// рухають лише `transform` і `opacity`, затемнення — окремий шар, а не
+// змінна, що змушувала перераховувати стилі всього вмісту. Перехід до
+// наступного спогаду оновлює два кадри, а не весь екран (`memo`), і решта
+// фото дня їде, коли на спогаді зупинились, а не коли повз нього летять.
 // ============================================================
 import {
-  useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
+  memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties, type MouseEvent, type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
@@ -32,6 +38,9 @@ const scrollerOf = (node: HTMLElement | null) => node?.closest<HTMLElement>('.co
 function calmMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+/** Скільки стояти на спогаді, щоб почали їхати решта його фото. */
+const SETTLE_MS = 220;
 
 export function MemoryFlight({ moments, unseen, startId, onPlace, children }: {
   /** Увесь архів, найновіший перший. */
@@ -73,7 +82,9 @@ export function MemoryFlight({ moments, unseen, startId, onPlace, children }: {
     node.style.transform = `translate3d(${pose.x.toFixed(2)}px, ${(pose.y - layout.height / 2).toFixed(2)}px, 0) rotate(${pose.rotate.toFixed(2)}deg) scale(${pose.scale.toFixed(4)})`;
     node.style.opacity = pose.opacity.toFixed(3);
     node.style.visibility = pose.opacity <= 0 ? 'hidden' : 'visible';
-    node.style.setProperty('--mf-shade', pose.shade.toFixed(3));
+    const shade = node.lastElementChild as HTMLElement;
+    shade.style.opacity = pose.shade.toFixed(3);
+    shade.style.visibility = pose.shade <= 0 ? 'hidden' : 'inherit';
   }, [layout]);
 
   // ── Прокрутка → кадри ────────────────────────────────────
@@ -96,10 +107,18 @@ export function MemoryFlight({ moments, unseen, startId, onPlace, children }: {
     };
   }, [layout, count, place]);
 
-  // Кадри, що з'явились після зміни вікна, стають на місце до малювання.
-  useLayoutEffect(() => {
-    for (const [index, node] of prints.current) place(index, node);
-  });
+  // Кадр, що з'явився після зміни вікна, стає на місце до малювання.
+  const register = useCallback((index: number, node: HTMLElement | null) => {
+    if (!node) { prints.current.delete(index); return; }
+    prints.current.set(index, node);
+    place(index, node);
+  }, [place]);
+
+  const [settled, setSettled] = useState(-1);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(current), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [current]);
 
   // Прилипання до спогаду живе лише поки цей екран відкритий.
   useEffect(() => {
@@ -155,12 +174,14 @@ export function MemoryFlight({ moments, unseen, startId, onPlace, children }: {
 
   const yearIndex = Math.max(0, years.findLastIndex((y) => y.firstIndex <= current));
   const [from, to] = flightWindow(current, count);
+  const pickYear = useCallback((year: number) => flyTo(years[year]!.firstIndex), [flyTo, years]);
+  const stops = useMemo(() => layout && moments.map((moment, index) => (
+    <i key={moment.id} className="mf-stop" style={{ top: index * layout.step }} aria-hidden="true" />
+  )), [layout, moments]);
 
   return (
     <div ref={rootRef} className="mf" data-flat={layout?.flat || undefined} style={layout ? { height: trackHeight(count, layout) } : undefined}>
-      {layout && moments.map((moment, index) => (
-        <i key={moment.id} className="mf-stop" style={{ top: index * layout.step }} aria-hidden="true" />
-      ))}
+      {stops}
       <div ref={stageRef} className="mf-stage">
         {children}
         {layout && (
@@ -179,38 +200,44 @@ export function MemoryFlight({ moments, unseen, startId, onPlace, children }: {
                   width={layout.width}
                   front={index === current}
                   isUnseen={unseen.has(moment.id)}
-                  register={(node) => {
-                    if (node) { prints.current.set(index, node); place(index, node); }
-                    else prints.current.delete(index);
-                  }}
-                  onApproach={() => flyTo(index)}
+                  settled={index === settled}
+                  register={register}
+                  onApproach={flyTo}
                 />
               );
             })}
           </ol>
         )}
-        <YearDial years={years} moments={moments} active={yearIndex} onPick={(year) => flyTo(years[year]!.firstIndex)} />
+        <YearDial years={years} moments={moments} active={yearIndex} onPick={pickYear} />
       </div>
     </div>
   );
 }
 
-function Print({ moment, index, total, width, front, isUnseen, register, onApproach }: {
+const Print = memo(function Print({ moment, index, total, width, front, settled, isUnseen, register, onApproach }: {
   moment: Moment;
   index: number;
   total: number;
   width: number;
   front: boolean;
+  /** На спогаді зупинились, а не пролітають повз. */
+  settled: boolean;
   isUnseen: boolean;
-  register: (node: HTMLElement | null) => void;
-  onApproach: () => void;
+  register: (index: number, node: HTMLElement | null) => void;
+  onApproach: (index: number) => void;
 }) {
   const title = moment.title.trim();
   const date = formatMemoryDate(moment.memory_date, 'day');
   const place = moment.place ? placeLabel(moment.place) : '';
-  // Решта фото дня вантажиться, лише коли спогад хоч раз став переднім.
-  const [opened, setOpened] = useState(front);
-  if (front && !opened) setOpened(true);
+  const node = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    register(index, node.current);
+    return () => register(index, null);
+  }, [index, register]);
+
+  // Решта фото дня вантажиться, лише коли на спогаді хоч раз зупинились.
+  const [opened, setOpened] = useState(false);
+  if (settled && !opened) setOpened(true);
   const [shot, setShot] = useState(0);
   const photos = opened ? moment.photos : moment.photos.slice(0, 1);
   const many = moment.photos.length > 1;
@@ -218,7 +245,7 @@ function Print({ moment, index, total, width, front, isUnseen, register, onAppro
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!front) {
       event.preventDefault();
-      onApproach();
+      onApproach(index);
       return;
     }
     markCoverMorphSource(event.currentTarget.querySelector('.mf-shots'));
@@ -226,7 +253,7 @@ function Print({ moment, index, total, width, front, isUnseen, register, onAppro
 
   return (
     <li
-      ref={register}
+      ref={node}
       className="mf-print"
       data-front={front || undefined}
       style={{ zIndex: total - index }}
@@ -239,7 +266,7 @@ function Print({ moment, index, total, width, front, isUnseen, register, onAppro
         className="mf-link"
         draggable={false}
         onClick={onClick}
-        onFocus={(event) => { if (!front && event.currentTarget.matches(':focus-visible')) onApproach(); }}
+        onFocus={(event) => { if (!front && event.currentTarget.matches(':focus-visible')) onApproach(index); }}
         aria-label={[title || date, title ? date : '', isUnseen ? 'нове від партнера' : ''].filter(Boolean).join(', ')}
       >
         <span
@@ -256,6 +283,8 @@ function Print({ moment, index, total, width, front, isUnseen, register, onAppro
           <span>{[title ? date : '', place].filter(Boolean).join(' · ')}{isUnseen && <em> нове</em>}</span>
         </span>
       </Link>
+      {/* Останній у кадрі: `place` міняє йому лише непрозорість. */}
+      <span className="mf-shade" aria-hidden="true" />
     </li>
   );
-}
+});

@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  FLIGHT_AHEAD, dialPosition, dialStop, flightIndex, flightLayout, flightPose, flightWindow, trackHeight,
+  FLIGHT_AHEAD, dialPose, dialPosition, dialStop, flightIndex, flightLayout, flightPose, flightWindow, trackHeight,
 } from './memoryFlight';
 
 // «Політ» крізь спогади (ADR-0286): фото підіймаються з року внизу екрана.
@@ -84,5 +86,37 @@ describe('карусель років: зліва направо — рік на
     expect(dialPosition(0, 600, 120, 4)).toBeGreaterThan(-0.5);
     expect(dialStop(3.4, 4)).toBe(3);
     expect(dialStop(-0.4, 4)).toBe(0);
+  });
+});
+
+describe('картка року під пальцем', () => {
+  it('своя стоїть рівно й світла, сусідні відвернуті й темніші', () => {
+    expect(dialPose(0, 132)).toEqual({ transform: 'translate3d(0.00px, 0, 0) rotateY(0.00deg) scale(1.0000)', shade: 0, z: 100 });
+    const next = dialPose(1, 132);
+    expect(next.transform).toContain('translate3d(132.00px');
+    expect(next.shade).toBeGreaterThan(0);
+    expect(next.z).toBeLessThan(100);
+  });
+
+  it('темнішає не до чорного: далека картка однаково читається роком', () => {
+    expect(dialPose(5, 132).shade).toBeLessThan(0.75);
+  });
+
+  it('«менше руху» лишає тільки зсув', () => {
+    expect(dialPose(1, 132, true).transform).toBe('translate3d(132.00px, 0, 0)');
+  });
+});
+
+/*
+ * Власник, 2026-12-26: «спогади трошки підгальмовують при свайпах». Змінна
+ * CSS, що міняється щокадру, успадковується всім вмістом кадру, тож браузер
+ * перераховував стилі кожної літери: 589 мс проти 236 мс на ті самі 120
+ * кадрів. Щокадру міняються лише `transform` і `opacity`.
+ */
+describe('рух без перерахунку стилів', () => {
+  it.each(['MemoryFlight.tsx', 'YearDial.tsx'])('%s не пише змінних CSS під час руху', (file) => {
+    const source = readFileSync(join(__dirname, file), 'utf8');
+    expect(source).not.toContain('style.setProperty');
+    expect(source).not.toMatch(/'--(away|far|mf-shade)'/);
   });
 });

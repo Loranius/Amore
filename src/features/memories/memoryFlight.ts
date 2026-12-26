@@ -124,6 +124,19 @@ export function dialPosition(start: number, dx: number, card: number, count: num
   return raw;
 }
 
+export interface DialPose { transform: string; shade: number; z: number }
+
+/** Картка року за `away` кроків від пальця; `calm` — без нахилу й глибини. */
+export function dialPose(away: number, card: number, calm = false): DialPose {
+  const far = Math.min(1.6, Math.abs(away));
+  const turn = calm ? '' : ` rotateY(${(away * -26).toFixed(2)}deg) scale(${(1 - far * 0.12).toFixed(4)})`;
+  return {
+    transform: `translate3d(${(away * card).toFixed(2)}px, 0, 0)${turn}`,
+    shade: far * 0.45,
+    z: 100 - Math.round(Math.abs(away) * 10),
+  };
+}
+
 export function dialStop(position: number, count: number): number {
   return Math.min(count - 1, Math.max(0, Math.round(position)));
 }
