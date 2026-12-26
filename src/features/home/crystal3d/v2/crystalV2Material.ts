@@ -161,7 +161,10 @@ const FRAGMENT = /* glsl */ `
     colour = mix(colour, mix(mirrored, mirrored * hue, 0.6), min(sheen, 0.5));
 
     // Корінь — у тіні самої друзи: там кристали тісняться один до одного.
-    colour *= mix(0.6, 1.0, smoothstep(0.0, 0.3, vRise));
+    // Далі камінь світлішає до вістря, у межах свого відтінку (ADR-0293): так
+    // побудовані всі гарні стилізовані друзи, які ми дивились.
+    colour *= mix(0.5, 1.0, smoothstep(0.0, 0.42, vRise));
+    colour = mix(colour, colour * 1.15 + mix(hue, vec3(1.0), 0.35) * 0.1, smoothstep(0.5, 1.0, vRise));
 
     // Кант у пікселях екрана. Похідна знизу обмежена: придушене ребро має
     // 1 у всіх кутах, fwidth = 0, і smoothstep(0, 0, x) дав би NaN.
