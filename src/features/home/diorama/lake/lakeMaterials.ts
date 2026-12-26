@@ -7,6 +7,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { CELL_NOISE } from '../cellNoise';
 import type { LakeMirror } from './lakeMirror';
 import { AIR_STOPS, LAKE_LAND, LAKE_SKY, type LakeTheme } from './lakePalette';
 
@@ -34,18 +35,7 @@ const AIR = /* glsl */ `
     float side = max(0.0, dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), normalize(vec3(uSun.x, 0.0, uSun.z))));
     return mix(c, uWarm, pow(side, 6.0) * exp(-e * 16.0) * uWarmK);
   }
-  float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-  }
-  float noise21(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-               mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
-  }
+  ${CELL_NOISE}
 `;
 
 const airUniforms = (theme: LakeTheme) => {
@@ -67,41 +57,59 @@ export interface LakeAurora {
 }
 
 /*
- * Сяйво й хмари рахуються за кутом довкола, а не за площиною неба: у вузькому
- * кадрі телефона видно якихось двадцять градусів, і складка мусить бути вужча.
+ * Сяйво рахується за кутом довкола, а не за площиною неба: у вузькому кадрі
+ * телефона видно якихось двадцять градусів, і складка мусить бути вужча.
  */
 const AURORA = /* glsl */ `
   uniform vec3 uAurora;
   uniform float uAuroraK;
   vec3 aurora(vec3 sky, vec3 d) {
-    float az = atan(d.x, -d.z) * 6.0;
+    float turn = atan(d.x, -d.z) / 6.2831853;
     float veil = 0.0;
     for (int i = 0; i < 2; i++) {
       float k = float(i);
-      float u = az * (1.0 - 0.3 * k) + uTime * (0.018 - 0.03 * k) + 3.7 * k;
+      float cells = 38.0 - 12.0 * k;
+      float drift = uTime * (0.018 - 0.03 * k) + 3.7 * k;
       // Нижній край — хвиля; промені стоять на ньому й тануть догори.
-      float edge = 0.085 + 0.035 * k + 0.07 * (noise21(vec2(u * 1.1, uTime * 0.03 + k)) - 0.4);
+      float edge = 0.085 + 0.035 * k + 0.07 * (ringNoise(turn, cells + 4.0, drift, uTime * 0.03 + k) - 0.4);
       float h = (d.y - edge) / (0.2 + 0.08 * k);
-      float rays = 0.45 + 0.55 * noise21(vec2(u * 9.0, uTime * 0.12));
-      rays *= 0.7 + 0.3 * noise21(vec2(u * 27.0, uTime * 0.2));
-      float fold = smoothstep(0.22, 0.62, noise21(vec2(u * 0.8 + 5.3, uTime * 0.02)));
+      float rays = 0.45 + 0.55 * ringNoise(turn, cells * 9.0, drift * 9.0, uTime * 0.12);
+      rays *= 0.7 + 0.3 * ringNoise(turn, cells * 27.0, drift * 27.0, uTime * 0.2);
+      float fold = smoothstep(0.22, 0.62, ringNoise(turn, cells - 8.0, drift + 5.3, uTime * 0.02));
       veil += smoothstep(-0.02, 0.1, h) * exp(-max(h, 0.0) * 3.0) * rays * fold * (1.0 - 0.35 * k);
     }
     veil = min(veil, 1.0) * uAuroraK;
     // Синє небо під сяйвом гасне: інакше червоне світло поверх нього фіолетове.
-    return mix(sky, sky * vec3(0.3, 0.3, 0.14), min(1.0, veil * 3.2)) + uAurora * veil;
+    return mix(sky, sky * vec3(0.3, 0.3, 0.14), min(1.0, veil * 5.5)) + uAurora * veil;
   }
 `;
 
+/*
+ * Хмари лежать на одній площині високо над озером, тож удалині самі стають
+ * нижчими й густішими, а довкола замикаються без шва. Масив великий і
+ * суцільний: форму дають дві низькі октави, дві високі лише м'яко рвуть край.
+ */
 const CLOUDS = /* glsl */ `
+  const mat2 CLOUD_TURN = mat2(1.6, 1.2, -1.2, 1.6);
+  float cloudMass(vec2 p) {
+    return 0.64 * noise21(p) + 0.36 * noise21(CLOUD_TURN * p + 7.0);
+  }
   vec3 clouds(vec3 sky, vec3 d) {
-    vec2 p = vec2(atan(d.x, -d.z) * 5.0 + uTime * 0.006, d.y * 34.0);
-    p.x += noise21(p * 0.7) * 0.8;
-    float body = 0.55 * noise21(p) + 0.28 * noise21(p * vec2(2.3, 2.0) + 4.0) + 0.17 * noise21(p * vec2(5.1, 4.2) + 9.0);
-    float cover = smoothstep(0.5, 0.74, body) * smoothstep(0.03, 0.1, d.y) * (1.0 - smoothstep(0.35, 0.6, d.y));
-    // Знизу хмару гріє сонце, згори вона біла.
-    vec3 tint = mix(uWarm * 1.05, vec3(1.0, 0.98, 0.95), smoothstep(0.52, 0.7, body));
-    return mix(sky, tint, cover * 0.62);
+    float up = max(d.y, 0.0);
+    vec2 p = d.xz / (up + 0.16) * 1.9 + vec2(uTime * 0.008, 3.0);
+    float mass = cloudMass(p);
+    vec2 fine = CLOUD_TURN * (CLOUD_TURN * p);
+    float body = 0.76 * mass + 0.16 * noise21(fine + 3.0) + 0.08 * noise21(CLOUD_TURN * fine + 11.0);
+    float cover = smoothstep(0.47, 0.7, body) * smoothstep(0.02, 0.12, up) * (1.0 - smoothstep(0.42, 0.72, up));
+    // Де в бік сонця хмари тонша — край світиться; у товщі й знизу вона в тіні неба.
+    float lit = smoothstep(-0.16, 0.2, mass - cloudMass(p + normalize(uSun.xz) * 0.3));
+    // Тінь блакитна, а не тепла: рожеве поверх синього неба давало бузок.
+    vec3 shade = vec3(0.72, 0.92, 1.06);
+    vec3 light = vec3(2.5, 2.4, 2.25);
+    vec3 tint = mix(shade, light, 0.25 + 0.75 * lit);
+    // Біля обрію хмара тоне в тому самому теплому серпанку, що й гори.
+    tint = mix(uHorizon * 1.25, tint, smoothstep(0.08, 0.26, up));
+    return mix(sky, tint, cover * 0.9);
   }
 `;
 
@@ -147,7 +155,8 @@ export function createLakeSkyMaterial(theme: LakeTheme, aurora: LakeAurora | nul
         #endif
         float near = dot(d, uSun);
         #ifdef NIGHT
-          vec3 haloColour = mix(uOrb, vec3(0.45, 0.7, 0.95), 0.85);
+          // Ореол світлий, а не блакитний: синє поверх червоного сяйва — бузок.
+          vec3 haloColour = mix(uOrb, vec3(0.45, 0.7, 0.8), 0.45);
         #else
           vec3 haloColour = uWarm;
         #endif
@@ -163,13 +172,14 @@ export function createLakeSkyMaterial(theme: LakeTheme, aurora: LakeAurora | nul
             float seas = 0.6 * noise21(at + 3.0) + 0.4 * noise21(at * 2.3 + 9.0);
             c = mix(c, uOrb * mix(0.92, 1.25, smoothstep(0.34, 0.6, seas)), smoothstep(0.99988, 0.99991, near));
           }
-          vec2 sphere = vec2(atan(d.z, d.x) * 46.0, d.y * 44.0);
+          // Рівно 288 клітинок на оберт: жодної зорі не розрізає шов.
+          vec2 sphere = vec2(atan(d.z, d.x) / 6.2831853 * 288.0, d.y * 44.0);
           vec2 cell = floor(sphere);
           float h = hash21(cell);
-          vec2 star = vec2(hash21(cell + 7.1), hash21(cell + 3.7)) * 0.6 + 0.2;
+          vec2 star = vec2(hash21(cell + 71.0), hash21(cell + 37.0)) * 0.6 + 0.2;
           float spark = smoothstep(0.08, 0.0, length(fract(sphere) - star)) * step(0.86, h);
           float twinkle = 0.75 + 0.25 * sin(uTime * (0.6 + h) + h * 40.0);
-          c += vec3(1.0, 0.95, 0.9) * spark * smoothstep(0.1, 0.35, d.y) * (0.35 + 0.65 * hash21(cell + 1.3)) * twinkle;
+          c += vec3(1.0, 0.95, 0.9) * spark * smoothstep(0.1, 0.35, d.y) * (0.35 + 0.65 * hash21(cell + 13.0)) * twinkle;
         #endif
         gl_FragColor = vec4(c, 1.0);
         ${END}

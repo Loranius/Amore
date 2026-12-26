@@ -6,6 +6,7 @@
 // шуму, що повільно йде з вітром. Коштує цикл по кулях лише там, де трава.
 // ============================================================
 import * as THREE from 'three';
+import { CELL_NOISE } from './cellNoise';
 
 /** Куля крони в одиницях сцени: x, y, z, радіус. */
 export type CrownSphere = readonly [number, number, number, number];
@@ -22,14 +23,7 @@ export function crownUniform(spheres: readonly CrownSphere[]): THREE.Vector4[] {
 export const CROWN_SHADE_GLSL = /* glsl */ `
   uniform vec4 uCrown[${CROWN_SPHERES}];
   uniform vec3 uCrownTint;
-  float crownNoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)),
-      dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5453);
-    return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
-  }
+  ${CELL_NOISE}
   vec3 crownShade(vec3 c, vec3 at, vec3 key, float time) {
     float shade = 0.0;
     for (int k = 0; k < ${CROWN_SPHERES}; k++) {
@@ -40,7 +34,7 @@ export const CROWN_SHADE_GLSL = /* glsl */ `
       shade = max(shade, 1.0 - smoothstep(0.62, 1.12, length(to - key * along) / uCrown[k].w));
     }
     vec2 drift = vec2(sin(time * 0.5), cos(time * 0.37)) * 0.05;
-    float sun = smoothstep(0.56, 0.74, crownNoise((at.xz + drift) * 11.0));
+    float sun = smoothstep(0.56, 0.74, noise21((at.xz + drift) * 11.0));
     return mix(c, c * uCrownTint, shade * (1.0 - 0.75 * sun));
   }
 `;

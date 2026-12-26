@@ -2,6 +2,8 @@
 // Home — чисті утиліти для дати старту стосунків (кристал/підпис)
 // ============================================================
 
+import { pluralUA } from '@/lib/utils';
+
 export function daysBetween(dateStr: string): number {
   const start = new Date(dateStr);
   const now = new Date();
@@ -36,8 +38,10 @@ export function nextAnniversaryLabel(startDate: string): string {
   const diffDays = Math.round((nextAnn.getTime() - now.getTime()) / 86_400_000);
   const years = nextAnn.getFullYear() - start.getFullYear();
 
-  if (diffDays === 0) return `🎉 Сьогодні ${years} рік разом!`;
-  if (diffDays === 1) return `Завтра ${years} рік разом`;
+  const lived = `${years} ${pluralUA(years, ['рік', 'роки', 'років'])} разом`;
+
+  if (diffDays === 0) return `🎉 Сьогодні ${lived}!`;
+  if (diffDays === 1) return `Завтра ${lived}`;
   if (diffDays <= 30) return `Річниця через ${diffDays} дн. (${years} р.)`;
   return `Річниця через ~${Math.round(diffDays / 30)} міс.`;
 }
