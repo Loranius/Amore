@@ -1,6 +1,6 @@
-import { buildTreeV2Geometry } from '@/engine/species/treeV2/geometry';
-import { buildTreeV2Model } from '@/engine/species/treeV2/model';
-import { useChronicleScene, type ChroniclePlacement } from '@/features/chronicle/useChronicleScene';
+import { ChronicleMarks } from '@/features/chronicle/ChronicleMarks';
+import { useChronicleScene } from '@/features/chronicle/useChronicleScene';
+import { treeYearSpots, type V3 } from '@/features/chronicle/yearSpots';
 import { PORTAL_GROUND_Y } from '../scene/portalScene';
 import { LAKE_SHORE_ROOM } from '@/features/home/diorama/lake/lakeGeometry';
 import { treeIslandBase } from './treeIsland';
@@ -84,21 +84,18 @@ export default function TreeV2Scene() {
       }
     : null), [frame, island, region]);
 
-  // Хроніка росту (ADR-0238): дотик по дереву, камера огляду й дерево на
-  // дату з повзунка при сьогоднішньому кадрі.
-  const placement = useMemo<ChroniclePlacement | null>(() => {
+  // «Історія росту» (ADR-0299): де стоїть гілка кожного року.
+  const model = state?.model;
+  const spots = useMemo(() => (model ? treeYearSpots(model, form) : []), [model, form]);
+  const placement = useMemo(() => {
     if (!frame) return null;
     const base = PORTAL_GROUND_Y + treeIslandBase(island);
     return {
-      object: ([x, y, z]) => [x * frame.scale, base + y * frame.scale, z * frame.scale],
-      island: ([x, y, z]) => [x * island, PORTAL_GROUND_Y + y * island, z * island],
+      place: ([x, y, z]: V3): V3 => [x * frame.scale, base + y * frame.scale, z * frame.scale],
+      scale: frame.scale,
     };
   }, [frame, island]);
-  const chronicle = useChronicleScene('tree', snapshot, region === 'centre', placement);
-  const shownGeometry = useMemo(() => {
-    if (!state || !chronicle.asOf) return state?.geometry ?? null;
-    return buildTreeV2Geometry(buildTreeV2Model({ ...state.snapshot, asOf: chronicle.asOf }), form);
-  }, [state, chronicle.asOf, form]);
+  const chronicle = useChronicleScene('tree', snapshot, region === 'centre', spots, placement);
 
   if (error) {
     console.error('[Tree v2] rollback to the previous tree:', error);
@@ -108,9 +105,8 @@ export default function TreeV2Scene() {
       </Suspense>
     );
   }
-  if (isPending || !state || !frame || !shownGeometry) return <CrystalPlaceholder />;
+  if (isPending || !state || !model || !frame) return <CrystalPlaceholder />;
 
-  const { model } = state;
   return (
     <div
       className="crystal-wrap evolution-preview-wrap"
@@ -155,8 +151,9 @@ export default function TreeV2Scene() {
           world="none"
         >
           <TreeV2World
-            seed={model.startDate}
-            geometry={shownGeometry}
+            model={model}
+            geometry={state.geometry}
+            focusYear={chronicle.focus?.year ?? null}
             scale={frame.scale}
             time={time}
             quality={quality}
@@ -164,6 +161,7 @@ export default function TreeV2Scene() {
             island={island}
             form={form}
           />
+          {chronicle.marks && <ChronicleMarks spots={chronicle.marks} />}
         </PortalStage>
         <EvolutionRuntimeProbe onMetrics={onRuntimeMetrics} />
       </Canvas>

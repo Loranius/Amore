@@ -9,6 +9,7 @@ import type { CrystalV2Model } from '@/engine/species/crystalV2/model';
 import { CRYSTAL_GROUND_BASELINE } from '@/engine/renderer/three';
 import { unit } from '@/engine/species/crystalV2/hash';
 import { COLOUR_FLOW_S, createCrystalV2Material, createGeodeMaterial, linearColour } from './crystalV2Material';
+import { useYearFocus } from '../scene/yearFocus';
 import { buildGemPlanes, gemBounces } from './gemPlanes';
 import type { CrystalMaterialQuality } from '@/engine/material/types';
 import { celebrationAt, celebrationEnd, celebrationTimeline } from './celebration';
@@ -31,8 +32,10 @@ interface CrystalV2ObjectProps {
    * кристал відповідає на них коротким відгуком один раз за монтування.
    */
   celebrate?: readonly string[];
-  /** Новий колір перетікає зі старого (ADR-0293); у хроніці — ні. */
+  /** Новий колір перетікає зі старого (ADR-0293). */
   colourFlows?: boolean;
+  /** Рік у фокусі «Історії росту» (ADR-0299): решта — в серпанку. */
+  focusYear?: number | null;
   /**
    * Лише лабораторія: зупинити відгук на цій миті (секунди від появи), щоб
    * кадр можна було зняти. Без нього відгук іде за годинником сцени.
@@ -47,7 +50,10 @@ interface CrystalV2ObjectProps {
  * (`CRYSTAL_GROUND_BASELINE`), тож острів, храм і вода порталу не знають,
  * котра зі сцен кристала зараз у них стоїть.
  */
-export function CrystalV2Object({ model, geometry, scale, part, reduceMotion, quality = 'low', celebrate = NO_KINDS, celebrateAt, colourFlows = false }: CrystalV2ObjectProps) {
+export function CrystalV2Object({ model, geometry, scale, part, reduceMotion, quality = 'low', celebrate = NO_KINDS, celebrateAt, colourFlows = false, focusYear = null }: CrystalV2ObjectProps) {
+  // Тіло 0 — головний кристал, далі роки в порядку моделі.
+  const focusBody = focusYear === null ? null : model.children.findIndex((c) => c.year === focusYear) + 1;
+  const focus = useYearFocus(focusBody, part, reduceMotion);
   // Один колір на все: кристали, сяйво, порошинки, відблиск на каменях (ADR-0293).
   const rgb = model.colour.rgb;
   const glow = model.monarch.glow;
@@ -81,8 +87,8 @@ export function CrystalV2Object({ model, geometry, scale, part, reduceMotion, qu
   }, [geometry]);
 
   const crystalMaterial = useMemo(
-    () => createCrystalV2Material(linearColour(rgb), glow, part, buildGemPlanes(model.startDate, geometry.crystals)),
-    [rgb, glow, part, model.startDate, geometry],
+    () => createCrystalV2Material(linearColour(rgb), glow, part, buildGemPlanes(model.startDate, geometry.crystals), focus),
+    [rgb, glow, part, model.startDate, geometry, focus],
   );
   // У дзеркалі води камінь дрібний і розмитий брижами — там кроків менше.
   const bounces = gemBounces(quality);

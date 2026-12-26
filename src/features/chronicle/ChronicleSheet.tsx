@@ -1,59 +1,35 @@
 // ============================================================
-// ChronicleSheet — «Як ріс наш …» (ADR-0238)
+// «Історія росту» — чому кожен рік виріс саме таким (ADR-0299).
 // ------------------------------------------------------------
-// Шторка знизу, над доком; об'єкт лишається видимим над нею (сцена
-// піднімає кадр). Три частини, від загального до окремого:
-//
-//   1. Час: повзунок по місяцях від початку стосунків до сьогодні — сцена
-//      малює той самий об'єкт на обрану дату при сьогоднішньому кадрі.
-//   2. Модулі: скільки записів кожного модуля виростило об'єкт на цю дату й
-//      що саме модуль ростить у цьому виді.
-//   3. Записи модуля: дотик веде камеру до частини, яку запис виростив.
+// Рік обирають на самому об'єкті: над кожним кристалом чи гілкою стоїть
+// позначка. Камера підходить до нього, решта відступає в серпанок, а шторка
+// показує розріз: скільки розміру дав час, скільки — записи кожного модуля, і
+// які саме. Без обраного року — що ростуть усі роки разом.
 //
 // Нічого не вигадується: запис без назви показано датою й видом.
 // ============================================================
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronLeftIcon, ChevronRightIcon } from '@/components/icons/UiIcon';
 import { ModalClose } from '@/components/ui/ModalClose';
 import { buildCrystalV2Model, type ActivityKind } from '@/engine/species/crystalV2/model';
-import { chronicleDateAt, chronicleMonths, chronicleTraces, type ChronicleTrace } from '@/engine/species/grammar/chronicle';
+import { chronicleTraces, type ChronicleTrace } from '@/engine/species/grammar/chronicle';
+import { wholePercents, yearStories, type YearCause, type YearStory, type YearSubject } from '@/engine/species/grammar/yearStory';
 import { buildTreeV2Model } from '@/engine/species/treeV2/model';
 import { useArtifactForms } from '@/features/world/artifactForms';
-import { plural } from '@/lib/plural';
-import { MODULE_TITLE, MODULE_TRACE, chronicleAnchor, type ChronicleSubject } from './anchors';
-import { closeChronicle, focusChronicle, setChronicleAsOf, useChronicle } from './chronicleStore';
-import { titleKey, useChronicleTitles } from './useChronicleTitles';
+import { chooseYear, closeChronicle, readChronicle, useChronicle } from './chronicleStore';
+import { titleKey, useChronicleTitles, type TitleKey } from './useChronicleTitles';
+import { YearCut } from './YearCut';
+import { holdMark } from './yearMarks';
+import { KIND_TITLE, SIZE_OF, dayLabel, periodLabel, verdict, wholeRows, yearTitle, yearTraits, type Species } from './yearWords';
 import './chronicle.css';
 
-const ORDER: readonly ActivityKind[] = ['wishes', 'plans', 'memories', 'milestones', 'events', 'places', 'daysOff', 'media'];
-
-const HEADING: Record<'crystal' | 'tree', string> = {
-  crystal: 'Як ріс ваш кристал',
-  tree: 'Як росло ваше дерево',
+const WHOLE: Record<Species, { title: string; hint: string; marks: string }> = {
+  crystal: { title: 'Увесь кристал', hint: 'Кожен рік разом — окремий кристал. Торкніться його цифри, щоб побачити, з чого він виріс.', marks: 'Роки на кристалі' },
+  tree: { title: 'Усе дерево', hint: 'Кожен рік разом — окрема гілка. Торкніться її цифри, щоб побачити, з чого вона виросла.', marks: 'Роки на дереві' },
 };
 
-const MONTHS = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень'];
-const MONTHS_OF = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
-
-function monthLabel(date: string): string {
-  return `${MONTHS[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
-}
-
-function dayLabel(date: string): string {
-  return `${Number(date.slice(8, 10))} ${MONTHS_OF[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
-}
-
-function togetherLabel(months: number): string {
-  if (months <= 0) return 'самий початок';
-  const years = Math.floor(months / 12);
-  const rest = months % 12;
-  const parts: string[] = [];
-  if (years > 0) parts.push(`${years} ${plural(years, 'рік', 'роки', 'років')}`);
-  if (rest > 0) parts.push(`${rest} міс.`);
-  return `${parts.join(' ')} разом`;
-}
-
-const FALLBACK: Record<ActivityKind, string> = {
-  memories: 'Спогад',
+const UNNAMED: Record<ActivityKind, string> = {
+  memories: 'Фото',
   plans: 'Виконаний план',
   wishes: 'Виконане бажання',
   milestones: 'Віха',
@@ -63,9 +39,11 @@ const FALLBACK: Record<ActivityKind, string> = {
   daysOff: 'Спільний вихідний',
 };
 
+const PAGE = 12;
+
 export function ChronicleSheet() {
   const chronicle = useChronicle();
-  // Шторка й її запити живуть лише відкритими: закрита хроніка не тягне
+  // Шторка й її запити живуть лише відкритими: закрита історія не тягне
   // з бази ні планів, ні архіву бажань.
   if (!chronicle.open || !chronicle.subject) return null;
   return <ChronicleBody />;
@@ -73,154 +51,144 @@ export function ChronicleSheet() {
 
 function ChronicleBody() {
   const chronicle = useChronicle();
-  const subject = chronicle.subject!;
-  const species = subject.species;
-  const snapshot = subject.snapshot;
+  const { species, snapshot } = chronicle.subject!;
   const forms = useArtifactForms();
-  const today = snapshot.asOf.slice(0, 10);
-  const total = chronicleMonths(snapshot.startDate, today);
-  const shownDate = chronicle.asOf ?? today;
 
-  // Повзунок рухається від пальця одразу, а сцена перебудовується не
-  // частіше за кадр: місяць — одна перебудова, а не десяток. Дата пишеться
-  // лише тоді, коли палець її змінив, — інакше перший кадр шторки скидав би
-  // щойно обраний запис.
-  const [months, setMonths] = useState(() => (chronicle.asOf ? chronicleMonths(snapshot.startDate, chronicle.asOf) : total));
-  const moved = useRef(false);
-  const frame = useRef<number | null>(null);
+  const subject = useMemo<YearSubject>(() => (species === 'crystal'
+    ? { species, model: buildCrystalV2Model(snapshot) }
+    : { species, model: buildTreeV2Model(snapshot), form: forms.tree }), [snapshot, species, forms.tree]);
+  const stories = useMemo(() => yearStories(subject, snapshot), [subject, snapshot]);
+  const traces = useMemo(() => chronicleTraces(snapshot), [snapshot]);
+  const titles = useChronicleTitles([snapshot.partners?.red, snapshot.partners?.blue]);
+  const at = stories.findIndex((s) => s.year === chronicle.year);
+  const story = stories[at];
+
   useEffect(() => {
-    if (!moved.current) return undefined;
-    if (frame.current !== null) cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => {
-      frame.current = null;
-      setChronicleAsOf(months >= total ? null : chronicleDateAt(snapshot.startDate, today, months));
-    });
-    return () => {
-      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (readChronicle().year === null) closeChronicle();
+      else chooseYear(null);
     };
-  }, [months, total, snapshot.startDate, today]);
-  const moveTo = (next: number) => {
-    moved.current = true;
-    setMonths(next);
-  };
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeChronicle(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  const traces = useMemo(() => chronicleTraces(snapshot), [snapshot]);
-  const visible = useMemo(() => traces.filter((t) => t.date <= shownDate), [traces, shownDate]);
-  const counts = useMemo(() => {
-    const out = new Map<ActivityKind, ChronicleTrace[]>();
-    for (const trace of visible) out.set(trace.kind, [...(out.get(trace.kind) ?? []), trace]);
-    return out;
-  }, [visible]);
-
-  // Модель на показану дату: з неї опорні точки, тож камера веде туди, де
-  // частина стоїть САМЕ на цю дату.
-  const shownSubject = useMemo<ChronicleSubject>(() => {
-    const at = { ...snapshot, asOf: shownDate };
-    if (species === 'crystal') return { species, model: buildCrystalV2Model(at) };
-    return { species, model: buildTreeV2Model(at), form: forms.tree };
-  }, [snapshot, shownDate, species, forms.tree]);
-
-  const titles = useChronicleTitles([snapshot.partners?.red, snapshot.partners?.blue]);
-
-  // Модуль, якого на показану дату ще не було, не лишає підпису без записів.
-  const kind = chronicle.kind && (counts.get(chronicle.kind)?.length ?? 0) > 0 ? chronicle.kind : null;
-  const list = kind ? [...(counts.get(kind) ?? [])].reverse() : [];
-  const [limit, setLimit] = useState(24);
-  useEffect(() => setLimit(24), [kind]);
-
-  const focus = (trace: ChronicleTrace) => {
-    focusChronicle({ key: `${trace.kind}:${trace.id}`, anchor: chronicleAnchor(shownSubject, trace) }, trace.kind);
+  // Стрілки йдуть колом: увесь об'єкт, перший рік, … останній.
+  const step = (by: 1 | -1) => {
+    const next = (at + 1 + by + stories.length + 1) % (stories.length + 1);
+    chooseYear(next === 0 ? null : stories[next - 1]!.year);
   };
-  const chooseKind = (next: ActivityKind) => {
-    if (next === kind) {
-      focusChronicle(null, null);
-      return;
-    }
-    const latest = counts.get(next)?.at(-1);
-    if (latest) focusChronicle({ key: `${next}:all`, anchor: chronicleAnchor(shownSubject, latest) }, next);
-  };
-
-  const note = chronicle.focus?.anchor.note;
 
   return (
-    <section className="chronicle" role="dialog" aria-modal="false" aria-labelledby="chronicle-title">
-      <header className="chronicle-head">
-        <div>
-          <h2 className="chronicle-title" id="chronicle-title">{HEADING[species]}</h2>
-          <p className="chronicle-when">
-            {monthLabel(shownDate)} · {togetherLabel(months)}
-          </p>
-        </div>
-        <ModalClose onClose={closeChronicle} label="Закрити хроніку" />
-      </header>
-
-      <div className="chronicle-time">
-        <button type="button" className="chronicle-edge" onClick={() => moveTo(0)} aria-pressed={months === 0}>Початок</button>
-        <input
-          className="chronicle-range"
-          type="range"
-          min={0}
-          max={Math.max(1, total)}
-          step={1}
-          value={months}
-          aria-label="Дата, на яку показати об'єкт"
-          aria-valuetext={`${monthLabel(shownDate)}, ${togetherLabel(months)}`}
-          onChange={(event) => moveTo(Number(event.target.value))}
-        />
-        <button type="button" className="chronicle-edge" onClick={() => moveTo(total)} aria-pressed={months >= total}>Сьогодні</button>
-      </div>
-
-      <div className="chronicle-kinds" role="group" aria-label="Що виростило">
-        {ORDER.filter((k) => (counts.get(k)?.length ?? 0) > 0).map((k) => (
+    <>
+      <div className="chronicle-marks" role="group" aria-label={WHOLE[species].marks}>
+        {stories.map(({ year }) => (
           <button
-            key={k}
+            key={year}
+            ref={(element) => holdMark(year, element)}
             type="button"
-            className="chip"
-            aria-pressed={kind === k}
-            onClick={() => chooseKind(k)}
+            className="chronicle-mark"
+            aria-label={yearTitle(year)}
+            aria-pressed={chronicle.year === year}
+            onClick={() => chooseYear(year)}
           >
-            {MODULE_TITLE[k]} <b>{counts.get(k)!.length}</b>
+            <span>{year + 1}</span>
           </button>
         ))}
-        {visible.length === 0 && <p className="chronicle-empty">На цю дату ріс лише час — записів ще немає.</p>}
       </div>
 
-      {kind && (
-        <div className="chronicle-list-wrap">
-          <p className="chronicle-trace">{MODULE_TRACE[species][kind]}</p>
-          {note && <p className="chronicle-note">{note}</p>}
-          <ul className="chronicle-list">
-            {list.slice(0, limit).map((trace) => {
-              const key = `${trace.kind}:${trace.id}`;
-              const title = titles.get(titleKey(trace.kind, trace.id)) ?? FALLBACK[trace.kind];
-              return (
-                <li key={key}>
-                  <button
-                    type="button"
-                    className="chronicle-item"
-                    aria-pressed={chronicle.focus?.key === key}
-                    onClick={() => focus(trace)}
-                  >
-                    <span className="chronicle-item-title">{title}</span>
-                    <span className="chronicle-item-date">{dayLabel(trace.date)}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {list.length > limit && (
-            <button type="button" className="btn btn-secondary" onClick={() => setLimit((n) => n + 24)}>
-              Показати ще {Math.min(24, list.length - limit)}
-            </button>
-          )}
+      <section className="chronicle" role="dialog" aria-modal="false" aria-labelledby="chronicle-title">
+        <header className="chronicle-head">
+          <div className="chronicle-name">
+            <h2 className="chronicle-title" id="chronicle-title" aria-live="polite">{story ? yearTitle(story.year) : WHOLE[species].title}</h2>
+            {story && <p className="chronicle-when">{periodLabel(story)}</p>}
+          </div>
+          <button type="button" className="chronicle-step" onClick={() => step(-1)} aria-label="Попередній рік"><ChevronLeftIcon size={22} /></button>
+          <button type="button" className="chronicle-step" onClick={() => step(1)} aria-label="Наступний рік"><ChevronRightIcon size={22} /></button>
+          <ModalClose onClose={closeChronicle} label="Закрити історію росту" />
+        </header>
+
+        <div className="chronicle-page" key={story?.year ?? 'whole'}>
+          {story
+            ? <YearPage species={species} story={story} form={forms.tree} traces={traces} titles={titles} />
+            : (
+              <>
+                <p className="chronicle-lead">{WHOLE[species].hint}</p>
+                <h3 className="section-title">Що ростуть усі роки разом</h3>
+                <dl className="chronicle-whole">
+                  {wholeRows(subject).map(({ part, from }) => <div key={part}><dt>{part}</dt><dd>{from}</dd></div>)}
+                </dl>
+              </>
+            )}
         </div>
+      </section>
+    </>
+  );
+}
+
+function YearPage({ species, story, form, traces, titles }: {
+  species: Species;
+  story: YearStory;
+  form: ReturnType<typeof useArtifactForms>['tree'];
+  traces: readonly ChronicleTrace[];
+  titles: ReadonlyMap<TitleKey, string>;
+}) {
+  // Одразу відкрите найвагоміше: заради нього сюди й прийшли.
+  const [cause, setCause] = useState<YearCause | null>(() => (story.parts[0]?.cause === 'time' ? null : story.parts[0]?.cause ?? null));
+  const percents = wholePercents(story.parts.map((p) => p.share));
+  const traits = yearTraits(species, story, form);
+  return (
+    <>
+      <p className="chronicle-lead">{verdict(species, story, 100 - percents.at(-1)!)}</p>
+      {story.parts.length > 1 && (
+        <>
+          <h3 className="section-title">{SIZE_OF[species]}</h3>
+          <YearCut species={species} story={story} selected={cause} onSelect={setCause} />
+        </>
       )}
-    </section>
+      {cause && cause !== 'time' && (
+        <Records key={cause} kind={cause} traces={traces.filter((t) => t.kind === cause && t.year === story.year)} titles={titles} />
+      )}
+      {traits.length > 0 && (
+        <>
+          <h3 className="section-title">Що ще видно на {species === 'crystal' ? 'ньому' : 'ній'}</h3>
+          <ul className="chronicle-traits">{traits.map((text) => <li key={text}>{text}</li>)}</ul>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Записи модуля за рік; кілька фото одного спогаду — один рядок. */
+function Records({ kind, traces, titles }: { kind: ActivityKind; traces: readonly ChronicleTrace[]; titles: ReadonlyMap<TitleKey, string> }) {
+  const [limit, setLimit] = useState(PAGE);
+  const rows = useMemo(() => {
+    const out = new Map<string, { title: string; date: string; count: number }>();
+    for (const trace of traces) {
+      const title = titles.get(titleKey(trace.kind, trace.id)) ?? UNNAMED[trace.kind];
+      const key = `${trace.date} ${title}`;
+      const row = out.get(key);
+      if (row) row.count += 1;
+      else out.set(key, { title, date: trace.date, count: 1 });
+    }
+    return [...out.values()];
+  }, [traces, titles]);
+  return (
+    <>
+      <h3 className="section-title">{KIND_TITLE[kind]} цього року</h3>
+      <ul className="chronicle-list">
+        {rows.slice(0, limit).map(({ title, date, count }) => (
+          <li key={`${date} ${title}`}>
+            <span className="chronicle-item-title">{title}{count > 1 && <i> · {count} фото</i>}</span>
+            <span className="chronicle-item-date">{dayLabel(date).replace(/ \d{4}$/, '')}</span>
+          </li>
+        ))}
+      </ul>
+      {rows.length > limit && (
+        <button type="button" className="btn btn-secondary" onClick={() => setLimit((n) => n + PAGE)}>
+          Показати ще {Math.min(PAGE, rows.length - limit)}
+        </button>
+      )}
+    </>
   );
 }

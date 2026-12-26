@@ -1,10 +1,13 @@
 import { softNormals } from '@/features/home/diorama/softNormals';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { themeOfPart, type DayTime } from '@/lib/dayPart';
 import { unit } from '@/engine/species/crystalV2/hash';
-import type { TreeForm, TreeV2Geometry } from '@/engine/species/treeV2/geometry';
+import { treeV2Skeleton, type TreeForm, type TreeV2Geometry } from '@/engine/species/treeV2/geometry';
+import type { TreeV2Model } from '@/engine/species/treeV2/model';
+import { useYearFocus } from '../scene/yearFocus';
+import { faceOwners, leafOwner, pointOwners, woodOwner } from './yearOwner';
 import { PORTAL_GROUND_Y } from '../scene/portalScene';
 import type { CrystalMaterialQuality } from '@/engine/material/types';
 import { Diorama } from '@/features/home/diorama/Diorama';
@@ -135,7 +138,7 @@ function flowerGeometry(positions: Float32Array, tint: Float32Array, scale: numb
 }
 
 interface TreeV2WorldProps {
-  seed: string;
+  model: TreeV2Model;
   geometry: TreeV2Geometry;
   /** Одиниці моделі → одиниці сцени (див. `treeV2Frame`). */
   scale: number;
@@ -150,6 +153,8 @@ interface TreeV2WorldProps {
   quality?: CrystalMaterialQuality;
   /** Форма дерева: колір крони (ADR-0237). Геометрію форми вже несе `geometry`. */
   form?: TreeForm;
+  /** Рік у фокусі «Історії росту» (ADR-0299): решта — в серпанку. */
+  focusYear?: number | null;
 }
 
 /**
@@ -160,8 +165,10 @@ interface TreeV2WorldProps {
  * (`PORTAL_GROUND_Y`), тож камера порталу кадрує дерево тими самими
  * правилами, що й кристал, і жест повороту той самий.
  */
-export function TreeV2World({ seed, geometry, scale, time, reduceMotion, island, quality, form = 'oak' }: TreeV2WorldProps) {
+export function TreeV2World({ model, geometry, scale, time, reduceMotion, island, quality, form = 'oak', focusYear = null }: TreeV2WorldProps) {
+  const seed = model.startDate;
   const { part } = time;
+  const focus = useYearFocus(focusYear === null ? null : focusYear + 1, part, reduceMotion);
   const palette = useMemo(() => treePaletteAt(part, form), [part, form]);
 
   // ── Світ (не залежить від дерева) ────────────────────────
@@ -233,20 +240,40 @@ export function TreeV2World({ seed, geometry, scale, time, reduceMotion, island,
     [geometry, seed],
   );
 
+  /*
+   * Чия кожна грань — лише коли пара вперше обрала рік: до того номерів ніхто
+   * не читає (без атрибута шейдер бачить нуль), і вхід на головну за них не
+   * платить.
+   */
+  const asked = useRef(false);
+  if (focusYear !== null) asked.current = true;
+  const owned = asked.current;
+  useLayoutEffect(() => {
+    if (!owned) return;
+    const skeleton = treeV2Skeleton(model, form);
+    const [leaf, branch] = [leafOwner(skeleton), woodOwner(skeleton)];
+    const array = (g: THREE.BufferGeometry, name: string) => g.getAttribute(name).array as Float32Array;
+    wood.setAttribute('owner', new THREE.BufferAttribute(faceOwners(array(wood, 'position'), branch), 1));
+    bark.setAttribute('owner', new THREE.InstancedBufferAttribute(pointOwners(array(bark, 'centre'), branch), 1));
+    leaves.setAttribute('owner', new THREE.BufferAttribute(faceOwners(array(leaves, 'position'), leaf), 1));
+    cards.setAttribute('owner', new THREE.InstancedBufferAttribute(pointOwners(array(cards, 'centre'), leaf), 1));
+    blossoms?.setAttribute('owner', new THREE.BufferAttribute(pointOwners(array(blossoms, 'anchor'), leaf), 1));
+  }, [owned, model, form, wood, bark, leaves, cards, blossoms]);
+
   // ── Матеріали ───────────────────────────────────────────
   const materials = useMemo(() => ({
     grass: createGrassMaterial(palette, crown, part === 'night'),
     falling: createFallingLeafMaterial(palette, PORTAL_GROUND_Y, part, leafSize * 1.15, LEAF_WIDTH[form]),
-    wood: createWoodMaterial(palette, PORTAL_GROUND_Y, part),
-    bark: createWoodMaterial(palette, PORTAL_GROUND_Y, part, true),
-    leaves: createLeafMaterial(palette, PORTAL_GROUND_Y, part),
-    cards: createLeafMaterial(palette, PORTAL_GROUND_Y, part, { width: LEAF_WIDTH[form] }),
-    blossoms: createWishMaterial(PORTAL_GROUND_Y),
+    wood: createWoodMaterial(palette, PORTAL_GROUND_Y, part, false, focus),
+    bark: createWoodMaterial(palette, PORTAL_GROUND_Y, part, true, focus),
+    leaves: createLeafMaterial(palette, PORTAL_GROUND_Y, part, undefined, focus),
+    cards: createLeafMaterial(palette, PORTAL_GROUND_Y, part, { width: LEAF_WIDTH[form] }, focus),
+    blossoms: createWishMaterial(PORTAL_GROUND_Y, focus),
     flowers: createBlossomMaterial(FLOWER_COLOURS),
     // Плоди віх — ягоди, що світяться рожевим (власник, 2026-10-05).
     fruits: createGlowPointsMaterial('#ff8fc0', 1.3, 0.3, false),
     fireflies: createGlowPointsMaterial(palette.firefly, palette.fireflyStrength, 0.12, true),
-  }), [palette, part, form, crown, leafSize]);
+  }), [palette, part, form, crown, leafSize, focus]);
 
   useEffect(() => {
     const mesh = grassRef.current;

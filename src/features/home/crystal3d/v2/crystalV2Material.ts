@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { SOFT_NORMAL_GLSL } from '@/features/home/diorama/softNormals';
 import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
 import { LAKE_LAND, LAKE_SKY } from '@/features/home/diorama/lake/lakePalette';
+import { YEAR_FOCUS_GLSL, yearFocusUniforms, type YearFocusUniforms } from '../scene/yearFocus';
 import { GEM_COLUMNS, type GemPlanes } from './gemPlanes';
 
 const VERTEX = /* glsl */ `
@@ -70,6 +71,7 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vEdge;
   varying float vRise;
   flat varying int vBody;
+  ${YEAR_FOCUS_GLSL}
 
   /*
    * Що видно крізь камінь: небо, сніг гір, вода — і три «вікна» світла, бо
@@ -196,7 +198,7 @@ const FRAGMENT = /* glsl */ `
     colour.g = mix(colour.g, max(colour.g, colour.b * 0.43), blueLed);
     colour.r = mix(colour.r, min(colour.r, colour.g * 0.8), blueLed);
 
-    gl_FragColor = vec4(colour, 1.0);
+    gl_FragColor = vec4(yearFocus(colour, float(vBody)), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -248,7 +250,7 @@ export function linearColour(rgb: readonly [number, number, number]): THREE.Colo
   return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 }
 
-export function createCrystalV2Material(tint: THREE.Color, glow: number, part: DayPart, gem: GemPlanes): THREE.ShaderMaterial {
+export function createCrystalV2Material(tint: THREE.Color, glow: number, part: DayPart, gem: GemPlanes, focus: YearFocusUniforms = yearFocusUniforms(part)): THREE.ShaderMaterial {
   const planes = new THREE.DataTexture(gem.data, GEM_COLUMNS, gem.bodies, THREE.RGBAFormat, THREE.FloatType);
   planes.needsUpdate = true;
   const sky = LAKE_SKY[part];
@@ -258,6 +260,7 @@ export function createCrystalV2Material(tint: THREE.Color, glow: number, part: D
     fragmentShader: FRAGMENT,
     side: THREE.FrontSide,
     uniforms: {
+      ...focus,
       uPlanes: { value: planes },
       uBounces: { value: 2 },
       uKey: { value: KEY.clone() },

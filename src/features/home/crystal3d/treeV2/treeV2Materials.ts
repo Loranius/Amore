@@ -15,6 +15,7 @@ import type { TreeForm } from '@/engine/species/treeV2/geometry';
 import { underSun } from '@/features/home/diorama/lake/lakePalette';
 import { SOFT_NORMAL_GLSL } from '@/features/home/diorama/softNormals';
 import * as THREE from 'three';
+import { YEAR_FOCUS_GLSL, yearFocusUniforms, type YearFocusUniforms } from '../scene/yearFocus';
 import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
 import { CROWN_SHADE_GLSL, crownShadeTint, crownUniform, type CrownSphere } from '@/features/home/diorama/crownShade';
 
@@ -161,10 +162,11 @@ const END = /* glsl */ `
  * саме, що в листя, і лягає на ПЛАСКУ грань: кругле гладке світло робило
  * стовбур пластмасовим поруч із гранчастою сценою.
  */
-export function createWoodMaterial(p: TreePalette, ground: number, part: DayPart, plates = false): THREE.ShaderMaterial {
+export function createWoodMaterial(p: TreePalette, ground: number, part: DayPart, plates = false, focus: YearFocusUniforms = yearFocusUniforms(part)): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     defines: plates ? { PLATES: '' } : {},
     uniforms: {
+      ...focus,
       uKey: { value: TREE_KEY.clone() },
       uKeyColour: { value: colour(TREE_LIGHT[part].key) },
       uSky: { value: colour(TREE_LIGHT[part].sky) },
@@ -176,6 +178,8 @@ export function createWoodMaterial(p: TreePalette, ground: number, part: DayPart
       uGround: { value: ground },
     },
     vertexShader: /* glsl */ `
+      attribute float owner;
+      flat varying float vOwner;
       #ifdef PLATES
         attribute vec3 centre;
         attribute vec3 along;
@@ -190,6 +194,7 @@ export function createWoodMaterial(p: TreePalette, ground: number, part: DayPart
       varying float vTone;
       varying float vMoss;
       void main() {
+        vOwner = owner;
         #ifdef PLATES
           // Пластина втоплена краями в деревину, а горбом стоїть над нею.
           vec3 at = centre + along * position.x * look.x
@@ -210,6 +215,8 @@ export function createWoodMaterial(p: TreePalette, ground: number, part: DayPart
       }
     `,
     fragmentShader: /* glsl */ `
+      flat varying float vOwner;
+      ${YEAR_FOCUS_GLSL}
       uniform vec3 uKey;
       uniform vec3 uKeyColour;
       uniform vec3 uSky;
@@ -235,7 +242,7 @@ export function createWoodMaterial(p: TreePalette, ground: number, part: DayPart
         // Біля самої землі небо закрите травою й корінням.
         float open = 0.55 + 0.45 * smoothstep(0.0, 0.22, vWorld.y - uGround);
         vec3 c = base * (uKeyColour * wrap * uKeyStrength + (uSky * (0.65 + 0.35 * n.y) + 0.17) * open);
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(yearFocus(c, vOwner), 1.0);
         ${END}
       }
     `,
@@ -248,11 +255,12 @@ export function createWoodMaterial(p: TreePalette, ground: number, part: DayPart
  * сидять. Тон — рампа «тінь → листя → освітлений верх»; світло лягає на
  * купку цілком (нормаль назовні від неї), а не миготить на кожному листку.
  */
-export function createLeafMaterial(p: TreePalette, ground: number, part: DayPart, cards?: { width: number }): THREE.ShaderMaterial {
+export function createLeafMaterial(p: TreePalette, ground: number, part: DayPart, cards?: { width: number }, focus: YearFocusUniforms = yearFocusUniforms(part)): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: cards ? THREE.DoubleSide : THREE.FrontSide,
     defines: cards ? { CARDS: '' } : {},
     uniforms: {
+      ...focus,
       uKey: { value: TREE_KEY.clone() },
       uKeyColour: { value: colour(TREE_LIGHT[part].key) },
       uSky: { value: colour(TREE_LIGHT[part].sky) },
@@ -269,6 +277,8 @@ export function createLeafMaterial(p: TreePalette, ground: number, part: DayPart
       uGround: { value: ground },
     },
     vertexShader: /* glsl */ `
+      attribute float owner;
+      flat varying float vOwner;
       uniform float uTime;
       uniform float uWind;
       uniform float uGround;
@@ -290,6 +300,7 @@ export function createLeafMaterial(p: TreePalette, ground: number, part: DayPart
         attribute float autumn;
       #endif
       void main() {
+        vOwner = owner;
         #ifdef CARDS
           float size = look.x;
           // Листок тремтить сам, понад гойдання крони: вістря, а не черешок.
@@ -323,6 +334,8 @@ export function createLeafMaterial(p: TreePalette, ground: number, part: DayPart
       }
     `,
     fragmentShader: /* glsl */ `
+      flat varying float vOwner;
+      ${YEAR_FOCUS_GLSL}
       uniform vec3 uKey;
       uniform vec3 uKeyColour;
       uniform vec3 uSky;
@@ -357,7 +370,7 @@ export function createLeafMaterial(p: TreePalette, ground: number, part: DayPart
           float through = pow(max(0.0, dot(-view, normalize(vec3(0.2, 0.25, -1.0)))), 3.0) * pow(1.0 - abs(dot(n, view)), 2.0);
           c += base * uKeyColour * through * uRim;
         #endif
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(yearFocus(c, vOwner), 1.0);
         ${END}
       }
     `,
@@ -472,11 +485,13 @@ export function createBlossomMaterial(colours: readonly string[] = BLOSSOM_COLOU
  * Плоди й квіти бажань (яблука, квітки сакури, шишки): колір на вершину,
  * пласке освітлення граней і легке гойдання від точки, де прикраса тримається.
  */
-export function createWishMaterial(ground: number): THREE.ShaderMaterial {
+export function createWishMaterial(ground: number, focus: YearFocusUniforms = yearFocusUniforms()): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uWind: { value: 1 }, uGround: { value: ground } },
+    uniforms: { ...focus, uTime: { value: 0 }, uWind: { value: 1 }, uGround: { value: ground } },
     vertexShader: /* glsl */ `
+      attribute float owner;
+      flat varying float vOwner;
       attribute vec3 colour;
       attribute float sway;
       attribute vec3 anchor;
@@ -487,6 +502,7 @@ export function createWishMaterial(ground: number): THREE.ShaderMaterial {
       varying vec3 vColour;
       varying vec3 vNormal;
       void main() {
+        vOwner = owner;
         vNormal = mat3(modelMatrix) * normal;
         vec4 w = modelMatrix * vec4(position, 1.0);
         // Прикраса їде разом із листям, за яке тримається: той самий вітер,
@@ -513,6 +529,8 @@ export function createWishMaterial(ground: number): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */ `
+      flat varying float vOwner;
+      ${YEAR_FOCUS_GLSL}
       varying vec3 vWorld;
       varying vec3 vColour;
       varying vec3 vNormal;
@@ -520,7 +538,7 @@ export function createWishMaterial(ground: number): THREE.ShaderMaterial {
       void main() {
         vec3 n = softNormal(vNormal, vWorld);
         float light = 0.7 + 0.3 * max(0.0, dot(n, normalize(vec3(-0.45, 0.8, 0.4)))) + 0.12 * abs(n.y);
-        gl_FragColor = vec4(vColour * light * 1.05, 1.0);
+        gl_FragColor = vec4(yearFocus(vColour * light * 1.05, vOwner), 1.0);
         ${END}
       }
     `,

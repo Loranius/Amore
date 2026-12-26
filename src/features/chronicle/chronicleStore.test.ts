@@ -1,47 +1,35 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { closeChronicle, focusChronicle, openChronicle, readChronicle, reportChronicleCamera, resetChronicle, setChronicleAsOf } from './chronicleStore';
-
-// ============================================================
-// ADR-0238, власник: «легким зумом та прокрутом об'єкту на 90 градусів від
-// поточної позиції в будь-який бік».
-// ============================================================
+import { chooseYear, closeChronicle, openChronicle, readChronicle, reportChronicleCamera, resetChronicle } from './chronicleStore';
 
 afterEach(() => resetChronicle());
 
-describe('стан хроніки', () => {
-  it('відкриття повертає камеру на чверть оберту від ПОТОЧНОГО азимута', () => {
-    for (const azimuth of [0.3, -1.2, 2.5]) {
-      resetChronicle();
-      reportChronicleCamera(azimuth);
-      openChronicle();
-      expect(readChronicle().open).toBe(true);
-      expect(Math.abs(readChronicle().azimuth - azimuth)).toBeCloseTo(Math.PI / 2, 12);
-    }
+describe('стан «Історії росту»', () => {
+  it('відкриття не крутить об’єкт: огляд починається з того боку, де стоїть камера', () => {
+    reportChronicleCamera(1.3);
+    openChronicle();
+    expect(readChronicle()).toMatchObject({ open: true, azimuth: 1.3, year: null });
+    // Камера рухається далі, але відкрита історія за нею не стрибає.
+    reportChronicleCamera(2);
+    openChronicle();
+    expect(readChronicle().azimuth).toBe(1.3);
   });
 
-  it('повторний дотик по відкритій хроніці не крутить камеру вдруге', () => {
-    reportChronicleCamera(0.4);
+  it('другий дотик по обраному року повертає весь об’єкт', () => {
     openChronicle();
-    const first = readChronicle().azimuth;
-    reportChronicleCamera(first);
-    openChronicle();
-    expect(readChronicle().azimuth).toBe(first);
+    chooseYear(2);
+    expect(readChronicle().year).toBe(2);
+    chooseYear(3);
+    expect(readChronicle().year).toBe(3);
+    chooseYear(3);
+    expect(readChronicle().year).toBeNull();
   });
 
-  it('та сама дата повзунка не скидає обраний запис (регресія: фокус губився після вибору)', () => {
+  it('закриття забуває рік, а закриту історію рік не відкриває', () => {
     openChronicle();
-    const anchor = { point: [0, 1, 0] as [number, number, number], space: 'object' as const, zoom: 0.5 };
-    focusChronicle({ key: 'plans:1', anchor }, 'plans');
-    setChronicleAsOf(null);
-    expect(readChronicle().focus?.key).toBe('plans:1');
-    expect(readChronicle().kind).toBe('plans');
-  });
-
-  it('закриття повертає звичайний кадр і сьогоднішню дату', () => {
-    openChronicle();
-    setChronicleAsOf('2024-01-01');
-    expect(readChronicle().asOf).toBe('2024-01-01');
+    chooseYear(1);
     closeChronicle();
-    expect(readChronicle()).toMatchObject({ open: false, asOf: null, focus: null, kind: null });
+    expect(readChronicle()).toMatchObject({ open: false, year: null });
+    chooseYear(1);
+    expect(readChronicle()).toMatchObject({ open: false, year: null });
   });
 });

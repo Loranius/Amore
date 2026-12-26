@@ -56,9 +56,10 @@ function SpeciesIsland({ demo, theme, reduceMotion }: IslandProps) {
       const frame = crystalV2Frame(geometry);
       return { kind: 'crystal' as const, model, geometry, frame, island: dioramaIslandRadius(frame.reach * 1.4) };
     }
-    const geometry = buildTreeV2Geometry(buildTreeV2Model(demo.snapshot as never));
+    const model = buildTreeV2Model(demo.snapshot as never);
+    const geometry = buildTreeV2Geometry(model);
     const frame = treeV2Frame(geometry);
-    return { kind: 'tree' as const, geometry, frame, island: dioramaIslandRadius(frame.reach * 0.9) };
+    return { kind: 'tree' as const, model, geometry, frame, island: dioramaIslandRadius(frame.reach * 0.9) };
   }, [demo]);
 
   return (
@@ -79,7 +80,7 @@ function SpeciesIsland({ demo, theme, reduceMotion }: IslandProps) {
         </>
       )}
       {built.kind === 'tree' && (
-        <TreeV2World seed={seed} geometry={built.geometry} scale={built.frame.scale} time={{ part: partOfTheme(theme), progress: 0 }} reduceMotion={reduceMotion} island={built.island} />
+        <TreeV2World model={built.model} geometry={built.geometry} scale={built.frame.scale} time={{ part: partOfTheme(theme), progress: 0 }} reduceMotion={reduceMotion} island={built.island} />
       )}
     </group>
   );

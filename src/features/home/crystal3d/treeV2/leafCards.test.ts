@@ -65,8 +65,9 @@ describe('листя за пристроєм і порою року', () => {
       const l = buildLeafCards('s', g, form, 'high');
       return Array.from({ length: l.count }, (_, k) => l.look[k * 4 + 2]!).filter((a) => a > 0).length / l.count;
     };
-    expect(gold(at('2040-10-15', 'oak'), 'oak')).toBeGreaterThan(0);
-    expect(gold(at('2040-10-15', 'oak'), 'oak')).toBeLessThan(0.8);
+    const autumn = gold(at('2040-10-15', 'oak'), 'oak');
+    expect(autumn).toBeGreaterThan(0);
+    expect(autumn).toBeLessThan(0.8);
     expect(gold(at('2040-07-01', 'oak'), 'oak')).toBe(0);
     expect(gold(at('2040-10-15', 'spruce'), 'spruce')).toBe(0);
   });

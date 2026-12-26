@@ -28,6 +28,8 @@ interface CrystalHomeWorldProps {
   celebrate?: readonly string[];
   /** Новий колір перетікає зі старого, а не перемикається (ADR-0281). */
   colourFlows?: boolean;
+  /** Рік у фокусі «Історії росту» (ADR-0299). */
+  focusYear?: number | null;
   /** Лише лабораторія: зупинити відгук на цій миті, секунди. */
   celebrateAt?: number;
   /** Справжні тіні (ADR-0243); полотно мусить бути створене з `shadows`. */
@@ -40,9 +42,8 @@ interface CrystalHomeWorldProps {
  * (`crystal-home-lab.html`), тож те, що інспектує DevTools у лабораторії, —
  * ті самі об'єкти, що бачить пара, а не схожа копія.
  */
-export function CrystalHomeWorld({ model, geometry, frame, island, time, quality, reduceMotion, shadows = false, celebrate, celebrateAt, colourFlows = false }: CrystalHomeWorldProps) {
-  // Карта тіней малюється лише на зміну (острів нерухомий): колонія на іншу
-  // дату хроніки — інша тінь.
+export function CrystalHomeWorld({ model, geometry, frame, island, time, quality, reduceMotion, shadows = false, celebrate, celebrateAt, colourFlows = false, focusYear = null }: CrystalHomeWorldProps) {
+  // Карта тіней малюється лише на зміну (острів нерухомий).
   const gl = useThree((state) => state.gl);
   useEffect(() => {
     if (shadows) gl.shadowMap.needsUpdate = true;
@@ -81,6 +82,7 @@ export function CrystalHomeWorld({ model, geometry, frame, island, time, quality
         quality={quality}
         reduceMotion={reduceMotion}
         colourFlows={colourFlows}
+        focusYear={focusYear}
         {...(celebrate ? { celebrate } : {})}
         {...(celebrateAt !== undefined ? { celebrateAt } : {})}
       />

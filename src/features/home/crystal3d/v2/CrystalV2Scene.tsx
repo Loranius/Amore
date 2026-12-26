@@ -1,8 +1,7 @@
 import { LAKE_DRAW_CALLS, LAKE_TRIANGLES } from '@/features/home/diorama/lake/lakeGeometry';
-import { buildCrystalV2Geometry } from '@/engine/species/crystalV2/geometry';
-import { buildCrystalV2Model } from '@/engine/species/crystalV2/model';
-import { useArtifactForms } from '@/features/world/artifactForms';
-import { useChronicleScene, type ChroniclePlacement } from '@/features/chronicle/useChronicleScene';
+import { ChronicleMarks } from '@/features/chronicle/ChronicleMarks';
+import { useChronicleScene } from '@/features/chronicle/useChronicleScene';
+import { crystalYearSpots, type V3 } from '@/features/chronicle/yearSpots';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { crystalRenderScale } from '@/engine/renderer';
@@ -66,8 +65,7 @@ export default function CrystalV2Scene() {
   }, [growth, reportGrowth]);
 
   // Відгук кристала на нове: з минулого візиту (ADR-0261) і внесене щойно
-  // (ADR-0281). У хроніці росту кристал показує іншу дату — там відповідати
-  // нема на що.
+  // (ADR-0281).
   const celebrateKinds = useArrivedKinds(growthEvents, growth);
   const geometry = state?.geometry;
   const frame = useMemo(() => (geometry ? crystalV2Frame(geometry) : null), [geometry]);
@@ -76,19 +74,14 @@ export default function CrystalV2Scene() {
   // арки й колони, а центр лишився кристалу.
   const island = frame ? dioramaIslandRadius(frame.reach * 1.06) : 0;
 
-  // Хроніка росту (ADR-0238): дотик по кристалу, камера огляду й кристал на
-  // дату з повзунка. Кадр — сьогоднішній: молодий кристал видно меншим.
-  const form = useArtifactForms().crystal;
-  const placement = useMemo<ChroniclePlacement | null>(() => (frame ? {
-    object: ([x, y, z]) => [x * frame.scale, CRYSTAL_GROUND_BASELINE + y * frame.scale, z * frame.scale],
-    island: ([x, y, z]) => [x * island, CRYSTAL_GROUND_BASELINE + y * island, z * island],
-  } : null), [frame, island]);
-  const chronicle = useChronicleScene('crystal', snapshot, region === 'centre', placement);
-  const shown = useMemo(() => {
-    if (!state || !chronicle.asOf) return state ? { model: state.model, geometry: state.geometry } : null;
-    const model = buildCrystalV2Model({ ...state.snapshot, asOf: chronicle.asOf });
-    return { model, geometry: buildCrystalV2Geometry(model, form) };
-  }, [state, chronicle.asOf, form]);
+  // «Історія росту» (ADR-0299): де стоїть кожен рік і куди дивитись камері.
+  const model = state?.model;
+  const spots = useMemo(() => (model && geometry ? crystalYearSpots(model, geometry) : []), [model, geometry]);
+  const placement = useMemo(() => (frame ? {
+    place: ([x, y, z]: V3): V3 => [x * frame.scale, CRYSTAL_GROUND_BASELINE + y * frame.scale, z * frame.scale],
+    scale: frame.scale,
+  } : null), [frame]);
+  const chronicle = useChronicleScene('crystal', snapshot, region === 'centre', spots, placement);
 
   if (error) {
     console.error('[Crystal v2] rollback to the Evolution pipeline:', error);
@@ -98,9 +91,8 @@ export default function CrystalV2Scene() {
       </Suspense>
     );
   }
-  if (isPending || !state || !frame || !shown) return <CrystalPlaceholder />;
+  if (isPending || !state || !model || !frame) return <CrystalPlaceholder />;
 
-  const { model } = shown;
   return (
     <div
       className="crystal-wrap evolution-preview-wrap"
@@ -154,15 +146,18 @@ export default function CrystalV2Scene() {
         >
           <CrystalHomeWorld
             model={model}
-            geometry={shown.geometry}
+            geometry={state.geometry}
             frame={frame}
             island={island}
             time={time}
             quality={quality}
             reduceMotion={reduceMotion}
             shadows={castsShadows(quality)}
-            {...(chronicle.asOf ? {} : { celebrate: celebrateKinds, colourFlows: true })}
+            celebrate={celebrateKinds}
+            colourFlows
+            focusYear={chronicle.focus?.year ?? null}
           />
+          {chronicle.marks && <ChronicleMarks spots={chronicle.marks} />}
         </PortalStage>
         <EvolutionRuntimeProbe onMetrics={onRuntimeMetrics} />
       </Canvas>

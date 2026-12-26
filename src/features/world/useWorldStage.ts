@@ -36,6 +36,11 @@ function subscribe(listener: () => void): () => void {
 const read = () => standing;
 const useStanding = () => useSyncExternalStore(subscribe, read, () => NOWHERE);
 
+/** Де зараз стоїть пара: герой, берег чи розділ. */
+export function useWorldStageNow(): WorldStage {
+  return useStanding().stage;
+}
+
 /** Ставить світ на місце. Кличе оболонка, одна на весь портал. */
 export function useWorldStage(stage: WorldStage, path: string): void {
   useLayoutEffect(() => {

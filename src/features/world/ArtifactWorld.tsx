@@ -44,6 +44,9 @@ import { canSwitchArtifact } from '../home/artifactChoice';
 import { useAuth } from '@/providers/AuthProvider';
 import { themeOfPart } from '@/lib/dayPart';
 import { useDayTime } from '@/lib/useDayTime';
+import { HeroMist } from './HeroMist';
+import { heroPainted } from './heroCrossing';
+import { useHeroCrossing } from './useHeroCrossing';
 import './artifactWorld.css';
 
 const CrystalScene = lazy(() => import('../home/crystal3d/CrystalSceneEntry'));
@@ -159,6 +162,8 @@ export function ArtifactWorldProvider({ children }: { children: ReactNode }) {
 export function ArtifactWorld() {
   const { artifact, webglSupported, retryWebgl } = useArtifactWorld();
   const { part } = useDayTime();
+  // Вибір видно одразу (перемикач, док), а сцену міняє туман (ADR-0299).
+  const { phase, mounted, ghost } = useHeroCrossing(artifact, webglSupported);
 
   // Never substitute another artifact's silhouette for the selected one. If
   // WebGL is unavailable or the renderer throws, the world keeps its sky and
@@ -179,20 +184,26 @@ export function ArtifactWorld() {
       <div className="artifact-world__scene">
         {webglSupported ? (
           <CrystalErrorBoundary
-            key={artifact}
+            key={mounted}
             fallback={(error) => (
-              <HomeArtifactWebglFallback
-                artifact={artifact}
-                reason={sceneFailureReason(error)}
-              />
+              <SceneGone>
+                <HomeArtifactWebglFallback artifact={mounted} reason={sceneFailureReason(error)} />
+              </SceneGone>
             )}
           >
             <Suspense fallback={<CrystalPlaceholder />}>
-              <CrystalScene key={artifact} artifact={artifact} />
+              <CrystalScene key={mounted} artifact={mounted} />
             </Suspense>
           </CrystalErrorBoundary>
         ) : webglFallback}
+        {webglSupported && <HeroMist phase={phase} part={part} ghost={ghost} />}
       </div>
     </div>
   );
+}
+
+/** Сцена впала: малювати не буде кому, тож туман не чекає. */
+function SceneGone({ children }: { children: ReactNode }) {
+  useEffect(heroPainted, []);
+  return children;
 }

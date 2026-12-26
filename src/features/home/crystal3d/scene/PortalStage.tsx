@@ -6,9 +6,10 @@
 // нього розраховує камера. Тримати їх у різних компонентах означало б
 // передавати аспект трьома шляхами — тож вони живуть разом.
 // ============================================================
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { heroPainted, registerHeroCapture } from '@/features/world/heroCrossing';
 import { reportChronicleCamera } from '@/features/chronicle/chronicleStore';
 import { OrbitControls } from '@react-three/drei';
 import {
@@ -33,19 +34,24 @@ import {
 import { portalPoseUnderHeader, type PortalHeadroom } from './portalHeadroom';
 
 /**
- * Огляд для хроніки росту (ADR-0238). `point` — частина об'єкта в
- * координатах сцени, до якої веде камера; без неї камера лише повертає на
+ * Огляд для «Історії росту» (ADR-0299). `point` — частина об'єкта в
+ * координатах сцени, до висоти якої веде камера; без неї вона лише стає на
  * `azimuth` і трохи наближається.
  */
 export interface PortalInspect {
   azimuth: number;
   point: readonly [number, number, number] | null;
-  /** Частка звичайної відстані: 0.82 — легкий зум, 0.5 — впритул до частини. */
+  /** Частка звичайної відстані: 0.9 — легкий зум, 0.6 — один рік. */
   zoom: number;
 }
 
+/** Яку частку шляху до середини екрана проходить обраний рік. */
+const INSPECT_CENTRE = 0.7;
+
 /** Наскільки піднімається зображення, щоб об'єкт стояв над шторкою хроніки. */
 const INSPECT_LIFT = 0.2;
+/** На широкому екрані шторка стоїть збоку: об'єкт піднімати нема від чого. */
+const INSPECT_LIFT_WIDE = 0.03;
 
 /**
  * Зсув зображення вгору (`setViewOffset`) і звіт про азимут камери.
@@ -54,19 +60,57 @@ const INSPECT_LIFT = 0.2;
  * з'їжджає вгору, як сторінка. Плавний, з тим самим згасанням, що й
  * поворот, щоб шторка й об'єкт рухались разом.
  */
-function InspectView({ lift, target, reduceMotion }: { lift: number; target: readonly number[]; reduceMotion: boolean }) {
+function InspectView({ lift, point, target, reduceMotion }: { lift: number; point: PortalInspect['point']; target: readonly number[]; reduceMotion: boolean }) {
   const current = useRef(0);
+  const aside = useRef(0);
+  const at = useRef(new THREE.Vector3());
   useFrame(({ camera, size }, delta) => {
     reportChronicleCamera(Math.atan2(camera.position.x - target[0]!, camera.position.z - target[2]!));
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
     const k = reduceMotion ? 1 : 1 - Math.exp(-delta / 0.18);
     current.current += (lift - current.current) * k;
+    // Гілка року збоку від осі: кадр зсувається до неї, а ракурс лишається.
+    let wanted = 0;
+    if (point) {
+      if (camera.view?.enabled) camera.clearViewOffset();
+      camera.updateMatrixWorld();
+      wanted = (at.current.set(point[0], point[1], point[2]).project(camera).x / 2) * INSPECT_CENTRE;
+    }
+    aside.current += (wanted - aside.current) * k;
     if (current.current < 1e-3 && lift === 0) {
+      aside.current = 0;
       if (camera.view?.enabled) camera.clearViewOffset();
       current.current = 0;
       return;
     }
-    camera.setViewOffset(size.width, size.height, 0, size.height * current.current, size.width, size.height);
+    camera.setViewOffset(size.width, size.height, size.width * aside.current, size.height * current.current, size.width, size.height);
+  });
+  return null;
+}
+
+/** Стільки кадрів сцена малює, перш ніж туман над нею розійдеться. */
+const FIRST_FRAMES = 3;
+
+/**
+ * Зв'язок полотна з переходом між героями (ADR-0299): каже, що герой уже
+ * намальований, і віддає свій останній кадр, коли його змінюють.
+ */
+function HeroCrossingLink() {
+  const { gl, scene, camera } = useThree();
+  const frames = useRef(0);
+  useEffect(() => registerHeroCapture((into) => {
+    const from = gl.domElement;
+    // Під туманом повна різкість ні до чого.
+    into.width = Math.max(1, Math.round(from.clientWidth));
+    into.height = Math.max(1, Math.round(from.clientHeight));
+    // Буфер полотна живий лише в тій самій задачі, що й кадр.
+    gl.render(scene, camera);
+    into.getContext('2d')?.drawImage(from, 0, 0, into.width, into.height);
+  }), [gl, scene, camera]);
+  useFrame(() => {
+    if (frames.current > FIRST_FRAMES) return;
+    frames.current += 1;
+    if (frames.current > FIRST_FRAMES) heroPainted();
   });
   return null;
 }
@@ -142,7 +186,7 @@ export interface PortalStageProps {
    * «дерево — луг», PRODUCT.md, а не острів кристала).
    */
   world?: 'island' | 'none' | undefined;
-  /** Огляд хроніки росту (ADR-0238); `null` — звичайна камера маршруту. */
+  /** Огляд «Історії росту» (ADR-0299); `null` — звичайна камера маршруту. */
   inspect?: PortalInspect | null | undefined;
   /**
    * Верх і низ намальованого, коли маршрут — головна з шапкою над сценою:
@@ -189,7 +233,7 @@ export function PortalStage({
   );
   const palette = PORTAL_PALETTES[theme];
   /*
-   * Хроніка росту (ADR-0238) — лише ще одна поза для режисера. Перехід до
+   * «Історія росту» — лише ще одна поза для режисера. Перехід до
    * неї, розчинення ручного повороту й повернення назад робить він сам, тим
    * самим згасанням, що й між маршрутами: окремої анімації тут немає.
    */
@@ -197,12 +241,10 @@ export function PortalStage({
     if (!inspect) return pose;
     const base = pose ?? CRYSTAL_CENTRE_POSE;
     if (!inspect.point) return { ...base, azimuth: inspect.azimuth, distance: base.distance * inspect.zoom };
-    const [x, y, z] = inspect.point;
-    const dx = x - frame.target[0];
-    const dz = z - frame.target[2];
+    const y = inspect.point[1];
     return {
       ...base,
-      azimuth: Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : inspect.azimuth,
+      azimuth: inspect.azimuth,
       targetHeight: portalTargetShareAt(frame, y),
       distance: base.distance * inspect.zoom,
     };
@@ -285,7 +327,8 @@ export function PortalStage({
         veinBearings={veinBearings}
         veinReach={veinReach}
       />}
-      <InspectView lift={inspect ? INSPECT_LIFT : 0} target={frame.target} reduceMotion={reduceMotion} />
+      <HeroCrossingLink />
+      <InspectView lift={!inspect ? 0 : aspect > 1 ? INSPECT_LIFT_WIDE : INSPECT_LIFT} point={inspect?.point ?? null} target={frame.target} reduceMotion={reduceMotion} />
       <PortalCameraRig
         frame={frame}
         controls={controls}

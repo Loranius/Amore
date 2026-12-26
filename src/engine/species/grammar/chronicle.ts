@@ -1,10 +1,9 @@
 // ============================================================
 // Хроніка росту (ADR-0238): що саме виростило об'єкт.
 // ------------------------------------------------------------
-// Той самий знімок, з якого ростуть кристал, дерево й вулкан, розкладений
+// Той самий знімок, з якого ростуть кристал і дерево, розкладений
 // назад на записи пари: кожен — з модулем, датою, роком стосунків і
-// порядковим номером у своєму модулі (номер потрібен тим частинам, що
-// ростуть поштучно: плоди, мушлі, друзи, корені).
+// порядковим номером у своєму модулі. Що з них виросло — `yearStory.ts`.
 //
 // Лише справжні записи: дата поза історією пари (до початку або після
 // знімка) не потрапляє сюди так само, як не потрапляє в ріст.
@@ -62,27 +61,4 @@ export function chronicleTraces(snapshot: CrystalV2Snapshot): ChronicleTrace[] {
     counters.set(trace.kind, index + 1);
     return { ...trace, year: yearIndex(start, parseDay(trace.date)), index };
   });
-}
-
-/** Скільки повних місяців між початком стосунків і знімком (для повзунка часу). */
-export function chronicleMonths(startDate: string, asOf: string): number {
-  const s = parseDay(startDate.slice(0, 10));
-  const e = parseDay(asOf.slice(0, 10));
-  return Math.max(0, (e.year - s.year) * 12 + (e.month - s.month) - (e.day < s.day ? 1 : 0));
-}
-
-/**
- * Дата через `months` місяців від початку стосунків, не пізніше знімка.
- * День місяця тримається початковим (31 → останній день коротшого місяця).
- */
-export function chronicleDateAt(startDate: string, asOf: string, months: number): string {
-  const s = parseDay(startDate.slice(0, 10));
-  const total = s.year * 12 + (s.month - 1) + Math.max(0, Math.floor(months));
-  const year = Math.floor(total / 12);
-  const month = (total % 12) + 1;
-  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-  const last = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]!;
-  const day = Math.min(s.day, last);
-  const text = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  return text > asOf.slice(0, 10) ? asOf.slice(0, 10) : text;
 }

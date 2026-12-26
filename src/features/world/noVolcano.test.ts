@@ -26,7 +26,7 @@ describe('види порталу: кристал і дерево', () => {
       'features/world/ArtifactWorld.tsx',
       'features/auth/AuthIslands.tsx',
       'features/chronicle/ChronicleSheet.tsx',
-      'features/chronicle/anchors.ts',
+      'features/chronicle/yearSpots.ts',
       'features/settings/ArtifactFormSection.tsx',
     ]) expect(src(path), path).not.toMatch(/volcano|\breef|вулкан/i);
   });

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { CrystalV2Snapshot } from '../crystalV2/model';
-import { chronicleDateAt, chronicleMonths, chronicleTraces } from './chronicle';
+import { chronicleTraces } from './chronicle';
 
 // ============================================================
 // Хроніка росту (ADR-0238): записи, що виростили об'єкт, — лише справжні
@@ -42,22 +42,5 @@ describe('хроніка: записи пари', () => {
       memories: [{ id: 1, date: '1971-03-03' }, { id: 2, date: '2020-03-03' }, { id: 3, date: '2030-01-01' }],
     });
     expect(traces.map((t) => t.id)).toEqual([2]);
-  });
-});
-
-describe('хроніка: повзунок часу по місяцях', () => {
-  it('місяців між початком і знімком — стільки, скільки повних місяців минуло', () => {
-    expect(chronicleMonths('2022-12-26', '2022-12-26')).toBe(0);
-    expect(chronicleMonths('2022-12-26', '2023-01-25')).toBe(0);
-    expect(chronicleMonths('2022-12-26', '2023-01-26')).toBe(1);
-    expect(chronicleMonths('2022-12-26', '2026-09-29')).toBe(45);
-  });
-
-  it('дата на повзунку — той самий день місяця, короткий місяць — його останній день, не пізніше знімка', () => {
-    expect(chronicleDateAt('2022-12-26', '2026-09-29', 0)).toBe('2022-12-26');
-    expect(chronicleDateAt('2022-12-26', '2026-09-29', 14)).toBe('2024-02-26');
-    expect(chronicleDateAt('2023-01-31', '2026-09-29', 1)).toBe('2023-02-28');
-    expect(chronicleDateAt('2024-01-31', '2026-09-29', 1)).toBe('2024-02-29');
-    expect(chronicleDateAt('2022-12-26', '2026-09-29', 999)).toBe('2026-09-29');
   });
 });

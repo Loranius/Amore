@@ -210,6 +210,26 @@ function trunkTangent(model: TreeV2Model, form: TreeForm, y: number): V3 {
   return norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
 }
 
+/**
+ * Що записи року зробили з його гілкою (ADR-0299): `stretch` множить довжину,
+ * `quiet` — той самий множник без записів, `droop` — на скільки градусів вони
+ * нахилили гілку до землі, `grown` — скільки довжини вже дав вік.
+ */
+export function treeV2YearHabit(model: TreeV2Model, form: TreeForm, yb: TreeV2Model['yearBranches'][number]): { stretch: number; quiet: number; droop: number; grown: number } {
+  const rules = FORMS[form];
+  return {
+    stretch: rules.stretch(yb.activity, model.years),
+    quiet: rules.stretch(0, model.years),
+    droop: rules.fall * yb.fertility,
+    grown: 0.35 + 0.65 * branchGrown(yb.age),
+  };
+}
+
+/** Дорослість гілки 0…1 за її віком. */
+function branchGrown(age: number): number {
+  return 1 - Math.exp(-(age + 0.25) / 2);
+}
+
 export function treeV2Skeleton(model: TreeV2Model, form: TreeForm = 'oak'): { branches: TreeV2Branch[]; clusters: TreeV2Cluster[] } {
   const rules = FORMS[form];
   const seed = model.startDate;
@@ -275,7 +295,7 @@ export function treeV2Skeleton(model: TreeV2Model, form: TreeForm = 'oak'): { br
     // Стара гілка осідає під вагою, але ніколи не лягає нижче за 8°.
     const el = Math.max(8, rules.rise - rules.fall * yb.fertility - rules.sag(yb.age) + (unit(seed, `${key}:el`) - 0.5) * 8);
     const d: V3 = [Math.cos(rad(el)) * Math.cos(rad(az)), Math.sin(rad(el)), Math.cos(rad(el)) * Math.sin(rad(az))];
-    const grown = 1 - Math.exp(-(yb.age + 0.25) / 2);
+    const grown = branchGrown(yb.age);
     const reach = rules.reach(H, yb.tier, y, topY);
     const length = reach * (0.35 + 0.65 * grown) * rules.stretch(yb.activity, model.years) * (0.9 + 0.2 * unit(seed, `${key}:len`));
     // Молода гілка — один пагін; з роками розгалужується, до трьох порядків.

@@ -112,6 +112,20 @@ export function yearRichness(activity: number): number {
   return a / (a + YEAR_RICH_HALF);
 }
 
+/**
+ * Розмір кристала року: скільки дав вік (`grown`), а скільки — записи року.
+ * Окремо від моделі, бо «Історія росту» (ADR-0299) питає те саме про рік БЕЗ
+ * записів — і мусить отримати відповідь тієї ж формули.
+ */
+export function crystalYearSize(monarch: number, activity: number, age: number): { height: number; radius: number; grown: number; capped: boolean } {
+  const rich = yearRichness(activity);
+  const grown = 0.55 + 0.45 * (1 - Math.exp(-age / 0.8));
+  const free = (2.2 + 0.3 * monarch) * (0.44 + 0.54 * rich) * grown;
+  const cap = CHILD_HEIGHT_CAP * monarch;
+  const height = Math.min(cap, free);
+  return { height, radius: height * (0.12 + 0.045 * rich), grown, capped: free > cap };
+}
+
 /** Напрямок кристала з кореня колонії, градуси. */
 interface Ray {
   azimuth: number;
@@ -122,7 +136,7 @@ interface Ray {
 const LEAN_FROM = 22;
 const LEAN_SPREAD = 12;
 const LEAN_LAST = 62;
-const PLACES_LEAN = 10;
+export const PLACES_LEAN = 10;
 /** Кут між сусідніми променями: два самоцвіти стоять поруч, а не один в одному. */
 const RAY_GAP = 24;
 
@@ -475,10 +489,7 @@ export function buildCrystalV2Model(snapshot: CrystalV2Snapshot): CrystalV2Model
     // Один рік — один самоцвіт (ADR-0291, вибір власника): насичений рік
     // високий і товстий, тихий — короткий і тонкий. Більшість зросту
     // набирається за перший рік, далі — разом із монархом.
-    const rich = yearRichness(activity);
-    const grown = 0.55 + 0.45 * (1 - Math.exp(-age / 0.8));
-    const childHeight = Math.min(CHILD_HEIGHT_CAP * height, (2.2 + 0.3 * height) * (0.44 + 0.54 * rich) * grown);
-    const childRadius = childHeight * (0.12 + 0.045 * rich);
+    const { height: childHeight, radius: childRadius } = crystalYearSize(height, activity, age);
     const placesShare = activity > 0 ? (ACTIVITY_WEIGHTS.places * mix.places) / activity : 0;
     const ray = rayOfYear(seed, k, rays);
     rays.push(ray);

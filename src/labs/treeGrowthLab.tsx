@@ -53,7 +53,7 @@ function Island({ years, fill, hot, theme, x, form }: { years: number; fill: num
   return (
     <group position={[x, 0, 0]} scale={k}>
       <group position={[0, -PORTAL_GROUND_Y, 0]}>
-        <TreeV2World seed={built.model.startDate} geometry={built.geometry} scale={built.frame.scale} time={{ part: partOfTheme(theme), progress: 0 }} reduceMotion island={built.island} form={form} {...(quality ? { quality } : {})} />
+        <TreeV2World model={built.model} geometry={built.geometry} scale={built.frame.scale} time={{ part: partOfTheme(theme), progress: 0 }} reduceMotion island={built.island} form={form} {...(quality ? { quality } : {})} />
       </group>
     </group>
   );

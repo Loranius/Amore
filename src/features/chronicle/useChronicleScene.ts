@@ -1,35 +1,33 @@
 // ============================================================
-// Хроніка в сцені (ADR-0238): що кожна сцена робить однаково.
+// «Історія росту» в сцені (ADR-0238, ADR-0299): спільне для обох видів.
 // ------------------------------------------------------------
 //   * публікує вид і знімок, з якого він виріс, — шторці головної;
-//   * віддає дату, на яку малювати об'єкт (повзунок часу);
-//   * переводить опорну точку запису в координати сцени для камери.
+//   * веде камеру до обраного року й віддає його сцені, щоб та прибрала
+//     решту в серпанок;
+//   * переводить точки років у координати сцени — для позначок.
 //
-// Дотик по об'єкту нічого не відкриває (власник, 2026-12-26): хроніка
+// Дотик по об'єкту нічого не відкриває (власник, 2026-12-26): історія
 // починається лише з «Історії росту» вгорі, а об'єкт можна крутити вільно.
 // ============================================================
 import { useEffect, useMemo } from 'react';
 import type { CrystalV2Snapshot } from '@/engine/species/crystalV2/model';
 import type { PortalInspect } from '@/features/home/crystal3d/scene/PortalStage';
 import type { HomeArtifact } from '@/features/home/homeArtifact';
-import type { ChronicleAnchor, V3 } from './anchors';
 import { publishChronicleSubject, useChronicle } from './chronicleStore';
+import { yearAzimuth, type V3, type YearSpot } from './yearSpots';
 
-/** Куди вид ставить об'єкт у сцені: з одиниць моделі й з часток острова. */
-export interface ChroniclePlacement {
-  object: (p: V3) => V3;
-  island: (p: V3) => V3;
-}
-
-/** Легкий зум відкриття (власник: «легким зумом»). */
-const OPEN_ZOOM = 0.82;
+/** Наскільки близько стоїть камера: весь об'єкт і один рік. */
+const WHOLE_ZOOM = 0.9;
+const YEAR_ZOOM = 0.62;
 
 export function useChronicleScene(
   species: HomeArtifact,
   snapshot: CrystalV2Snapshot | undefined,
-  /** Хроніка живе лише на головній: у модулі об'єкт — тло. */
+  /** Історія живе лише на головній: у модулі об'єкт — тло. */
   home: boolean,
-  placement: ChroniclePlacement | null,
+  spots: readonly YearSpot[],
+  /** З одиниць моделі — в одиниці сцени. */
+  placement: { place: (p: V3) => V3; scale: number } | null,
 ) {
   const chronicle = useChronicle();
 
@@ -38,13 +36,20 @@ export function useChronicleScene(
   }, [home, snapshot, species]);
 
   const open = home && chronicle.open;
+  const placed = useMemo<YearSpot[]>(() => (placement ? spots.map((s) => ({
+    ...s,
+    root: placement.place(s.root),
+    tip: placement.place(s.tip),
+    centre: placement.place(s.centre),
+    radius: s.radius * placement.scale,
+  })) : []), [spots, placement]);
+  const focus = (open ? placed.find((s) => s.year === chronicle.year) : undefined) ?? null;
+
   const inspect = useMemo<PortalInspect | null>(() => {
     if (!open) return null;
-    const anchor: ChronicleAnchor | undefined = chronicle.focus?.anchor;
-    if (!anchor || !placement) return { azimuth: chronicle.azimuth, point: null, zoom: OPEN_ZOOM };
-    const point = anchor.space === 'island' ? placement.island(anchor.point) : placement.object(anchor.point);
-    return { azimuth: chronicle.azimuth, point, zoom: anchor.zoom };
-  }, [open, chronicle.azimuth, chronicle.focus, placement]);
+    if (!focus) return { azimuth: chronicle.azimuth, point: null, zoom: WHOLE_ZOOM };
+    return { azimuth: yearAzimuth(placed, focus.year), point: focus.centre, zoom: YEAR_ZOOM };
+  }, [open, chronicle.azimuth, focus, placed]);
 
-  return { inspect, asOf: open ? chronicle.asOf : null };
+  return { inspect, focus, marks: open ? placed : null };
 }

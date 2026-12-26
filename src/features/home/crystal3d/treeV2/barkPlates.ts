@@ -138,8 +138,7 @@ export function buildBarkPlates(seed: string, geometry: TreeV2Geometry, form: Tr
   const visible = visibleAt(geometry);
 
   const faces = barkFaces(geometry, form);
-  // Стеля проб: у старого дерева сотні гілок, а повзунок хроніки перебудовує
-  // його щокроку. Проб менше — пластин стільки ж, лиш трохи вільніше.
+  // Стеля проб: у старого дерева сотні гілок. Проб менше — пластин стільки ж, лиш трохи вільніше.
   const all = faces.reduce((sum, f) => sum + (TRIES * f.area) / (f.long * f.wide * HEX), 0);
   const tries = TRIES * Math.min(1, MOST_TRIES / Math.max(1, all));
   const spots: { f: Face; at: V3 }[] = [];

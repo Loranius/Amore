@@ -1,5 +1,5 @@
 // ============================================================
-// Стан хроніки росту (ADR-0238) — один на портал.
+// Стан «Історії росту» (ADR-0238, ADR-0299) — один на портал.
 // ------------------------------------------------------------
 // Шторка живе в DOM головної, а камера й об'єкт — у сцені під нею, в
 // окремому корені React (`<Canvas>`). Контекст туди не доходить сам (див.
@@ -7,33 +7,23 @@
 // підпискою: сцена читає його хуком ЗОВНІ полотна й передає пропом усередину.
 //
 // Азимут камери сцена пише сюди щокадру без підписки й перемальовування —
-// лише щоб у мить відкриття знати, звідки повернути на 90°.
+// лише щоб у мить відкриття камера лишилась там, де її покрутила пара.
 // ============================================================
 import { useSyncExternalStore } from 'react';
-import type { ActivityKind, CrystalV2Snapshot } from '@/engine/species/crystalV2/model';
+import type { CrystalV2Snapshot } from '@/engine/species/crystalV2/model';
 import type { HomeArtifact } from '@/features/home/homeArtifact';
-import type { ChronicleAnchor } from './anchors';
-
-export interface ChronicleFocus {
-  /** Ключ запису або модуля — щоб шторка підсвітила обране. */
-  key: string;
-  anchor: ChronicleAnchor;
-}
 
 export interface ChronicleState {
   open: boolean;
-  /** Азимут, на який камера стане при відкритті: поточний ± 90°. */
+  /** Азимут камери на мить відкриття: огляд починається з того самого боку. */
   azimuth: number;
-  /** Показана дата; `null` — сьогодні. */
-  asOf: string | null;
-  focus: ChronicleFocus | null;
-  /** Обраний модуль у шторці. */
-  kind: ActivityKind | null;
+  /** Обраний рік стосунків, 0 — перший; `null` — увесь об'єкт. */
+  year: number | null;
   /** Що публікує сцена: вид і знімок, з якого він виріс. */
   subject: { species: HomeArtifact; snapshot: CrystalV2Snapshot } | null;
 }
 
-const INITIAL: ChronicleState = { open: false, azimuth: 0, asOf: null, focus: null, kind: null, subject: null };
+const INITIAL: ChronicleState = { open: false, azimuth: 0, year: null, subject: null };
 
 let state: ChronicleState = INITIAL;
 const listeners = new Set<() => void>();
@@ -63,29 +53,20 @@ export function reportChronicleCamera(azimuth: number): void {
   camera.azimuth = azimuth;
 }
 
-/**
- * Відкрити хроніку: камера повертає на чверть оберту від ТОГО місця, де
- * вона стоїть зараз. Бік — з того, де азимут уже ближче (той самий кадр дає
- * той самий бік), тобто «в будь-який бік», але не навмання.
- */
 export function openChronicle(): void {
   if (state.open) return;
-  const side = Math.sin(camera.azimuth) >= 0 ? 1 : -1;
-  set({ open: true, azimuth: camera.azimuth + side * (Math.PI / 2), asOf: null, focus: null, kind: null });
+  set({ open: true, azimuth: camera.azimuth, year: null });
 }
 
 export function closeChronicle(): void {
   if (!state.open) return;
-  set({ open: false, asOf: null, focus: null, kind: null });
+  set({ open: false, year: null });
 }
 
-export function setChronicleAsOf(asOf: string | null): void {
-  if (state.asOf === asOf) return;
-  set({ asOf, focus: null });
-}
-
-export function focusChronicle(focus: ChronicleFocus | null, kind: ActivityKind | null = state.kind): void {
-  set({ focus, kind });
+/** Обрати рік; той самий удруге чи `null` — знову весь об'єкт. */
+export function chooseYear(year: number | null): void {
+  if (!state.open) return;
+  set({ year: year === state.year ? null : year });
 }
 
 export function publishChronicleSubject(subject: ChronicleState['subject']): void {

@@ -38,7 +38,6 @@ export {
   type Paint,
   type V3,
 } from './sanctuary/brushes';
-export { druseAt, druseOfDay } from './sanctuary/crystalGround';
 
 export interface CrystalIsland {
   island: IslandMesh;

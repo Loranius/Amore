@@ -59,13 +59,8 @@ const MAX_DRUSES = 8;
 function druseCount(days: number): number {
   return Math.min(MAX_DRUSES, Math.ceil(Math.max(0, days) / DAYS_PER_DRUSE));
 }
-export function druseOfDay(k: number): number {
-  return Math.min(MAX_DRUSES - 1, Math.floor(Math.max(0, k) / DAYS_PER_DRUSE));
-}
-
 /**
- * Де стоїть друза `k` на острові радіуса `R` (ADR-0237): одна формула на
- * острів і хроніку росту (ADR-0238), щоб камера летіла саме до неї.
+ * Де стоїть друза `k` на острові радіуса `R` (ADR-0237).
  */
 export function druseAt(seed: string, R: number, k: number): V3 {
   const key = `isle:druse${k}`;
