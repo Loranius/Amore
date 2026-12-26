@@ -3,8 +3,8 @@
 // ------------------------------------------------------------
 // Кристал виглядав поставленим на підлогу. Тепер він її прорвав: плити
 // серця підняті (`platform.ts`), а тут — те, що прорвалось разом із ним:
-//   * сяйво в землі під піднятими плитами — світяться саме шви між ними,
-//     найяскравіше біля кристала;
+//   * тріщини в камені від кореня — світяться біля кристала й гаснуть
+//     далі (ADR-0294; до того була суцільна світла пляма);
 //   * друзи спільних вихідних (ADR-0237) — тепер того самого кольору, що й
 //     колонія, а не сталого рожевого.
 // Окрема сітка, бо світиться: сам острів не світиться (ADR-0227), світло —
@@ -49,6 +49,10 @@ function druse(p: Painter, seed: string, key: string, c: V3, size: number, glow 
   }
 }
 
+/** Щілин небагато: це слід удару, а не візерунок. */
+const CRACKS = 7;
+const CRACK_STEPS = 6;
+
 /** Друз менше (власник, 2026-10-06): одна на три спільні вихідні, не більше восьми. */
 const DAYS_PER_DRUSE = 3;
 const MAX_DRUSES = 8;
@@ -72,20 +76,26 @@ export function druseAt(seed: string, R: number, k: number): V3 {
 
 export function buildCrystalGround(seed: string, R: number, druses: number): IslandMesh {
   const p = new Painter();
-  // ── Сяйво в землі під серцем підлоги ───────────────────────
-  // Віяло з центру: центр світиться, край гасне. Лежить ледь вище землі й
-  // нижче плит, тож світять лише шви між піднятими плитами.
-  const SEG = 12;
-  const centre: V3 = [0, R * 0.006, 0];
-  for (let j = 0; j < SEG; j += 1) {
-    const a0 = (j / SEG) * Math.PI * 2;
-    const a1 = ((j + 1) / SEG) * Math.PI * 2;
-    const r0 = R * (0.3 + 0.05 * unit(seed, `ground:glow${j}`));
-    const r1 = R * (0.3 + 0.05 * unit(seed, `ground:glow${(j + 1) % SEG}`));
-    p.positions.push(...centre, ...polar(r1, a1, R * 0.006), ...polar(r0, a0, R * 0.006));
-    p.paint.push(PAINT.gem, PAINT.gem, PAINT.gem);
-    p.tone.push(1, 0.7, 0.7);
-    p.glow.push(1, 0.05, 0.05);
+  // ── Тріщини від кореня (ADR-0294) ──────────────────────────
+  // Кристал пробив камінь: від нього розходяться ламані щілини, світні біля
+  // кореня й темні на кінці. Земля тут рівна (`LEVEL` у `crystalIsle.ts`), тож
+  // вони лежать на ній впритул.
+  const turn = unit(seed, 'ground:turn') * Math.PI * 2;
+  for (let k = 0; k < CRACKS; k += 1) {
+    const key = `ground:crack${k}`;
+    const end = 0.48 + 0.14 * unit(seed, `${key}:l`);
+    let a = turn + ((k + 0.5 * unit(seed, `${key}:a`)) / CRACKS) * Math.PI * 2;
+    const path = Array.from({ length: CRACK_STEPS + 1 }, (_, i) => {
+      if (i > 0) a += (unit(seed, `${key}:${i}`) - 0.5) * 0.3;
+      const t = i / CRACK_STEPS;
+      return { t, a, r: 0.1 + (end - 0.1) * t, half: 0.019 * (1 - t) * (0.7 + 0.6 * unit(seed, `${key}:${i}:w`)) };
+    });
+    for (let i = 0; i < CRACK_STEPS; i += 1) {
+      const [m, n] = [path[i]!, path[i + 1]!];
+      const at = (s: typeof m, side: number) => polar(R * s.r, s.a + (side * s.half) / s.r, R * 0.003);
+      const shine = 0.9 * (1 - m.t) ** 1.5;
+      p.poly([at(m, -1), at(n, -1), at(n, 1), at(m, 1)], PAINT.gem, 0.16 + 0.5 * (1 - m.t), shine);
+    }
   }
 
   // ── Друзи — спільні вихідні (ADR-0237) ─────────────────────

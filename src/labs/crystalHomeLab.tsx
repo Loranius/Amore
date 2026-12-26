@@ -47,7 +47,10 @@ function Lab() {
     // Колір — від того, хто виконує бажання (ADR-0293): `?gift=` фарбує всі
     // роки в один канал, `?story=` називає кожен рік окремо.
     const story = params.get('story');
-    const base = labSnapshot(years, fill);
+    const lab = labSnapshot(years, fill);
+    // `?month=07` — та сама історія в іншу пору року: острів її пам'ятає.
+    const month = params.get('month');
+    const base = month ? { ...lab, asOf: `${lab.asOf.slice(0, 5)}${month}-20` } : lab;
     const gift = params.get('gift') ?? 'red';
     const wishes = gift === 'shared' ? base.wishes : gift === 'none' ? [] : base.wishes?.map((wish) => ({
       ...wish,

@@ -10,6 +10,7 @@
 // нормаль мусить бути однією на всю грань — інтерпольована дала б
 // «обмилок», якого власник не хоче.
 // ============================================================
+import { LAKE_PAINT, LAKE_PAINTS } from '@/features/home/diorama/lake/lakePalette';
 import * as THREE from 'three';
 import { SOFT_NORMAL_GLSL } from '@/features/home/diorama/softNormals';
 import { DIORAMA_SHADE } from '@/features/home/diorama/dioramaStyle';
@@ -295,7 +296,7 @@ export function createGeodeMaterial(
     uniforms: {
       // Уламки — з того самого теплого осипу, що й земля острова (ADR-0282):
       // холодний камінь під рожевим світлом кристала ставав бузковим.
-      uRock: { value: new THREE.Color(theme === 'dark' ? '#8a8272' : '#d8cfba') },
+      uRock: { value: new THREE.Color(LAKE_PAINTS[theme][LAKE_PAINT.stone]) },
       uAmbient: { value: 0.55 },
       uColour: { value: linearColour(rgb) },
       uKey: { value: KEY.clone() },

@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { unit } from '@/engine/species/crystalV2/hash';
 import { TREE_FORM_LEAVES, TREE_PALETTES } from '@/features/home/crystal3d/treeV2/treeV2Materials';
 import { treeIslandGround } from '@/features/home/crystal3d/treeV2/treeIsland';
-import { druseAt } from '@/features/home/crystal3d/v2/sanctuary/crystalGround';
+import { buildCrystalGround, druseAt } from '@/features/home/crystal3d/v2/sanctuary/crystalGround';
 import { PORTAL_GROUND_Y, portalCameraFrame } from '@/features/home/crystal3d/scene/portalScene';
 import { DIORAMA_PALETTES } from '../dioramaStyle';
 import { LAKE_DEPTH, buildLakeIsle, type LakeSpecies } from './lakeGeometry';
+import { cut } from './crystalIsle';
 import { createLakeSkyMaterial } from './lakeMaterials';
 import { lakeMirrorOf } from './lakeMirror';
 import { LAKE_LAND, LAKE_PAINT, LAKE_PAINTS, LAKE_SKY, lakeBackdrop } from './lakePalette';
@@ -63,7 +64,8 @@ describe.each(SPECIES)('острів: %s', (species) => {
     expect(Array.from(buildLakeIsle(species, SEED, R).positions)).toEqual(Array.from(isle.positions));
     expect(isle.positions.every(Number.isFinite)).toBe(true);
     expect(isle.positions.length % 9).toBe(0);
-    expect(isle.positions.length / 9).toBeLessThan(5000);
+    // Острів кристала дорожчий: брили, сніг із товщиною, крига (ADR-0294).
+    expect(isle.positions.length / 9).toBeLessThan(species === 'crystal' ? 8000 : 5000);
   });
 });
 
@@ -81,20 +83,56 @@ describe('острів кристала пам’ятає пару й погод
     expect(paints('summer').has(LAKE_PAINT.bloom)).toBe(false);
   });
 
-  it('сніг і трава лежать латками, а не скибками від кристала', () => {
-    // Сусідні грані здебільшого одного кольору; випадковий колір на грань
-    // давав згори віяло, як нарізаний пиріг (збіг 0.28; латками — 0.54).
-    const { paint } = buildLakeIsle('crystal', SEED, R, 'winter');
-    let same = 0;
-    let all = 0;
-    for (let t = 0; t + 3 < paint.length && t < 40 * 3 * 13; t += 3) {
-      const [a, b] = [paint[t]!, paint[t + 3]!];
-      if (a !== LAKE_PAINT.snow && b !== LAKE_PAINT.snow) continue;
-      all += 1;
-      if (a === b) same += 1;
+  it('сніг тане біля кристала й лежить латками, а не скибками від нього (ADR-0294)', () => {
+    for (const seed of SEEDS) {
+      const { positions, paint } = buildLakeIsle('crystal', seed, R, 'winter');
+      // Довгі клини від центру — те, чим острів виглядав порізаним: сторона
+      // латки не довша за чверть радіуса.
+      let snow = 0;
+      for (let t = 0; t < paint.length; t += 3) {
+        const at = (k: number) => [positions[(t + k) * 3]!, positions[(t + k) * 3 + 1]!, positions[(t + k) * 3 + 2]!] as const;
+        const [a, b, c] = [at(0), at(1), at(2)];
+        if (Math.min(a[1], b[1], c[1]) < -0.05 * R || Math.max(...[a, b, c].map(([x, , z]) => Math.hypot(x, z))) > 0.8 * R) continue;
+        if (paint[t] === LAKE_PAINT.snow) {
+          snow += 1;
+          for (const [x, , z] of [a, b, c]) expect(Math.hypot(x, z)).toBeGreaterThan(R * 0.2);
+          for (const [m, n] of [[a, b], [b, c], [c, a]] as const) expect(Math.hypot(m[0] - n[0], m[2] - n[2])).toBeLessThan(R * 0.25);
+        }
+      }
+      expect(snow).toBeGreaterThan(40);
     }
-    expect(all).toBeGreaterThan(40);
-    expect(same / all).toBeGreaterThan(0.45);
+  });
+
+  it('сніг має товщину: лежить на землі, а не намальований на ній (ADR-0294)', () => {
+    const { positions, paint } = buildLakeIsle('crystal', SEED, R, 'winter');
+    let highest = 0;
+    each(positions, (x, y, z, v) => {
+      if (paint[v] === LAKE_PAINT.snow && Math.hypot(x, z) < R * 0.6) highest = Math.max(highest, y);
+    });
+    expect(highest).toBeGreaterThan(R * 0.012);
+    expect(highest).toBeLessThan(R * 0.05);
+  });
+
+  it('скеля — брили різної ширини й висоти, а не рівні яруси кладки (ADR-0294)', () => {
+    const { positions, paint } = buildLakeIsle('crystal', SEED, R);
+    const levels = new Set<number>();
+    each(positions, (x, y, z, v) => {
+      const rock = paint[v] === LAKE_PAINT.stone || paint[v] === LAKE_PAINT.cliff;
+      if (rock && Math.hypot(x, z) > R * 0.85 && y < -0.03 * R && y > WATER + 0.03 * R) levels.add(Math.round((y / R) * 200));
+    });
+    // Три яруси давали б три смуги; тут уступи — на всіх висотах скелі.
+    expect(levels.size).toBeGreaterThan(18);
+  });
+
+  it('тріщини від кореня лежать на рівній землі (ADR-0294)', () => {
+    for (const seed of SEEDS) {
+      const { positions } = buildCrystalGround(seed, R, 0);
+      expect(positions.length).toBeGreaterThan(0);
+      each(positions, (x, y, z) => {
+        expect(Math.hypot(x, z)).toBeLessThan(R * 0.63);
+        expect(y).toBeLessThan(R * 0.01);
+      });
+    }
   });
 
   it('друзи спільних вихідних мають місце на землі, а не під ялинкою', () => {
@@ -107,6 +145,20 @@ describe('острів кристала пам’ятає пару й погод
         });
       }
     }
+  });
+});
+
+describe('поле латок ріже землю лінією (ADR-0294)', () => {
+  const spot = (x: number, z: number, field: number) => ({ at: [x, 0, z] as [number, number, number], field });
+  it('трикутник ділиться навпіл, і обидві частини спираються на той самий розріз', () => {
+    const { over, under, seam } = cut([spot(0, 0, 1), spot(2, 0, -1), spot(0, 2, -1)]);
+    expect(over).toHaveLength(3);
+    expect(under).toHaveLength(4);
+    expect(seam.map((s) => s.at)).toEqual([[1, 0, 0], [0, 0, 1]]);
+  });
+  it('без зміни знака нічого не ріже', () => {
+    const whole = cut([spot(0, 0, 1), spot(2, 0, 1), spot(0, 2, 1)]);
+    expect([whole.over.length, whole.under.length, whole.seam.length]).toEqual([3, 0, 0]);
   });
 });
 
