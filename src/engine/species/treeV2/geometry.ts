@@ -13,6 +13,7 @@
 // Модуль чистий: лише масиви, без three, без React.
 // ============================================================
 import { unit } from '../crystalV2/hash';
+import { yearRichness } from '../crystalV2/model';
 import { yearBoost } from '../grammar/grammar';
 import { treeHeightAt, type TreeV2Model } from './model';
 
@@ -74,8 +75,12 @@ interface FormRules {
   fall: number;
   /** Досяжність гілки ярусу `tier` на висоті `y` (у частках H). */
   reach: (H: number, tier: number, y: number, topY: number) => number;
-  /** Скільки порядків розгалуження на вік гілки. */
-  depth: (age: number) => number;
+  /** Скільки порядків розгалуження: за віком гілки й багатством її року. */
+  depth: (age: number, rich: number) => number;
+  /** Множник довжини гілки року. */
+  stretch: (activity: number, years: number) => number;
+  /** Товщина гілки біля стовбура: `chance` — випадок із хешу, 0…1. */
+  girth: (rich: number, chance: number) => number;
   squash: number;
   leaf: number;
   lean: number;
@@ -83,12 +88,25 @@ interface FormRules {
   tierAt: number;
 }
 
+/** Зрілість дерева 0…1: від п'ятого року до сімнадцятого. */
+function maturity(years: number): number {
+  return Math.min(1, Math.max(0, years - 5) / 12);
+}
+
+const unevenGirth = (_rich: number, chance: number) => 0.75 + 0.45 * chance;
+
 const FORMS: Record<TreeForm, FormRules> = {
   oak: {
     top: 0.86, rise: 50, fall: 30,
     // 0.5 → 0.4 (власник, 2026-09-29: «гілки дерев занадто довгі»).
     reach: (H, tier) => (0.4 * H) / (1 + 0.18 * tier),
-    depth: (age) => 1 + Math.min(2, Math.floor(age / 2)),
+    // Ярусне дерево (ADR-0291, вибір власника): насичений рік — довга товста
+    // гілка з багатьма купками, тихий — коротка з однією. Вік додає тихій
+    // гілці ще одне розгалуження, тож росте й порожня історія.
+    depth: (age, rich) => 1 + Math.min(3, Math.round((0.4 + 2.6 * rich + 0.6 * Math.min(1, age / 6)) * Math.min(1, age + 0.15))),
+    // З роками гілки займають меншу частку висоти: дерево йде вгору, а не вшир.
+    stretch: (activity, years) => (0.6 + 0.85 * yearRichness(activity)) * (1 - 0.35 * maturity(years)),
+    girth: (rich) => 0.7 + 0.5 * rich,
     squash: 0.82, leaf: 1, lean: 1, tierAt: 0.62,
   },
   // Ялина: стовбур до самої верхівки, гілки майже горизонтальні й коротшають
@@ -97,6 +115,8 @@ const FORMS: Record<TreeForm, FormRules> = {
     top: 0.98, rise: 14, fall: 16,
     reach: (H, _tier, y, topY) => 0.37 * H * Math.max(0.12, 1 - y / topY),
     depth: (age) => 1 + Math.min(1, Math.floor(age / 3)),
+    stretch: yearBoost,
+    girth: unevenGirth,
     squash: 0.42, leaf: 1.15, lean: 0.3,
     // Кільце гілок ялини — там, де того року була верхівка.
     tierAt: 0.9,
@@ -108,9 +128,25 @@ const FORMS: Record<TreeForm, FormRules> = {
     // 0.51 → 0.36 (власник, 2026-10-04: «у сакури дуже довгі гілки»).
     reach: (H, tier) => (0.36 * H) / (1 + 0.12 * tier),
     depth: (age) => 1 + Math.min(2, Math.floor(age / 2)),
+    stretch: yearBoost,
+    girth: unevenGirth,
     squash: 0.6, leaf: 1.12, lean: 2.2, tierAt: 0.62,
   },
 };
+
+/** Скільки верхівка дуба вже зійшлася з кроною: 0…1 від п'ятого року до двадцять п'ятого. */
+function crownJoin(model: TreeV2Model, form: TreeForm): number {
+  return form === 'oak' ? Math.min(1, Math.max(0, model.years - 5) / 20) : 0;
+}
+
+/**
+ * Верх провідника. У зрілого дуба він нижчий: гілки
+ * верхівки виходять одразу над останнім ярусом, інакше верхівка стояла
+ * окремою шапкою на голому стовбурі (ADR-0291).
+ */
+function crownTop(model: TreeV2Model, form: TreeForm): number {
+  return (FORMS[form].top - 0.2 * crownJoin(model, form)) * model.height;
+}
 
 /** Висота, на якій ярус `tier` виходить зі стовбура (ADR-0237). */
 export function treeV2TierHeight(model: TreeV2Model, tier: number, form: TreeForm = 'oak'): number {
@@ -142,7 +178,7 @@ function treeV2TrunkPoint(model: TreeV2Model, form: TreeForm, y: number): V3 {
   const base = trunkAt(treeTrunkDir(model, form), y);
   if (form === 'spruce') return base;
   const H = model.height;
-  const t = Math.max(0, Math.min(1, y / (FORMS[form].top * H)));
+  const t = Math.max(0, Math.min(1, y / crownTop(model, form)));
   const az = 2 * Math.PI * unit(model.startDate, 'bend:a');
   const amp = 0.045 * H;
   const bow = Math.sin(Math.PI * t) * amp;
@@ -194,7 +230,7 @@ export function treeV2Skeleton(model: TreeV2Model, form: TreeForm = 'oak'): { br
   // Стовбур: сегмент до кожного ярусу, далі провідник до верхівки. Кожен
   // сегмент починається там, де скінчився попередній: вузли закривають стик.
   const stops = Array.from({ length: model.tiers }, (_, t) => treeV2TierHeight(model, t, form));
-  const topY = rules.top * H;
+  const topY = crownTop(model, form);
   const heights = [...stops.filter((y) => y < topY - 1e-9), topY];
   // Вузли стовбура: яруси, верх, а також проміжні — щоб вигин і наплив біля
   // землі були плавні, а не ламаною з двох прямих.
@@ -223,15 +259,16 @@ export function treeV2Skeleton(model: TreeV2Model, form: TreeForm = 'oak'): { br
     const d: V3 = [Math.cos(rad(el)) * Math.cos(rad(az)), Math.sin(rad(el)), Math.cos(rad(el)) * Math.sin(rad(az))];
     const grown = 1 - Math.exp(-(yb.age + 0.25) / 2);
     const reach = rules.reach(H, yb.tier, y, topY);
-    const length = reach * (0.35 + 0.65 * grown) * yearBoost(yb.activity) * (0.9 + 0.2 * unit(seed, `${key}:len`));
+    const length = reach * (0.35 + 0.65 * grown) * rules.stretch(yb.activity, model.years) * (0.9 + 0.2 * unit(seed, `${key}:len`));
     // Молода гілка — один пагін; з роками розгалужується, до трьох порядків.
-    const last = rules.depth(yb.age);
+    const rich = yearRichness(yb.activity);
+    const last = rules.depth(yb.age, rich);
     const start = form === 'spruce' ? trunkAt(trunkDir, y) : trunkPos(y);
     // Гілка біля стовбура — 0.42 його товщини, не 0.55: товща читалась
     // прямою балкою-«брусочком» там, де її не прикриває листя (власник,
     // 2026-10-04: «прибери і ці брусочки біля основи гілок»). Різна
     // товщина й довжина (2026-10-05): гілки не однакові, як прикручені.
-    const r0 = trunkRel(y) * 0.34 * (0.6 + 0.4 * grown) * (0.75 + 0.45 * unit(seed, `${key}:girth`));
+    const r0 = trunkRel(y) * 0.34 * (0.6 + 0.4 * grown) * rules.girth(rich, unit(seed, `${key}:girth`));
     if (form === 'spruce') {
       grow(start, d, length, 1, last, key, r0, 0.6);
     } else {
@@ -279,7 +316,7 @@ export function treeV2Skeleton(model: TreeV2Model, form: TreeForm = 'oak'): { br
   for (let i = 0; i < model.crownLimbs; i += 1) {
     const key = `c${i}`;
     const az = (i * 360) / model.crownLimbs + (unit(seed, `${key}:az`) - 0.5) * 40;
-    const el = 55 + 15 * unit(seed, `${key}:el`);
+    const el = 55 - 4 * crownJoin(model, form) + 15 * unit(seed, `${key}:el`);
     const d: V3 = [Math.cos(rad(el)) * Math.cos(rad(az)), Math.sin(rad(el)), Math.cos(rad(el)) * Math.sin(rad(az))];
     const limb = form === 'spruce' ? 0.1 : form === 'sakura' ? 0.24 : 0.28;
     grow(top, d, limb * H * (0.85 + 0.3 * unit(seed, `${key}:len`)), 1, 2, key, trunkRel(topY) * 0.6, 0.6);
@@ -594,8 +631,51 @@ function massDepth(p: V3, m: TreeV2CrownMass): number {
   return Math.hypot((dx * c + dz * s) / m.scale[0], ly / sy, (-dx * s + dz * c) / m.scale[2]);
 }
 
-export function treeV2CrownMasses(model: TreeV2Model, clusters: readonly TreeV2Cluster[]): TreeV2CrownMass[] {
+/** Мас у купці дуба: одна зверху й дві по боках. */
+export const TIER_MASSES = 3;
+
+/**
+ * Крона дуба — ярусами (ADR-0291, вибір власника: «ярусне дерево»): пласка
+ * купка на кожному кінчику гілки, тож між роками лишається небо, а скільки
+ * купок на гілці — видно, яким був рік. Розмір купки — від багатства її року,
+ * віку гілки й пишності (спогади). Група маси — гілка: осінь жовтить гілку
+ * цілою, і новий рік не перефарбовує старих.
+ */
+function tierMasses(model: TreeV2Model, clusters: readonly TreeV2Cluster[]): TreeV2CrownMass[] {
+  const seed = model.startDate;
+  const years = new Map(model.yearBranches.map((b) => [`y${b.year}`, b]));
+  const lush = 0.5 + 0.45 * model.leafiness;
+  // Комір — листя там, де зі стовбура розходяться гілки верхівки: з ним
+  // верхівка продовжує крону, а не стоїть над нею на голому стовбурі.
+  const collar = { key: 'collar', centre: treeV2TrunkPoint(model, 'oak', crownTop(model, 'oak')) };
+  return [...clusters, ...(model.crownLimbs > 0 ? [collar] : [])].flatMap((c) => {
+    const branch = c.key.split('.')[0]!;
+    const yb = years.get(branch);
+    // Гілки верхівки (плани) року не мають: вони середні й завжди дорослі.
+    const rich = yb ? yearRichness(yb.activity) : 0.45;
+    const young = yb ? 0.45 + 0.55 * Math.min(1, yb.age + 0.1) : 1;
+    const R = model.height * (0.062 + 0.036 * rich) * young * lush
+      * (0.85 + 0.35 * unit(seed, `${c.key}:mr`)) * (1 - 0.26 * maturity(model.years));
+    return Array.from({ length: TIER_MASSES }, (_, k): TreeV2CrownMass => {
+      const key = `${c.key}#${k}`;
+      const a = 2 * Math.PI * (k / (TIER_MASSES - 1) + unit(seed, `${key}:a`) * 0.35);
+      const aside = k === 0 ? 0 : R * 1.15;
+      const rise = k === 0 ? 0.35 : 0.4 * unit(seed, `${key}:y`) - 0.28;
+      const r = R * (k === 0 ? 1.1 : 0.62 + 0.3 * unit(seed, `${key}:r`));
+      return {
+        centre: add(c.centre, [Math.cos(a) * aside, R * rise, Math.sin(a) * aside]),
+        scale: [r * (1 + 0.2 * unit(seed, `${key}:sx`)), r * 0.66, r * (1 + 0.2 * unit(seed, `${key}:sz`))],
+        turn: 2 * Math.PI * unit(seed, `${key}:turn`),
+        key,
+        group: yb ? yb.year : 1000 + (branch === 'collar' ? 0 : Number(branch.slice(1))),
+      };
+    });
+  });
+}
+
+export function treeV2CrownMasses(model: TreeV2Model, clusters: readonly TreeV2Cluster[], form: TreeForm = 'oak'): TreeV2CrownMass[] {
   if (clusters.length === 0) return [];
+  if (form === 'oak') return tierMasses(model, clusters);
   const seed = model.startDate;
   const centres = clusters.map((c) => c.centre);
   const highest = (pts: readonly V3[]) => pts.reduce((b, p, i) => (p[1] > pts[b]![1] ? i : b), 0);
@@ -746,10 +826,10 @@ export function treeV2CrownFlowerCount(model: TreeV2Model): number {
   return model.years < 6 ? 0 : Math.min(14, 3 + Math.floor((model.years - 6) * 1.5));
 }
 
-function treeV2SakuraFlowerSpots(model: TreeV2Model, clusters: readonly TreeV2Cluster[], count: number): { point: V3; normal: V3 }[] {
+function treeV2CrownFlowerSpots(model: TreeV2Model, clusters: readonly TreeV2Cluster[], count: number, form: TreeForm): { point: V3; normal: V3 }[] {
   if (count <= 0) return [];
   const seed = model.startDate;
-  const masses = treeV2CrownMasses(model, clusters);
+  const masses = treeV2CrownMasses(model, clusters, form);
   const spots: { point: V3; normal: V3 }[] = [];
   for (const m of masses) {
     const pts = massBlob(seed, m);
@@ -1070,7 +1150,7 @@ export function treeV2SpruceSkirts(model: TreeV2Model, clusters: readonly TreeV2
  * Де висить прикраса кожного бажання (у порядку `model.blossoms`): дуб —
  * яблуко з-під крони гілки свого року (`treeV2Ornaments`, звіряє двійник);
  * сакура — квітка на грані листя, рівномірно по всій кроні
- * (`treeV2SakuraFlowerSpots`); ялина — шишка на краю лапи «спіднички» біля
+ * (`treeV2CrownFlowerSpots`); ялина — шишка на краю лапи «спіднички» біля
  * кінчика гілки свого року.
  */
 export function treeV2WishPoints(model: TreeV2Model, form: TreeForm, skeleton?: { branches: readonly TreeV2Branch[]; clusters: readonly TreeV2Cluster[] }): V3[] {
@@ -1080,8 +1160,8 @@ export function treeV2WishPoints(model: TreeV2Model, form: TreeForm, skeleton?: 
   // буває поза хвоєю — шишка тоді висіла б у повітрі. Її місце — найближча
   // за азимутом і висотою вершина краю «спіднички», трохи під лапою.
   const rim = form === 'spruce' ? treeV2SpruceSkirts(model, clusters).tris.flat() : [];
-  const flowers = form === 'sakura' ? treeV2SakuraFlowerSpots(model, clusters, model.blossoms.length) : [];
-  const masses = form === 'oak' ? treeV2CrownMasses(model, clusters) : [];
+  const flowers = form === 'sakura' ? treeV2CrownFlowerSpots(model, clusters, model.blossoms.length, form) : [];
+  const masses = form === 'oak' ? treeV2CrownMasses(model, clusters, form) : [];
   const H = model.height;
   return model.blossoms.map((b, k) => {
     if (form === 'oak') return treeV2OnCrown(masses, orn.blossoms[k]!.position, 0.96, orn.blossoms[k]!.cluster);
@@ -1256,7 +1336,7 @@ export function buildTreeV2Geometry(model: TreeV2Model, form: TreeForm = 'oak'):
   // Крона з мас (див. `treeV2CrownMasses`). Осінь — цілими купками й лише
   // половина сезонної частки, і не до кінця: «зелений + золотистий, але
   // золотого менше» (власник, 2026-10-05).
-  const crownMasses = spruce ? [] : treeV2CrownMasses(model, clusters);
+  const crownMasses = spruce ? [] : treeV2CrownMasses(model, clusters, form);
   const crown: TreeV2Geometry['crown'] = [];
   for (const m of crownMasses) {
     const pts = massBlob(seed, m);
@@ -1299,7 +1379,7 @@ export function buildTreeV2Geometry(model: TreeV2Model, form: TreeForm = 'oak'):
   const mix = (x: V3, y: V3, t: number): V3 => [x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t];
   // Прикрасу видно з відстані камери: яблуко завбільшки з кулачок листя.
   const size = Math.max(0.08, model.height * 0.045);
-  const flowerSpots = form === 'sakura' ? treeV2SakuraFlowerSpots(model, clusters, model.blossoms.length) : [];
+  const flowerSpots = form === 'sakura' ? treeV2CrownFlowerSpots(model, clusters, model.blossoms.length, form) : [];
   treeV2WishPoints(model, form, { branches, clusters }).forEach((p, k) => {
     anchor = p;
     const phi = 2 * Math.PI * unit(seed, `wish${k}:phi`);
@@ -1310,7 +1390,8 @@ export function buildTreeV2Geometry(model: TreeV2Model, form: TreeForm = 'oak'):
       // гранчастої кулі: кожна вершина лягає на криву серця за своїм кутом
       // у площині, що дивиться від стовбура, і сплющена в глибину. Колір —
       // на вершину, плавно: темніше донизу, рожевий відблиск до світла.
-      const r = size * 0.62;
+      // Серця на третину більші (ADR-0291): з дев'яти бажань око знаходило одне.
+      const r = size * 0.84;
       const side: V3 = [-out[2], 0, out[0]];
       const c: V3 = [p[0], p[1] - size * 0.3 - r * 0.35, p[2]];
       const red = rgb('#e0344f');
@@ -1421,7 +1502,7 @@ export function buildTreeV2Geometry(model: TreeV2Model, form: TreeForm = 'oak'):
   // Це не бажання — прикраса віку: від шести років по 3, і по півтори
   // за кожен рік далі, не більше 14. Сидять на гранях мас крони, що
   // дивляться вгору, і хитаються з листям (той самий матеріал, що й бажання).
-  for (const spot of form === 'oak' ? treeV2SakuraFlowerSpots(model, clusters, treeV2CrownFlowerCount(model)) : []) {
+  for (const spot of form === 'oak' ? treeV2CrownFlowerSpots(model, clusters, treeV2CrownFlowerCount(model), form) : []) {
     anchor = spot.point;
     const n = spot.normal;
     const [u, v] = basis(n);

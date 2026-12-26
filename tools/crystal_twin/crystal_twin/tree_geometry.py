@@ -12,8 +12,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .grammar import year_boost
 from .hashing import unit
+from .model import year_richness
 from .tree_model import height_at
 
 UP = (0.0, 1.0, 0.0)
@@ -56,6 +56,21 @@ def _deviate(d, angle_deg, turn_deg):
     return _norm(_add(out, (0.0, 0.15, 0.0)))
 
 
+def maturity(model: dict[str, Any]) -> float:
+    """Зрілість дерева 0…1: від п'ятого року до сімнадцятого (ADR-0291)."""
+    return min(1.0, max(0.0, model["years"] - 5.0) / 12.0)
+
+
+def crown_join(model: dict[str, Any]) -> float:
+    """Скільки верхівка вже зійшлася з кроною: 0…1 від п'яти років до 25."""
+    return min(1.0, max(0.0, model["years"] - 5.0) / 20.0)
+
+
+def crown_top(model: dict[str, Any]) -> float:
+    """Верх провідника: у зрілого дуба нижчий, щоб верхівка не стояла окремо."""
+    return (0.86 - 0.2 * crown_join(model)) * model["height"]
+
+
 def tier_height(model: dict[str, Any], tier: int) -> float:
     """Висота, на якій ярус `tier` виходить зі стовбура (ADR-0237)."""
     opened = next((b["year"] for b in model["yearBranches"] if b["tier"] == tier), 0)
@@ -71,7 +86,7 @@ def trunk_point(model: dict[str, Any], trunk_dir, y: float):
     `treeV2TrunkPoint` у TS (форма дуба; ялину двійник не будує)."""
     base = _trunk_at(trunk_dir, y)
     H = model["height"]
-    t = max(0.0, min(1.0, y / (0.86 * H)))
+    t = max(0.0, min(1.0, y / crown_top(model)))
     az = 2.0 * math.pi * unit(model["startDate"], "bend:a")
     amp = 0.045 * H
     bow = math.sin(math.pi * t) * amp
@@ -112,7 +127,7 @@ def skeleton(model: dict[str, Any]) -> dict[str, Any]:
         grow(end, side, length * 0.62, order + 1, last, f"{key}.s", r1 * 0.65, thin)
 
     stops = [tier_height(model, t) for t in range(model["tiers"])]
-    top_y = 0.86 * H
+    top_y = crown_top(model)
     heights = [y for y in stops if y < top_y - 1e-9] + [top_y]
     # Проміжні вузли: плавний вигин і наплив біля землі.
     nodes = list(heights)
@@ -137,8 +152,12 @@ def skeleton(model: dict[str, Any]) -> dict[str, Any]:
         grown = 1.0 - math.exp(-(yb["age"] + 0.25) / 2.0)
         # 0.5 → 0.4 (власник, 2026-09-29: «гілки дерев занадто довгі»).
         reach = 0.4 * H / (1.0 + 0.18 * yb["tier"])
-        length = reach * (0.35 + 0.65 * grown) * year_boost(yb["activity"]) * (0.9 + 0.2 * unit(seed, f"{key}:len"))
-        last = 1 + min(2, int(yb["age"] // 2))
+        # Насичений рік — довга товста гілка з багатьма купками (ADR-0291).
+        rich = year_richness(yb["activity"])
+        stretch = (0.6 + 0.85 * rich) * (1.0 - 0.35 * maturity(model))
+        length = reach * (0.35 + 0.65 * grown) * stretch * (0.9 + 0.2 * unit(seed, f"{key}:len"))
+        forks = (0.4 + 2.6 * rich + 0.6 * min(1.0, yb["age"] / 6.0)) * min(1.0, yb["age"] + 0.15)
+        last = 1 + min(3, math.floor(forks + 0.5))
         # Плавний вихід зі стовбура: спершу вздовж нього, потім назовні.
         start = trunk_point(model, trunk_dir, y)
         a = trunk_point(model, trunk_dir, max(0.0, y - 0.02))
@@ -146,7 +165,7 @@ def skeleton(model: dict[str, Any]) -> dict[str, Any]:
         along = _norm((b[0] - a[0], b[1] - a[1], b[2] - a[2]))
         exit_dir = _norm(_add(_mul(d, 0.65), _mul(along, 0.35)))
         mid = _add(start, _mul(exit_dir, length * 0.3))
-        r0 = trunk_rel(y) * 0.34 * (0.6 + 0.4 * grown) * (0.75 + 0.45 * unit(seed, f"{key}:girth"))
+        r0 = trunk_rel(y) * 0.34 * (0.6 + 0.4 * grown) * (0.7 + 0.5 * rich)
         branches.append({"start": start, "end": mid, "r0": r0 * 1.06, "r1": r0, "order": 1, "key": f"{key}~"})
         grow(mid, d, length * 0.8, 1, last, key, r0, 0.6)
 
@@ -155,7 +174,7 @@ def skeleton(model: dict[str, Any]) -> dict[str, Any]:
     for i in range(n):
         key = f"c{i}"
         az = i * 360.0 / n + (unit(seed, f"{key}:az") - 0.5) * 40.0
-        el = 55.0 + 15.0 * unit(seed, f"{key}:el")
+        el = 55.0 - 4.0 * crown_join(model) + 15.0 * unit(seed, f"{key}:el")
         d = (math.cos(math.radians(el)) * math.cos(math.radians(az)), math.sin(math.radians(el)),
              math.cos(math.radians(el)) * math.sin(math.radians(az)))
         grow(top, d, 0.28 * H * (0.85 + 0.3 * unit(seed, f"{key}:len")), 1, 2, key, trunk_rel(top_y) * 0.6, 0.6)

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { hash32 } from './hash';
-import { buildCrystalV2Model, type CrystalV2Snapshot } from './model';
+import { buildCrystalV2Model, yearRichness, type CrystalV2Snapshot } from './model';
 
 // ============================================================
 // Звірка з Python-двійником (ADR-0217).
@@ -157,6 +157,74 @@ describe('кожен кристал свого кольору', () => {
           expect(hue >= 40 && hue <= 80, `жовтий ${hue}`).toBe(false);
           expect(hue >= 230 && hue <= 335, `фіолетовий ${hue}`).toBe(false);
         }
+      }
+    }
+  });
+});
+
+describe('один рік — один самоцвіт (ADR-0291, вибір власника)', () => {
+  const START = '2004-12-26';
+  /** Двадцять років різної насиченості: скільки спогадів у якому році. */
+  const YEARS = [12, 60, 0, 30, 110, 4, 0, 45, 2, 80, 0, 15, 0, 70, 6, 33, 0, 0, 90, 8];
+  const rows = (perYear: readonly number[], firstId = 1) => {
+    let id = firstId;
+    return perYear.flatMap((n, k) => Array.from({ length: n }, () => ({ id: id++, date: `${2005 + k}-05-10` })));
+  };
+  const at = (asOf: string, memories = rows(YEARS)) => buildCrystalV2Model({ startDate: START, asOf, partners: {}, memories });
+
+  it('насичений рік і вищий, і товщий за тихий; кожен запис щось додає — навіть сотий', () => {
+    const quiet = at('2024-12-25').children[2]!;
+    const rich = at('2024-12-25').children[4]!;
+    expect(rich.height).toBeGreaterThan(quiet.height * 1.7);
+    expect(rich.radius).toBeGreaterThan(quiet.radius * 2.2);
+    for (const n of [0, 1, 10, 100, 400]) expect(yearRichness(n + 1)).toBeGreaterThan(yearRichness(n));
+    expect(yearRichness(1e9)).toBeLessThanOrEqual(1);
+  });
+
+  it('кристал року не вищий за дві третини головного', () => {
+    for (const year of [2005, 2008, 2014, 2024, 2044]) {
+      const m = at(`${year}-12-20`, rows(Array.from({ length: 40 }, () => 200)));
+      for (const c of m.children) expect(c.height / m.monarch.height).toBeLessThanOrEqual(2 / 3);
+    }
+  });
+
+  it('жоден рік не схований усередині іншого: тонка голка тихого року не тоне в товстому самоцвіті (регресія)', () => {
+    const histories = [YEARS, [...YEARS].reverse(), YEARS.map((_, k) => (k < 4 ? 150 : 0)), YEARS.map(() => 60), YEARS.map(() => 0)];
+    for (const history of histories) {
+      for (const seedYear of [2004, 2003, 2002]) {
+        const m = buildCrystalV2Model({
+          startDate: `${seedYear}-11-0${(seedYear % 7) + 1}`, asOf: '2023-10-30', partners: {},
+          memories: rows(history).filter((r) => r.date < '2023-10-30'),
+        });
+        const feet = m.children.map((c) => {
+          const a = (c.azimuth * Math.PI) / 180;
+          return { x: Math.cos(a) * c.distance, z: Math.sin(a) * c.distance, r: c.radius };
+        });
+        feet.forEach((a, i) => feet.slice(0, i).forEach((b) => {
+          // Осі двох кристалів — не ближче, ніж дві третини товщого: у друзі
+          // сусіди врізаються один в одного, але не зникають один в одному.
+          expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(Math.max(a.r, b.r) * 0.66);
+        }));
+      }
+    }
+  });
+
+  it('новий рік і записи в ньому не зсувають кристалів минулих років', () => {
+    const step = (m: ReturnType<typeof at>, k: number) => m.children[k]!.distance - 0.66 * m.monarch.radius - 0.85 * m.children[k]!.radius;
+    const before = at('2015-06-01');
+    const after = at('2023-06-01');
+    for (let k = 0; k < before.children.length - 1; k += 1) {
+      expect(after.children[k]!.azimuth).toBe(before.children[k]!.azimuth);
+      expect(step(after, k)).toBeCloseTo(step(before, k), 4);
+    }
+  });
+
+  it('головний кристал — не стовп: висота до товщини тримається від 2.2 до 4 за будь-якого віку', () => {
+    for (const memories of [rows(YEARS), []]) {
+      for (const year of [2005, 2008, 2014, 2024, 2044]) {
+        const { height, radius } = at(`${year}-12-20`, memories).monarch;
+        expect(height / (2 * radius)).toBeGreaterThan(2.2);
+        expect(height / (2 * radius)).toBeLessThan(4);
       }
     }
   });

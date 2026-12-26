@@ -82,8 +82,13 @@ class OneEffectPerModule(unittest.TestCase):
                             "memories": [{"id": i, "date": "2030-01-01"} for i in range(400)]})
         m = rich["monarch"]
         self.assertGreaterEqual(m["height"] / (2 * m["radius"]), 2.5)
+        # Кристал року: тихий — тонка голка, насичений — товстий самоцвіт
+        # (ADR-0291); ні той, ні той не «пеньок» (0.205 — межа).
         for child in live["children"]:
-            self.assertAlmostEqual(child["radius"] / child["height"], 0.16, places=4)
+            self.assertGreaterEqual(child["radius"] / child["height"], 0.13 - 1e-5)
+            self.assertLessEqual(child["radius"] / child["height"], 0.205 + 1e-5)
+        by_year = {c["year"]: c for c in live["children"]}
+        self.assertGreater(by_year[1]["radius"], by_year[2]["radius"] * 1.8)
 
     def test_memories_only_widen(self):
         a = build_model(self.base)

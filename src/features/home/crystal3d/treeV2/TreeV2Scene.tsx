@@ -24,9 +24,9 @@ import { PortalStage } from '../scene/PortalStage';
 import { EvolutionRuntimeProbe, type EvolutionRuntimeMetrics } from '../evolution/EvolutionRuntimeProbe';
 import { readQuality } from '../evolution/useEvolutionCrystalPipeline';
 import { crystalV2GrowthEvents } from '../v2/crystalV2Frame';
-import { dioramaFrameHeight, dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
+import { DIORAMA_FRAME_HEIGHT, dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
 import { TreeV2World } from './TreeV2World';
-import { treeV2Frame } from './treeV2Frame';
+import { treeV2Frame, treeV2SceneRadius } from './treeV2Frame';
 import { useTreeV2 } from './useTreeV2';
 import '../evolution/evolutionPreview.css';
 
@@ -72,7 +72,7 @@ export default function TreeV2Scene() {
   // Камера тримає в кадрі острів і НАМАЛЬОВАНУ крону: дерево більше в
   // композиції (TREE_EMPHASIS), але не обрізане краєм екрана: крона
   // кривобока, а сцена повільно обертається, тож радіус — увесь розмах.
-  const sceneRadius = frame ? Math.max(frame.drawnReach, island * 0.95) : 0;
+  const sceneRadius = frame ? treeV2SceneRadius(frame, island) : 0;
 
   // Крона стоїть ПІД назвою світу, а не на ній (ADR-0271). Лише на головній:
   // у модулях шапки над сценою немає.
@@ -140,7 +140,7 @@ export default function TreeV2Scene() {
           reduceMotion={reduceMotion}
           artifactSceneRadius={sceneRadius}
           crystalsSceneRadius={sceneRadius}
-          artifactSceneHeight={dioramaFrameHeight(frame.height)}
+          artifactSceneHeight={DIORAMA_FRAME_HEIGHT}
           veinBearings={noBearings}
           veinReach={0}
           pose={pose}

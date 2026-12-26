@@ -34,7 +34,7 @@ function Island({ years, fill, days, theme, x, form }: { years: number; fill: nu
     const model = buildCrystalV2Model({ ...base, daysOff });
     const geometry = buildCrystalV2Geometry(model, form);
     const frame = crystalV2Frame(geometry);
-    return { model, geometry, frame, island: dioramaIslandRadius(frame.reach * 1.3) };
+    return { model, geometry, frame, island: dioramaIslandRadius(frame.reach * 1.4) };
   }, [years, fill, days, form]);
   const k = 1 / 2.4;
   return (

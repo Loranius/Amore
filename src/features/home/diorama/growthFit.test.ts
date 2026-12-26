@@ -65,14 +65,22 @@ describe.each(cases)('%s, %i', (history, year) => {
     expect(above / total).toBeGreaterThanOrEqual(0.7);
   });
 
-  it('кристал: колонія не дотягується до руїн по краю острова', () => {
+  it('кристал: колонія стоїть на рівній землі острова й не звисає з нього', () => {
     const geometry = buildCrystalV2Geometry(buildCrystalV2Model(snap));
     const frame = crystalV2Frame(geometry);
-    const island = dioramaIslandRadius(frame.reach * 1.3);
+    const island = dioramaIslandRadius(frame.reach * 1.06);
     const p = geometry.crystals.positions;
     let reach = 0;
-    for (let i = 0; i < p.length; i += 3) reach = Math.max(reach, Math.hypot(p[i]!, p[i + 2]!) * frame.scale);
-    // Найближча до осі руїна — уламок колони на 0.78 радіуса мінус півширини.
-    expect(reach).toBeLessThan(island * 0.74);
+    let feet = 0;
+    for (let i = 0; i < p.length; i += 3) {
+      const r = Math.hypot(p[i]!, p[i + 2]!) * frame.scale;
+      reach = Math.max(reach, r);
+      if (p[i + 1]! < 0.05) feet = Math.max(feet, r);
+    }
+    // Земля острова рівна до 0.82 радіуса (`buildLakeIsle`), далі — схил.
+    expect(feet).toBeLessThan(island * 0.82);
+    expect(reach).toBeLessThan(island);
+    // На вході острів ще з колонами: найближча — на 0.78 радіуса мінус півширини.
+    expect(reach).toBeLessThan(dioramaIslandRadius(frame.reach * 1.4) * 0.74);
   });
 });

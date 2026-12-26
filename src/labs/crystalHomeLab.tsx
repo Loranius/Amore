@@ -26,7 +26,7 @@ import { hash32 } from '@/engine/species/crystalV2/hash';
 import { PortalStage } from '@/features/home/crystal3d/scene/PortalStage';
 import { CrystalHomeWorld } from '@/features/home/crystal3d/v2/CrystalHomeWorld';
 import { crystalV2Frame } from '@/features/home/crystal3d/v2/crystalV2Frame';
-import { dioramaFrameHeight, dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
+import { DIORAMA_FRAME_HEIGHT, dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
 import type { CrystalMaterialQuality } from '@/engine/material/types';
 import { labSnapshot, storySnapshot } from './labSnapshot';
 import '@/index.css';
@@ -58,7 +58,7 @@ function Lab() {
     const model = buildCrystalV2Model(story ? storySnapshot(story) : wishes ? { ...base, wishes } : base);
     const geometry = buildCrystalV2Geometry(model);
     const frame = crystalV2Frame(geometry);
-    return { model, geometry, frame, island: dioramaIslandRadius(frame.reach * 1.3) };
+    return { model, geometry, frame, island: dioramaIslandRadius(frame.reach * 1.06) };
   }, [years, fill]);
   const { model, geometry, frame, island } = built;
   return (
@@ -76,7 +76,7 @@ function Lab() {
           reduceMotion={params.has('still')}
           artifactSceneRadius={Math.max(frame.reach, island * 0.95)}
           crystalsSceneRadius={Math.max(frame.reach, island * 0.95)}
-          artifactSceneHeight={dioramaFrameHeight(frame.height)}
+          artifactSceneHeight={DIORAMA_FRAME_HEIGHT}
           veinBearings={NO_BEARINGS}
           veinReach={frame.geodeRadius}
           allowOrbit

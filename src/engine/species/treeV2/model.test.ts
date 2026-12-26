@@ -175,14 +175,14 @@ describe('дерево v3: гілка року ярусами (ADR-0237, вла�
     expect(treeV2TierHeight(old, 1)).toBeCloseTo(treeV2TierHeight(young, 1), 9);
   });
 
-  it('активність року — гілка довша (не більше ×1.35) і горизонтальніша (власник: «довша гілка, горизонтальною стає»)', () => {
+  it('активність року — гілка помітно довша, але не більше ×2.4, і горизонтальніша (власник: «довша гілка, горизонтальною стає»; «ярусне», ADR-0291)', () => {
     const quiet = buildTreeV2Model({ ...BASE, asOf: '2026-09-27' });
     const busyYear = Array.from({ length: 40 }, (_, i) => ({ id: 1000 + i, date: '2024-03-01' }));
     const rich = buildTreeV2Model({ ...BASE, asOf: '2026-09-27', memories: busyYear, plans: busyYear.map((m) => ({ ...m, id: m.id + 100 })) });
     const q = shape(branchOf(quiet, 1));
     const r = shape(branchOf(rich, 1));
-    expect(r.length).toBeGreaterThan(q.length * 1.2);
-    expect(r.length).toBeLessThanOrEqual(q.length * 1.35 + 1e-9);
+    expect(r.length).toBeGreaterThan(q.length * 1.6);
+    expect(r.length).toBeLessThanOrEqual(q.length * (1.45 / 0.6) + 1e-9);
     expect(r.rise).toBeLessThan(q.rise);
     // Інші роки не зачеплені: події 2024-го не змінюють гілку 2023-го.
     expect(shape(branchOf(rich, 0)).length).toBeCloseTo(shape(branchOf(quiet, 0)).length, 9);

@@ -1,16 +1,16 @@
 // ============================================================
 // Дерево v2 у кадрі порталу (ADR-0218).
 // ------------------------------------------------------------
-// Масштаб СТАЛИЙ, як у кристала v2: доросле (40-річне) дерево заповнює
-// кадр, молодше лишається пропорційно меншим — інакше кожне дерево було б
-// одного розміру на екрані, і головне, що воно каже, — скільки ви разом, —
-// зникло б. Дуже широка крона стискається до рамки, а не вилазить.
+// Камера стоїть, а росте дерево (ADR-0291): висота на екрані — пряма від
+// висоти моделі з невеликою основою, тож молоде дерево видно, а доросле
+// (40-річне) заповнює кадр. Дуже широка крона стискається до рамки.
 // ============================================================
-import { ARTIFACT_FIT_HEIGHT, ARTIFACT_FIT_WIDTH } from '@/engine/renderer/three';
+import { ARTIFACT_FIT_WIDTH } from '@/engine/renderer/three';
 import type { TreeV2Geometry } from '@/engine/species/treeV2/geometry';
 
-/** Висота дорослого дерева в одиницях моделі (`0.35 + 4.65 · 1`). */
-const ADULT_HEIGHT = 5;
+/** Висота намальованого дерева: основа паростка й приріст на одиницю моделі. */
+const SPROUT_HEIGHT = 0.55;
+const SCENE_PER_UNIT = 0.35;
 
 export interface TreeV2Frame {
   /** Одиниці моделі → сцени: з цим масштабом дерево малюється. */
@@ -37,10 +37,20 @@ export interface TreeV2Frame {
  */
 export const TREE_EMPHASIS = 1.25;
 
+/**
+ * Розмах, з якого камера дерева не підходить ближче: крона десяти-двадцяти
+ * років. Інакше на вузькому телефоні камера відступала рівно за кроною, і
+ * дерево чотирьох і десяти років було на екрані одного зросту (ADR-0291).
+ */
+const GROWN_REACH = 1.8;
+
+/** Радіус сцени дерева для камери: крона ціла в кадрі, камера стоїть. */
+export function treeV2SceneRadius(frame: Pick<TreeV2Frame, 'drawnReach'>, island: number): number {
+  return Math.max(GROWN_REACH, frame.drawnReach, island * 0.95);
+}
+
 export function treeV2Frame(geometry: TreeV2Geometry): TreeV2Frame {
-  // Дерево референсу — головне в кадрі, над островом (ADR-0222): доросле
-  // трохи вище за рамку артефакту, острів лишається спільного розміру.
-  const reference = (ARTIFACT_FIT_HEIGHT * 1.45) / ADULT_HEIGHT;
+  const reference = SPROUT_HEIGHT / Math.max(1e-3, geometry.height) + SCENE_PER_UNIT;
   const contain = ARTIFACT_FIT_WIDTH / Math.max(1e-3, geometry.crownRadius * 2);
   const base = Math.min(reference, contain);
   // Камера кадрує з запасом (крона 12-річного дуба бере ~58% ширини кадру),

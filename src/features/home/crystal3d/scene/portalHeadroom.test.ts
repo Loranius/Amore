@@ -6,10 +6,10 @@ import type { CrystalV2Snapshot } from '@/engine/species/crystalV2/model';
 import { buildTreeV2Geometry } from '@/engine/species/treeV2/geometry';
 import { buildTreeV2Model } from '@/engine/species/treeV2/model';
 import { CRYSTAL_CENTRE_POSE, type WorldCameraPose } from '@/features/world/crystalAtlas';
-import { dioramaFrameHeight, dioramaIslandRadius } from '../../diorama/dioramaStyle';
+import { DIORAMA_FRAME_HEIGHT, dioramaIslandRadius } from '../../diorama/dioramaStyle';
 import { LAKE_SHORE_ROOM } from '../../diorama/lake/lakeGeometry';
 import { treeIslandBase } from '../treeV2/treeIsland';
-import { treeV2Frame } from '../treeV2/treeV2Frame';
+import { treeV2Frame, treeV2SceneRadius } from '../treeV2/treeV2Frame';
 import { HOME_HEADER_BOTTOM_PX, portalPoseUnderHeader } from './portalHeadroom';
 import { PORTAL_GROUND_Y, portalCameraFrame, portalCameraView } from './portalScene';
 
@@ -51,10 +51,10 @@ describe.each(cases)('дерево під шапкою: %s, %i', (history, year)
   const island = dioramaIslandRadius(tree.reach * 0.9);
   const base = PORTAL_GROUND_Y + treeIslandBase(island);
   const headroom = { top: base + tree.drawnTop, bottom: PORTAL_GROUND_Y - island * LAKE_SHORE_ROOM };
-  const radius = Math.max(tree.drawnReach, island * 0.95);
+  const radius = treeV2SceneRadius(tree, island);
 
   it.each(SCREENS)('$name: крона нижче назви, берег острова над доком', (screen) => {
-    const frame = portalCameraFrame(screen.width / screen.height, radius, dioramaFrameHeight(tree.height));
+    const frame = portalCameraFrame(screen.width / screen.height, radius, DIORAMA_FRAME_HEIGHT);
     const pose = portalPoseUnderHeader(frame, CRYSTAL_CENTRE_POSE, headroom, screen);
     const p = geometry.leaves.positions;
     let crown = Infinity;
@@ -64,12 +64,32 @@ describe.each(cases)('дерево під шапкою: %s, %i', (history, year)
         crown = Math.min(crown, at(p[i]! * tree.scale, base + p[i + 1]! * tree.scale, p[i + 2]! * tree.scale));
       }
     }
-    // Гілка, повернута до камери, проєктується трохи вище за вісь; назва без
-    // рядка приросту закінчується на 268, тож запасу досить.
-    expect(crown).toBeGreaterThan(268);
+    // Гілка, повернута до камери, проєктується трохи вище за вісь; рядок
+    // «Історія росту» закінчується на 64 — запасу досить (ADR-0291).
+    expect(crown).toBeGreaterThan(64);
     expect(project(frame, pose, screen)(0, headroom.bottom, 0)).toBeLessThanOrEqual(screen.height - screen.dock + 1);
     // Дерево лишається великим (TREE_EMPHASIS): відступ — виняток, а не засіб.
     expect(pose.distance).toBeLessThan(1.25);
+  });
+});
+
+describe('герой росте на екрані (ADR-0291)', () => {
+  it('дерево четвертого, десятого й двадцятого року — щоразу вище на тому самому кадрі', () => {
+    const screen = SCREENS[0];
+    let previous = 0;
+    for (const year of [2026, 2032, 2042]) {
+      const geometry = buildTreeV2Geometry(buildTreeV2Model({ ...busy, asOf: `${year}-12-20` } as never));
+      const tree = treeV2Frame(geometry);
+      const island = dioramaIslandRadius(tree.reach * 0.9);
+      const base = PORTAL_GROUND_Y + treeIslandBase(island);
+      const frame = portalCameraFrame(screen.width / screen.height, treeV2SceneRadius(tree, island), DIORAMA_FRAME_HEIGHT);
+      const at = project(frame, portalPoseUnderHeader(frame, CRYSTAL_CENTRE_POSE, { top: base + tree.drawnTop, bottom: PORTAL_GROUND_Y - island * LAKE_SHORE_ROOM }, screen), screen);
+      const share = (at(0, base, 0) - at(0, base + tree.drawnTop, 0)) / screen.height;
+      expect(share).toBeGreaterThan(previous * 1.06);
+      previous = share;
+    }
+    // До ADR-0291 двадцятирічне дерево займало 0.27 екрана.
+    expect(previous).toBeGreaterThan(0.33);
   });
 });
 
@@ -82,7 +102,7 @@ describe('поза під шапкою', () => {
   });
 
   it('ставить верх рівно на край шапки', () => {
-    const tall = { top: PORTAL_GROUND_Y + 2.1, bottom: PORTAL_GROUND_Y - 1.6 };
+    const tall = { top: PORTAL_GROUND_Y + 3.5, bottom: PORTAL_GROUND_Y - 1.6 };
     const pose = portalPoseUnderHeader(frame, CRYSTAL_CENTRE_POSE, tall, SCREENS[0]);
     expect(project(frame, pose, SCREENS[0])(0, tall.top, 0)).toBeCloseTo(HOME_HEADER_BOTTOM_PX, 3);
   });

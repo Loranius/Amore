@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { CrystalV2Snapshot } from '../crystalV2/model';
-import { buildTreeV2Geometry, treeV2CrownMasses, treeV2Skeleton, treeV2WishPoints, type TreeV2CrownMass } from './geometry';
+import { TIER_MASSES, buildTreeV2Geometry, treeV2CrownMasses, treeV2Skeleton, treeV2WishPoints, type TreeV2CrownMass } from './geometry';
 import { buildTreeV2Model } from './model';
 
 // ============================================================
@@ -27,9 +27,9 @@ const depth = (p: readonly number[], m: TreeV2CrownMass) => {
 };
 
 describe('крона з купок', () => {
-  it.each(['oak', 'sakura'] as const)('%s, зріле дерево: 6–9 купок по 4–7 мас, маси витягнуті вгору, не кулі', (form) => {
-    const { clusters } = treeV2Skeleton(OLD, form);
-    const masses = treeV2CrownMasses(OLD, clusters);
+  it('сакура, зріле дерево: 6–9 купок по 4–7 мас, не кулі', () => {
+    const { clusters } = treeV2Skeleton(OLD, 'sakura');
+    const masses = treeV2CrownMasses(OLD, clusters, 'sakura');
     const groups = new Map<number, number>();
     for (const m of masses) groups.set(m.group, (groups.get(m.group) ?? 0) + 1);
     expect(groups.size).toBeGreaterThanOrEqual(6);
@@ -40,30 +40,63 @@ describe('крона з купок', () => {
     }
     for (const m of masses) {
       expect(m.scale[0]).not.toBeCloseTo(m.scale[2], 6);
-      // Вертикальна структура (дуб): маса не нижча за 0.82 своєї ширини.
-      // Сакура лишається ярусною — її маси пласкіші за формою виду.
-      if (form === 'oak') expect(m.scale[1]).toBeGreaterThan(0.82 * Math.min(m.scale[0], m.scale[2]));
     }
-    expect(treeV2CrownMasses(OLD, clusters)).toEqual(masses);
+    expect(treeV2CrownMasses(OLD, clusters, 'sakura')).toEqual(masses);
+  });
+
+  // ── Дуб — ярусами (ADR-0291, вибір власника 2026-12-26: «ярусне дерево») ──
+  it('дуб: пласка купка на кожному кінчику гілки, і вся вона належить своєму року', () => {
+    const { clusters } = treeV2Skeleton(OLD, 'oak');
+    const masses = treeV2CrownMasses(OLD, clusters, 'oak');
+    // Плюс комір — листя там, де розходяться гілки верхівки.
+    expect(masses.length).toBe((clusters.length + 1) * TIER_MASSES);
+    for (const m of masses) {
+      expect(m.scale[1]).toBeLessThan(0.75 * Math.max(m.scale[0], m.scale[2]));
+      const year = /^y(\d+)/.exec(m.key);
+      if (year) expect(m.group).toBe(Number(year[1]));
+      else expect(m.group).toBeGreaterThanOrEqual(1000);
+    }
+    expect(treeV2CrownMasses(OLD, clusters, 'oak')).toEqual(masses);
+  });
+
+  it('дуб: насичений рік — більше купок, і більших, ніж у тихого', () => {
+    const at = { ...BUSY, memories: [], plans: [], wishes: [], places: [], media: [], events: [], milestones: [], daysOff: [] };
+    const rich = Array.from({ length: 60 }, (_, i) => ({ id: 1 + i, date: '2024-06-01' }));
+    const model = buildTreeV2Model({ ...at, asOf: '2030-06-01', memories: rich });
+    const masses = treeV2CrownMasses(model, treeV2Skeleton(model, 'oak').clusters, 'oak');
+    const own = (year: number) => masses.filter((m) => m.group === year);
+    const size = (year: number) => own(year).reduce((s, m) => s + m.scale[0], 0) / own(year).length;
+    expect(own(1).length).toBeGreaterThanOrEqual(own(0).length * 2);
+    expect(size(1)).toBeGreaterThan(size(0) * 1.15);
+  });
+
+  it('дуб: верхівка тримається крони — між найвищою гілкою року й шапкою нема голого стовбура (регресія)', () => {
+    for (const asOf of ['2026-12-20', '2032-12-20', '2042-12-20', '2062-12-20']) {
+      const model = buildTreeV2Model({ ...BUSY, asOf });
+      const masses = treeV2CrownMasses(model, treeV2Skeleton(model, 'oak').clusters, 'oak');
+      const low = Math.min(...masses.filter((m) => m.group >= 1000).map((m) => m.centre[1] - m.scale[1]));
+      const high = Math.max(...masses.filter((m) => m.group < 1000).map((m) => m.centre[1] + m.scale[1]));
+      expect(low - high).toBeLessThan(0.04 * model.height);
+    }
   });
 
   it('молоде дерево — проста крона, старе — складна', () => {
     const young = buildTreeV2Model({ ...BUSY, asOf: BUSY.asOf });
-    const groupsOf = (model: typeof OLD) => new Set(treeV2CrownMasses(model, treeV2Skeleton(model, 'oak').clusters).map((m) => m.group)).size;
+    const groupsOf = (model: typeof OLD) => new Set(treeV2CrownMasses(model, treeV2Skeleton(model, 'oak').clusters, 'oak').map((m) => m.group)).size;
     expect(groupsOf(young)).toBeLessThanOrEqual(groupsOf(OLD));
   });
 
   it('кожен кінчик гілки накритий масою: гілка не стирчить голою', () => {
     for (const form of ['oak', 'sakura'] as const) {
       const { clusters } = treeV2Skeleton(OLD, form);
-      const masses = treeV2CrownMasses(OLD, clusters);
+      const masses = treeV2CrownMasses(OLD, clusters, form);
       for (const c of clusters) expect(Math.min(...masses.map((m) => depth(c.centre, m)))).toBeLessThanOrEqual(0.8 + 1e-9);
     }
   });
 
   it('яблука бажань на дубі — на поверхні крони, а не всередині купки', () => {
     const { clusters } = treeV2Skeleton(OLD, 'oak');
-    const masses = treeV2CrownMasses(OLD, clusters);
+    const masses = treeV2CrownMasses(OLD, clusters, 'oak');
     const wishes = treeV2WishPoints(OLD, 'oak');
     expect(wishes.length).toBeGreaterThan(0);
     for (const p of wishes) {

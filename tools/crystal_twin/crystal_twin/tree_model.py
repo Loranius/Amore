@@ -32,7 +32,7 @@ from .hashing import unit
 from .grammar import tier_slot, year_elements
 from .model import _dated_items, _gift_channel, r6
 
-TREE_MODEL_VERSION = "tree-v3/2026-10-04"
+TREE_MODEL_VERSION = "tree-v3/2026-12-26"
 
 # ── Основа росту (не змінена, ADR-0090) ──────────────────────
 FULL_TERM_YEARS = 40.0

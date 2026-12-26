@@ -887,7 +887,7 @@ export function buildCrystalV2Geometry(model: CrystalV2Model, form: CrystalForm 
       const h = child.height * (0.25 + 0.5 * unit(seed, `child${child.year}:spark${s}`));
       sparks.push(...place([0, h, 0]));
     }
-    reach = Math.max(reach, distance + Math.sin((lean * Math.PI) / 180) * child.height + child.radius * (form === 'stalagmite' ? 2 : 1));
+    reach = Math.max(reach, distance + Math.sin((lean * Math.PI) / 180) * child.height + child.radius * (form === 'stalagmite' ? 2 : 1.25));
   }
 
   const total = bodies.reduce((sum, b) => sum + b.tris.length, 0);

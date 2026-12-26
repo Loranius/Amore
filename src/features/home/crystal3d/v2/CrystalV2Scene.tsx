@@ -23,7 +23,7 @@ import {
 import { EvolutionRuntimeProbe, type EvolutionRuntimeMetrics } from '../evolution/EvolutionRuntimeProbe';
 import { readQuality } from '../evolution/useEvolutionCrystalPipeline';
 import { CRYSTAL_GROUND_BASELINE } from '@/engine/renderer/three';
-import { dioramaFrameHeight, dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
+import { DIORAMA_FRAME_HEIGHT, dioramaIslandRadius } from '@/features/home/diorama/dioramaStyle';
 import { CrystalHomeWorld, castsShadows } from './CrystalHomeWorld';
 import { crystalV2Frame, crystalV2GrowthEvents } from './crystalV2Frame';
 import { useCrystalV2 } from './useCrystalV2';
@@ -73,7 +73,7 @@ export default function CrystalV2Scene() {
   const noBearings = useMemo<readonly number[]>(() => [], []);
   // Острів за референсом (ADR-0221): ширший за колонію, щоб по краю стали
   // арки й колони, а центр лишився кристалу.
-  const island = frame ? dioramaIslandRadius(frame.reach * 1.3) : 0;
+  const island = frame ? dioramaIslandRadius(frame.reach * 1.06) : 0;
 
   // Хроніка росту (ADR-0238): дотик по кристалу, камера огляду й кристал на
   // дату з повзунка. Кадр — сьогоднішній: молодий кристал видно меншим.
@@ -138,7 +138,7 @@ export default function CrystalV2Scene() {
           reduceMotion={reduceMotion}
           artifactSceneRadius={Math.max(frame.reach, island * 0.95)}
           crystalsSceneRadius={Math.max(frame.reach, island * 0.95)}
-          artifactSceneHeight={dioramaFrameHeight(frame.height)}
+          artifactSceneHeight={DIORAMA_FRAME_HEIGHT}
           veinBearings={noBearings}
           veinReach={frame.geodeRadius}
           pose={pose}

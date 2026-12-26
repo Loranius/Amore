@@ -53,7 +53,7 @@ function SpeciesIsland({ demo, theme, reduceMotion }: IslandProps) {
       const model = buildCrystalV2Model(demo.snapshot);
       const geometry = buildCrystalV2Geometry(model);
       const frame = crystalV2Frame(geometry);
-      return { kind: 'crystal' as const, model, geometry, frame, island: dioramaIslandRadius(frame.reach * 1.3) };
+      return { kind: 'crystal' as const, model, geometry, frame, island: dioramaIslandRadius(frame.reach * 1.4) };
     }
     const geometry = buildTreeV2Geometry(buildTreeV2Model(demo.snapshot as never));
     const frame = treeV2Frame(geometry);
