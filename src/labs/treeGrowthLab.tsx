@@ -8,6 +8,7 @@
 //   /tree-growth-lab.html                         — 1, 4, 5, 8, 15, 30 років
 //   /tree-growth-lab.html?years=4,8&hot=2         — рік 2 насичений: його гілка довша й горизонтальніша
 //   /tree-growth-lab.html?fill=0&theme=light      — порожня історія: росте лише час
+//   /tree-growth-lab.html?bare=1                  — голий скелет: стовбур і гілки без листя
 //   /tree-growth-lab.html?form=spruce             — ялина (oak | spruce | sakura, ADR-0237)
 //
 // Сторінка не входить у збірку продукту: лише dev-сервер.
@@ -38,7 +39,11 @@ function Island({ years, fill, hot, theme, x, form }: { years: number; fill: num
     const extra = hot.filter((y) => y < years).flatMap((y) =>
       Array.from({ length: 40 }, (_, k) => ({ id: 500_000 + y * 100 + k, date: `${startYear + y}-05-${String(1 + (k % 28)).padStart(2, '0')}` })));
     const model = buildTreeV2Model({ ...base, memories: [...(base.memories ?? []), ...extra] });
-    const geometry = buildTreeV2Geometry(model, form);
+    const grown = buildTreeV2Geometry(model, form);
+    // `?bare=1` — голий скелет: стовбур і гілки без листя й плодів.
+    const none = new Float32Array(0);
+    const geometry = new URLSearchParams(window.location.search).get('bare') !== '1' ? grown
+      : { ...grown, crown: [], leaves: { positions: none, tone: none, autumn: none }, wishes: { positions: none, colour: none, sway: none, anchor: none }, fruits: none, fireflies: none };
     const frame = treeV2Frame(geometry);
     return { model, geometry, frame, island: dioramaIslandRadius(frame.reach * 0.9) };
   }, [years, fill, hot, form]);

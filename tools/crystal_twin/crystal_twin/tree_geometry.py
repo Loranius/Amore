@@ -68,13 +68,13 @@ def crown_join(model: dict[str, Any]) -> float:
 
 def crown_top(model: dict[str, Any]) -> float:
     """Верх провідника: у зрілого дуба нижчий, щоб верхівка не стояла окремо."""
-    return (0.86 - 0.2 * crown_join(model)) * model["height"]
+    return (0.86 - 0.06 * crown_join(model)) * model["height"]
 
 
 def tier_height(model: dict[str, Any], tier: int) -> float:
     """Висота, на якій ярус `tier` виходить зі стовбура (ADR-0237)."""
     opened = next((b["year"] for b in model["yearBranches"] if b["tier"] == tier), 0)
-    return 0.62 * min(height_at(opened + 1), model["height"])
+    return 0.78 * min(height_at(opened + 1), model["height"])
 
 
 def _trunk_at(d, y):
@@ -95,6 +95,13 @@ def trunk_point(model: dict[str, Any], trunk_dir, y: float):
             base[2] + math.sin(az) * bow + math.cos(az) * back)
 
 
+def trunk_tangent(model: dict[str, Any], trunk_dir, y: float):
+    """Напрям стовбура на висоті `y` — дзеркало `trunkTangent` у TS."""
+    a = trunk_point(model, trunk_dir, max(0.0, y - 0.02))
+    b = trunk_point(model, trunk_dir, y + 0.02)
+    return _norm((b[0] - a[0], b[1] - a[1], b[2] - a[2]))
+
+
 def skeleton(model: dict[str, Any]) -> dict[str, Any]:
     """Стовбур сегментами до ярусів, гілки років, гілки верхівки — в одиницях сцени."""
     seed = model["startDate"]
@@ -108,7 +115,8 @@ def skeleton(model: dict[str, Any]) -> dict[str, Any]:
     clusters: list[dict[str, Any]] = []
 
     def trunk_rel(y):
-        return 1.0 - 0.55 * min(1.0, y / H)
+        # Стовбур віддає товщину гілкам (ADR-0296).
+        return 1.0 - 0.74 * min(1.0, y / H) ** 0.85
 
     def grow(start, direction, length, order, last, key, radius, thinning):
         end = _add(start, _mul(direction, length))
@@ -146,38 +154,49 @@ def skeleton(model: dict[str, Any]) -> dict[str, Any]:
         key = f"y{yb['year']}"
         y = stops[yb["tier"]]
         az = yb["slot"] * 360.0 / yb["size"] + yb["tier"] * 137.5 + (unit(seed, f"{key}:az") - 0.5) * 24.0
-        el = 50.0 - 30.0 * yb["fertility"] + (unit(seed, f"{key}:el") - 0.5) * 8.0
+        sag = 10.0 * (1.0 - math.exp(-yb["age"] / 7.0))
+        el = max(8.0, 50.0 - 30.0 * yb["fertility"] - sag + (unit(seed, f"{key}:el") - 0.5) * 8.0)
         d = (math.cos(math.radians(el)) * math.cos(math.radians(az)), math.sin(math.radians(el)),
              math.cos(math.radians(el)) * math.sin(math.radians(az)))
         grown = 1.0 - math.exp(-(yb["age"] + 0.25) / 2.0)
         # 0.5 → 0.4 (власник, 2026-09-29: «гілки дерев занадто довгі»).
-        reach = 0.4 * H / (1.0 + 0.18 * yb["tier"])
+        reach = 0.4 * H / (1.0 + 0.1 * yb["tier"])
         # Насичений рік — довга товста гілка з багатьма купками (ADR-0291).
         rich = year_richness(yb["activity"])
-        stretch = (0.6 + 0.85 * rich) * (1.0 - 0.35 * maturity(model))
+        stretch = (0.6 + 0.85 * rich) * (1.0 - 0.3 * maturity(model))
         length = reach * (0.35 + 0.65 * grown) * stretch * (0.9 + 0.2 * unit(seed, f"{key}:len"))
         forks = (0.4 + 2.6 * rich + 0.6 * min(1.0, yb["age"] / 6.0)) * min(1.0, yb["age"] + 0.15)
         last = 1 + min(3, math.floor(forks + 0.5))
         # Плавний вихід зі стовбура: спершу вздовж нього, потім назовні.
         start = trunk_point(model, trunk_dir, y)
-        a = trunk_point(model, trunk_dir, max(0.0, y - 0.02))
-        b = trunk_point(model, trunk_dir, y + 0.02)
-        along = _norm((b[0] - a[0], b[1] - a[1], b[2] - a[2]))
+        along = trunk_tangent(model, trunk_dir, y)
         exit_dir = _norm(_add(_mul(d, 0.65), _mul(along, 0.35)))
         mid = _add(start, _mul(exit_dir, length * 0.3))
-        r0 = trunk_rel(y) * 0.34 * (0.6 + 0.4 * grown) * (0.7 + 0.5 * rich)
+        r0 = (trunk_rel(y) * (0.6 + 0.4 * grown) * 0.305 * (0.8 + 0.3 * rich)
+              * (1.0 + 0.25 * min(1.0, yb["age"] / 12.0)))
         branches.append({"start": start, "end": mid, "r0": r0 * 1.06, "r1": r0, "order": 1, "key": f"{key}~"})
         grow(mid, d, length * 0.8, 1, last, key, r0, 0.6)
 
     top = trunk_point(model, trunk_dir, top_y)
-    n = model["crownLimbs"]
-    for i in range(n):
+    # Верхівка (ADR-0296): провідник угору, решта гілок — нижче, кожна на своїй висоті.
+    crown_turn = 360.0 * unit(seed, "crown:az")
+    for i in range(model["crownLimbs"]):
         key = f"c{i}"
-        az = i * 360.0 / n + (unit(seed, f"{key}:az") - 0.5) * 40.0
-        el = 55.0 - 4.0 * crown_join(model) + 15.0 * unit(seed, f"{key}:el")
+        az = crown_turn + 137.5 * i + (unit(seed, f"{key}:az") - 0.5) * 30.0
+        el = (72.0 if i == 0 else 46.0 - 4.0 * i) + 10.0 * unit(seed, f"{key}:el")
         d = (math.cos(math.radians(el)) * math.cos(math.radians(az)), math.sin(math.radians(el)),
              math.cos(math.radians(el)) * math.sin(math.radians(az)))
-        grow(top, d, 0.28 * H * (0.85 + 0.3 * unit(seed, f"{key}:len")), 1, 2, key, trunk_rel(top_y) * 0.6, 0.6)
+        length = (0.22 if i == 0 else 0.23) * H * (0.85 + 0.3 * unit(seed, f"{key}:len"))
+        if i == 0:
+            grow(top, d, length, 1, 2, key, trunk_rel(top_y) * 0.8, 0.6)
+            continue
+        y = top_y - (0.05 * i - 0.01) * H
+        start = trunk_point(model, trunk_dir, y)
+        exit_dir = _norm(_add(_mul(d, 0.65), _mul(trunk_tangent(model, trunk_dir, y), 0.35)))
+        mid = _add(start, _mul(exit_dir, length * 0.3))
+        r0 = trunk_rel(y) * 0.42
+        branches.append({"start": start, "end": mid, "r0": r0 * 1.06, "r1": r0, "order": 1, "key": f"{key}~"})
+        grow(mid, d, length * 0.8, 1, 2, key, r0, 0.6)
 
     girth = model["trunkRadius"] * TREE_GIRTH
     for b in branches:

@@ -1,5 +1,5 @@
 // ============================================================
-// Острів кристала (ADR-0294): скеля з уступами, дерен, сніг, берег.
+// Острів героя (ADR-0294, ADR-0296): скеля з уступами, дерен, берег.
 // ------------------------------------------------------------
 // Власник: «острів … виглядає незавершено». Острів був однією сіткою, де
 // фарбу мав кожен трикутник: сніг і трава рвались клинами від центру, а
@@ -10,17 +10,24 @@
 //   * дерен — звисає над краєм нерівними язиками;
 //   * скеля — тріщинуваті стовпи брил, кожен з уступами на своїй висоті;
 //   * берег — мокра смуга, каміння, узимку крига;
-//   * зарості й камені — купами, біля країв, ніколи перед кристалом.
+//   * зарості й камені — купами, біля країв, ніколи перед героєм.
 //
-// Земля під героєм рівна й не вища за нуль: на ній стоїть колонія. Модуль
-// чистий (лише масиви), одиниці — сцени, усе з хешу дати початку.
+// Кристал і дерево стоять на тій самій скелі. Різниться земля: під
+// кристалом вона рівна й не вища за нуль, взимку в снігу, а за ним росте
+// гайок; під деревом — купол лугу (`treeIslandGround`), на якому стоять
+// трава й квіти, без ялинок, зате з очеретом і корчем при березі.
+//
+// Модуль чистий (лише масиви), одиниці — сцени, усе з хешу дати початку.
 // ============================================================
 import { unit } from '@/engine/species/crystalV2/hash';
 import type { Season } from '@/engine/species/grammar/season';
+import { treeIslandGround } from '@/features/home/crystal3d/treeV2/treeIsland';
 import { Painter, chunk, flower, polar, type IslandMesh, type V3 } from '@/features/home/crystal3d/v2/sanctuary/brushes';
 import { spruce } from './lakeForest';
 import { LAKE_DEPTH } from './lakeLevel';
 import { LAKE_PAINT } from './lakePalette';
+
+export type LakeSpecies = 'crystal' | 'tree';
 
 const TAU = Math.PI * 2;
 
@@ -63,9 +70,15 @@ export function cut(poly: readonly Spot[]): { over: Spot[]; under: Spot[]; seam:
   return { over, under, seam };
 }
 
-export function buildCrystalIsle(seed: string, R: number, season: Season = 'summer'): IslandMesh {
+/**
+ * Острів під героєм. Верх — рівно та земля, на якій герой стоїть: нуль
+ * кристала або купол трави дерева. Пору року має лише кристал: крона дерева
+ * зелена цілий рік, і сніг під нею був би чужим.
+ */
+export function buildLakeIsle(species: LakeSpecies, seed: string, R: number, season: Season = 'summer'): IslandMesh {
   const p = new Painter();
-  const winter = season === 'winter';
+  const tree = species === 'tree';
+  const winter = !tree && season === 'winter';
   const u = (key: string) => unit(seed, `isle:${key}`);
   const dice = (key: string) => 2 * u(key) - 1;
 
@@ -80,9 +93,14 @@ export function buildCrystalIsle(seed: string, R: number, season: Season = 'summ
     0.68 * noise(tag, x * scale, z * scale) + 0.32 * noise(`${tag}+`, x * scale * 2.3, z * scale * 2.3);
 
   const [p1, p2, p3] = [u('p1') * TAU, u('p2') * TAU, u('p3') * TAU];
-  /** Край землі, у радіусах: миси й затоки, та ніколи не ближче рівного кола героя. */
-  const edge = (a: number) => 0.955 + 0.05 * Math.sin(a * 2 + p1) + 0.034 * Math.sin(a * 5 + p2) + 0.022 * Math.sin(a * 9 + p3);
+  /**
+   * Край землі, у радіусах: миси й затоки, та ніколи не ближче рівного кола
+   * героя. Луг дерева сягає 0.92 радіуса, тож його берег лежить далі.
+   */
+  const edge = (a: number) => (tree ? 1.02 : 0.955) + (tree ? 0.7 : 1) * (0.05 * Math.sin(a * 2 + p1) + 0.034 * Math.sin(a * 5 + p2) + 0.022 * Math.sin(a * 9 + p3));
   const height = (r: number, a: number): number => {
+    // Луг дерева — гладкий купол: на ньому стоять трава й квіти.
+    if (tree) return treeIslandGround(R, r * R) / R - 0.022 * smooth(0.94, 1, r / edge(a));
     const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
     const hollow = smooth(LEVEL, 0.8, r) * 0.03 * noise('dip', x * 5, z * 5);
     return -(hollow + 0.022 * smooth(0.86, 1, r / edge(a)));
@@ -95,6 +113,8 @@ export function buildCrystalIsle(seed: string, R: number, season: Season = 'summ
   /** Голий камінь: рваний комір довкола кореня й кілька плям ближче до краю. */
   const bareAt = (x: number, z: number) => {
     const r = Math.hypot(x, z);
+    // Під деревом — трава до самого кореня; камінь визирає лише ближче до краю.
+    if (tree) return 0.5 * (field('slab', x + 11, z + 11, 3.4) - 0.6) - 0.6 * (1 - smooth(0.6, 0.8, r));
     const collar = 0.42 + 0.34 * (field('bare', x + 3, z + 3, 4.6) - 0.5) - r;
     return Math.max(collar, 0.5 * (field('slab', x + 11, z + 11, 3.4) - 0.68));
   };
@@ -224,7 +244,7 @@ export function buildCrystalIsle(seed: string, R: number, season: Season = 'summ
   p.band(core(SEABED), core(-0.06), LAKE_PAINT.cliff, () => 0.4);
 
   // ── Скельні брили обабіч за кристалом: край має силует ──────
-  for (let k = 0; k < 9; k += 1) {
+  for (let k = 0; k < (tree ? 6 : 9); k += 1) {
     const key = `isle:crag${k}`;
     const a = Math.PI * (k % 2 === 0 ? 1.02 : 1.9) + (0.11 * Math.floor(k / 2) + 0.05 * dice(`${key}:a`)) * (k % 2 === 0 ? 1 : -1);
     const size = R * (0.045 + 0.05 * u(`crag${k}:s`));
@@ -283,10 +303,12 @@ export function buildCrystalIsle(seed: string, R: number, season: Season = 'summ
   }
 
   // ── Трави купинами ──────────────────────────────────────────
-  for (let k = 0; k < 84; k += 1) {
+  // Дерево має свій луг (`meadow.ts`): тут лише висока трава при краї.
+  for (let k = 0; k < (tree ? 110 : 84); k += 1) {
     const key = `tuft${k}`;
-    const a = u(`sedge${Math.floor(k / 6)}`) * TAU + 0.24 * dice(`${key}:a`);
-    const r = 0.69 + (edge(a) - 0.72) * Math.sqrt(u(`${key}:r`));
+    const a = tree ? ((k + u(`${key}:a`)) / 110) * TAU : u(`sedge${Math.floor(k / 6)}`) * TAU + 0.24 * dice(`${key}:a`);
+    const inner = tree ? 0.86 : 0.69;
+    const r = inner + (edge(a) - 0.03 - inner) * Math.sqrt(u(`${key}:r`));
     const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
     if (bareAt(x, z) > 0) continue;
     const [rx, ry, rz] = polar(r * R, a, R * (height(r, a) - 0.006));
@@ -300,6 +322,30 @@ export function buildCrystalIsle(seed: string, R: number, season: Season = 'summ
       p.tri([rx - dx, ry, rz - dz], [rx + dx, ry, rz + dz], [rx + Math.cos(turn) * bend, ry + h * (0.7 + 0.4 * u(`${key}:u${i}`)), rz + Math.sin(turn) * bend],
         dry ? LAKE_PAINT.scree : LAKE_PAINT.grass, 1.05 + 0.3 * u(`${key}:q${i}`));
     }
+  }
+
+  if (tree) {
+    // ── Очерет при березі: стоїть у воді купами, спереду нижчий ──
+    for (let k = 0; k < 14; k += 1) {
+      const a = u(`reed${k}:a`) * TAU;
+      const front = Math.sin(a) > 0.3;
+      const h = R * (front ? 0.08 : 0.15) * (0.8 + 0.5 * u(`reed${k}:h`));
+      for (let i = 0; i < 9; i += 1) {
+        const key = `reed${k}:${i}`;
+        const [x, , z] = polar(R * (edge(a) + 0.1 + 0.09 * u(`${key}:r`)), a + 0.055 * dice(`${key}:a`), 0);
+        const turn = u(`${key}:t`) * TAU;
+        const w = R * 0.0085;
+        const [dx, dz] = [Math.cos(turn) * w, Math.sin(turn) * w];
+        const tall = h * (0.6 + 0.5 * u(`${key}:u`));
+        const bend = tall * 0.22 * dice(`${key}:b`);
+        const mid: V3 = [x + bend * 0.3, water + tall * 0.6, z + bend * 0.2];
+        const tip: V3 = [x + bend, water + tall, z + bend * 0.7];
+        const tone = 0.85 + 0.4 * u(`${key}:c`);
+        p.poly([[x - dx, water - 0.01 * R, z - dz], [x + dx, water - 0.01 * R, z + dz], [mid[0] + dx, mid[1], mid[2] + dz], [mid[0] - dx, mid[1], mid[2] - dz]], LAKE_PAINT.grass, tone * 0.85);
+        p.tri([mid[0] - dx, mid[1], mid[2] - dz], [mid[0] + dx, mid[1], mid[2] + dz], tip, LAKE_PAINT.grass, tone);
+      }
+    }
+    return p.build();
   }
 
   // ── Гайок за кристалом: дрібний, тож кристал поруч велетенський ──

@@ -28,7 +28,7 @@
   "startDate": "2020-02-29",
   "tiers": 2,
   "trunkRadius": 0.085259,
-  "version": "tree-v3/2026-12-26",
+  "version": "tree-v3/2026-12-26b",
   "yearBranches": [
    {
     "activity": 0.0,
@@ -88,12 +88,12 @@
   "years": 5.002156
  },
  "summary": {
-  "branches": 39,
+  "branches": 40,
   "clusters": 22,
-  "crownRadius": 0.9379,
+  "crownRadius": 0.7878,
   "firstBlossom": null,
-  "meadowRadius": 2.9003,
-  "reach": 0.6862,
-  "top": 3.1234
+  "meadowRadius": 2.7802,
+  "reach": 0.5755,
+  "top": 2.924
  }
 }

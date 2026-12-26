@@ -175,3 +175,58 @@ describe('стовбур без щілин (власник, 2026-10-06: «трі
     expect(open).toBe(2 * WOOD_SIDES);
   });
 });
+
+describe('скелет дуба — як у справжнього дерева (ADR-0296)', () => {
+  const at = (year: number, extra: object = {}) => buildTreeV2Model({ ...BUSY, asOf: `${year}-12-20`, ...extra });
+  const bones = (model: typeof OLD) => {
+    const { branches } = treeV2Skeleton(model, 'oak');
+    const trunk = branches.filter((b) => b.order === 0);
+    /** Товщина стовбура на висоті `y`. */
+    const girth = (y: number) => {
+      const s = trunk.find((b) => b.end[1] >= y - 1e-9) ?? trunk.at(-1)!;
+      const t = (y - s.start[1]) / Math.max(1e-9, s.end[1] - s.start[1]);
+      return s.r0 + (s.r1 - s.r0) * t;
+    };
+    const exit = (key: string) => branches.find((b) => b.key === `${key}~`)!;
+    return { branches, trunk, girth, exit, top: trunk.at(-1)!.end[1] };
+  };
+
+  it('стовбур тоншає догори щонайменше вдвічі, а не стоїть стовпом', () => {
+    for (const year of [2026, 2032, 2042, 2062]) {
+      const model = at(year);
+      const { girth, top } = bones(model);
+      expect(girth(top)).toBeLessThan(girth(0.15 * model.height) * 0.5);
+    }
+  });
+
+  it('стара гілка товща відносно стовбура за таку саму молоду і лежить пологіше', () => {
+    const quiet = (year: number) => at(year, { memories: [], plans: [], wishes: [], places: [], media: [], events: [], milestones: [], daysOff: [] });
+    const look = (year: number) => {
+      const { branches, girth, exit } = bones(quiet(year));
+      const b = branches.find((x) => x.key === 'y0')!;
+      const length = Math.hypot(b.end[0] - b.start[0], b.end[1] - b.start[1], b.end[2] - b.start[2]);
+      return { share: exit('y0').r0 / girth(exit('y0').start[1]), rise: (b.end[1] - b.start[1]) / length };
+    };
+    const [young, old] = [look(2024), look(2044)];
+    expect(old.share).toBeGreaterThan(young.share * 1.2);
+    expect(old.rise).toBeLessThan(young.rise);
+  });
+
+  it('кожна гілка виходить зі стовбура, а не висить над його верхом', () => {
+    for (const year of [2023, 2026, 2032, 2042, 2062]) {
+      const { branches, top } = bones(at(year));
+      for (const b of branches.filter((x) => x.key.endsWith('~'))) expect(b.start[1]).toBeLessThanOrEqual(top + 1e-9);
+    }
+  });
+
+  it('верхівка — не мітла: гілки планів виходять на різній висоті, і новий план не пересуває старих', () => {
+    const plans = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 500 + i, date: '2024-03-01' }));
+    // Активність року міняє гілку року, тож порівнюємо лише верхівку.
+    const [few, many] = [bones(at(2032, { plans: plans(1) })), bones(at(2032, { plans: plans(40) }))];
+    const limbs = (b: ReturnType<typeof bones>) => b.branches.filter((x) => /^c\d+/.test(x.key));
+    expect(limbs(many).length).toBeGreaterThan(limbs(few).length);
+    for (const limb of limbs(few)) expect(many.branches.find((x) => x.key === limb.key)).toEqual(limb);
+    const starts = many.branches.filter((x) => /^c\d+~?$/.test(x.key) && !many.branches.some((y) => y.key === `${x.key}~`)).map((x) => x.start[1]);
+    expect(new Set(starts.map((y) => y.toFixed(3))).size).toBe(starts.length);
+  });
+});

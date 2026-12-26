@@ -80,7 +80,11 @@ interface FormRules {
   /** Множник довжини гілки року. */
   stretch: (activity: number, years: number) => number;
   /** Товщина гілки біля стовбура: `chance` — випадок із хешу, 0…1. */
-  girth: (rich: number, chance: number) => number;
+  girth: (rich: number, chance: number, age: number) => number;
+  /** На скільки градусів гілка осідає під своєю вагою за віком. */
+  sag: (age: number) => number;
+  /** Товщина стовбура на висоті `t` (частка висоти дерева), без напливу. */
+  taper: (t: number) => number;
   squash: number;
   leaf: number;
   lean: number;
@@ -93,21 +97,30 @@ function maturity(years: number): number {
   return Math.min(1, Math.max(0, years - 5) / 12);
 }
 
-const unevenGirth = (_rich: number, chance: number) => 0.75 + 0.45 * chance;
+const unevenGirth = (_rich: number, chance: number) => 0.34 * (0.75 + 0.45 * chance);
+const straightTaper = (t: number) => 1 - 0.55 * t;
+const noSag = () => 0;
 
 const FORMS: Record<TreeForm, FormRules> = {
   oak: {
     top: 0.86, rise: 50, fall: 30,
     // 0.5 → 0.4 (власник, 2026-09-29: «гілки дерев занадто довгі»).
-    reach: (H, tier) => (0.4 * H) / (1 + 0.18 * tier),
+    reach: (H, tier) => (0.4 * H) / (1 + 0.1 * tier),
     // Ярусне дерево (ADR-0291, вибір власника): насичений рік — довга товста
     // гілка з багатьма купками, тихий — коротка з однією. Вік додає тихій
     // гілці ще одне розгалуження, тож росте й порожня історія.
     depth: (age, rich) => 1 + Math.min(3, Math.round((0.4 + 2.6 * rich + 0.6 * Math.min(1, age / 6)) * Math.min(1, age + 0.15))),
     // З роками гілки займають меншу частку висоти: дерево йде вгору, а не вшир.
-    stretch: (activity, years) => (0.6 + 0.85 * yearRichness(activity)) * (1 - 0.35 * maturity(years)),
-    girth: (rich) => 0.7 + 0.5 * rich,
-    squash: 0.82, leaf: 1, lean: 1, tierAt: 0.62,
+    stretch: (activity, years) => (0.6 + 0.85 * yearRichness(activity)) * (1 - 0.3 * maturity(years)),
+    // Скелет справжнього дуба (ADR-0296): стара гілка товща за молоду (до
+    // 0.45 стовбура під нею), осідає під вагою, а стовбур віддає товщину
+    // гілкам і вгорі вдвічі тонший — не стовп із мітлою.
+    girth: (rich, _chance, age) => 0.305 * (0.8 + 0.3 * rich) * (1 + 0.25 * Math.min(1, age / 12)),
+    sag: (age) => 10 * (1 - Math.exp(-age / 7)),
+    taper: (t) => 1 - 0.74 * Math.pow(t, 0.85),
+    squash: 0.82, leaf: 1, lean: 1,
+    // 0.62 → 0.78: під кроною видно стовбур, а не кущ від самої трави.
+    tierAt: 0.78,
   },
   // Ялина: стовбур до самої верхівки, гілки майже горизонтальні й коротшають
   // догори — крона конусом; лапи пласкі.
@@ -117,6 +130,8 @@ const FORMS: Record<TreeForm, FormRules> = {
     depth: (age) => 1 + Math.min(1, Math.floor(age / 3)),
     stretch: yearBoost,
     girth: unevenGirth,
+    sag: noSag,
+    taper: straightTaper,
     squash: 0.42, leaf: 1.15, lean: 0.3,
     // Кільце гілок ялини — там, де того року була верхівка.
     tierAt: 0.9,
@@ -130,6 +145,8 @@ const FORMS: Record<TreeForm, FormRules> = {
     depth: (age) => 1 + Math.min(2, Math.floor(age / 2)),
     stretch: yearBoost,
     girth: unevenGirth,
+    sag: noSag,
+    taper: straightTaper,
     squash: 0.6, leaf: 1.12, lean: 2.2, tierAt: 0.62,
   },
 };
@@ -140,12 +157,12 @@ function crownJoin(model: TreeV2Model, form: TreeForm): number {
 }
 
 /**
- * Верх провідника. У зрілого дуба він нижчий: гілки
- * верхівки виходять одразу над останнім ярусом, інакше верхівка стояла
- * окремою шапкою на голому стовбурі (ADR-0291).
+ * Верх провідника. У зрілого дуба він трохи нижчий — одразу над останнім
+ * ярусом (той стоїть не вище 0.78 висоти), інакше верхівка стояла окремою
+ * шапкою на голому стовбурі (ADR-0291, ADR-0296).
  */
 function crownTop(model: TreeV2Model, form: TreeForm): number {
-  return (FORMS[form].top - 0.2 * crownJoin(model, form)) * model.height;
+  return (FORMS[form].top - 0.06 * crownJoin(model, form)) * model.height;
 }
 
 /** Висота, на якій ярус `tier` виходить зі стовбура (ADR-0237). */
@@ -205,7 +222,7 @@ export function treeV2Skeleton(model: TreeV2Model, form: TreeForm = 'oak'): { br
   // Біля землі стовбур розширюється напливом (власник, 2026-10-05: «стовбур
   // трохи товстіший біля основи»); у ялини — скромніше.
   const flare = form === 'spruce' ? 0.2 : 0.5;
-  const trunkRel = (y: number) => (1 - 0.55 * Math.min(1, y / H)) * (1 + flare * Math.exp(-y / (0.06 * H)));
+  const trunkRel = (y: number) => rules.taper(Math.min(1, y / H)) * (1 + flare * Math.exp(-y / (0.06 * H)));
   const trunkPos = (y: number) => treeV2TrunkPoint(model, form, y);
 
   const grow = (start: V3, direction: V3, length: number, order: number, last: number, key: string, radius: number, thinning: number): void => {
@@ -255,7 +272,8 @@ export function treeV2Skeleton(model: TreeV2Model, form: TreeForm = 'oak'): { br
     const y = stops[yb.tier]!;
     const az = (yb.slot * 360) / yb.size + yb.tier * 137.5 + (unit(seed, `${key}:az`) - 0.5) * 24;
     // Тиха гілка дивиться вгору (~50°), насичена майже горизонтальна (~20°).
-    const el = rules.rise - rules.fall * yb.fertility + (unit(seed, `${key}:el`) - 0.5) * 8;
+    // Стара гілка осідає під вагою, але ніколи не лягає нижче за 8°.
+    const el = Math.max(8, rules.rise - rules.fall * yb.fertility - rules.sag(yb.age) + (unit(seed, `${key}:el`) - 0.5) * 8);
     const d: V3 = [Math.cos(rad(el)) * Math.cos(rad(az)), Math.sin(rad(el)), Math.cos(rad(el)) * Math.sin(rad(az))];
     const grown = 1 - Math.exp(-(yb.age + 0.25) / 2);
     const reach = rules.reach(H, yb.tier, y, topY);
@@ -268,7 +286,7 @@ export function treeV2Skeleton(model: TreeV2Model, form: TreeForm = 'oak'): { br
     // прямою балкою-«брусочком» там, де її не прикриває листя (власник,
     // 2026-10-04: «прибери і ці брусочки біля основи гілок»). Різна
     // товщина й довжина (2026-10-05): гілки не однакові, як прикручені.
-    const r0 = trunkRel(y) * 0.34 * (0.6 + 0.4 * grown) * rules.girth(rich, unit(seed, `${key}:girth`));
+    const r0 = trunkRel(y) * (0.6 + 0.4 * grown) * rules.girth(rich, unit(seed, `${key}:girth`), yb.age);
     if (form === 'spruce') {
       grow(start, d, length, 1, last, key, r0, 0.6);
     } else {
@@ -313,12 +331,37 @@ export function treeV2Skeleton(model: TreeV2Model, form: TreeForm = 'oak'): { br
   const top = form === 'spruce' ? trunkAt(trunkDir, topY) : trunkPos(topY);
   // Ялина закінчується шпилем: гостра верхівка над гілками планів.
   if (form === 'spruce') clusters.push({ centre: top, radius: 0.1 * H * leafiness, key: 'spire', squash: 1.7 });
-  for (let i = 0; i < model.crownLimbs; i += 1) {
+  if (form === 'oak') {
+    // Дуб (ADR-0296): стовбур продовжує провідник, а решта гілок верхівки
+    // відходять від стовбура нижче, кожна на своїй висоті. Раніше всі
+    // виходили з однієї точки — «мітла» на стовпі. Місце гілки залежить лише
+    // від її номера: новий план додає гілку й не пересуває старих.
+    const turn = 360 * unit(seed, 'crown:az');
+    for (let i = 0; i < model.crownLimbs; i += 1) {
+      const key = `c${i}`;
+      const az = turn + 137.5 * i + (unit(seed, `${key}:az`) - 0.5) * 30;
+      const el = i === 0 ? 72 + 10 * unit(seed, `${key}:el`) : 46 - 4 * i + 10 * unit(seed, `${key}:el`);
+      const d: V3 = [Math.cos(rad(el)) * Math.cos(rad(az)), Math.sin(rad(el)), Math.cos(rad(el)) * Math.sin(rad(az))];
+      const length = (i === 0 ? 0.22 : 0.23) * H * (0.85 + 0.3 * unit(seed, `${key}:len`));
+      if (i === 0) {
+        grow(top, d, length, 1, 2, key, trunkRel(topY) * 0.8, 0.6);
+        continue;
+      }
+      const y = topY - (0.05 * i - 0.01) * H;
+      const start = trunkPos(y);
+      const exit = norm(add(mul(d, 0.65), mul(trunkTangent(model, form, y), 0.35)));
+      const mid = add(start, mul(exit, length * 0.3));
+      const r0 = trunkRel(y) * 0.42;
+      branches.push({ start, end: mid, r0: r0 * 1.06, r1: r0, order: 1, key: `${key}~` });
+      grow(mid, d, length * 0.8, 1, 2, key, r0, 0.6);
+    }
+  }
+  for (let i = 0; form !== 'oak' && i < model.crownLimbs; i += 1) {
     const key = `c${i}`;
     const az = (i * 360) / model.crownLimbs + (unit(seed, `${key}:az`) - 0.5) * 40;
-    const el = 55 - 4 * crownJoin(model, form) + 15 * unit(seed, `${key}:el`);
+    const el = 55 + 15 * unit(seed, `${key}:el`);
     const d: V3 = [Math.cos(rad(el)) * Math.cos(rad(az)), Math.sin(rad(el)), Math.cos(rad(el)) * Math.sin(rad(az))];
-    const limb = form === 'spruce' ? 0.1 : form === 'sakura' ? 0.24 : 0.28;
+    const limb = form === 'spruce' ? 0.1 : 0.24;
     grow(top, d, limb * H * (0.85 + 0.3 * unit(seed, `${key}:len`)), 1, 2, key, trunkRel(topY) * 0.6, 0.6);
   }
 
@@ -1224,7 +1267,9 @@ export function buildTreeV2Geometry(model: TreeV2Model, form: TreeForm = 'oak'):
   // самим кільцем, і стовбур не закривається ковпачком. Ковпачок під
   // гілками, що входили в нього під кутом, читався світлим «браслетом» на
   // розвилці (власник, 2026-10-06: «обдивись текстуру»).
-  const limbs = spruce ? [] : branches.filter((x) => /^c\d+$/.test(x.key));
+  // Гілка зі своїм виходом (`c1~`) стоїть нижче за верх — вона не провідник.
+  const exits = new Set(branches.filter((x) => x.key.endsWith('~')).map((x) => x.key.slice(0, -1)));
+  const limbs = spruce ? [] : branches.filter((x) => /^c\d+$/.test(x.key) && !exits.has(x.key));
   const rise = (x: TreeV2Branch) => (x.end[1] - x.start[1]) / Math.max(1e-9, Math.hypot(x.end[0] - x.start[0], x.end[1] - x.start[1], x.end[2] - x.start[2]));
   const leader = limbs.length > 0 ? limbs.reduce((best, x) => (rise(x) > rise(best) ? x : best)).key : null;
   if (leader && topTrunk) continued.add(topTrunk.key);

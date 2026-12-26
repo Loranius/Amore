@@ -7,7 +7,7 @@ import { buildCrystalGround, druseAt } from '@/features/home/crystal3d/v2/sanctu
 import { PORTAL_GROUND_Y, portalCameraFrame } from '@/features/home/crystal3d/scene/portalScene';
 import { DIORAMA_PALETTES } from '../dioramaStyle';
 import { LAKE_DEPTH, buildLakeIsle, type LakeSpecies } from './lakeGeometry';
-import { cut } from './crystalIsle';
+import { cut } from './lakeIsle';
 import { buildLakeFog, createFogMaterial, createLakeSkyMaterial, createLakeWater } from './lakeMaterials';
 import { lakeMirrorOf } from './lakeMirror';
 import { LAKE_LAND, LAKE_PAINT, LAKE_PAINTS, LAKE_SKY, LAKE_LOOK, lakeBackdrop, sunAt, underSun } from './lakePalette';
@@ -65,7 +65,7 @@ describe.each(SPECIES)('острів: %s', (species) => {
     expect(isle.positions.every(Number.isFinite)).toBe(true);
     expect(isle.positions.length % 9).toBe(0);
     // Острів кристала дорожчий: брили, сніг із товщиною, крига (ADR-0294).
-    expect(isle.positions.length / 9).toBeLessThan(species === 'crystal' ? 8000 : 5000);
+    expect(isle.positions.length / 9).toBeLessThan(species === 'crystal' ? 8000 : 6000);
   });
 });
 
@@ -113,8 +113,8 @@ describe('острів кристала пам’ятає пару й погод
     expect(highest).toBeLessThan(R * 0.05);
   });
 
-  it('скеля — брили різної ширини й висоти, а не рівні яруси кладки (ADR-0294)', () => {
-    const { positions, paint } = buildLakeIsle('crystal', SEED, R);
+  it.each(SPECIES)('скеля — брили різної ширини й висоти, а не рівні яруси кладки (ADR-0294, ADR-0296): %s', (species) => {
+    const { positions, paint } = buildLakeIsle(species, SEED, R);
     const levels = new Set<number>();
     each(positions, (x, y, z, v) => {
       const rock = paint[v] === LAKE_PAINT.stone || paint[v] === LAKE_PAINT.cliff;
@@ -144,6 +144,38 @@ describe('острів кристала пам’ятає пару й погод
           if (isle.paint[v] === LAKE_PAINT.trunk) expect(Math.hypot(px - x, pz - z)).toBeGreaterThan(R * 0.05);
         });
       }
+    }
+  });
+});
+
+describe('острів дерева — луг на тій самій скелі (ADR-0296)', () => {
+  it('земля є всюди, де ростуть трава й квіти (до 0.92 радіуса), і гладка: латки не вище й не нижче за луг', () => {
+    for (const seed of SEEDS) {
+      const { positions, paint } = buildLakeIsle('tree', seed, R);
+      const reach = new Array<number>(48).fill(0);
+      for (let t = 0; t < paint.length; t += 3) {
+        const ys = [0, 1, 2].map((k) => positions[(t + k) * 3 + 1]!);
+        if (Math.min(...ys) < -0.03 * R || (paint[t] !== LAKE_PAINT.grass && paint[t] !== LAKE_PAINT.scree)) continue;
+        for (let k = 0; k < 3; k += 1) {
+          const [x, z] = [positions[(t + k) * 3]!, positions[(t + k) * 3 + 2]!];
+          const s = Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 48) % 48;
+          reach[s] = Math.max(reach[s]!, Math.hypot(x, z));
+        }
+      }
+      expect(Math.min(...reach)).toBeGreaterThan(R * 0.92);
+    }
+  });
+
+  it('біля дерева — сама трава, камінь визирає лише ближче до краю; снігу й ялинок немає в жодну пору', () => {
+    for (const season of ['winter', 'spring', 'summer', 'autumn'] as const) {
+      const { positions, paint } = buildLakeIsle('tree', SEED, R, season);
+      const seen = new Set<number>();
+      each(positions, (x, y, z, v) => {
+        seen.add(paint[v]!);
+        if (y > 0 && Math.hypot(x, z) < R * 0.55) expect(paint[v]).toBe(LAKE_PAINT.grass);
+      });
+      for (const none of [LAKE_PAINT.snow, LAKE_PAINT.pine, LAKE_PAINT.trunk]) expect(seen.has(none)).toBe(false);
+      expect(seen.has(LAKE_PAINT.scree)).toBe(true);
     }
   });
 });
