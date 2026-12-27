@@ -5,13 +5,14 @@ import { describe, expect, it } from 'vitest';
 // ============================================================
 // Кегль береться зі шкали, а не з голови (ADR-0266, ADR-0270, ADR-0279).
 // ------------------------------------------------------------
-// Поза правилом — світи зі своєю шкалою: піксельна гра й лабораторії 3D.
+// Поза правилом — світи зі своєю шкалою: піксельна гра, лабораторії 3D і
+// «Зона» — окрема сторінка, яка стилів порталу не вантажить (ADR-0303).
 // ============================================================
 
 const SRC = __dirname;
 const files = globSync('**/*.css', { cwd: SRC })
   .map((file) => file.replaceAll('\\', '/'))
-  .filter((file) => !/(^|\/)game\/|[Ll]ab|evolutionPreview/.test(file))
+  .filter((file) => !/(^|\/)(game|zone)\/|[Ll]ab|evolutionPreview/.test(file))
   .sort();
 const read = (file: string) => readFileSync(join(SRC, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 

@@ -33,6 +33,7 @@ const serviceWorkerPath = resolve(dist, 'sw.js');
 
 assert(await exists(indexPath), 'pages_build_missing_index');
 assert(await exists(manifestPath), 'pages_build_missing_manifest');
+assert(await exists(resolve(dist, 'zone.html')), 'pages_build_missing_zone_page');
 assert(await exists(serviceWorkerPath), 'pages_build_missing_service_worker');
 
 const indexHtml = await readFile(indexPath, 'utf8');

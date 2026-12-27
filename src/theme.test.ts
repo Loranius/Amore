@@ -150,7 +150,8 @@ describe('одна мова стилів на весь портал', () => {
 
   it('родина шрифту одна й лежить у самому порталі', () => {
     const families = new Set<string>();
-    for (const file of SHEETS) {
+    // «Зона» — окрема сторінка зі своїми шрифтами; портал її стилів не вантажить (ADR-0303).
+    for (const file of SHEETS.filter((sheet) => !sheet.replaceAll('\\', '/').includes('features/zone/'))) {
       postcss.parse(read(file)).walkDecls('font-family', (decl) => {
         if (decl.parent?.type === 'atrule') return;
         families.add(decl.value);

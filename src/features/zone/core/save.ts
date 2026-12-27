@@ -1,0 +1,72 @@
+// Прогрес на телефоні. Вкладку Safari може викинути з пам'яті будь-коли, тож
+// пишемо після кожного кроку, а читаємо з недовірою: зіпсований запис — це
+// початок гри, а не порожній екран.
+
+export const SAVE_KEY = 'zone:progress:v1';
+
+export interface Progress {
+  readonly version: 1;
+  /** Знайомство з провідником уже було. */
+  readonly met: boolean;
+  /** Де стоїть гравчиня. */
+  readonly point: string | null;
+  /** Відкриті спогади, у порядку знімання. */
+  readonly memories: readonly string[];
+  readonly sound: boolean;
+}
+
+export const EMPTY_PROGRESS: Progress = { version: 1, met: false, point: null, memories: [], sound: true };
+
+export type KeyValueStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+export function parseProgress(raw: string | null): Progress {
+  if (raw === null) return EMPTY_PROGRESS;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return EMPTY_PROGRESS;
+  }
+  if (typeof value !== 'object' || value === null) return EMPTY_PROGRESS;
+  const record = value as Record<string, unknown>;
+  if (record.version !== 1) return EMPTY_PROGRESS;
+  const memories = Array.isArray(record.memories)
+    ? [...new Set(record.memories.filter((id): id is string => typeof id === 'string'))]
+    : [];
+  return {
+    version: 1,
+    met: record.met === true,
+    point: typeof record.point === 'string' ? record.point : null,
+    memories,
+    sound: record.sound !== false,
+  };
+}
+
+/** Сховище може бути закрите (приватний режим, заборона даних) — гра йде й без нього. */
+export function loadProgress(store: KeyValueStore | null): Progress {
+  if (!store) return EMPTY_PROGRESS;
+  try {
+    return parseProgress(store.getItem(SAVE_KEY));
+  } catch {
+    return EMPTY_PROGRESS;
+  }
+}
+
+/** Чи вдалося зберегти: гра показує попередження, а не вдає, що все гаразд. */
+export function saveProgress(store: KeyValueStore | null, progress: Progress): boolean {
+  if (!store) return false;
+  try {
+    store.setItem(SAVE_KEY, JSON.stringify(progress));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function browserStore(): KeyValueStore | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}

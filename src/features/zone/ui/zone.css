@@ -1,0 +1,229 @@
+/* Зона оживає: власний світ, не портал. Метал приладу, папір фотокартки й
+   одне тепле світло — бурштин означає «тут є кадр» і більше нічого. */
+:root {
+  --ink: #131b1d;
+  --case: #232e30;
+  --paper: #f5efe1;
+  --paper-ink: #2a2723;
+  --mist: #e6eceb;
+  --mist-dim: #b9c6c6;
+  --amber: #ffb84d;
+  --amber-hot: #ffd48a;
+  --radius-hair: 3px;
+  --radius-sm: 9px;
+  --radius-md: 14px;
+  --radius-lg: 23px;
+  --display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --text: 'Onest Variable', system-ui, sans-serif;
+  --hand: 'Caveat Variable', 'Bradley Hand', cursive;
+  --top: max(14px, env(safe-area-inset-top));
+  --bottom: max(18px, calc(env(safe-area-inset-bottom) + 6px));
+  --side: max(18px, env(safe-area-inset-left));
+}
+
+html, body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  position: fixed;
+  inset: 0;
+  -webkit-text-size-adjust: 100%;
+}
+#zone {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: var(--text);
+  color: var(--mist);
+}
+#zone canvas.zone-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.zone-hud, .zone-hotspots { position: absolute; inset: 0; pointer-events: none; }
+.zone-hud button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: none; }
+.zone-hud button:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+.zone-hud [hidden] { display: none !important; }
+.zone-hud svg { display: block; width: 100%; height: 100%; }
+
+/* ── Титул ── */
+.zone-title {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
+  padding: 0 calc(var(--side) + 8px) calc(var(--bottom) + 30px);
+  background: linear-gradient(to top, rgb(19 27 29 / .88), rgb(19 27 29 / .42) 36%, transparent 62%);
+  opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s .6s;
+}
+[data-mode='title'] .zone-title { opacity: 1; visibility: visible; transition-delay: 0s; }
+.zone-title h1 {
+  margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(72px, 25vw, 132px); line-height: .82;
+  letter-spacing: -.01em; max-width: 4.4ch; color: var(--paper);
+}
+.zone-title p { margin: 18px 0 26px; font-size: 18px; line-height: 1.45; max-width: 26ch; color: var(--mist); }
+.zone-hud .zone-start {
+  pointer-events: auto; min-height: 58px; padding: 0 30px; border-radius: var(--radius-md); background: var(--amber); color: #2b1c05;
+  font-weight: 650; font-size: 18px; transition: transform .16s ease-out, background-color .16s;
+}
+.zone-hud .zone-start:active { transform: scale(.97); background: var(--amber-hot); }
+
+/* ── Верх ── */
+.zone-hud .zone-sound {
+  position: absolute; top: var(--top); right: var(--side); width: 46px; height: 46px; padding: 11px; border-radius: 50%;
+  pointer-events: auto; background: rgb(19 27 29 / .5); color: var(--mist);
+}
+.zone-hud .zone-again {
+  position: absolute; top: var(--top); left: var(--side); min-height: 46px; padding: 0 18px; border-radius: var(--radius-lg); font-size: 15px;
+  pointer-events: auto; background: rgb(19 27 29 / .5);
+}
+[data-mode='print'] .zone-sound, [data-mode='print'] .zone-again, [data-mode='title'] .zone-again { visibility: hidden; }
+
+/* ── Нижня панель ── */
+.zone-bar {
+  position: absolute; left: var(--side); right: var(--side); bottom: var(--bottom); height: 92px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  transition: transform .4s cubic-bezier(.2,.8,.2,1), opacity .3s;
+}
+[data-mode='title'] .zone-bar, [data-mode='print'] .zone-bar { transform: translateY(130%); opacity: 0; visibility: hidden; }
+[data-mode='talk'] .zone-bar { opacity: 0; visibility: hidden; }
+.zone-dosimeter { width: 92px; height: 92px; justify-self: start; filter: drop-shadow(0 4px 10px rgb(0 0 0 / .35)); }
+.zone-dosimeter .case { fill: var(--case); }
+.zone-dosimeter .rim { fill: #101719; stroke: #42524f; stroke-width: 1.4; }
+.zone-dosimeter .well { fill: #1b2527; }
+.zone-dosimeter .scale rect { fill: #3a4847; transition: fill .16s; }
+.zone-dosimeter .scale rect.on { fill: var(--amber); }
+.zone-dosimeter .arrow { transform-origin: 0 0; }
+.zone-dosimeter .arrow path { fill: var(--paper); }
+.zone-dosimeter .led { fill: #ff6a3c; opacity: .18; }
+.is-quiet .zone-dosimeter .arrow path { fill: #5b6a69; }
+
+.zone-hud .zone-camera {
+  grid-column: 2; width: 84px; height: 84px; padding: 23px; border-radius: 50%; pointer-events: auto;
+  background: var(--paper); color: var(--paper-ink); box-shadow: 0 0 0 5px rgb(19 27 29 / .45), 0 6px 18px rgb(0 0 0 / .3);
+  transition: transform .16s ease-out, background-color .2s;
+}
+.zone-hud .zone-camera:active { transform: scale(.94); }
+[data-mode='camera'] .zone-camera svg { opacity: 0; }
+.zone-hud[data-mode='camera'] .zone-camera { box-shadow: 0 0 0 5px rgb(19 27 29 / .55), 0 0 0 8px var(--paper); }
+.zone-hud[data-mode='camera'][data-framing='locked'] .zone-camera { background: var(--amber); box-shadow: 0 0 0 5px rgb(19 27 29 / .55), 0 0 0 8px var(--amber); }
+.zone-hud .zone-side { grid-column: 3; grid-row: 1; justify-self: end; pointer-events: auto; width: 58px; height: 58px; }
+.zone-hud .zone-lower { padding: 17px; border-radius: 50%; background: rgb(19 27 29 / .62); display: none; }
+[data-mode='camera'] .zone-lower { display: block; }
+[data-mode='camera'] .zone-reprint { display: none; }
+.zone-hud .zone-reprint {
+  height: 70px; border: 4px solid var(--paper); border-bottom-width: 13px; background: #6d7376 center / cover; border-radius: var(--radius-hair);
+  transform: rotate(4deg); box-shadow: 0 4px 12px rgb(0 0 0 / .35);
+}
+
+/* ── Куди повернутись ── */
+.zone-edge {
+  position: absolute; top: 44%; width: 38px; height: 38px; color: var(--amber); opacity: 0; transition: opacity .25s;
+  filter: drop-shadow(0 0 7px rgb(0 0 0 / .55));
+}
+.zone-edge-left { left: 8px; }
+.zone-edge-left svg { transform: scaleX(-1); }
+.zone-edge-right { right: 8px; }
+[data-mode='explore'] .zone-edge.on, [data-mode='camera'] .zone-edge.on { opacity: 1; animation: zone-nudge 1.3s ease-in-out infinite; }
+@keyframes zone-nudge { 50% { opacity: .45; } }
+
+/* ── Точки переходу ── */
+/* Зона дотику більша за кільце; точка на землі — 58px від її верху. */
+.zone-hud .zone-hotspot { position: absolute; left: -52px; top: -58px; width: 104px; height: 88px; pointer-events: auto; }
+.zone-hotspot i {
+  position: absolute; width: 84px; height: 30px; left: 10px; top: 43px; border-radius: 50%; transform: scale(var(--size, 1));
+  border: 3px solid var(--paper); background: rgb(245 239 225 / .16); box-shadow: 0 0 0 1px rgb(19 27 29 / .25);
+  animation: zone-ring 2.4s ease-in-out infinite;
+}
+@keyframes zone-ring { 50% { border-color: var(--amber); } }
+.zone-hotspot span {
+  position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); white-space: nowrap; font-size: 15px; font-weight: 550;
+  padding: 5px 11px 6px; border-radius: var(--radius-sm); background: rgb(19 27 29 / .72); color: var(--paper);
+}
+.zone-hotspots { opacity: 0; visibility: hidden; transition: opacity .3s; }
+[data-mode='explore'] .zone-hotspots { opacity: 1; visibility: visible; }
+.zone-hud .zone-guide-spot { position: absolute; left: 0; top: 0; border-radius: 40%; }
+[data-mode='explore'] .zone-guide-spot { pointer-events: auto; }
+
+/* ── Видошукач ── */
+.zone-lens { position: absolute; left: 0; top: 0; opacity: 0; visibility: hidden; color: var(--paper); }
+[data-mode='camera'] .zone-lens { opacity: 1; visibility: visible; }
+.zone-lens .c { position: absolute; width: 30px; height: 30px; border: 3px solid currentColor; transition: border-color .2s; }
+.zone-lens .tl { left: -3px; top: -3px; border-right: 0; border-bottom: 0; }
+.zone-lens .tr { right: -3px; top: -3px; border-left: 0; border-bottom: 0; }
+.zone-lens .bl { left: -3px; bottom: -3px; border-right: 0; border-top: 0; }
+.zone-lens .br { right: -3px; bottom: -3px; border-left: 0; border-top: 0; }
+.zone-lens .focus {
+  position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%;
+  border: 1.5px solid rgb(245 239 225 / .75); transition: transform .3s cubic-bezier(.2,.8,.2,1), border-color .2s;
+}
+[data-framing='locked'] .zone-lens { color: var(--amber); }
+[data-framing='locked'] .zone-lens .focus { transform: scale(.72); border: 3px solid var(--amber); }
+.zone-lens-status {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); white-space: nowrap; font-weight: 600; font-size: 15px;
+  padding: 5px 12px 6px; border-radius: var(--radius-sm); background: rgb(19 27 29 / .66); color: var(--paper);
+}
+[data-framing='locked'] .zone-lens-status { background: var(--amber); color: #2b1c05; }
+
+/* ── Провідник говорить ── */
+.zone-speech {
+  position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--bottom) + 112px); max-width: 480px; margin: 0 auto;
+  padding: 15px 18px 16px; border-radius: var(--radius-md); background: var(--paper); color: var(--paper-ink); box-shadow: 0 10px 30px rgb(0 0 0 / .3);
+  opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity .22s ease-out, transform .22s ease-out, visibility 0s .22s;
+}
+.zone-speech.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; pointer-events: auto; }
+.zone-speech[data-kind='talk'] { bottom: var(--bottom); padding-bottom: 12px; }
+.zone-speech[data-kind='hint'] { pointer-events: none; }
+[data-mode='title'] .zone-speech, [data-mode='print'] .zone-speech { display: none; }
+.zone-speech-name { margin: 0 0 5px; font-weight: 700; font-size: 16px; }
+.zone-speech-name span { margin-left: 7px; font-weight: 450; font-size: 14px; color: #6b6458; }
+.zone-speech-text { margin: 0; font-size: 17px; line-height: 1.42; text-wrap: pretty; }
+.zone-hud .zone-speech-next { display: flex; align-items: center; gap: 8px; margin: 4px -6px 0 auto; min-height: 44px; padding: 0 8px; font-weight: 650; font-size: 16px; color: #8a4a08; }
+.zone-speech-next svg { width: 21px; height: 21px; }
+.zone-speech[data-kind='hint'] .zone-speech-next { display: none; }
+
+/* ── Фотокартка ── */
+.zone-print {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+  padding: var(--top) 24px var(--bottom); background: rgb(14 20 22 / .74); opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s;
+}
+[data-mode='print'] .zone-print { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.zone-print-card {
+  width: min(82vw, 50dvh, 400px); padding: 13px 13px 0; background: var(--paper); border-radius: var(--radius-hair); box-shadow: 0 20px 50px rgb(0 0 0 / .5);
+  transform: translateY(60dvh) rotate(7deg);
+}
+[data-mode='print'] .zone-print-card { transform: rotate(-1.6deg); transition: transform .9s cubic-bezier(.16,.9,.24,1); }
+.zone-print-frame { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #2b2a2c; }
+.zone-print-shot canvas, .zone-print-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.zone-print-caption {
+  margin: 0; min-height: 84px; padding: 11px 6px 15px; font-family: var(--hand); font-size: 27px; line-height: 1.12; font-weight: 550;
+  color: #2f3a56; text-wrap: balance; display: flex; align-items: center; justify-content: center; text-align: center;
+}
+.is-developing .zone-print-photo { animation: zone-develop 2.6s 2.1s cubic-bezier(.4,0,.3,1) both; }
+.is-developing .zone-print-caption { animation: zone-ink .9s 3.9s ease-out both; }
+.is-developing .zone-print-done { animation: zone-ink .5s 4.6s ease-out both; }
+@keyframes zone-develop { from { opacity: 0; filter: brightness(2.1) saturate(.15); } to { opacity: 1; filter: none; } }
+@keyframes zone-ink { from { opacity: 0; } }
+.zone-hud .zone-print-done { min-height: 54px; padding: 0 28px; border-radius: var(--radius-md); background: var(--amber); color: #2b1c05; font-weight: 650; font-size: 17px; }
+
+/* ── Спалах, завіса, повідомлення ── */
+.zone-flash, .zone-veil { position: absolute; inset: 0; opacity: 0; }
+.zone-flash { background: #fffaf0; }
+.zone-veil { background: var(--ink); }
+.zone-notice {
+  position: absolute; left: var(--side); right: var(--side); top: calc(var(--top) + 58px); padding: 12px 16px; border-radius: var(--radius-md);
+  background: var(--ink); font-size: 15px; line-height: 1.4; opacity: 0; transition: opacity .25s;
+}
+.zone-notice.on { opacity: 1; }
+.zone-rotate { position: absolute; inset: 0; display: none; place-items: center; background: var(--ink); pointer-events: auto; font-size: 18px; text-align: center; }
+@media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) { .zone-rotate { display: grid; } }
+.zone-fatal { position: absolute; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; font-size: 18px; line-height: 1.5; }
+.zone-debug {
+  position: absolute; left: 10px; top: calc(var(--top) + 54px); padding: 7px 10px; border-radius: var(--radius-sm); background: rgb(0 0 0 / .7); pointer-events: none;
+  font: 12px/1.45 ui-monospace, monospace; color: #cfe; white-space: pre; z-index: 5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zone-hotspot i, .zone-edge.on { animation: none !important; }
+  .zone-print-card, [data-mode='print'] .zone-print-card { transform: rotate(-1.6deg); transition: none; }
+  .is-developing .zone-print-photo { animation-duration: 1s; animation-timing-function: linear; }
+}
