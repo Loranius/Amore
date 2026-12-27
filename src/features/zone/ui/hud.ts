@@ -3,7 +3,7 @@
 import type { Reading } from '../core/dosimeter';
 import type { Framing } from '../core/dosimeter';
 import type { Rect } from '../render/engine';
-import { GUIDE_ROLE, UI } from '../content/texts';
+import { CASE, CREDITS, GUIDE_ROLE, UI } from '../content/texts';
 import { ICONS } from './icons';
 
 export interface HudHandlers {
@@ -17,9 +17,17 @@ export interface HudHandlers {
   onPrintClosed(): void;
   onReopenPrint(): void;
   onAgain(): void;
+  onCase(): void;
+  onCaseClosed(): void;
 }
 
-export type HudMode = 'title' | 'talk' | 'explore' | 'camera' | 'walk' | 'print';
+export type HudMode = 'title' | 'talk' | 'explore' | 'camera' | 'walk' | 'print' | 'case';
+
+export interface CaseEntry {
+  readonly kind: 'clue' | 'artefact';
+  /** null — ще не знайдено. */
+  readonly found: { readonly title: string; readonly note: string } | null;
+}
 
 const SEGMENTS = 11;
 
@@ -45,6 +53,9 @@ function gaugeSegments(): string {
     return `<rect data-seg="${i}" x="-1.7" y="-31" width="3.4" height="7.5" rx="1.2" transform="rotate(${angle})"/>`;
   }).join('');
 }
+
+/** Відступ підпису від краю екрана, пікселі. */
+const LABEL_MARGIN = 10;
 
 export class Hud {
   readonly root = element('div', 'zone-hud');
@@ -76,6 +87,13 @@ export class Hud {
   private readonly printPhoto = element('img', 'zone-print-photo');
   private readonly printCaption = element('p', 'zone-print-caption');
   private readonly printClose: HTMLButtonElement;
+  private readonly caseButton: HTMLButtonElement;
+  private readonly caseCount = element('b', '');
+  private readonly labelHalf = new Map<string, number>();
+  private readonly case = element('div', 'zone-case');
+  private readonly caseTitle = element('h2', '');
+  private readonly caseList = element('ol', '');
+  private readonly caseBack: HTMLButtonElement;
   private advance: (() => void) | null = null;
   private hintTimer = 0;
   private litSegments = -1;
@@ -136,12 +154,24 @@ export class Hud {
     this.printClose = button('zone-print-done', UI.closePrint, UI.closePrint, handlers.onPrintClosed);
     this.print.append(card, this.printClose);
 
+    this.caseButton = button('zone-case-open', CASE.open, `<i>${ICONS.folder}</i><span>${CASE.label}</span>`, handlers.onCase);
+    this.caseButton.append(this.caseCount);
+    this.case.setAttribute('role', 'dialog');
+    this.case.setAttribute('aria-modal', 'true');
+    this.case.setAttribute('aria-label', CASE.label);
+    this.caseBack = button('zone-case-back', CASE.back, CASE.back, handlers.onCaseClosed);
+    const folder = element('div', 'zone-case-folder');
+    const credits = element('details', 'zone-case-credits');
+    credits.append(element('summary', '', CASE.credits), ...CREDITS.map((line) => element('p', '', line)));
+    folder.append(this.caseTitle, this.caseList, this.caseBack, this.againButton, credits);
+    this.case.append(folder);
+
     this.notice.setAttribute('role', 'status');
     const bar = element('div', 'zone-bar');
     bar.append(this.dosimeter, this.cameraButton, this.lowerButton, this.printButton);
     this.root.append(
       this.hotspots, this.guideButton, this.lens, this.edges.left, this.edges.right, bar, this.speech,
-      this.againButton, this.title, this.print, this.soundButton, this.notice, this.flash, this.veil,
+      this.caseButton, this.title, this.case, this.print, this.soundButton, this.notice, this.flash, this.veil,
       element('div', 'zone-rotate', `<p>${UI.rotate}</p>`),
     );
     this.setMode('title');
@@ -159,6 +189,7 @@ export class Hud {
     this.cameraButton.setAttribute('aria-label', camera ? UI.shoot : UI.raise);
     this.print.inert = mode !== 'print';
     this.title.inert = mode !== 'title';
+    this.case.inert = mode !== 'case';
   }
 
   setResume(resume: boolean): void {
@@ -200,7 +231,7 @@ export class Hud {
     this.lensStatus.textContent = framing === 'locked' ? UI.locked : framing === 'far' ? UI.far : UI.seek;
   }
 
-  setHotspots(points: readonly { readonly id: string; readonly label: string; readonly x: number; readonly y: number; readonly scale: number }[]): void {
+  setHotspots(points: readonly { readonly id: string; readonly label: string; readonly x: number; readonly y: number; readonly scale: number }[], screenWidth: number): void {
     const seen = new Set<string>();
     for (const point of points) {
       seen.add(point.id);
@@ -209,7 +240,12 @@ export class Hud {
         spot = button('zone-hotspot', `Перейти: ${point.label}`, `<i></i><span>${point.label}</span>`, () => this.handlers.onWalk(point.id));
         this.spots.set(point.id, spot);
         this.hotspots.append(spot);
+        this.labelHalf.set(point.id, (spot.querySelector('span')?.offsetWidth ?? 0) / 2 + LABEL_MARGIN);
       }
+      // Кільце стоїть на своєму місці, а підпис біля краю екрана відсувається всередину.
+      const half = this.labelHalf.get(point.id) ?? 0;
+      const label = Math.min(Math.max(point.x, half), screenWidth - half);
+      spot.style.setProperty('--label', `${(label - point.x).toFixed(1)}px`);
       spot.style.transform = `translate(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px)`;
       spot.style.setProperty('--size', point.scale.toFixed(3));
     }
@@ -217,6 +253,7 @@ export class Hud {
       if (seen.has(id)) continue;
       spot.remove();
       this.spots.delete(id);
+      this.labelHalf.delete(id);
     }
   }
 
@@ -266,8 +303,40 @@ export class Hud {
     await this.veil.animate([{ opacity: toDark ? 0 : 1 }, { opacity: toDark ? 1 : 0 }], { duration: ms, fill: 'forwards', easing: 'ease-in-out' }).finished;
   }
 
+  /** Темрява посеред довгого переходу. */
+  setVeil(share: number): void {
+    this.veil.style.opacity = share.toFixed(3);
+  }
+
+  setCase(title: string, entries: readonly CaseEntry[]): void {
+    this.caseTitle.textContent = title;
+    this.caseCount.textContent = `${entries.filter((entry) => entry.found).length}/${entries.length}`;
+    this.caseList.replaceChildren(...entries.map(({ kind, found }) => {
+      const item = element('li', found ? `is-${kind}` : 'is-unknown');
+      item.append(element('small', '', kind === 'clue' ? CASE.clue : CASE.artefact));
+      item.append(element('strong', '', found?.title ?? (kind === 'clue' ? CASE.unknownClue : CASE.unknownArtefact)));
+      if (found) item.append(element('p', '', found.note));
+      return item;
+    }));
+  }
+
+  openCase(): void {
+    this.caseBack.focus({ preventScroll: true });
+  }
+
+  /** Доказ — це сам кадр із підписом: спогади проступають лише з артефактів. */
+  showEvidence(caption: string, shot: HTMLCanvasElement): void {
+    this.printShot.replaceChildren(shot);
+    this.printPhoto.hidden = true;
+    this.printCaption.textContent = caption;
+    this.print.classList.remove('is-developing');
+    this.print.setAttribute('aria-label', caption);
+    this.printClose.focus({ preventScroll: true });
+  }
+
   /** `shot` — щойно зроблений кадр: на папері спершу він, а з нього проступає спогад. */
   showPrint(photo: string, caption: string, shot: HTMLCanvasElement | null): void {
+    this.printPhoto.hidden = false;
     this.printShot.replaceChildren(...(shot ? [shot] : []));
     this.printPhoto.src = photo;
     this.printPhoto.alt = caption;

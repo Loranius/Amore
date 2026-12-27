@@ -1,12 +1,13 @@
 // Хід гри: хто зараз діє і що з цього видно. Рушій малює, HUD показує, а
 // правила — чисті функції в `core/`.
 import { Sound } from './audio/sound';
-import type { ZoneContent } from './content/source';
-import { AFTER_WHEEL, EMPTY_SHOT, HINTS, INTRO, UI, withGuide } from './content/texts';
+import type { Memory, ZoneContent } from './content/source';
+import { CASE_TITLE, EMPTY_SHOT, FINDINGS, HINTS, INTRO, UI, withGuide, type Finding } from './content/texts';
 import { frameTarget, readDosimeter, SILENT, type Framing } from './core/dosimeter';
 import { IDLE_SECONDS, nextHint } from './core/hints';
 import { aim, coast, createLook, drag, shortestAngle, stop, type LookState, type Spot } from './core/look';
 import { createRng } from './core/rng';
+import { guideSpot, routeTo, strideAt, strideOf, type Route, type Stride } from './core/route';
 import { EMPTY_PROGRESS, loadProgress, saveProgress, type KeyValueStore, type Progress } from './core/save';
 import type { LocationFactory, PhotoTarget, Viewpoint, ZoneLocation } from './locations/types';
 import { Engine, type Rect } from './render/engine';
@@ -14,13 +15,19 @@ import { Hud, type HudMode } from './ui/hud';
 
 const TAP_SLOP = 9;
 const PHOTO_WIDTH = 720;
-const AWAKEN_SECONDS = 8;
+/** Скільки котиться хвиля: доказ оживляє куточок, артефакт — усе місто. */
+const AWAKEN_SECONDS = { clue: 2.6, artefact: 8 } as const;
+/** Метрів за секунду. */
+const WALK_SPEED = 4.4;
 const EYE_STEP = 0.034;
 
 interface Walk {
   readonly from: Spot;
   readonly to: Viewpoint;
   readonly fromLook: LookState;
+  readonly toLook: LookState;
+  readonly distance: number;
+  readonly stride: Stride;
   readonly duration: number;
   elapsed: number;
   steps: number;
@@ -84,12 +91,12 @@ export class Game {
     this.location = this.engine.enter(options.createLocation);
     this.sound = new Sound(this.progress.sound);
 
-    const saved = this.location.points.find((p) => p.id === this.progress.point && this.isOpen(p));
-    this.point = saved ?? this.location.points[0]!;
+    this.point = this.location.points.find((p) => p.id === this.progress.point) ?? this.location.points[0]!;
     this.eye = this.point.at;
     const facing = aim(this.eye, this.point.facing);
-    this.look = createLook(facing.yaw, facing.pitch);
-    this.location.guideTo(this.point.guide, true);
+    // Перший кадр гри — листівка з площею, а далі погляд одразу шукає дорогу.
+    this.look = this.progress.met ? this.lookFrom(this.point) : createLook(facing.yaw, facing.pitch);
+    this.sendGuide(this.point, true);
     for (const target of this.location.targets) {
       if (this.progress.memories.includes(target.id)) this.awakening.set(target.id, 1);
     }
@@ -105,11 +112,13 @@ export class Game {
       onPrintClosed: () => this.closePrint(),
       onReopenPrint: () => this.reopenPrint(),
       onAgain: () => this.restart(),
+      onCase: () => this.openCase(),
+      onCaseClosed: () => this.leaveCase(),
     });
     this.hud.setGuide(this.content.guideName);
     this.hud.setSound(this.progress.sound);
     this.hud.setResume(this.progress.met);
-    this.refreshAlbum();
+    this.refreshCase();
     this.host.append(this.canvas, this.hud.root);
 
     this.observer = new ResizeObserver(() => this.resize());
@@ -179,7 +188,10 @@ export class Game {
     for (const type of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) {
       document.addEventListener(type, (event) => event.preventDefault(), { signal, passive: false });
     }
-    document.addEventListener('touchmove', (event) => event.preventDefault(), { signal, passive: false });
+    document.addEventListener('touchmove', (event) => {
+      // Тека зі справою довша за екран — її гортають.
+      if (!(event.target as Element).closest?.('.zone-case-folder')) event.preventDefault();
+    }, { signal, passive: false });
 
     window.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && this.mode === 'camera') this.lowerCamera();
@@ -270,20 +282,24 @@ export class Game {
 
   private walkTo(id: string): void {
     const to = this.location.points.find((p) => p.id === id);
-    if (this.mode !== 'explore' || !to || !this.isOpen(to) || !this.point.links.includes(id)) return;
+    if (this.mode !== 'explore' || !to || !this.point.links.includes(id)) return;
     this.hud.clearHint();
-    this.location.guideTo(to.guide, false);
     const distance = Math.hypot(to.at.x - this.eye.x, to.at.z - this.eye.z);
     this.setMode('walk');
     if (this.calm.matches) {
       void this.blink(to);
       return;
     }
+    const stride = strideOf(distance);
+    this.sendGuide(to, false);
     this.walk = {
       from: this.eye,
       to,
       fromLook: this.look,
-      duration: Math.min(4.2, Math.max(1.8, distance / 4.6)),
+      toLook: this.lookFrom(to),
+      distance,
+      stride,
+      duration: Math.max(1.8, stride.length / WALK_SPEED),
       elapsed: 0,
       steps: 0,
     };
@@ -292,9 +308,9 @@ export class Game {
   /** Для тих, кого захитує: перехід через темряву замість ходи. */
   private async blink(to: Viewpoint): Promise<void> {
     await this.hud.fade(true, 220);
-    const facing = aim(to.at, to.facing);
     this.eye = to.at;
-    this.look = createLook(facing.yaw, facing.pitch);
+    this.look = this.lookFrom(to);
+    this.sendGuide(to, true);
     this.arrive(to);
     await this.hud.fade(false, 260);
   }
@@ -316,17 +332,19 @@ export class Game {
       this.hud.hint(target ? EMPTY_SHOT[framing === 'far' ? 'far' : 'off'] : HINTS.rest, 6);
       return;
     }
+    const finding = this.finding(target.id);
     const memory = this.content.memories.get(target.id);
-    if (!memory) throw new Error(`zone: no memory for ${target.id}`);
+    if (target.kind === 'artefact' && !memory) throw new Error(`zone: no memory for ${target.id}`);
     const shot = this.engine.capture({ eye: this.eye, look: this.look, lens: this.lens, dim: 1 }, this.time, PHOTO_WIDTH);
     this.look = stop(this.look);
     this.location.awaken(target.id);
     this.awakening.set(target.id, 0);
-    // Спогад записано ще до того, як картка виїхала: закрита вкладка його не з'їсть.
+    // Знахідку записано ще до того, як картка виїхала: закрита вкладка її не з'їсть.
     this.save({ memories: [...this.progress.memories, target.id] });
     this.hud.clearHint();
-    this.hud.showPrint(memory.photo, memory.caption, shot);
-    this.refreshAlbum();
+    if (memory) this.hud.showPrint(memory.photo, memory.caption, shot);
+    else this.hud.showEvidence(finding.title, shot);
+    this.refreshCase();
     this.setMode('print');
   }
 
@@ -339,17 +357,28 @@ export class Game {
   }
 
   private reopenPrint(): void {
-    const id = this.progress.memories.at(-1);
-    const memory = id === undefined ? undefined : this.content.memories.get(id);
+    const memory = this.lastMemory();
     if (this.mode !== 'explore' || !memory) return;
     this.hud.showPrint(memory.photo, memory.caption, null);
     this.setMode('print');
   }
 
-  private async awakened(): Promise<void> {
+  private async awakened(target: PhotoTarget): Promise<void> {
+    this.sendGuide(this.point, false);
     this.setMode('talk');
-    await this.hud.talk(AFTER_WHEEL);
+    await this.hud.talk(this.finding(target.id).after);
     this.setMode('explore');
+  }
+
+  private openCase(): void {
+    if (this.mode !== 'explore') return;
+    this.hud.clearHint();
+    this.setMode('case');
+    this.hud.openCase();
+  }
+
+  private leaveCase(): void {
+    if (this.mode === 'case') this.setMode('explore');
   }
 
   private restart(): void {
@@ -367,7 +396,7 @@ export class Game {
       inReach: target !== null && Math.hypot(target.at.x - this.eye.x, target.at.z - this.eye.z) <= target.reach,
       cameraUp: this.mode === 'camera',
       framing,
-      facing: target !== null && Math.abs(shortestAngle(this.look.yaw, aim(this.eye, target.at).yaw)) < 0.6,
+      facing: target !== null && Math.abs(shortestAngle(this.look.yaw, aim(this.eye, this.route(this.point.id)?.next?.at ?? target.at).yaw)) < 0.6,
     });
     this.hud.hint(HINTS[id]);
   }
@@ -381,8 +410,37 @@ export class Game {
 
   // ── Стан ────────────────────────────────────────────────
 
-  private isOpen(point: Viewpoint): boolean {
-    return point.after === undefined || this.progress.memories.includes(point.after);
+  private finding(id: string): Finding {
+    const finding = FINDINGS[id];
+    if (!finding) throw new Error(`zone: no words for ${id}`);
+    return finding;
+  }
+
+  private lastMemory(): Memory | undefined {
+    const id = this.progress.memories.filter((found) => this.content.memories.has(found)).at(-1);
+    return id === undefined ? undefined : this.content.memories.get(id);
+  }
+
+  /** Дорога до наступної знахідки; null — усе знайдено. */
+  private route(from: string): Route<Viewpoint> | null {
+    const target = this.target();
+    return target && routeTo(this.location.points, from, target.at, target.reach);
+  }
+
+  /** Щойно дійшли: погляд уже там, куди йти далі або що знімати. */
+  private lookFrom(point: Viewpoint): LookState {
+    const next = this.route(point.id)?.next;
+    const facing = aim(point.at, next ? { ...next.at, y: next.at.y + 1.2 } : point.facing);
+    return createLook(facing.yaw, facing.pitch);
+  }
+
+  private guideAt(point: Viewpoint): { readonly x: number; readonly z: number } {
+    const next = this.route(point.id)?.next;
+    return next ? guideSpot(point.at, next.at) : guideSpot(point.at, this.target()?.at ?? point.facing, 3.4, 1.5);
+  }
+
+  private sendGuide(point: Viewpoint, instant: boolean): void {
+    this.location.guideTo(this.guideAt(point), instant);
   }
 
   private target(): PhotoTarget | null {
@@ -391,13 +449,17 @@ export class Game {
 
   private framing(target: PhotoTarget): Framing {
     const half = this.engine.lensHalfAngles(this.lens);
-    return frameTarget(this.look, this.eye, target.at, target.reach, half.horizontal, half.vertical);
+    const through = { ...this.look, pitch: this.look.pitch + half.lift };
+    return frameTarget(through, this.eye, target.at, target.reach, half.horizontal, half.vertical);
   }
 
-  private refreshAlbum(): void {
-    const id = this.progress.memories.at(-1);
-    this.hud.setAlbum(id === undefined ? null : this.content.memories.get(id)?.photo ?? null);
-    this.hud.setAgain(id !== undefined);
+  private refreshCase(): void {
+    const found = new Set(this.progress.memories);
+    this.hud.setAlbum(this.lastMemory()?.photo ?? null);
+    this.hud.setAgain(found.size > 0);
+    this.hud.setCase(CASE_TITLE, this.location.targets.map(({ id, kind }) => ({
+      kind, found: found.has(id) ? this.finding(id) : null,
+    })));
   }
 
   // ── Кадр ────────────────────────────────────────────────
@@ -419,9 +481,9 @@ export class Game {
     this.engine.render(
       { eye: this.eye, look: view, lens: this.mode === 'camera' ? this.lens : null, dim: this.raised },
       this.time,
-      this.awakening.size > 0,
     );
-    const life = this.awakening.size === 0 ? 0 : Math.max(...this.awakening.values());
+    // Музика повертається з артефактом; доказ додає лише кілька нот.
+    const life = Math.max(0, ...this.location.targets.map((t) => (this.awakening.get(t.id) ?? 0) * (t.kind === 'artefact' ? 1 : 0.3)));
     this.sound.setLife(Math.max(life, this.mode === 'camera' ? 0.85 : 0, this.mode === 'print' ? 0.55 : 0));
     this.sound.update();
     this.stepHud(dt);
@@ -431,23 +493,30 @@ export class Game {
     walk.elapsed += dt;
     const t = Math.min(1, walk.elapsed / walk.duration);
     const eased = t * t * (3 - 2 * t);
-    const { from, to } = walk;
-    const stride = walk.elapsed * Math.PI * 1.9;
+    const { from, to, distance } = walk;
+    const { share, dark } = strideAt(walk.stride, distance, eased * walk.stride.length);
+    const pace = walk.elapsed * Math.PI * 1.9;
     const settle = Math.sin(t * Math.PI);
+    this.hud.setVeil(dark);
     this.eye = {
-      x: from.x + (to.at.x - from.x) * eased + Math.sin(stride) * 0.018 * settle,
-      y: to.at.y + Math.abs(Math.sin(stride)) * EYE_STEP * settle - EYE_STEP * 0.5 * settle,
-      z: from.z + (to.at.z - from.z) * eased,
+      x: from.x + (to.at.x - from.x) * share + Math.sin(pace) * 0.018 * settle,
+      y: to.at.y + Math.abs(Math.sin(pace)) * EYE_STEP * settle - EYE_STEP * 0.5 * settle,
+      z: from.z + (to.at.z - from.z) * share,
     };
-    const steps = Math.floor(stride / Math.PI);
+    const steps = Math.floor(pace / Math.PI);
     if (steps > walk.steps) {
       walk.steps = steps;
       this.sound.step();
     }
-    const facing = aim(to.at, to.facing);
+    // Спершу повертаємось обличчям до дороги, під кінець — туди, що далі.
+    const road = aim(from, to.at);
+    const turn = Math.min(1, t / 0.3), rest = Math.max(0, (t - 0.62) / 0.38);
+    const ease = (v: number) => v * v * (3 - 2 * v);
+    const yaw = walk.fromLook.yaw + shortestAngle(walk.fromLook.yaw, road.yaw) * ease(turn);
+    const pitch = walk.fromLook.pitch * (1 - ease(turn)) + 0.03 * ease(turn);
     this.look = createLook(
-      walk.fromLook.yaw + shortestAngle(walk.fromLook.yaw, facing.yaw) * eased,
-      walk.fromLook.pitch + (facing.pitch - walk.fromLook.pitch) * eased,
+      yaw + shortestAngle(yaw, walk.toLook.yaw) * ease(rest),
+      pitch + (walk.toLook.pitch - pitch) * ease(rest),
     );
     if (t < 1) return;
     this.eye = to.at;
@@ -465,12 +534,12 @@ export class Game {
       let life = before;
       // Хвиля чекає, доки картку закрито: оживає на очах, а не за папером.
       if (before < 1 && this.mode !== 'print') {
-        life = Math.min(1, before + dt / (this.calm.matches ? 2 : AWAKEN_SECONDS));
+        life = Math.min(1, before + dt / (this.calm.matches ? 2 : AWAKEN_SECONDS[target.kind]));
         this.awakening.set(target.id, life);
-        if (life === 1) void this.awakened();
+        if (life === 1) void this.awakened(target);
       }
-      zone.set(target.origin.x, target.origin.y, target.origin.z, life === 0 ? 0 : 8 + (target.spread - 8) * life ** 2.1);
-      sky = Math.max(sky, Math.min(1, Math.max(0, (life - 0.12) / 0.6)));
+      zone.set(target.origin.x, target.origin.y, target.origin.z, life === 0 ? 0 : 8 + (target.spread - 8) * life ** (target.kind === 'clue' ? 1.2 : 2.6));
+      if (target.kind === 'artefact') sky = Math.max(sky, Math.min(1, Math.max(0, (life - 0.12) / 0.6)));
       if (life > 0 && life < 1) glow = Math.max(glow, Math.min(1, life * 12) * (1 - life));
     });
     uSkyLife.value = sky * sky * (3 - 2 * sky);
@@ -480,7 +549,10 @@ export class Game {
   private stepHud(dt: number): void {
     const target = this.target();
     const searching = target !== null && (this.mode === 'explore' || this.mode === 'camera' || this.mode === 'walk');
-    const reading = target && searching ? readDosimeter(this.look, this.eye, target.at, target.reach) : SILENT;
+    const route = searching ? this.route(this.point.id) : null;
+    const reading = target && route
+      ? readDosimeter(this.look, this.eye, route.next?.at ?? target.at, target.reach, route.next ? route.distance : undefined)
+      : SILENT;
     this.hud.setReading(reading, searching);
     if (searching) {
       this.untilTick -= dt * reading.ticksPerSecond;
@@ -500,14 +572,14 @@ export class Game {
   }
 
   private placeHotspots(): void {
-    const open = this.location.points.filter((p) => this.point.links.includes(p.id) && this.isOpen(p));
+    const open = this.location.points.filter((p) => this.point.links.includes(p.id));
     this.hud.setHotspots(open.flatMap((p) => {
       const at = this.engine.project({ x: p.at.x, y: 0.02, z: p.at.z });
       if (!at || at.x < -60 || at.x > this.width + 60) return [];
       const distance = Math.hypot(p.at.x - this.eye.x, p.at.z - this.eye.z);
-      return [{ id: p.id, label: p.label, x: at.x, y: at.y, scale: Math.min(1.25, Math.max(0.62, 13 / distance)) }];
-    }));
-    const { guide } = this.point;
+      return [{ id: p.id, label: p.label, x: at.x, y: at.y, scale: Math.min(1.25, Math.max(0.5, 13 / distance)) }];
+    }), this.width);
+    const guide = this.guideAt(this.point);
     const at = this.engine.project({ x: guide.x, y: 0.5, z: guide.z });
     const distance = Math.hypot(guide.x - this.eye.x, guide.z - this.eye.z);
     this.hud.setGuideSpot(at ? { x: at.x, y: at.y, size: Math.max(56, (1.15 / distance) * this.height * 0.77) } : null);

@@ -12,7 +12,7 @@
 
 export const MAX_ZONES = 4;
 
-const COMMON = /* glsl */ `
+export const COMMON = /* glsl */ `
 uniform float uTime;
 uniform float uLens;
 uniform float uBaseLife;
@@ -55,17 +55,17 @@ float waveEdge(vec3 p) {
 }
 `;
 
-const SKY = /* glsl */ `
+export const SKY = /* glsl */ `
 vec3 quietSky(vec3 d) {
   float h = max(d.y, 0.0);
-  return mix(vec3(0.335, 0.405, 0.415), vec3(0.120, 0.165, 0.190), smoothstep(0.0, 0.75, h));
+  return mix(vec3(0.505, 0.545, 0.555), vec3(0.300, 0.340, 0.365), smoothstep(0.0, 0.8, h));
 }
 vec3 liveSky(vec3 d) {
   float h = max(d.y, 0.0);
   float toSun = dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))) * 0.5 + 0.5;
-  vec3 horizon = mix(vec3(0.86, 0.36, 0.24), vec3(1.35, 0.74, 0.27), toSun);
-  vec3 middle = mix(vec3(0.46, 0.26, 0.40), vec3(0.72, 0.42, 0.34), toSun);
-  vec3 zenith = vec3(0.095, 0.155, 0.36);
+  vec3 horizon = mix(vec3(0.62, 0.50, 0.42), vec3(1.12, 0.74, 0.36), toSun);
+  vec3 middle = mix(vec3(0.27, 0.36, 0.50), vec3(0.46, 0.44, 0.46), toSun);
+  vec3 zenith = vec3(0.070, 0.165, 0.40);
   vec3 c = mix(horizon, middle, smoothstep(0.0, 0.26, h));
   return mix(c, zenith, smoothstep(0.14, 0.72, h));
 }
@@ -75,7 +75,7 @@ vec3 horizonColor(vec3 d, float life) {
 }
 `;
 
-const FINISH = /* glsl */ `
+export const FINISH = /* glsl */ `
 vec3 finish(vec3 c, float life) {
   c *= mix(1.0, uDim, 1.0 - uLens);
   c = max(c, 0.0);
@@ -93,57 +93,22 @@ vec3 finish(vec3 c, float life) {
 }
 `;
 
-/** Місце вершини колеса: обід крутиться, кабіни лишаються рівно. */
-const WHEEL_VERTEX = /* glsl */ `
-#ifdef WHEEL
-attribute vec2 aSpin;
-uniform float uWheel;
-uniform vec4 uHub;
-void spin(inout vec3 p, inout vec3 n) {
-  if (aSpin.y > 0.5 && aSpin.y < 1.5) {
-    float s = sin(uWheel), c = cos(uWheel);
-    vec2 r = p.xy - uHub.xy;
-    p.xy = uHub.xy + vec2(r.x * c - r.y * s, r.x * s + r.y * c);
-    n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
-  } else if (aSpin.y > 1.5) {
-    float a = aSpin.x + uWheel;
-    p.xy += uHub.xy + vec2(cos(a), sin(a)) * uHub.w;
-  }
-}
-#endif
-#ifdef GROW
-attribute vec3 aPivot;
-#endif
-`;
-
 export const SURFACE_VERTEX = /* glsl */ `
 attribute vec3 color;
-/** x — власне світло, y — гойдання вітром, z — іржа (або найменший розмір рослини), w — фаза. */
+/** x — власне світло, y — гойдання вітром, z — іржа, w — фаза. */
 attribute vec4 aData;
 varying vec3 vColor;
 varying vec4 vData;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 ${COMMON}
-${WHEEL_VERTEX}
 void main() {
   vec3 p = position;
   vec3 n = normal;
-#ifdef WHEEL
-  spin(p, n);
-#endif
-#ifdef GROW
-  float grown = lifeAt((modelMatrix * vec4(aPivot, 1.0)).xyz);
-  float back = grown * grown * (3.0 - 2.0 * grown);
-  back += sin(back * 3.14159) * 0.22;
-  p = aPivot + (p - aPivot) * mix(aData.z, 1.0, back);
-#endif
   vec4 world = modelMatrix * vec4(p, 1.0);
-#ifndef DEPTH_ONLY
   float wind = lifeAt(world.xyz) * aData.y;
   world.x += sin(uTime * 1.5 + world.x * 0.35 + world.z * 0.22 + aData.w) * wind;
   world.z += cos(uTime * 1.1 + world.z * 0.31 + aData.w) * wind * 0.6;
-#endif
   vColor = color;
   vData = aData;
   vWorld = world.xyz;
@@ -152,30 +117,14 @@ void main() {
 }
 `;
 
-export const DEPTH_FRAGMENT = /* glsl */ `void main() { gl_FragColor = vec4(1.0); }`;
-
 export const SURFACE_FRAGMENT = /* glsl */ `
 varying vec3 vColor;
 varying vec4 vData;
 varying vec3 vWorld;
 varying vec3 vNormalW;
-uniform sampler2DShadow uShadow;
-uniform mat4 uShadowMatrix;
 ${COMMON}
 ${SKY}
 ${FINISH}
-
-float sunlight(vec3 world, vec3 n) {
-  vec4 s = uShadowMatrix * vec4(world + n * 0.09, 1.0);
-  vec3 c = s.xyz / s.w;
-  if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
-  c.z -= 0.0012;
-  const float t = 1.0 / 2048.0;
-  return (texture(uShadow, c + vec3(-0.7 * t, -0.3 * t, 0.0))
-        + texture(uShadow, c + vec3(0.7 * t, 0.3 * t, 0.0))
-        + texture(uShadow, c + vec3(-0.3 * t, 0.7 * t, 0.0))
-        + texture(uShadow, c + vec3(0.3 * t, -0.7 * t, 0.0))) * 0.25;
-}
 
 void main() {
   vec3 toEye = cameraPosition - vWorld;
@@ -186,35 +135,12 @@ void main() {
   float life = lifeAt(vWorld);
   float glow = vData.x;
   vec3 base = vColor;
-  float wet = 0.0;
 
-#ifdef GROUND
-  // Бетонні плити з мохом у швах і калюжами, де стоїть небо.
-  float path = 1.0 - smoothstep(26.0, 34.0, max(abs(vWorld.x), abs(vWorld.z + 6.0) * 0.72));
-  vec2 slab = vWorld.xz / 2.6;
-  slab.x += step(1.0, mod(slab.y, 2.0)) * 0.5;
-  vec2 cell = floor(slab), f = abs(fract(slab) - 0.5);
-  float tone = hash21(cell + 3.1);
-  float large = vnoise(vWorld.xz * 0.16 + 4.0);
-  float fine = vnoise(vWorld.xz * 2.3);
-  float seam = smoothstep(0.465, 0.494, max(f.x, f.y) + (fine - 0.5) * 0.02);
-  float fade = 1.0 - smoothstep(18.0, 55.0, dist);
-  vec3 concrete = vec3(0.262, 0.262, 0.246) * (0.80 + tone * 0.30 * fade + (fine - 0.5) * 0.22 * fade + (large - 0.5) * 0.35);
-  vec3 moss = vec3(0.105, 0.150, 0.050);
-  float mossy = max(seam * 0.85 * fade, smoothstep(0.60, 0.82, large + (fine - 0.5) * 0.25) * 0.75);
-  vec3 grass = vec3(0.150, 0.190, 0.062) * (0.7 + fine * 0.6);
-  base = mix(grass, mix(concrete, moss, mossy), path);
-  wet = smoothstep(0.60, 0.68, vnoise(vWorld.xz * 0.21 + 17.0) + (fine - 0.5) * 0.05) * path;
-  base *= 1.0 - wet * 0.5;
-#else
   float patchy = vnoise(vWorld.xy * 1.7 + vWorld.z * 1.3) * 0.65 + vnoise(vWorld.zy * 5.3 + vWorld.x) * 0.35;
-  #ifndef GROW
   float rust = smoothstep(0.42, 0.72, patchy) * vData.z * mix(1.0, 0.28, life);
   base = mix(base, vec3(0.205, 0.082, 0.034) * (0.6 + patchy), rust);
   // Патьоки знизу догори: бетон і фарба темніють біля землі.
   base *= mix(0.74, 1.0, smoothstep(0.0, 2.2, vWorld.y + patchy * 0.8));
-  #endif
-#endif
 
   float grey = dot(base, vec3(0.30, 0.59, 0.11));
 
@@ -228,34 +154,21 @@ void main() {
   vec3 lit = vec3(0.0);
   if (life > 0.001) {
     float facing = dot(n, uSunDir);
-    #ifdef GROW
-    float direct = clamp(facing * 0.6 + 0.4, 0.0, 1.0);
-    #else
     float direct = max(facing, 0.0);
-    #endif
-    float open = direct > 0.0 ? sunlight(vWorld, n) : 0.0;
     vec3 ambient = mix(vec3(0.42, 0.31, 0.33), vec3(0.50, 0.56, 0.86), up);
     vec3 half_ = normalize(uSunDir - view);
-    float gloss = pow(max(dot(n, half_), 0.0), 28.0) * 0.35 * open;
-    lit = base * 1.08 * (ambient + vec3(3.15, 1.86, 0.86) * direct * open) + vec3(1.0, 0.66, 0.34) * gloss;
+    float gloss = pow(max(dot(n, half_), 0.0), 28.0) * 0.35;
+    lit = base * 1.08 * (ambient + vec3(3.15, 1.86, 0.86) * direct) + vec3(1.0, 0.66, 0.34) * gloss;
     float twinkle = 0.78 + 0.22 * sin(uTime * 2.6 + vData.w);
     lit += vColor * glow * twinkle;
   }
 
   vec3 c = mix(still, lit, life);
 
-#ifdef GROUND
-  if (wet > 0.0) {
-    vec3 r = reflect(view, normalize(vec3((fine - 0.5) * 0.03 * life, 1.0, (large - 0.5) * 0.03 * life)));
-    float fresnel = 0.10 + 0.90 * pow(1.0 - max(-view.y, 0.0), 4.0);
-    c = mix(c, mix(quietSky(r), liveSky(r), life) * 0.92, wet * fresnel);
-  }
-#endif
-
   // Туман: тихий — близька стіна, живий — золотий серпанок удалині.
-  float low = exp(-max(vWorld.y, 0.0) * 0.045);
-  float thick = 1.0 - exp(-pow(dist * 0.0205, 1.55) * mix(0.62, 1.0, low));
-  float thin = 1.0 - exp(-pow(dist * 0.0068, 1.4) * mix(0.55, 1.0, low));
+  float low = exp(-max(vWorld.y, 0.0) * 0.022);
+  float thick = 1.0 - exp(-pow(dist * 0.0038, 1.5) * mix(0.72, 1.0, low));
+  float thin = 1.0 - exp(-pow(dist * 0.0030, 1.5) * mix(0.6, 1.0, low));
   c = mix(c, horizonColor(view, life), mix(thick, thin, life));
 
   c += vec3(1.6, 0.86, 0.34) * waveEdge(vWorld);
@@ -274,27 +187,29 @@ void main() {
 
 export const SKY_FRAGMENT = /* glsl */ `
 varying vec3 vDir;
+/** Панорама хмар: лише щільність, колір дає кожен світ свій. */
+uniform sampler2D uClouds;
 ${COMMON}
 ${SKY}
 ${FINISH}
 void main() {
   vec3 d = normalize(vDir);
   float life = max(uLens, uSkyLife);
-  vec3 still = quietSky(d);
-  // Сонце за туманом: блідий круг, на який можна дивитись.
   float s = dot(d, uSunDir);
-  still += vec3(0.15, 0.17, 0.165) * smoothstep(0.90, 1.0, s);
+  // Хмари лежать стелею: над головою великі, до обрію — тоншими смугами.
+  vec2 at = d.xz / (max(d.y, 0.0) + 0.16) * 0.085;
+  at.x += uTime * 0.0007 * life;
+  // Сусідні пікселі біля обрію беруть далекі точки стелі — дрібний рівень їх згладжує.
+  float cloud = textureLod(uClouds, at * vec2(1.0, 4.0), 2.5 * (1.0 - smoothstep(0.0, 0.3, d.y))).g;
+  float veil = smoothstep(0.0, 0.16, d.y);
+  vec3 still = quietSky(d) * mix(1.0, 0.62 + 0.78 * cloud, veil * 0.85);
+  still += vec3(0.16, 0.17, 0.165) * smoothstep(0.86, 1.0, s);
   vec3 live = still;
   if (life > 0.001) {
     live = liveSky(d);
-    vec2 plane = d.xz / (max(d.y, 0.0) + 0.16);
-    float drift = uTime * 0.012;
-    float cloud = vnoise(plane * vec2(1.1, 2.6) + drift) * 0.55
-                + vnoise(plane * vec2(2.7, 6.1) - drift * 1.4) * 0.30
-                + vnoise(plane * vec2(6.0, 13.0) + drift) * 0.15;
-    float cover = smoothstep(0.50, 0.78, cloud) * smoothstep(0.02, 0.20, d.y) * (1.0 - smoothstep(0.55, 0.95, d.y) * 0.6);
-    vec3 cloudColor = mix(vec3(0.92, 0.42, 0.34), vec3(1.7, 1.05, 0.55), smoothstep(-0.4, 0.9, s));
-    live = mix(live, cloudColor, cover * 0.62);
+    float cover = smoothstep(0.46, 0.80, cloud) * veil;
+    vec3 cloudColor = mix(vec3(0.74, 0.62, 0.60), vec3(1.45, 1.08, 0.74), smoothstep(-0.5, 0.9, s));
+    live = mix(live, cloudColor * (0.72 + 0.5 * cloud), cover * 0.75);
     live += vec3(1.5, 0.80, 0.30) * pow(max(s, 0.0), 9.0) * 0.55;
     live += vec3(6.0, 4.2, 2.2) * smoothstep(0.9972, 0.9986, s);
   }
@@ -337,7 +252,7 @@ void main() {
   float billow = vnoise(vUv2 * vec2(2.4, 1.6) + vSeed * 31.0 + uTime * 0.045) * 0.65
                + vnoise(vUv2 * vec2(5.1, 3.4) - vSeed * 17.0 - uTime * 0.03) * 0.35;
   float a = shape * smoothstep(0.22, 0.85, billow) * smoothstep(1.5, 9.0, dist);
-  a *= mix(0.60, 0.07, life);
+  a *= mix(0.30, 0.05, life);
   vec3 view = normalize(vWorld - cameraPosition);
   vec3 c = horizonColor(view, life) * mix(1.12, 1.18, life);
   gl_FragColor = vec4(finish(c, life), a);
@@ -375,7 +290,7 @@ void main() {
   float along = smoothstep(-1.0, -0.4, vUv2.y) * smoothstep(1.0, 0.1, vUv2.y);
   float dust = 0.72 + 0.28 * vnoise(vec2(vUv2.x * 2.0 + vSeed * 9.0, vUv2.y * 3.0 + uTime * 0.06));
   float near = smoothstep(2.0, 12.0, distance(vWorld, cameraPosition));
-  vec3 c = mix(vec3(0.055, 0.066, 0.068), vec3(0.21, 0.120, 0.050), life);
+  vec3 c = mix(vec3(0.0), vec3(0.16, 0.092, 0.038), life);
   c *= mix(1.0, uDim, 1.0 - uLens);
   gl_FragColor = vec4(c * across * along * dust * near, 1.0);
 }
@@ -390,14 +305,8 @@ uniform float uPointScale;
 varying vec3 vColor;
 varying float vPower;
 ${COMMON}
-${WHEEL_VERTEX}
 void main() {
-  vec3 p = position;
-  vec3 n = vec3(0.0);
-#ifdef WHEEL
-  spin(p, n);
-#endif
-  vec4 world = modelMatrix * vec4(p, 1.0);
+  vec4 world = modelMatrix * vec4(position, 1.0);
   if (aHalo.w > 0.5) {
     world.x += sin(uTime * 0.31 + aHalo.y * 5.0) * 1.3;
     world.y += sin(uTime * 0.23 + aHalo.y * 9.0) * 0.8;

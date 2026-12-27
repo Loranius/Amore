@@ -5,8 +5,12 @@
 
 | Що | Звідки | Ліцензія |
 |---|---|---|
-| Моделі (місто, колесо, рослини, птахи, пес) | власні, створені кодом у `locations/` | власне |
-| Шейдери, небо, туман | власні, `render/shaders.ts` | власне |
+| Колесо огляду | [«Pripyat ferris wheel»](https://sketchfab.com/3d-models/pripyat-ferris-wheel-8e2be4f8958246aea77c868b42bdde6b), автор Ya (Yarik16), Sketchfab. Змінено: спрощено сітку, колір перенесено у вершини, лишено одну кабіну з двадцяти | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Контури будинків і доріг (`tools/zone_assets/pripyat_*.json`, `city.bin`) | © учасники [OpenStreetMap](https://www.openstreetmap.org/copyright), частково через Overture Maps Foundation | ODbL 1.0 |
+| Будівлі, парк, букет, папери справи | власні, `tools/zone_assets/`, `locations/pripyat/papers.ts` | власне |
+| Фактури, рослини, хмари, запечене світло | власні, створені кодом у `tools/zone_assets/` | власне |
+| Пес, птахи | власні, створені кодом у `locations/` | власне |
+| Шейдери, туман | власні, `render/` | власне |
 | Звуки (вітер, птахи, дозиметр, затвор, кроки) | власні, синтез у `audio/sound.ts` | власне |
 | Мелодія вальсу | власна, `audio/score.ts` | власне |
 | Піктограми | власні, `ui/icons.ts` | власне |
@@ -17,3 +21,5 @@
 | Шрифт Caveat | https://fontsource.org/fonts/caveat | OFL-1.1 |
 
 Тонова крива в `finish()` — відоме наближення ACES Кшиштофа Наркевича (2015), оприлюднене як CC0.
+
+Фотографії місця слугували лише для звіряння пропорцій: у репозиторії й у грі їх нема.

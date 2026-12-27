@@ -1,9 +1,9 @@
 // Провідник: рудий пес із бейджем. Ліпиться з перерізів, рухається кодом.
 // Він єдиний кольоровий у тихому місті — за ним і йдеш.
 import * as THREE from 'three';
-import { shortestAngle } from '../../core/look';
-import type { FrameState } from '../types';
-import { Builder } from '../../render/builder';
+import { shortestAngle } from '../core/look';
+import type { FrameState } from './types';
+import { Builder } from '../render/builder';
 
 const COAT = 0xc8813d;
 const COAT_DARK = 0x6f4427;

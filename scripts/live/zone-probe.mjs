@@ -54,10 +54,10 @@ const report = await page.evaluate(async () => {
   lines.push(await level('живе місто'));
   lines.push(await level('живе місто далі'));
 
-  const { createSquare } = await import('/src/features/zone/locations/square/index.ts');
+  const { loadPripyat } = await import('/src/features/zone/locations/pripyat/index.ts');
   const before = g.engine.memory;
   for (let i = 0; i < 4; i += 1) {
-    g.location = g.engine.enter(createSquare);
+    g.location = g.engine.enter(await loadPripyat(() => {}));
     g.step(0.02);
   }
   lines.push(`пам'ять до: ${JSON.stringify(before)}`, `після 4 змін локації: ${JSON.stringify(g.engine.memory)}`);

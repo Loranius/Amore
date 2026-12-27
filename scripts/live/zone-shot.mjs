@@ -10,7 +10,7 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const PORT = 5198;
+const PORT = Number(process.env.ZONE_PORT ?? 5198);
 mkdirSync(OUT, { recursive: true });
 const server = await serveZone(PORT, `debug&q=${process.env.ZONE_Q ?? '4'}`);
 const { url } = server;

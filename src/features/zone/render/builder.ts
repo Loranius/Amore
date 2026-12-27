@@ -1,6 +1,5 @@
-// Набір для побудови: усе в сцені — трикутники з кольором у вершині, злиті в
-// кілька сіток. Без текстур і без завантажень: площа важить кілька кілобайтів
-// коду, а не мегабайти моделей.
+// Набір для побудови кодом: пес, ореоли, туман — трикутники з кольором у
+// вершині. Саме місто готове наперед (`render/assets.ts`).
 import * as THREE from 'three';
 import type { Rng } from '../core/rng';
 
@@ -9,7 +8,7 @@ export interface Paint {
   readonly glow?: number;
   /** Амплітуда гойдання, метри. */
   readonly sway?: number;
-  /** Іржа 0…1; для рослин — розмір до оживлення. */
+  /** Іржа 0…1. */
   readonly wear?: number;
   readonly phase?: number;
 }
@@ -28,16 +27,7 @@ export class Builder {
   private readonly normals: number[] = [];
   private readonly colors: number[] = [];
   private readonly data: number[] = [];
-  private readonly spins: number[] = [];
-  private readonly pivots: number[] = [];
   private readonly stack: THREE.Matrix4[] = [new THREE.Matrix4()];
-
-  /** Як вершина рухається з колесом: [кут кабіни, 0 — стоїть, 1 — обід, 2 — кабіна]. */
-  spin: readonly [number, number] = [0, 0];
-  /** Звідки росте рослина. */
-  pivot: Vec = [0, 0, 0];
-
-  constructor(private readonly extras: { readonly spin?: boolean; readonly grow?: boolean } = {}) {}
 
   get triangles(): number {
     return this.positions.length / 9;
@@ -69,16 +59,11 @@ export class Builder {
     if (ab.lengthSq() < 1e-14) return;
     ab.normalize();
     scratch.setHex(color).multiplyScalar(shade);
-    const pivot = this.extras.grow
-      ? new THREE.Vector3(this.pivot[0], this.pivot[1], this.pivot[2]).applyMatrix4(m)
-      : null;
     for (const v of [a, b, c]) {
       this.positions.push(v.x, v.y, v.z);
       this.normals.push(ab.x, ab.y, ab.z);
       this.colors.push(scratch.r, scratch.g, scratch.b);
       this.data.push(paint.glow ?? 0, paint.sway ?? 0, paint.wear ?? 0, paint.phase ?? 0);
-      if (this.extras.spin) this.spins.push(this.spin[0], this.spin[1]);
-      if (pivot) this.pivots.push(pivot.x, pivot.y, pivot.z);
     }
   }
 
@@ -184,8 +169,6 @@ export class Builder {
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
     geometry.setAttribute('aData', new THREE.Float32BufferAttribute(this.data, 4));
-    if (this.extras.spin) geometry.setAttribute('aSpin', new THREE.Float32BufferAttribute(this.spins, 2));
-    if (this.extras.grow) geometry.setAttribute('aPivot', new THREE.Float32BufferAttribute(this.pivots, 3));
     geometry.computeBoundingSphere();
     return geometry;
   }
@@ -222,27 +205,23 @@ export interface Halo {
   readonly size: number;
   readonly power: number;
   readonly phase: number;
-  readonly spin?: readonly [number, number];
   readonly drifting?: boolean;
 }
 
-export function haloGeometry(halos: readonly Halo[], withSpin: boolean): THREE.BufferGeometry {
+export function haloGeometry(halos: readonly Halo[]): THREE.BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
   const data: number[] = [];
-  const spins: number[] = [];
   for (const halo of halos) {
     positions.push(...halo.at);
     scratch.setHex(halo.color);
     colors.push(scratch.r, scratch.g, scratch.b);
     data.push(halo.size, halo.phase, halo.power, halo.drifting ? 1 : 0);
-    spins.push(...(halo.spin ?? [0, 0]));
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setAttribute('aHalo', new THREE.Float32BufferAttribute(data, 4));
-  if (withSpin) geometry.setAttribute('aSpin', new THREE.Float32BufferAttribute(spins, 2));
   return geometry;
 }
 

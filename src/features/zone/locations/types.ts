@@ -8,19 +8,17 @@ export interface Viewpoint {
   readonly id: string;
   readonly label: string;
   readonly at: Spot;
-  /** Куди дивитись, щойно дійшли. */
+  /** Куди дивитись, коли йти далі нікуди: на кадр або просто на гарне. */
   readonly facing: Spot;
   /** Сусідні точки, до яких можна перейти. */
   readonly links: readonly string[];
-  /** Місце пса, поки гравчиня тут. */
-  readonly guide: { readonly x: number; readonly z: number };
-  /** Точка відкривається лише після цього спогаду. */
-  readonly after?: string;
 }
 
 export interface PhotoTarget {
-  /** Він же — ідентифікатор спогаду. */
+  /** Він же — ідентифікатор доказу чи спогаду. */
   readonly id: string;
+  /** Доказ веде далі, артефакт відкриває спогад і оживляє все місце. */
+  readonly kind: 'clue' | 'artefact';
   readonly at: Spot;
   /** Звідки дістає фотоапарат, метри. */
   readonly reach: number;
@@ -42,8 +40,6 @@ export interface FrameState {
 export interface ZoneLocation {
   readonly id: string;
   readonly root: THREE.Object3D;
-  /** Тіні сонця рахуються навколо цієї точки. */
-  readonly center: Spot;
   readonly points: readonly Viewpoint[];
   readonly targets: readonly PhotoTarget[];
   /** Обидва світи — тихий і живий — живуть далі. */
@@ -54,9 +50,12 @@ export interface ZoneLocation {
   awaken(target: string): void;
   guideTo(place: { readonly x: number; readonly z: number }, instant: boolean): void;
   setMist(share: number): void;
-  /** Матеріали глибини для тіні: сітка → чим її малювати. */
-  readonly casters: ReadonlyMap<THREE.Object3D, THREE.Material>;
+  /** Усе, що треба завезти у відеопам'ять до першого кадру. */
+  readonly textures: readonly THREE.Texture[];
   dispose(): void;
 }
 
 export type LocationFactory = (materials: WorldMaterials) => ZoneLocation;
+
+/** Файли локації вантажаться окремо від побудови: рушій лишається синхронним. */
+export type LocationLoader = (onProgress: (share: number) => void) => Promise<LocationFactory>;

@@ -61,6 +61,9 @@ describe('дозиметр', () => {
     expect(frameTarget(look, eye, wheel, 35, 0.25, 0.3)).toBe('locked');
     expect(frameTarget(look, { ...eye, z: 30 }, wheel, 35, 0.25, 0.3)).toBe('far');
     expect(frameTarget(createLook(1), eye, wheel, 35, 0.25, 0.3)).toBe('off');
+    // Край рамки — ще не кадр: знахідку на відбитку зрізало б.
+    expect(frameTarget(createLook(at.yaw, at.pitch + 0.22), eye, wheel, 35, 0.25, 0.3)).toBe('off');
+    expect(frameTarget(createLook(at.yaw + 0.1, at.pitch), eye, wheel, 35, 0.25, 0.3)).toBe('locked');
   });
 });
 

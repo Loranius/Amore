@@ -4,18 +4,16 @@
 
 export interface QualityLevel {
   readonly pixelRatio: number;
-  /** Скільки кадрів між оновленнями тіні колеса; 0 — тінь нерухома. */
-  readonly shadowEvery: number;
-  /** Частка туманних прошарків. */
+  /** Частка туманних прошарків і дрібної трави. */
   readonly mist: number;
 }
 
 export const LEVELS: readonly QualityLevel[] = [
-  { pixelRatio: 2, shadowEvery: 2, mist: 1 },
-  { pixelRatio: 1.75, shadowEvery: 3, mist: 1 },
-  { pixelRatio: 1.5, shadowEvery: 4, mist: 0.7 },
-  { pixelRatio: 1.25, shadowEvery: 0, mist: 0.5 },
-  { pixelRatio: 1, shadowEvery: 0, mist: 0.35 },
+  { pixelRatio: 2, mist: 1 },
+  { pixelRatio: 1.75, mist: 1 },
+  { pixelRatio: 1.5, mist: 0.7 },
+  { pixelRatio: 1.25, mist: 0.5 },
+  { pixelRatio: 1, mist: 0.35 },
 ];
 
 export interface QualityState {

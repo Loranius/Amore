@@ -1,0 +1,255 @@
+// Матеріали з фактурою й запеченим світлом.
+// ------------------------------------------------------------
+// Карту світла пораховано наперед (`tools/zone_assets/scene.py`): червоний —
+// скільки неба бачить точка, зелений — скільки сонця, синій — скільки відбили
+// сусіди. Тихий світ бере лише небо, живий — усі три зі своїми кольорами. Тож
+// тіні тут справжні, м'які й нічого не коштують телефону щокадру.
+import { COMMON, FINISH, SKY } from './shaders';
+
+/** Туман обох світів: тихий ховає далекі квартали, живий — золотить їх. */
+export const HAZE = /* glsl */ `
+vec3 haze(vec3 c, vec3 view, float dist, float height, float life) {
+  float low = exp(-max(height, 0.0) * 0.022);
+  float thick = 1.0 - exp(-pow(dist * 0.0038, 1.5) * mix(0.72, 1.0, low));
+  float thin = 1.0 - exp(-pow(dist * 0.0030, 1.5) * mix(0.6, 1.0, low));
+  return mix(c, horizonColor(view, life), mix(thick, thin, life));
+}
+`;
+
+const LIT = /* glsl */ `
+/** Світло точки: l.r — небо, l.g — сонце, l.b — відбите. */
+vec3 litBy(vec3 base, vec3 l, float life) {
+  float grey = dot(base, vec3(0.30, 0.59, 0.11));
+  vec3 still = mix(vec3(grey) * vec3(0.95, 1.0, 1.02), base, 0.80) * vec3(1.10, 1.14, 1.14) * (l.r * 1.0 + 0.03);
+  vec3 alive = base * (vec3(0.40, 0.50, 0.76) * l.r + vec3(2.25, 1.55, 0.86) * l.g + vec3(1.3, 0.90, 0.54) * l.b);
+  return mix(still, alive, life);
+}
+`;
+
+export const TEXTURED_VERTEX = /* glsl */ `
+attribute vec4 aTint;
+attribute vec2 aLight;
+varying vec4 vTint;
+varying vec2 vUv;
+varying vec2 vLight;
+varying vec3 vWorld;
+varying vec3 vNormalW;
+${COMMON}
+#ifdef CABIN
+/** Кабіна висить рівно: обід несе її по колу, а не крутить. */
+attribute float aAngle;
+uniform float uWheel;
+uniform float uRim;
+#endif
+void main() {
+  vec3 p = position;
+  vec3 n = normal;
+#ifdef CABIN
+  p.xy += vec2(cos(aAngle + uWheel), sin(aAngle + uWheel)) * uRim;
+#endif
+  vec4 world = modelMatrix * vec4(p, 1.0);
+  vTint = vec4(aTint.rgb * 2.0, aTint.a);
+  vUv = uv;
+  vLight = aLight;
+  vWorld = world.xyz;
+  vNormalW = mat3(modelMatrix) * n;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+
+export const TEXTURED_FRAGMENT = /* glsl */ `
+uniform sampler2D uMap;
+uniform sampler2D uLight;
+varying vec4 vTint;
+varying vec2 vUv;
+varying vec2 vLight;
+varying vec3 vWorld;
+varying vec3 vNormalW;
+${COMMON}
+${SKY}
+${HAZE}
+${FINISH}
+${LIT}
+void main() {
+  vec3 toEye = cameraPosition - vWorld;
+  float dist = length(toEye);
+  vec3 view = -toEye / dist;
+  float life = lifeAt(vWorld);
+  vec4 map = texture2D(uMap, vUv);
+  vec3 base = map.rgb * vTint.rgb;
+#ifndef FLAT
+  // Та сама фактура, розтягнута всемеро: плитка перестає вгадуватись здалеку.
+  float broad = texture2D(uMap, vUv * 0.143 + 0.37).g / max(textureLod(uMap, vec2(0.5), 12.0).g, 0.02);
+  base *= mix(1.0, broad, 0.55);
+#endif
+  float glow = vTint.a;
+#ifdef BAKED
+  vec3 l = texture2D(uLight, vLight).rgb;
+  l *= l;
+  l.b *= 0.5;
+#else
+  vec3 n = normalize(vNormalW);
+  if (!gl_FrontFacing) n = -n;
+  float up = n.y * 0.5 + 0.5;
+  vec3 l = vec3(mix(0.42, 1.0, up) * mix(0.72, 1.0, smoothstep(0.0, 5.0, vWorld.y)), max(dot(n, uSunDir), 0.0), 0.10 * (1.0 - up));
+#endif
+  vec3 c = litBy(base, l, life);
+#ifdef FACADE
+  // Шибки: у текстурі їх позначено прозорістю. Світиться кожна четверта.
+  float pane = smoothstep(0.75, 0.55, map.a);
+  vec2 flat_ = floor(vUv * 4.0) + floor(vWorld.xz * 0.05).x;
+  glow = pane * step(0.70, hash21(flat_));
+#endif
+  float flicker = 0.92 + 0.08 * sin(uTime * 1.7 + vWorld.x * 3.1);
+  c += (vec3(1.25, 0.68, 0.24) * 0.8 + vTint.rgb * 0.3) * glow * life * flicker;
+#ifdef TREASURE
+  // Знахідка ледь світиться сама: її видно й у сірому місті.
+  float pulse = 0.65 + 0.35 * sin(uTime * 2.1 + vWorld.x * 9.0);
+  c *= mix(1.0, 0.62, life);
+  c += vTint.rgb * vTint.a * pulse * 0.28;
+  float rim = pow(1.0 - max(dot(normalize(vNormalW), -view), 0.0), 3.0);
+  c += vec3(0.45, 1.0, 0.35) * rim * vTint.a * pulse * 0.30;
+#endif
+  c = haze(c, view, dist, vWorld.y, life);
+  c += vec3(1.6, 0.86, 0.34) * waveEdge(vWorld);
+  gl_FragColor = vec4(finish(c, life), 1.0);
+}
+`;
+
+/** Земля: асфальт і ґрунт зустрічаються за маскою плану, у западинах стоїть вода. */
+export const TERRAIN_VERTEX = /* glsl */ `
+varying vec3 vWorld;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xyz;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+
+export const TERRAIN_FRAGMENT = /* glsl */ `
+uniform sampler2D uAsphalt;
+uniform sampler2D uSoil;
+uniform sampler2D uMask;
+uniform sampler2D uLight;
+/** x, z — середина карти, z — її сторона в метрах. */
+uniform vec3 uArea;
+varying vec3 vWorld;
+${COMMON}
+${SKY}
+${HAZE}
+${FINISH}
+${LIT}
+void main() {
+  vec3 toEye = cameraPosition - vWorld;
+  float dist = length(toEye);
+  vec3 view = -toEye / dist;
+  float life = lifeAt(vWorld);
+  vec2 plan = (vWorld.xz - uArea.xy) / uArea.z;
+  float inside = 1.0 - smoothstep(0.46, 0.5, max(abs(plan.x), abs(plan.y)));
+  vec2 at = plan + 0.5;
+  at.y = 1.0 - at.y;
+  vec3 asphalt = texture2D(uAsphalt, vWorld.xz / 9.0).rgb;
+  float slab = texture2D(uAsphalt, vWorld.zx / 57.0 + 0.2).g / max(textureLod(uAsphalt, vec2(0.5), 12.0).g, 0.02);
+  asphalt *= mix(1.0, slab, 0.6);
+  // Під ногами плитка в дев'ять метрів розмита: зблизька додаємо дрібне зерно з неї ж.
+  float close = 1.0 - smoothstep(3.0, 14.0, dist);
+  float grit = close > 0.0 ? texture2D(uAsphalt, vWorld.zx / 1.7).g / max(textureLod(uAsphalt, vec2(0.5), 12.0).g, 0.02) : 1.0;
+  asphalt *= mix(1.0, grit, 0.55 * close);
+  vec3 soil = texture2D(uSoil, vWorld.xz / 5.0).rgb * mix(1.0, grit, 0.35 * close);
+  float patch_ = texture2D(uSoil, vWorld.zx / 31.0).g / max(textureLod(uSoil, vec2(0.5), 12.0).g, 0.02);
+  soil *= mix(1.0, patch_, 0.7);
+  float mask = texture2D(uMask, at).r * inside;
+  // Ґрунт заходить на асфальт спершу по темних тріщинах.
+  float paved = smoothstep(0.32, 0.68, mask + (asphalt.g - 0.17) * 1.6 * (1.0 - abs(mask * 2.0 - 1.0)));
+  vec3 base = mix(soil, asphalt, paved);
+  vec3 l = mix(vec3(1.0, 1.0, 0.0), texture2D(uLight, at).rgb, inside);
+  l *= l;
+  l.b *= 0.5;
+  l.g = mix(uSunDir.y, l.g, inside);
+
+  float puddle = vnoise(vWorld.xz * 0.17 + 17.0) + (vnoise(vWorld.xz * 1.9) - 0.5) * 0.07;
+  float damp = smoothstep(0.60, 0.78, puddle) * paved;
+  float wet = smoothstep(0.765, 0.795, puddle) * paved * (1.0 - smoothstep(30.0, 60.0, dist));
+  base *= 1.0 - damp * 0.38;
+  vec3 c = litBy(base, l, life);
+  if (wet > 0.0) {
+    vec2 ripple = vec2(vnoise(vWorld.xz * 3.0 + uTime * 0.6), vnoise(vWorld.zx * 3.0 - uTime * 0.5)) - 0.5;
+    vec3 r = reflect(view, normalize(vec3(ripple.x * 0.035 * life, 1.0, ripple.y * 0.035 * life)));
+    float fresnel = 0.08 + 0.92 * pow(1.0 - max(-view.y, 0.0), 4.0);
+    c = mix(c, mix(quietSky(r), liveSky(r), life) * (0.35 + 0.65 * l.r), wet * fresnel);
+  }
+  c = haze(c, view, dist, 0.0, life);
+  c += vec3(1.6, 0.86, 0.34) * waveEdge(vWorld);
+  gl_FragColor = vec4(finish(c, life), 1.0);
+}
+`;
+
+export const FOLIAGE_VERTEX = /* glsl */ `
+/** xyz — тон, w — фаза гойдання. */
+attribute vec4 aTint;
+/** x — небо, y — сонце, z — висота вершини над землею в метрах, w — 1 для квітів, що розкриваються. */
+attribute vec4 aPlant;
+attribute vec3 aRoot;
+varying vec2 vUv;
+varying vec3 vTint;
+varying vec2 vShade;
+varying vec3 vWorld;
+varying vec3 vNormalW;
+${COMMON}
+void main() {
+  vec3 p = position;
+  float life = lifeAt(aRoot);
+  p = aRoot + (p - aRoot) * mix(1.0, mix(0.42, 1.0, life * life * (3.0 - 2.0 * life)), aPlant.w);
+  // Вітер є лише в живому світі: у тихому не ворушиться ані травинка.
+  float bend = life * aPlant.z * (0.011 + 0.03 / (1.0 + aPlant.z));
+  p.x += sin(uTime * 1.35 + aRoot.x * 0.31 + aRoot.z * 0.2 + p.y * 0.35) * bend;
+  p.z += cos(uTime * 1.05 + aRoot.z * 0.27 + aTint.w) * bend * 0.7;
+  vUv = uv;
+  vTint = aTint.rgb;
+  vShade = aPlant.xy * vec2(mix(0.62, 1.0, smoothstep(0.0, 1.0, uv.y)), 1.0);
+  vWorld = p;
+  vNormalW = normal;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}
+`;
+
+export const FOLIAGE_FRAGMENT = /* glsl */ `
+uniform sampler2D uMap;
+varying vec2 vUv;
+varying vec3 vTint;
+varying vec2 vShade;
+varying vec3 vWorld;
+varying vec3 vNormalW;
+${COMMON}
+${SKY}
+${HAZE}
+${FINISH}
+${LIT}
+void main() {
+  vec4 map = texture2D(uMap, vUv);
+  // Дрібні рівні текстури з'їдають листя: здалеку дерева лисіли б.
+  vec2 dx = dFdx(vUv) * 2048.0, dy = dFdy(vUv) * 2048.0;
+  float lod = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-6)));
+  float a = map.a * (1.0 + lod * 0.24);
+  a = (a - 0.5) / max(fwidth(a), 0.0001) + 0.5;
+  vec3 toEye = cameraPosition - vWorld;
+  float dist = length(toEye);
+  vec3 view = -toEye / dist;
+  // Картка, повернута ребром, видає себе: ховаємо її, поки видно дві інші.
+  float edge = abs(dot(normalize(vNormalW.xz), normalize(view.xz + 1e-5)));
+  a *= smoothstep(0.08, 0.30, edge) * smoothstep(0.35, 1.1, dist);
+  if (a < 0.04) discard;
+  float life = lifeAt(vWorld);
+  vec3 base = map.rgb * vTint;
+  float through = 0.40 + 0.34 * edge;
+  vec3 l = vec3(vShade.x * 0.92, vShade.y * through, 0.05);
+  // Низьке сонце жовтить листя до лимонного: у живому світі відтягуємо його в зелене.
+  float grey = dot(base, vec3(0.30, 0.59, 0.11));
+  base = mix(base, vec3(grey) * vec3(0.80, 1.06, 0.50), 0.42 * life);
+  l.g *= mix(1.0, 0.72, life);
+  vec3 c = litBy(base, l, life);
+  c = haze(c, view, dist, vWorld.y, life);
+  c += vec3(1.6, 0.86, 0.34) * waveEdge(vWorld);
+  gl_FragColor = vec4(finish(c, life), clamp(a, 0.0, 1.0));
+}
+`;

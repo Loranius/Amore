@@ -17,11 +17,20 @@ export const SILENT: Reading = { needle: 0, strength: 0, ticksPerSecond: 0, edge
 
 const EDGE_ANGLE = 0.38;
 
-export function readDosimeter(look: LookState, from: Spot, target: Spot, reach: number): Reading {
-  const direction = aim(from, target);
+/**
+ * `heading` — куди йти: найближча точка дороги або сам кадр, якщо він уже
+ * поруч. Навпростець стрілка вела б крізь будинки. `distance` — скільки ще.
+ */
+export function readDosimeter(
+  look: LookState,
+  from: Spot,
+  heading: Spot,
+  reach: number,
+  distance = Math.hypot(heading.x - from.x, heading.z - from.z),
+): Reading {
+  const direction = aim(from, heading);
   // Поворот ліворуч — додатний, а стрілка приладу дивиться праворуч за плюсом.
   const needle = -shortestAngle(look.yaw, direction.yaw);
-  const distance = Math.hypot(target.x - from.x, target.z - from.z);
   const facing = (1 + Math.cos(needle)) / 2;
   const nearness = Math.min(1, reach / Math.max(distance, 0.001));
   const strength = Math.min(1, facing ** 3 * nearness ** 1.5);
@@ -35,9 +44,12 @@ export function readDosimeter(look: LookState, from: Spot, target: Spot, reach: 
 
 export type Framing = 'locked' | 'far' | 'off';
 
+/** Знахідка має бути у внутрішній частині рамки — інакше на відбитку її зріже край. */
+const FRAME_SHARE = 0.55;
+
 /**
- * Чи в кадрі те, що треба. Допуск щедрий навмисно: програти неможливо, і
- * «майже влучила» — це влучила.
+ * Чи в кадрі те, що треба. `look` — напрямок крізь центр рамки, а не екрана.
+ * Допуск щедрий, але знахідка на відбитку мусить бути цілою.
  */
 export function frameTarget(
   look: LookState,
@@ -50,6 +62,6 @@ export function frameTarget(
   const direction = aim(from, target);
   const horizontal = Math.abs(shortestAngle(look.yaw, direction.yaw));
   const vertical = Math.abs(look.pitch - direction.pitch);
-  if (horizontal > halfWidth * 0.8 || vertical > halfHeight * 0.8) return 'off';
+  if (horizontal > halfWidth * FRAME_SHARE || vertical > halfHeight * FRAME_SHARE) return 'off';
   return Math.hypot(target.x - from.x, target.z - from.z) <= reach ? 'locked' : 'far';
 }

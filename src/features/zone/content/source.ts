@@ -31,8 +31,8 @@ export const placeholderContent: ContentSource = {
   load: async () => ({
     guideName: 'Фотон',
     memories: new Map([
-      ['square-wheel', {
-        id: 'square-wheel',
+      ['pripyat-bouquet', {
+        id: 'pripyat-bouquet',
         photo: placeholderPhoto('Тут буде наше фото'),
         caption: 'Тут буде підпис до першого спогаду.',
       }],
