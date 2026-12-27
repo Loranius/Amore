@@ -7,7 +7,6 @@ import {
   crystalSceneRadius,
   crystalSubstrateSceneRadius,
 } from '@/engine/renderer/three';
-import { useTheme } from '@/providers/ThemeProvider';
 import { useWorldPose } from '@/features/world/useWorldPose';
 import { useWorldMotionMode } from '@/features/world/useWorldMotionMode';
 import { useWorldFrameloop } from '@/features/world/useWorldStage';
@@ -61,13 +60,12 @@ function formatTopology(value: number): string {
   return `${(value / 1_000).toFixed(value >= 10_000 ? 0 : 1)}k`;
 }
 
-export default function EvolutionCrystalPreviewScene() {
+export default function EvolutionCrystalPreviewScene({ theme }: { theme: 'light' | 'dark' }) {
   // Build metrics are a development instrument. They were rendering over the
   // artifact in production, which is both noise on the portal's one hero
   // surface and an internal detail (body counts, draw calls, build time) that
   // means nothing to a couple looking at their crystal.
   const [diagnosticsVisible] = useState(isEvolutionDiagnosticsEnabled);
-  const { theme } = useTheme();
   const { freeCameraActive } = useEvolutionSandbox();
   const [reduceMotion] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,

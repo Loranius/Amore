@@ -87,7 +87,7 @@ export default function CrystalV2Scene() {
     console.error('[Crystal v2] rollback to the Evolution pipeline:', error);
     return (
       <Suspense fallback={<CrystalPlaceholder />}>
-        <EvolutionCrystalPreviewScene />
+        <EvolutionCrystalPreviewScene theme={themeOfPart(time.part)} />
       </Suspense>
     );
   }

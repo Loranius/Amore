@@ -36,5 +36,9 @@ export function msToNextStep(date: Date): number {
 /** Чорнило й ґрунт, які читаються на сцені цієї пори. */
 export const themeOfPart = (part: DayPart): 'light' | 'dark' => (part === 'night' ? 'dark' : 'light');
 
+/** Тема розділів і входу: темна вже з вечора, щоб не світила в очі (ADR-0302). */
+export const pageThemeOfPart = (part: DayPart): 'light' | 'dark' =>
+  (part === 'night' || part === 'evening' ? 'dark' : 'light');
+
 /** Пора, що виглядає як ця тема: для екранів без годинника (вхід, лабораторії). */
 export const partOfTheme = (theme: 'light' | 'dark'): DayPart => (theme === 'dark' ? 'night' : 'day');

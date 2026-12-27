@@ -28,8 +28,10 @@
       html[data-theme='light'] { background: #f5f8f9; }
     </style>
     <script>
-      // Тему вибирає годинник (ADR-0302): з півночі до шостої — ніч.
-      if (new Date().getHours() >= 6) {
+      // Тему вибирає годинник (ADR-0302): розділи темні з 18 до 6, а Головна
+      // стоїть на небі сцени, і вечірнє небо світле.
+      var hour = new Date().getHours();
+      if (hour >= 6 && (hour < 18 || /^#?\/?$/.test(location.hash))) {
         document.documentElement.setAttribute('data-theme', 'light');
         document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f5f8f9');
       }

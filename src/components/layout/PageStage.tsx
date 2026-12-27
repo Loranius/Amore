@@ -11,11 +11,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link, useOutlet } from 'react-router-dom';
 import { CROSSING_MS, crossing, type Crossing, type WorldStage } from '@/features/world/worldStage';
+import type { Theme } from '@/providers/ThemeProvider';
 import './pageStage.css';
 
 interface Page {
   path: string;
   stage: WorldStage;
+  theme: Theme;
   node: ReactNode;
 }
 
@@ -28,13 +30,14 @@ interface Crossed {
 const calm = () => typeof window.matchMedia === 'function'
   && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function PageStage({ path, stage, scroller }: {
+export function PageStage({ path, stage, theme, scroller }: {
   path: string;
   stage: WorldStage;
+  theme: Theme;
   scroller: RefObject<HTMLElement | null>;
 }) {
   const node = useOutlet();
-  const last = useRef<Page>({ path, stage, node });
+  const last = useRef<Page>({ path, stage, theme, node });
   const [crossed, setCrossed] = useState<Crossed>({ path, how: null, leaving: null });
 
   // Під час рендера, а не в ефекті: в ефекті стара сторінка вже знята, а
@@ -54,7 +57,7 @@ export function PageStage({ path, stage, scroller }: {
   }
 
   useLayoutEffect(() => {
-    last.current = { path, stage, node };
+    last.current = { path, stage, theme, node };
   });
   useLayoutEffect(() => {
     scroller.current?.scrollTo({ top: 0, behavior: 'instant' });
@@ -78,6 +81,7 @@ export function PageStage({ path, stage, scroller }: {
           className="page"
           data-stage={leaving.stage}
           data-leaving={how ?? undefined}
+          data-theme={leaving.theme}
           style={{ '--scrolled': `${-leaving.scrolled}px` } as React.CSSProperties}
           inert
         >

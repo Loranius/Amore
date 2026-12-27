@@ -39,8 +39,8 @@ describe('пора доби (ADR-0295)', () => {
 
 });
 
-/** Що ставить скрипт першого кадру о цій годині. */
-function firstFrame(hour: number): 'light' | 'dark' {
+/** Що ставить скрипт першого кадру о цій годині на цій адресі. */
+function firstFrame(hour: number, hash: string): 'light' | 'dark' {
   const script = /<script>([\s\S]*?)<\/script>/.exec(readFileSync('index.html', 'utf8'))![1]!;
   let theme = 'dark';
   const document = {
@@ -48,21 +48,28 @@ function firstFrame(hour: number): 'light' | 'dark' {
     querySelector: () => ({ setAttribute: () => undefined }),
   };
   class Clock extends Date { override getHours() { return hour; } }
-  new Function('document', 'Date', script)(document, Clock);
+  new Function('document', 'Date', 'location', script)(document, Clock, { hash });
   return theme as 'light' | 'dark';
 }
 
 describe('тему вибирає годинник (ADR-0302)', () => {
-  afterEach(() => { vi.useRealTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-  it('перший кадр і портал згодні щогодини', () => {
+  it.each([
+    ['Головна', '#/', 24],
+    ['Головна без адреси', '', 24],
+    ['розділ', '#/plans', 18],
+    ['вхід', '#/login', 18],
+  ])('%s: перший кадр і портал згодні щогодини', (_, hash, darkFrom) => {
     vi.useFakeTimers();
+    vi.stubGlobal('window', { location: { hash } });
     const Probe = () => createElement('i', null, useTheme().theme);
     for (let hour = 0; hour < 24; hour += 1) {
       vi.setSystemTime(at(hour, 30));
       const portal = renderToStaticMarkup(createElement(ThemeProvider, null, createElement(Probe)));
-      expect(portal, `${hour}:30`).toBe(`<i>${hour < 6 ? 'dark' : 'light'}</i>`);
-      expect(firstFrame(hour), `${hour}:30`).toBe(hour < 6 ? 'dark' : 'light');
+      const theme = hour < 6 || hour >= darkFrom ? 'dark' : 'light';
+      expect(portal, `${hour}:30`).toBe(`<i>${theme}</i>`);
+      expect(firstFrame(hour, hash), `${hour}:30`).toBe(theme);
     }
   });
 

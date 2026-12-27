@@ -1,14 +1,14 @@
 // ============================================================
 // THEME PROVIDER — ніч у горах і ранок у горах (ADR-0279, ADR-0302).
 // ------------------------------------------------------------
-// Одне місце в дві пори доби, і пору вибирає годинник пристрою, а не людина:
-// з півночі до шостої — ніч, решта — світло. Той самий вибір робить скрипт в
-// `index.html`, тож перший кадр не блимає чужою темою. На межі портал
-// перемикається сам (`useDayTime`).
+// Тему вибирає годинник пристрою, а не людина. Розділи темні з 18 до 6;
+// Головна — лише з півночі до 6, бо її чорнило стоїть на небі сцени, а
+// вечірнє небо світле. Той самий вибір робить скрипт в `index.html`, тож
+// перший кадр не блимає чужою темою. На межі портал перемикається сам.
 // ============================================================
 import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { themeOfPart } from '@/lib/dayPart';
+import { pageThemeOfPart, themeOfPart } from '@/lib/dayPart';
 import { useDayTime } from '@/lib/useDayTime';
 
 export type Theme = 'light' | 'dark';
@@ -19,17 +19,30 @@ const STATUS_BAR: Record<Theme, string> = {
   light: '#f5f8f9',
 };
 
+/** Що видно на цій сторінці від озера. */
+interface Here {
+  /** Чорнило сторінки стоїть просто на небі сцени: це Головна. */
+  onSky: boolean;
+  /** Колір неба над сторінкою; `null` — над нею її власний ґрунт. */
+  sky: string | null;
+}
+
+const PAGE: Here = { onSky: false, sky: null };
+
+/** Портал відкривають на Головній: її світло потрібне ще до першої сторінки. */
+const startsAtHome = () => typeof window !== 'undefined' && /^#?\/?$/.test(window.location.hash);
+
 interface ThemeContextValue {
   theme: Theme;
-  /** Колір неба над сторінкою; `null` — над нею її власний ґрунт. */
-  setSky: (sky: string | null) => void;
+  setHere: (here: Here) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const theme = themeOfPart(useDayTime().part);
-  const [sky, setSky] = useState<string | null>(null);
+  const { part } = useDayTime();
+  const [{ onSky, sky }, setHere] = useState<Here>(() => ({ onSky: startsAtHome(), sky: null }));
+  const theme = onSky ? themeOfPart(part) : pageThemeOfPart(part);
   const statusBar = sky ?? STATUS_BAR[theme];
 
   useLayoutEffect(() => {
@@ -39,7 +52,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       ?.setAttribute('content', statusBar);
   }, [theme, statusBar]);
 
-  const value = useMemo(() => ({ theme, setSky }), [theme]);
+  const value = useMemo(() => ({ theme, setHere }), [theme]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
@@ -49,11 +62,11 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
-/** Колір самого верху екрана, коли там озеро, а не сторінка (ADR-0297). */
-export function useSkyAbove(sky: string | null): void {
-  const { setSky } = useTheme();
+/** Де стоїть сторінка: на небі сцени, під смугою неба чи на власному ґрунті (ADR-0297). */
+export function usePageLight(onSky: boolean, sky: string | null): void {
+  const { setHere } = useTheme();
   useLayoutEffect(() => {
-    setSky(sky);
-    return () => setSky(null);
-  }, [sky, setSky]);
+    setHere({ onSky, sky });
+    return () => setHere(PAGE);
+  }, [onSky, sky, setHere]);
 }
