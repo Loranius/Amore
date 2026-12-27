@@ -17,30 +17,39 @@ const bounds = (dog: Dog) => {
 };
 
 it('важить мало й має всі частини', () => {
-  expect(statSync(FILE).size).toBeLessThan(600 * 1024);
+  expect(statSync(FILE).size).toBeLessThan(750 * 1024);
   expect(pack.header.meshes.map(({ name }) => name).sort())
-    .toEqual(['body', 'ear', 'front', 'lid', 'neck', 'shin', 'tail', 'thigh']);
+    .toEqual(['body', 'ear-left', 'ear-right', 'front-left', 'front-right', 'lid', 'neck', 'shin', 'tail', 'thigh']);
 });
 
-it('спина чорна, шия руда', () => {
-  const mean = (part: string, keep: (x: number, y: number, z: number) => boolean) => {
-    const geometry = pack.geometry(part);
-    const at = geometry.getAttribute('position'), tint = geometry.getAttribute('aTint');
-    const sum = [0, 0, 0];
-    let count = 0;
-    for (let i = 0; i < at.count; i += 1) {
-      if (!keep(at.getX(i), at.getY(i), at.getZ(i))) continue;
-      [tint.getX(i), tint.getY(i), tint.getZ(i)].forEach((value, k) => { sum[k]! += (value * 2) ** 2; });
-      count += 1;
-    }
-    expect(count).toBeGreaterThan(50);
-    return sum.map((value) => value / count);
-  };
-  const back = mean('body', (_, y, z) => y > 0.1 && z < 0.2);
-  expect(Math.max(...back)).toBeLessThan(0.04);
-  const nape = mean('neck', (_, y, z) => z < 0 && y > 0 && y < 0.08);
-  expect(nape[0]!).toBeGreaterThan(0.2);
-  expect(nape[0]! / nape[2]!).toBeGreaterThan(4);
+/** Середній колір масті там, де `keep`. */
+const coat = (part: string, keep: (x: number, y: number, z: number) => boolean) => {
+  const geometry = pack.geometry(part);
+  const at = geometry.getAttribute('position'), tint = geometry.getAttribute('aTint');
+  const colors: number[][] = [];
+  for (let i = 0; i < at.count; i += 1) {
+    if (keep(at.getX(i), at.getY(i), at.getZ(i))) colors.push([tint.getX(i), tint.getY(i), tint.getZ(i)].map((value) => (value * 2) ** 2));
+  }
+  expect(colors.length).toBeGreaterThan(50);
+  return { colors, mean: [0, 1, 2].map((k) => colors.reduce((sum, color) => sum + color[k]!, 0) / colors.length) };
+};
+
+it('спина чорна, на шиї руді пасма, груди білі', () => {
+  expect(Math.max(...coat('body', (_, y, z) => y > 0.1 && z < 0.2).mean)).toBeLessThan(0.03);
+  const { colors } = coat('neck', (x, y, z) => z < 0.04 && y > 0 && y < 0.09 && Math.abs(x) > 0.05);
+  const ginger = colors.filter(([r, , b]) => r! > 0.05 && r! / b! > 2.2).length / colors.length;
+  expect(ginger).toBeGreaterThan(0.08);
+  expect(ginger).toBeLessThan(0.7);
+  expect(Math.min(...coat('body', (x, y, z) => z > 0.34 && y > 0 && y < 0.1 && Math.abs(x) < 0.03).mean)).toBeGreaterThan(0.4);
+});
+
+it('масть несиметрична: права передня лапа біла, ліва руда; кінчик хвоста білий', () => {
+  const low = (_: number, y: number) => y < -0.12;
+  const right = coat('front-right', low).mean, left = coat('front-left', low).mean;
+  expect(right[2]! / right[0]!).toBeGreaterThan(0.75);
+  expect(left[2]! / left[0]!).toBeLessThan(0.5);
+  expect(Math.min(...coat('tail', (_x, _y, z) => z < -0.2).mean)).toBeGreaterThan(0.4);
+  expect(Math.max(...coat('tail', (_x, _y, z) => z > -0.14).mean)).toBeLessThan(0.05);
 });
 
 it('і сидячи, і на бігу стоїть на землі, а не в ній', () => {

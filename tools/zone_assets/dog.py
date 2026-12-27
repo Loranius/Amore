@@ -1,5 +1,6 @@
-"""Провідниця: чорна коргі з рудою шиєю. Тіло ліпиться з м'яко злитих об'ємів,
-зверху — пасма шерсті, масть — функція від місця на тілі.
+"""Провідниця: чорна коргі з рудими пасмами на шиї. Тіло ліпиться з м'яко злитих
+об'ємів, зверху — пасма шерсті, масть — функція від місця на тілі. Масть навмисно
+несиметрична: x < 0 — її правий бік (біла лапа й біла щока), x > 0 — лівий, рудий.
 
     python tools/zone_assets/dog.py <робоча тека> <файл гри dog.bin>
 
@@ -18,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from packing import Packer  # noqa: E402
 
 r = np.random.default_rng(26)
-BLACK, GINGER, WHITE, CREAM = (np.array(c, float) for c in ((.0075, .0085, .0125), (.32, .118, .034), (.86, .82, .74), (.78, .60, .38)))
+BLACK, GINGER, WHITE, TAN, BROWN = (np.array(c, float) for c in ((.0080, .0085, .0120), (.27, .130, .055), (.74, .70, .62), (.45, .295, .170), (.040, .0255, .0175)))
 PINK, NOSE = np.array((.62, .30, .27)), np.array((.012, .011, .012))
 HIP, NECK = np.array((0, .185, -.165)), np.array((0, .285, .185))  # суглоби стоячи; решту частин підвішено до них
 V = lambda *p: np.array(p, float)
@@ -86,7 +87,7 @@ class Part:
         self.add(P, N, np.repeat(shade, 3, 0), np.arange(len(P)).reshape(-1, 3), np.tile([.25, .25, 1.0], len(q)))
 
     def pelt(self, field, low, high, triangles, paint, strands, length, flow, **k):
-        p, n, t = skin(field, low, high, triangles); self.add(p, n, paint(p) * .82, t, .45); self.fur(p, n, t, paint, strands, length, flow, **k)
+        p, n, t = skin(field, low, high, triangles); self.add(p, n, paint(p) * .82, t, .45); self.fur(p, n, t, paint, strands, length, flow, **k); return p, n, t
 
     def solid(self, field, low, high, triangles, color, gloss): p, n, t = skin(field, low, high, triangles, .0016); self.add(p, n, color, t, None, gloss)
 
@@ -103,40 +104,65 @@ class Part:
 wob = lambda p, k=1.0: (np.sin(p[:, 0] * 190 + p[:, 1] * 130) + np.sin(p[:, 2] * 170 - p[:, 1] * 210) + np.sin(p[:, 0] * 330 + p[:, 2] * 270)) * .0022 * k
 bpy.ops.wm.read_factory_settings(use_empty=True); parts = {}
 
-# ── Тулуб (суглоб — таз) ──────────────────────────────────
-body = melt([ball((0, .052, -.030), (.098, .095, .100)), ball((0, .045, .10), (.092, .086, .13)), ball((0, .050, .240), (.100, .102, .105)), ball((0, .080, .305), (.078, .088, .078)), ball((0, .03, .320), (.066, .075, .058))], .05)
+# Тигрові пасма: рудизна йде рваними смугами впоперек росту шерсті.
+def streak(p, k=1.0): a = np.sin(p[:, 2] * 150 * k + np.sin(p[:, 0] * 60) * 2 + p[:, 1] * 60) + np.sin(p[:, 1] * 230 * k - p[:, 2] * 90 + p[:, 0] * 120) * .8 + r.normal(0, .28, len(p)); return step(a, .5, 1.7)
+bump = lambda a, c, w: np.exp(-((a - c) / w) ** 2)
+curl = lambda p: np.sin(p[:, 0] * 95 + np.sin(p[:, 1] * 70) * 1.6) + .7 * np.sin(p[:, 1] * 120 + p[:, 0] * 40)
+
+# ── Тулуб (суглоб — таз): довгий, кремезний ───────────────
+body = melt([ball((0, .052, -.030), (.104, .097, .102)), ball((0, .042, .09), (.104, .093, .135)), ball((0, .048, .235), (.108, .106, .108)), ball((0, .080, .300), (.086, .092, .082)), ball((0, .025, .325), (.074, .078, .064))], .05)
 def coat(p):
     x, y, z = abs(p[:, 0]), p[:, 1] + wob(p), p[:, 2] + wob(p[:, [1, 2, 0]]); c = np.tile(BLACK, (len(p), 1))
-    c = mix(c, GINGER, step(z + (y - .1) * .5, .325, .345)); c = mix(c, GINGER, .8 * step(-y, .000, .014) * (1 - step(z, .2, .24)))
-    c = mix(c, WHITE, step(-y, .018, .034)); c = mix(c, WHITE, step(z - x * 1.5 + (.05 - y) * .3, .290, .310) * (1 - step(y + x * .6, .088, .108)))
+    c = mix(c, BROWN, streak(p) * (.14 + .30 * step(x, .05, .10))); c = mix(c, GINGER, streak(p, .7) * .20 * step(z, .20, .28))  # рудішає до шиї
+    c = mix(c, TAN, .75 * step(-y, .018, .036) * (1 - step(z, .2, .24)))
+    front = np.arctan2(x, p[:, 2] - .225) + wob(p, 14); c = mix(c, WHITE, (1 - step(front, .62 + .42 * bump(y, .055, .032), .80 + .42 * bump(y, .055, .032))) * (1 - step(y, .135, .165)))
     return c
-def lay(p): g = np.tile(V(0, -.35, -1), (len(p), 1)); front = step(p[:, 2], .25, .31); return mix(g, np.tile(V(0, -1, .15), (len(p), 1)), front)
-b = Part(); b.pelt(body, (-.12, -.07, -.16), (.12, .20, .42), 1500, coat, 4200, lambda p: .020 + .022 * step(p[:, 2], .24, .31) + .012 * step(-p[:, 2], .06, .12) + .008 * step(-p[:, 1], .0, .03), lay, lift=.34); parts['body'] = b
+def lay(p): g = np.tile(V(0, -.35, -1), (len(p), 1)); front = step(p[:, 2], .24, .30); w = curl(p); return mix(g, np.stack([w * .85, -np.ones(len(p)), .2 + 0 * w], 1), front)
+b = Part(); b.pelt(body, (-.13, -.08, -.17), (.13, .20, .43), 1500, coat, 6800, lambda p: .019 + .018 * step(p[:, 2], .24, .31) + .010 * step(-p[:, 2], .06, .12) + .012 * step(-p[:, 1], .0, .03), lay, lift=.30, width=.0042); parts['body'] = b
 
 # ── Шия, голова, нашийник (суглоб — основа шиї) ───────────
-eye = lambda s: V(s * .0365, .150, .128)
-skull = [ball((0, .150, .072), (.078, .064, .070)), *both(lambda s: ball((s * .040, .126, .090), (.043, .038, .044))), capsule((0, .128, .12), (0, .120, .183), .036, .0225), capsule((0, .108, .11), (0, .104, .168), .022, .014), ball((0, .160, .115), (.034, .026, .03))]
-neck = melt([capsule((0, -.03, .0), (0, .10, .045), .076, .060), ball((0, .0, .045), (.060, .07, .05))], .03)
+eye = lambda s: V(s * .0385, .1535, .1345)
+skull = [ball((0, .148, .068), (.084, .062, .074)), *both(lambda s: ball((s * .042, .126, .088), (.045, .040, .046))), capsule((0, .130, .12), (0, .1245, .183), .043, .0310), capsule((0, .109, .11), (0, .1060, .172), .028, .020), ball((0, .160, .112), (.036, .026, .03))]
+neck = melt([capsule((0, -.03, .0), (0, .10, .040), .082, .068), ball((0, .0, .045), (.068, .07, .055)), *both(lambda s: ball((s * .040, .045, .005), (.048, .062, .055)))], .03)
 head = melt(skull, .022)
 socket = lambda p: np.minimum(*[np.linalg.norm(p - eye(s), axis=-1) for s in (-1, 1)]) - .0137
 whole = lambda p: np.maximum(melt([neck, head], .028)(p), -socket(p))
 def face(p):
-    x, y, z = abs(p[:, 0]), p[:, 1] + wob(p, .6), p[:, 2]; f = wob(p, .7); c = np.tile(BLACK, (len(p), 1))
-    c = mix(c, GINGER, 1 - step(y + z * .55 - x * .12, .118, .132) * 1.0)  # руда шия по саме підборіддя
-    c = mix(c, GINGER, step(z, .066, .080) * step(-y, -.141, -.127) * step(x, .022, .03))  # щоки
-    c = mix(c, GINGER, (1 - step(np.hypot((x - .029) * 1.0, (y - .1765) * 1.35), .0095, .0135)) * step(z, .09, .1))  # брови
-    c = mix(c, WHITE, step(z + f, .128, .141) * step(-y - x * .1, -.147, -.139))  # морда
-    c = mix(c, WHITE, (1 - step(x + f * .8 + (y - .15) * .06, .0055, .0095)) * step(z, .075, .09))  # проточина
+    side, x, y, z = p[:, 0] + wob(p, .5), abs(p[:, 0]), p[:, 1] + wob(p, .6), p[:, 2]; f = wob(p, .7); c = np.tile(BLACK, (len(p), 1))
+    c = mix(c, BROWN, streak(p) * .25)
+    c = mix(c, GINGER, streak(p, .7) * .36 * (1 - step(y, .10, .13)) * step(x, .03, .05))  # руді пасма на шиї
+    c = mix(c, GINGER, streak(p, 1.4) * .32 * step(x, .042, .054) * (1 - step(y, .135, .15)) * step(z, .06, .08))  # щоки
+    c = mix(c, TAN * .7, .85 * (1 - step(np.hypot((x - .029) * 1.0, (y - .1810) * 1.5) + f * .9, .0040, .0110)) * step(z, .085, .095))  # брови
+    c = mix(c, GINGER * .62, (.55 + .45 * streak(p, 1.2)) * step(side, .004, .010) * step(z - x * .5, .118, .134) * step(-y, -.152, -.142) * step(y, .112, .118))  # лівий бік морди
+    c = mix(c, WHITE, (1 - step(side, .002, .007)) * step(z + f * 1.5 - x * .85, .122, .134) * step(-y, -.156, -.147))  # правий
+    lip = (1 - step(y, .1050, .1100)) * step(z - x * .5, .126, .142); c = mix(c, WHITE * .72, lip * .92)
+    line = -.0045 * (1 - step(y, .15, .18)); half = .0080 - .0045 * step(y, .165, .205); c = mix(c, WHITE, (1 - step(abs(side - line) + f * .5, half, half + .0035)) * step(z, .055, .075))  # проточина
+    for u, v, w in ((-.011, .1495, .155), (-.005, .1475, .170), (-.016, .1395, .176)): c = mix(c, BROWN, .8 * (1 - step(np.linalg.norm(p - V(u, v, w), axis=1), .0035, .0060)))  # цятки
+    c = mix(c, NOSE, 1 - step(np.minimum(*[np.linalg.norm(p - eye(s), axis=1) for s in (-1, 1)]), .0175, .0205))  # темна обвідка очей
+    front = np.arctan2(x, z - .015) + wob(p, 12); c = mix(c, WHITE, (1 - step(front, .56, .74)) * (1 - step(y - z * .10, .078, .090)) * step(z, .03, .045))  # білий комір
+    c = mix(c, TAN, .9 * bump(p[:, 0], .036, .016) * bump(p[:, 1], .070, .018) * step(z, .045, .06))
     return c
-def comb(p): g = np.stack([p[:, 0] * 6, np.where(p[:, 1] > .13, .25, -.7), -np.ones(len(p))], 1); front = step(p[:, 2], .05, .085) * (1 - step(p[:, 1], .09, .11)); return mix(g, np.tile(V(0, -1, .25), (len(p), 1)), front)
-def longer(p): muzzle = step(p[:, 2], .115, .145); return (.013 + .022 * (1 - step(p[:, 1], .07, .125)) + .008 * step(abs(p[:, 0]), .045, .06)) * (1 - .72 * muzzle)
-away = lambda p: (np.linalg.norm(p * V(0, 1, 1) + V(1, 0, 0) * abs(p[:, [0]]) - eye(1), axis=1) > .0175) & (np.linalg.norm(p - V(0, .126, .206), axis=1) > .018) & ~((p[:, 1] > .020 - .4 * (p[:, 2] - .03)) & (p[:, 1] < .046 - .4 * (p[:, 2] - .03)) & (p[:, 2] < .115))
-h = Part(); h.pelt(whole, (-.12, -.12, -.09), (.12, .23, .23), 2600, face, 5200, longer, comb, lift=.26, width=.0040, only=away)
-h.solid(melt([ball((0, .1275, .2035), (.0145, .0105, .0095)), *both(lambda s: ball((s * .0075, .1235, .2055), (.007, .007, .007)))], .005), (-.03, .105, .18), (.03, .15, .225), 260, NOSE, 1.0)
+def comb(p):
+    g = np.stack([p[:, 0] * 6, np.where(p[:, 1] > .13, .25, -.7), -np.ones(len(p))], 1); front = step(p[:, 2], .05, .085) * (1 - step(p[:, 1], .09, .11)); w = curl(p)
+    return mix(g, np.stack([w * .7, -np.ones(len(p)), .25 + 0 * w], 1), front)
+def longer(p): muzzle = step(p[:, 2], .115, .145); return (.013 + .022 * (1 - step(p[:, 1], .07, .125)) + .008 * step(abs(p[:, 0]), .045, .06)) * (1 - .78 * muzzle) * (1 - .45 * bump(np.linalg.norm(p * V(0, 1, 1) + V(1, 0, 0) * abs(p[:, [0]]) - eye(1), axis=1), .0, .032))
+away = lambda p: (np.linalg.norm(p * V(0, 1, 1) + V(1, 0, 0) * abs(p[:, [0]]) - eye(1), axis=1) > .0190) & (np.linalg.norm(p - V(0, .133, .213), axis=1) > .020) & ~((p[:, 1] > .020 - .4 * (p[:, 2] - .03)) & (p[:, 1] < .046 - .4 * (p[:, 2] - .03)) & (p[:, 2] < .115))
+h = Part(); hide = h.pelt(whole, (-.13, -.12, -.10), (.13, .23, .23), 2700, face, 6600, longer, comb, lift=.24, width=.0032, only=away)
+# Морда: коротка густа шерсть окремим проходом, інакше вона лиса; і вуса.
+snout = lambda p: away(p) & (p[:, 2] > .112) & (p[:, 1] > .088); h.fur(*hide, face, 9000, lambda p: .0052 + .004 * (1 - step(p[:, 2], .115, .15)), comb, lift=.20, width=.0014, only=snout)
 for s in (-1, 1):
-    o = eye(s) + V(0, 0, -.0015); h.solid(ball(o, (.0130,) * 3), o - .016, o + .016, 220, V(.050, .020, .008), 1.0); h.solid(ball(o + V(s * .0006, .0004, .0056), (.0084,) * 3), o - .015, o + .015, 120, V(.004, .003, .003), 1.0); h.solid(ball(o + V(.0034, .0046, .0118), (.0024,) * 3), o - .015, o + .018, 40, V(1.9, 1.9, 1.9), 0.0)
-h.solid(melt([capsule((-.012, .101, .172), (0, .098, .184), .0028, .0032), capsule((0, .098, .184), (.012, .101, .172), .0032, .0028)], .003), (-.02, .09, .16), (.02, .11, .195), 160, NOSE, .3)
-h.solid(ball((0, .0935, .176), (.0095, .0042, .017)), (-.015, .085, .155), (.015, .102, .198), 160, PINK, .6)
+    for k in range(5):
+        a = V(s * (.028 + .001 * (k % 2)), .110 + .0035 * k, .176 - .005 * (k % 3)); d = V(s * 1.0, -.34 + .16 * k, -.25 - .1 * (k % 3)); d /= np.linalg.norm(d); w = V(0, .0005, .0003); h.add(np.array([a - w, a + w, a + d * (.040 + .006 * (k % 3))]), np.tile(V(0, 1, 0), (3, 1)), WHITE, [(0, 1, 2), (2, 1, 0)], np.array([.7, .7, 1.0]), .2)
+h.solid(melt([ball((0, .1360, .2090), (.0185, .0132, .0118)), *both(lambda s: ball((s * .0096, .1305, .2115), (.0084, .0082, .0082)))], .005), (-.035, .108, .19), (.035, .160, .240), 300, NOSE, 1.0)
+for s in (-1, 1):
+    o = eye(s) + V(0, 0, -.0015); h.solid(ball(o, (.0130,) * 3), o - .016, o + .016, 220, V(.026, .0105, .0055), 1.0); h.solid(ball(o + V(s * .0006, .0004, .0056), (.0084,) * 3), o - .015, o + .015, 120, V(.004, .003, .003), 1.0); h.solid(ball(o + V(.0034, .0046, .0118), (.0024,) * 3), o - .015, o + .018, 40, V(1.9, 1.9, 1.9), 0.0)
+# Рот: лінія по самій поверхні морди, від носа вниз і в боки, кутики трохи вгору.
+def ahead(x, y):
+    lo, hi = .10, .24
+    for _ in range(30): m = (lo + hi) / 2; lo, hi = (m, hi) if whole(V(x, y, m)[None])[0] < 0 else (lo, m)
+    return V(x, y, lo)
+lips = [ahead(x, .1035 + 14 * x * x) for x in np.linspace(-.023, .023, 11)]; cleft = [ahead(0, y) for y in (.1035, .112, .121)]
+h.solid(melt([capsule(a, b, .0013, .0013) for line in (lips, cleft) for a, b in zip(line, line[1:])], .001), (-.03, .095, .13), (.03, .13, .22), 420, NOSE, .2)
 # Нашийник лежить похило, бейдж висить спереду на білому комірі.
 tilt = .4; ring = lambda p: np.stack([p[:, 0], p[:, 1] - (.033 - tilt * (p[:, 2] - .03)), p[:, 2] - .022], 1)
 TEAL = V(.045, .27, .24); around = 40; P, N = [], []
@@ -152,26 +178,34 @@ front = np.array(P).reshape(-1, 4, 3)[around // 4, 1]; lean = .16; turn = np.arr
 card = lambda x, y, z, w, t, d, c: h.slab(at(x, y, z), (w / 2, t / 2, d / 2), c, turn)
 card(0, -.003, 0, .010, .014, .004, (.55, .55, .55)); card(0, -.043, .001, .058, .070, .003, (.93, .90, .82)); card(0, -.0145, .003, .058, .013, .003, (.80, .20, .06))
 card(-.013, -.040, .003, .021, .027, .003, (.33, .52, .60)); h.solid(ball(at(-.013, -.041, .004), (.0065, .0075, .003)), at(-.013, -.041, .004) - .012, at(-.013, -.041, .004) + .012, 60, BLACK, .1)
-for s in (-1, 1): card(-.013 + s * .0045, -.0325, .0045, .0035, .008, .002, BLACK)
-card(-.013, -.0445, .0065, .005, .005, .002, WHITE)
+for s in (-1, 1): card(-.013 + s * .0072, -.0405, .0045, .0032, .0085, .002, BLACK)
+card(-.0136, -.0440, .0065, .005, .005, .002, WHITE); card(-.0136, -.0375, .0065, .0014, .008, .002, WHITE)
 for i, w in enumerate((.022, .018, .020)): card(.014 - (.022 - w) / 2, -.031 - i * .007, .003, w, .003, .002, (.10, .10, .10) if i == 0 else (.42, .42, .40))
 card(0, -.066, .003, .046, .007, .003, TEAL)
 parts['neck'] = h
 
-# ── Вухо: велике, стояче, зсередини руде ──────────────────
-def ear_field(p):
-    y = p[..., 1]; w = .036 * np.sqrt(np.clip(1 - (np.clip(y, 0, .081) / .082) ** 1.9, 0, 1)) + .001; cup = p[..., 2] + 9 * p[..., 0] ** 2 - .006; return np.maximum(np.maximum(np.maximum(abs(p[..., 0]) - w, (abs(cup) - .0045) * .75), y - .080), -y - .02)
-def ear_paint(p): inner = p[:, 2] + 9 * p[:, 0] ** 2 - .006 > .0005; c = np.tile(BLACK, (len(p), 1)); c[inner] = GINGER * .55 + PINK * .25; edge = abs(p[:, 0]) > .025 * np.sqrt(np.clip(1 - (np.clip(p[:, 1], 0, .075) / .076) ** 1.9, 0, 1)); c[edge] = BLACK; return c
-e = Part(); e.pelt(ear_field, (-.045, -.03, -.03), (.045, .108, .025), 320, ear_paint, 420, .009, (0, 1, 0), lift=.15, width=.0035); parts['ear'] = e
-lid = Part(); lid.solid(ball((0, 0, 0), (.0148,) * 3), V(-1, -1, -1) * .018, V(1, 1, 1) * .018, 160, BLACK * 1.5 + GINGER * .06, .05); parts['lid'] = lid
+# ── Вуха: висячі; ліве трохи відстовбурчене, кінчик загнутий ──
+def ear(s, shapes):
+    f = melt(shapes, .014); field = lambda p: f(p * V(s, 1, 1))
+    def paint(p): c = np.tile(BLACK, (len(p), 1)); return mix(c, BROWN * 1.5, streak(p, 1.3) * .7 * step(-p[:, 1], -.010, .030))
+    e = Part(); e.pelt(field, (-.09, -.10, -.05), (.09, .045, .055), 420, paint, 620, .016, (s * .5, -1, .05), lift=.22, width=.0042); return e
+parts['ear-right'] = ear(-1, [ball((.008, .004, 0), (.026, .015, .027)), ball((.025, -.022, .004), (.013, .036, .030)), ball((.029, -.050, .010), (.010, .024, .021))])
+parts['ear-left'] = ear(1, [ball((.010, .006, 0), (.030, .015, .026)), ball((.036, .008, .003), (.024, .013, .025)), ball((.052, -.010, .009), (.011, .025, .021))])
+lid = Part(); lid.solid(ball((0, 0, 0), (.0148,) * 3), V(-1, -1, -1) * .018, V(1, 1, 1) * .018, 160, BLACK, .05); parts['lid'] = lid
 
-# ── Лапи: короткі, у білих шкарпетках ─────────────────────
-sock = lambda top, white: (lambda p: mix(mix(np.tile(BLACK, (len(p), 1)), GINGER, 1 - step(p[:, 1] + wob(p), top - .012, top + .008)), WHITE, 1 - step(p[:, 1] + wob(p), white - .010, white + .006)))
-def paw(y, z): return [ball((0, y + .017, z + .012), (.027, .0175, .036)), *[ball((x, y + .014, z + .036), (.0105, .0125, .015)) for x in (-.017, 0, .017)]]
-f = Part(); f.pelt(melt([capsule((0, .02, -.005), (0, -.055, 0), .043, .030), capsule((0, -.055, 0), (0, -.135, .003), .028, .0225), *paw(-.170, .0)], .014), (-.06, -.18, -.06), (.06, .075, .07), 640, sock(-.072, -.094), 1000, .014, (0, -1, -.25), lift=.25, width=.0045); parts['front'] = f
-u = Part(); u.pelt(melt([ball((0, -.005, .018), (.044, .072, .066)), capsule((0, -.04, .02), (0, -.085, .0), .040, .027)], .02), (-.06, -.13, -.07), (.06, .085, .10), 460, lambda p: mix(np.tile(BLACK, (len(p), 1)), GINGER, 1 - step(p[:, 1] + p[:, 2] * .4 + wob(p), -.075, -.058)), 900, .018, (0, -.8, -.6), lift=.3); parts['thigh'] = u
-l = Part(); l.pelt(melt([capsule((0, .01, 0), (0, -.060, -.008), .0265, .021), *paw(-.092, -.004)], .012), (-.05, -.10, -.045), (.05, .045, .065), 500, sock(-.012, -.026), 600, .012, (0, -1, -.3), lift=.25, width=.0045); parts['shin'] = l
-t = Part(); t.pelt(melt([ball((0, .018, -.014), (.030, .030, .030)), ball((0, .038, -.022), (.022, .024, .022))], .02), (-.05, -.03, -.065), (.05, .085, .04), 200, lambda p: mix(np.tile(BLACK, (len(p), 1)), WHITE, step(p[:, 1] + wob(p), .018, .034)), 460, .024, lambda p: p - V(0, .0, .01), lift=.8); parts['tail'] = t
+# ── Лапи: короткі; передня права біла, ліва руда ──────────
+def sock(top, low, upper=GINGER, lower=WHITE): return lambda p: mix(mix(mix(np.tile(BLACK, (len(p), 1)), BROWN, streak(p) * .6), upper, 1 - step(p[:, 1] + wob(p), top - .012, top + .010)), lower, 1 - step(p[:, 1] + wob(p), low - .010, low + .006))
+def paw(y, z): return [ball((0, y + .018, z + .012), (.031, .0185, .038)), *[ball((x, y + .015, z + .038), (.0120, .0138, .0165)) for x in (-.0195, 0, .0195)]]
+def claws(part, y, z):
+    for x in (-.0195, 0, .0195): a = V(x, y + .012, z + .050); part.solid(capsule(a, a + V(0, -.007, .010), .0036, .0016), a - .014, a + .018, 36, NOSE, .5)
+for name, paint in (('front-right', sock(-.062, -.090)), ('front-left', sock(-.056, -.078, GINGER, TAN))):
+    f = Part(); f.pelt(melt([capsule((0, .02, -.005), (0, -.055, 0), .046, .034), capsule((0, -.055, 0), (0, -.135, .003), .032, .026), *paw(-.170, .0)], .014), (-.065, -.18, -.065), (.065, .075, .075), 640, paint, 1100, .014, (0, -1, -.25), lift=.25, width=.0045); claws(f, -.170, 0); parts[name] = f
+u = Part(); u.pelt(melt([ball((0, -.005, .018), (.048, .074, .070)), capsule((0, -.04, .02), (0, -.085, .0), .042, .029)], .02), (-.065, -.13, -.07), (.065, .085, .10), 460, sock(-.070, -.2), 1000, .018, (0, -.8, -.6), lift=.3); parts['thigh'] = u
+l = Part(); l.pelt(melt([capsule((0, .01, 0), (0, -.060, -.008), .029, .023), *paw(-.092, -.004)], .012), (-.055, -.10, -.05), (.055, .045, .07), 500, sock(.004, -.030, GINGER, TAN * .6 + WHITE * .4), 700, .012, (0, -1, -.3), lift=.25, width=.0045); claws(l, -.092, -.004); parts['shin'] = l
+
+# ── Хвіст: довгий, пухнастий, з білим кінчиком ────────────
+def tail_paint(p): return mix(mix(np.tile(BLACK, (len(p), 1)), BROWN, streak(p) * .4), WHITE, step(-p[:, 2] + wob(p), .172, .190))
+t = Part(); t.pelt(melt([capsule((0, 0, .015), (0, .012, -.09), .029, .024), capsule((0, .012, -.09), (0, .042, -.195), .024, .012)], .02), (-.05, -.05, -.23), (.05, .08, .06), 320, tail_paint, 1100, lambda p: .020 + .014 * step(-p[:, 2], .02, .1), lambda p: np.stack([p[:, 0] * 8, np.full(len(p), -.55), -np.ones(len(p))], 1), lift=.35); parts['tail'] = t
 
 pk = Packer(); total = 0
 for name, part in parts.items():

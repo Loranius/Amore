@@ -1,4 +1,4 @@
-// Провідниця: чорна коргі з рудою шиєю й бейджем. Тіло виліплено наперед
+// Провідниця: чорна коргі з рудими пасмами на шиї й бейджем. Тіло виліплено наперед
 // (`tools/zone_assets/dog.py`), рухається вона кодом. Вона єдина кольорова в
 // тихому місті — за нею і йдеш.
 import * as THREE from 'three';
@@ -13,8 +13,10 @@ const NECK = { y: 0.090, z: 0.330 };
 const SHOULDER = { x: 0.058, y: -0.015, z: 0.285 };
 const THIGH = { x: 0.064, y: 0.172, z: -0.165 };
 const KNEE = { y: -0.080, z: 0 };
-const EAR = { x: 0.048, y: 0.193, z: 0.060 };
-const EYE = { x: 0.0365, y: 0.150, z: 0.1265 };
+const EAR = { x: 0.058, y: 0.186, z: 0.050 };
+/** Праве вухо висить, ліве трохи відстовбурчене. */
+const EAR_LIFT = [0, 0.12] as const;
+const EYE = { x: 0.0385, y: 0.1535, z: 0.1330 };
 
 /** Трохи більша за справжню: на екрані телефона її має бути видно за десять кроків. */
 const SIZE = 1.5;
@@ -64,24 +66,24 @@ export class Dog {
     this.nape.add(this.neck);
     this.body.add(this.nape);
     part('neck', this.neck);
-    for (const side of [-1, 1]) {
-      const ear = part('ear', this.neck);
+    for (const [i, side] of [-1, 1].entries()) {
+      const ear = part(i === 0 ? 'ear-right' : 'ear-left', this.neck);
       ear.position.set(side * EAR.x, EAR.y, EAR.z);
-      ear.rotation.set(-0.12, side * 0.30, -side * 0.34, 'YXZ');
+      ear.rotation.z = side * EAR_LIFT[i]!;
       this.ears.push(ear);
       const lid = part('lid', this.neck);
       lid.position.set(side * EYE.x, EYE.y, EYE.z);
       lid.visible = false;
       this.lids.push(lid);
     }
-    this.tail.position.set(0, 0.085, -0.115);
+    this.tail.position.set(0, 0.088, -0.112);
     this.body.add(this.tail);
     part('tail', this.tail);
 
     for (const side of [-1, 1]) {
       const leg = new THREE.Group();
       leg.position.set(side * SHOULDER.x, SHOULDER.y, SHOULDER.z);
-      part('front', leg);
+      part(side < 0 ? 'front-right' : 'front-left', leg);
       this.front.push(leg);
       this.body.add(leg);
 
@@ -181,10 +183,10 @@ export class Dog {
     this.nape.rotation.x = -tilt * 0.86;
     this.neck.rotation.set(this.headPitch * 0.75 + Math.sin(time * 0.9) * 0.02, this.headYaw * 0.85, Math.sin(time * 0.43) * 0.07);
     const wag = 7 + this.joy * 10;
-    this.tail.rotation.set(-tilt * 0.3, 0, Math.sin(time * wag) * (0.35 + this.joy * 0.4));
+    this.tail.rotation.set(-tilt * 0.8, Math.sin(time * wag) * (0.42 + this.joy * 0.35), 0);
     // Вухо інколи смикається, очі кліпають.
     const twitch = Math.max(0, Math.sin(time * 0.71) - 0.965) * 9;
-    this.ears[1]!.rotation.z = -0.34 - twitch;
+    this.ears[1]!.rotation.z = EAR_LIFT[1] + twitch;
     const blink = Math.sin(time * 1.13) > 0.988 || Math.sin(time * 0.47 + 2) > 0.994;
     for (const lid of this.lids) lid.visible = blink;
   }
