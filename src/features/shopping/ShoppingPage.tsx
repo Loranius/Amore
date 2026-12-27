@@ -34,6 +34,7 @@ import {
   PenIcon, PlateIcon, ShoppingBagIcon, SpongeIcon, ToiletriesIcon, VegetableIcon,
 } from '@/components/icons/ShopIcon';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { useAiAccess } from '@/features/ai/aiAccess';
 import { useUsersMap } from '@/features/_shared/useUsers';
 import {
   useShoppingItems,
@@ -105,6 +106,7 @@ export function ShoppingPage() {
     refetch,
   } = useShoppingItems();
   const { add, toggleBought, remove, restore, edit } = useShoppingMutations();
+  const { isClosed: aiClosed } = useAiAccess();
   const usersMap = useUsersMap();
   const authorName = (id: number | null) => (id !== null && usersMap[id]) || 'Хтось';
 
@@ -185,7 +187,7 @@ export function ShoppingPage() {
     if (!input.trim() || adding) return;
     setAdding(true);
     try {
-      const lines = await parseShoppingInput(input);
+      const lines = await parseShoppingInput(input, !aiClosed);
       if (lines.length) {
         add.mutate({ lines, notify });
         setInput('');

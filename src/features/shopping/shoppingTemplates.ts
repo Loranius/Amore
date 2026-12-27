@@ -138,6 +138,13 @@ export function templateKey(title: string): string {
   return title.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+/** Категорія бази для товару з шаблона; незнайомий — `null`. */
+export function templateCategory(title: string): ShoppingCategory | null {
+  const key = templateKey(title);
+  const known = TEMPLATE_GROUPS.flatMap((group) => group.items).find((item) => templateKey(item.title) === key);
+  return known?.category ?? null;
+}
+
 /**
  * Набір ключів того, що вже лежить в активному списку.
  *

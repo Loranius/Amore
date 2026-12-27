@@ -8,6 +8,7 @@ import { NavLink } from 'react-router-dom';
 import { BOTTOM_LEFT, BOTTOM_RIGHT, HOME_ITEM, MORE_ITEMS, SETTINGS_ICON } from '@/app/nav';
 import type { NavItem } from '@/app/nav';
 import { useVisibleNavItems } from '@/features/game/gameAccess';
+import { ClosedMark } from '@/features/ai/ClosedMark';
 import { cn } from '@/lib/utils';
 
 const ALL_ITEMS: NavItem[] = [HOME_ITEM, ...BOTTOM_LEFT, ...BOTTOM_RIGHT, ...MORE_ITEMS];
@@ -31,6 +32,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
               <i.Icon size={20} />
             </span>
             <span className="sidebar-label">{i.label}</span>
+            <ClosedMark path={i.to} />
           </NavLink>
         ))}
       </nav>

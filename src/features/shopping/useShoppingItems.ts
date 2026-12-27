@@ -18,6 +18,7 @@ import { useToast } from '@/providers/ToastProvider';
 import { useCurrentUser } from '@/providers/AuthProvider';
 import { uuidV4 } from '@/lib/entropy';
 import { createItemQueue, restoredRow } from './boughtUndo';
+import { templateCategory } from './shoppingTemplates';
 import type {
   ShoppingItemRow,
   InsertRow,
@@ -44,13 +45,22 @@ export function useShoppingItems() {
 }
 
 // ── Парсинг вводу ────────────────────────────────────────────
-/** Fallback без ШІ: розділювачі — кома та новий рядок. */
-function parseInputFallback(raw: string): ParsedShoppingLine[] {
+/** «Молоко 2 л» → назва й кількість; число без міри лишається в назві. */
+const TRAILING_QTY = /^(.*\S)\s+(\d+(?:[.,]\d+)?\s*(?:кг|мл|шт|уп|г|л)\.?)$/i;
+
+/**
+ * Розбір без ШІ. Товари ділять новий рядок і кома, крім коми між цифрами
+ * («1,5 кг»). Полиця — та сама, що в шаблоні, решта йде в «Інше».
+ */
+export function parseInputFallback(raw: string): ParsedShoppingLine[] {
   return raw
-    .split(/[,\n]/)
+    .split(/,(?!\d)|(?<!\d),|\n/)
     .map((s) => s.trim())
     .filter(Boolean)
-    .map((title) => ({ title, qty: null, category: 'Інше' }));
+    .map((line) => {
+      const [, name = line, qty = null] = TRAILING_QTY.exec(line) ?? [];
+      return { title: name, qty, category: templateCategory(name) ?? 'Інше' };
+    });
 }
 
 /** Розумний парсинг через Edge Function; null → викликач бере fallback. */
@@ -69,10 +79,13 @@ async function parseInputSmart(raw: string): Promise<ParsedShoppingLine[] | null
   }
 }
 
-/** Розумний парсинг з деградацією до простого. Порожній ввід → []. */
-export async function parseShoppingInput(raw: string): Promise<ParsedShoppingLine[]> {
+/**
+ * Розбір вводу. `withAi` — чи відкрито парі ШІ (ADR-0301): без нього список ділять
+ * коми й нові рядки. Збій ШІ теж веде до простого розбору. Порожній ввід → [].
+ */
+export async function parseShoppingInput(raw: string, withAi: boolean): Promise<ParsedShoppingLine[]> {
   if (!raw.trim()) return [];
-  const smart = await parseInputSmart(raw);
+  const smart = withAi ? await parseInputSmart(raw) : null;
   return smart ?? parseInputFallback(raw);
 }
 

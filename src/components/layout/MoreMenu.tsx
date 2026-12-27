@@ -12,6 +12,7 @@ import { NavLink } from 'react-router-dom';
 import { MORE_ITEMS, SETTINGS_ICON } from '@/app/nav';
 import { useCoupleId } from '@/features/_shared/useCoupleId';
 import { visibleNavItems } from '@/features/game/gameAccess';
+import { ClosedMark } from '@/features/ai/ClosedMark';
 import { cn } from '@/lib/utils';
 
 interface MoreMenuProps {
@@ -58,6 +59,7 @@ export function MoreMenu({ open, onClose, onOpenSettings }: MoreMenuProps) {
                     <i.Icon size={22} />
                   </span>
                   <span className="more-menu-label">{i.label}</span>
+                  <ClosedMark path={i.to} />
                 </NavLink>
               ))}
         <button

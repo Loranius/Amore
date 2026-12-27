@@ -8,6 +8,9 @@
 // Деплой: supabase functions deploy culinary-ai
 // ============================================================
 
+import { AI_CLOSED_TEXT, coupleHasAiAccess } from "../_shared/aiAccess.ts";
+import { namedKey } from "../_shared/serverKeys.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -26,6 +29,12 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Спершу — чи відкрито цій парі розділ (ADR-0301): далі йдуть гроші власника.
+    const publishableKey = namedKey(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS"), "SUPABASE_PUBLISHABLE_KEYS");
+    if (!await coupleHasAiAccess(req.headers, Deno.env.get("SUPABASE_URL"), publishableKey)) {
+      return json({ error: AI_CLOSED_TEXT }, 403);
+    }
+
     const { answers, avoid } = await req.json();
     if (!answers) return json({ error: "answers required" }, 400);
 

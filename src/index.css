@@ -593,6 +593,8 @@ textarea::placeholder {
 .more-menu-icon { display: flex; align-items: center; color: var(--muted); }
 .more-menu-item.active .more-menu-icon { color: var(--accent); }
 .more-menu-close { width: 100%; margin-top: 14px; }
+/* Закритий розділ: замок у кінці рядка (ADR-0301). */
+.nav-closed { display: flex; margin-left: auto; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   .more-menu-overlay, .more-menu-sheet { transition: none; }
 }

@@ -36,6 +36,7 @@ import {
   normaliseEmail,
   passwordProblems,
 } from './accountRules';
+import { isLeakedPassword } from './leakedPassword';
 import './auth.css';
 
 const AuthIslands = lazy(() => import('./AuthIslands'));
@@ -403,6 +404,11 @@ function PasswordForm({ onSaved }: { onSaved: () => Promise<string | null> }) {
     }
     setBusy(true);
     setError(null);
+    if (await isLeakedPassword(password)) {
+      setBusy(false);
+      setError('Цей пароль уже траплявся у витоках. Придумай інший.');
+      return;
+    }
     const saved = await setPassword(password);
     if (!saved.ok) {
       setBusy(false);

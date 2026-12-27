@@ -23,6 +23,7 @@ import { Layout } from '@/components/layout/Layout';
 import { RouteErrorBoundary } from '@/components/layout/RouteErrorBoundary';
 import { RequireAuth, RedirectIfAuthed } from '@/components/guards/RequireAuth';
 import { GameGate } from '@/features/game/GameGate';
+import { AiGate } from '@/features/ai/AiGate';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { HomePage } from '@/features/home/HomePage';
 import { PageSkeleton } from '@/components/ui/PageSkeleton';
@@ -159,12 +160,12 @@ export const router = createHashRouter([
           // повного екрана мусить вести в галерею, а не з застосунку.
           { path: 'memories/:id', element: page(<MomentPage />) },
           { path: 'media', element: page(<MediaPage />) },
-          { path: 'whereto', element: page(<WhereToPage />) },
+          { path: 'whereto', element: <AiGate path="/whereto">{page(<WhereToPage />)}</AiGate> },
           // «Наша карта» більше не окремий модуль: карта стала другим
           // виміром «Спогадів» (ADR-0039). Перенаправлення лишається,
           // бо на /map ведуть закладки й старі посилання в планах.
           { path: 'map', element: <Navigate to="/memories" replace /> },
-          { path: 'culinary', element: page(<CulinaryPage />) },
+          { path: 'culinary', element: <AiGate path="/culinary">{page(<CulinaryPage />)}</AiGate> },
           { path: 'game', element: <GameGate>{page(<GamePage />)}</GameGate> },
           /*
            * «Заміри» стоять поруч із грою в «Ще» — і поруч у цьому файлі
