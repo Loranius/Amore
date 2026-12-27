@@ -1139,7 +1139,7 @@ textarea::placeholder {
 }
 .modal-sheet .segmented { background: var(--surface-2); }
 .segmented > button:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true']) { background: var(--surface-3); color: var(--text); }
-.segmented > button b { font-weight: 600; opacity: 0.72; }
+.segmented > button b { font-weight: 500; }
 .segmented > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Назва розділу всередині сторінки. */

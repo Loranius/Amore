@@ -4,6 +4,7 @@ import type {
   WishlistSource,
 } from '@/engine/evolution/adapters';
 import { byCodePoint } from '@/engine/ordering';
+import type { AppUser } from '@/types';
 
 const ALLOWED_MEMORY_SOURCES = new Set(['wish', 'place', 'goal', 'event']);
 
@@ -27,27 +28,23 @@ function archiveToWishlistSource(
  * (ADR-0004).
  *
  * The engine takes two opaque ids and has no idea what they mean; deciding
- * belongs here. Today it reads the partner's name, which is the pattern the
- * rest of the app already uses for anything gendered (see
- * `wishlist/partnerLabel.ts`). When the planned user profile lands, this
- * function reads a field instead and nothing else changes.
+ * belongs here. The owner's rule (ADR-0151) is about gender — a wish she grants
+ * adds red, a wish he grants adds blue — so it reads the gender given at
+ * registration. It used to read two names, which gave every other couple
+ * colours by id order: swapped whenever she registered first (ADR-0300).
  *
- * With no recognised names it falls back to id order, which is stable and
- * arbitrary — the couple gets consistent colours, just not necessarily the
- * ones they would have picked. Returns null only when there is no couple.
+ * Without one of each it falls back to id order, which is stable and
+ * arbitrary. Returns null only when there is no couple.
  */
 export function resolveCrystalColorPartners(
-  users: readonly { id: number; name: string }[],
+  users: readonly Pick<AppUser, 'id' | 'gender'>[],
 ): { first: number | null; second: number | null } | null {
   if (users.length === 0) return null;
 
   const byId = [...users].sort((left, right) => left.id - right.id);
-  const named = (name: string): number | null =>
-    byId.find((user) => user.name === name)?.id ?? null;
-
-  const first = named('Діма');
-  const second = named('Лєна');
-  if (first !== null && second !== null) return { first, second };
+  const his = byId.filter((user) => user.gender === 'male');
+  const hers = byId.filter((user) => user.gender === 'female');
+  if (his.length === 1 && hers.length === 1) return { first: his[0]!.id, second: hers[0]!.id };
 
   return { first: byId[0]?.id ?? null, second: byId[1]?.id ?? null };
 }

@@ -18,6 +18,7 @@
 // ============================================================
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Photo } from '@/components/ui/Photo';
 import { useConfirm } from '@/providers/ConfirmProvider';
 import { useCurrentUser } from '@/providers/AuthProvider';
@@ -99,12 +100,11 @@ export function MomentPage() {
   if (!moment) {
     return (
       <section className="memories">
-        <div className="empty-state">
-          <p>Такого спогаду немає — можливо, його видалили.</p>
-          <button type="button" className="btn" onClick={() => navigate('/memories')}>
-            До спогадів
-          </button>
-        </div>
+        <EmptyState
+          title="Такого спогаду немає"
+          hint="Можливо, його видалили."
+          action={<button type="button" className="btn" onClick={() => navigate('/memories')}>До спогадів</button>}
+        />
       </section>
     );
   }

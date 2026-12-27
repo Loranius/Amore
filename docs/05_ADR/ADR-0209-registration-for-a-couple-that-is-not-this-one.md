@@ -1,6 +1,6 @@
 # ADR-0209 — Реєстрація для пари, яка не є цією
 
-- **Статус:** Accepted
+- **Статус:** Superseded by ADR-0228, ADR-0229 і ADR-0300 (екран і функцію знято 2026-12-27)
 - **Дата:** 2026-09-25
 - **Зачіпає:** `types/index.ts`, `lib/guards.ts` (+ `guards.test.ts`,
   новий), `features/auth/coupleRegistration.ts` (новий),

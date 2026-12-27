@@ -10,6 +10,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useCurrentUser } from '@/providers/AuthProvider';
+import { useCoupleId } from '@/features/_shared/useCoupleId';
 import { usePartner } from '@/features/_shared/useUsers';
 import { usePlans, usePlanTasks } from '@/features/plans/usePlans';
 import { nextPlan, planWhen, readiness } from '@/features/plans/planModel';
@@ -18,15 +19,10 @@ import { useWorldGrowth } from '@/features/world/growthChannel';
 import { pickOne } from '@/lib/entropy';
 import { plural } from '@/lib/plural';
 import { useStartDate } from './useHome';
+import { greetingsFor } from './greetings';
 import { homeNews, newMemoryIds } from './homeNews';
 import { daysBetween, nextAnniversaryLabel } from './homeUtils';
 import { useNewMemoryDetails } from './useNewMemoryDetails';
-
-const COMMON = ['Хай, бубос 💛', 'Привіт, пупс 🌸', 'Шо ти там, крошка? 😏'];
-const PERSONAL: Record<string, string[]> = {
-  Лєна: ['Привіт, Лєнок 🌷', 'Привіт, Лєнусік 💕', 'Привіт, Лєнчик ✨'],
-  Діма: ['Як справи, Дімасік? 😎', 'Привіт, Дімонич 🤙'],
-};
 
 export function Hero() {
   const me = useCurrentUser();
@@ -44,11 +40,9 @@ export function Hero() {
   const plan = nextPlan(plans, today);
   const ready = readiness(usePlanTasks(plan?.id ?? null).data ?? []);
 
-  const greeting = useMemo(() => {
-    const pool = [...COMMON, ...(PERSONAL[me.name] ?? [])];
-    // Випадковість тут — задум: привітання щоразу інше.
-    return pickOne(pool) ?? COMMON[0]!;
-  }, [me.name]);
+  const { coupleId } = useCoupleId();
+  // Випадковість тут — задум: привітання щоразу інше.
+  const greeting = useMemo(() => pickOne(greetingsFor(coupleId, me.name)), [coupleId, me.name]);
 
   return (
     <>
@@ -69,7 +63,7 @@ export function Hero() {
       </div>
 
       <div className="home-news">
-        <p className="home-greeting">{greeting}</p>
+        <p className="home-greeting">{greeting ?? '\u00a0'}</p>
         <Link to={news.to} className="home-news-link">
           <h1>{news.title}</h1>
           {(news.detail ?? (news.kind === 'days' && startDate)) && (

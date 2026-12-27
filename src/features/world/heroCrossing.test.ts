@@ -45,5 +45,9 @@ describe('перехід між героями (ADR-0299)', () => {
     const css = readFileSync(join(__dirname, 'heroMist.css'), 'utf8');
     expect(css).toContain(`--gather: ${GATHER_MS}ms`);
     expect(css).toContain(`--part: ${PART_MS}ms`);
+    // Туман не завмирає: рівний нескінченний рух на всі три смуги (ADR-0300).
+    expect(css).toMatch(/\.hero-mist__flow \{[^}]*animation: mist-flow \d+s linear infinite;/);
+    expect(css.match(/\.hero-mist__flow\[data-depth='\w+'\] \{/g)).toHaveLength(3);
+    expect(css).toMatch(/\[data-phase='waiting'\] \.hero-mist__ghost \{ animation: ghost-melts/);
   });
 });

@@ -42,14 +42,18 @@ declare const userNameBrand: unique symbol;
 export type UserName = string & { readonly [userNameBrand]: true };
 
 /**
- * Користувач, як його бачить клієнт після auth-pin.
+ * Користувач, як його бачить клієнт.
  * id — СТРОГО number по всьому коду. Порівняння id ніде не
  * робиться через String(...) — це і був клас багів shopping.js.
  */
 export interface AppUser {
   id: number;
   name: UserName;
+  /** Стать із реєстрації; `null` — невідома. */
+  gender: PersonGender | null;
 }
+
+export type PersonGender = 'male' | 'female';
 
 // ────────────────────────────────────────────────────────────
 // 2. ДОВІДНИКОВІ УНІЇ (категорії / статуси)
@@ -654,62 +658,6 @@ export interface StorageFile {
 // нормалізує це до дискримінованих уній нижче.
 // ────────────────────────────────────────────────────────────
 
-export interface AuthPinRequest {
-  user_id: number;
-  /** Рівно 8 цифр. */
-  pin: string;
-}
-
-/**
- * Дискримінована унія за `ok`: TS сам звужує email/password до
- * обов'язкових рівно в тій гілці, де вони існують.
- */
-export type AuthPinResponse =
-  | { ok: true; email: string; password: string }
-  | {
-      ok?: false;
-      /** `moved_to_email` — місце вже прив'язане до пошти (ADR-0228). */
-      error: 'invalid' | 'locked' | 'bad_request' | 'server_error' | 'moved_to_email';
-      retryAfterSeconds?: number;
-    };
-
-/** Один із двох при реєстрації: як зовуть і чим заходить. */
-export interface CoupleRegisterMember {
-  name: string;
-  /** Рівно 8 цифр — та сама умова, що в `AuthPinRequest`. */
-  pin: string;
-}
-
-export interface CoupleRegisterRequest {
-  members: [CoupleRegisterMember, CoupleRegisterMember];
-  /** `YYYY-MM-DD`. З неї рушій бере вік артефакта й початок тону. */
-  started_at: string;
-}
-
-/**
- * Дискримінована унія за `ok`, як у `AuthPinResponse`.
- *
- * `portal_taken` — не збій, а названа відмова: реєстрація працює лише на
- * порожньому порталі, доки ознака пари не стоїть на всіх таблицях
- * (ADR-0209). Екран мусить показати це реченням, а не «щось пішло не так».
- */
-export type CoupleRegisterResponse =
-  | { ok: true; couple_id: number; members: { id: number; name: string }[] }
-  | {
-      ok?: false;
-      error:
-        | 'portal_taken'
-        | 'bad_request'
-        | 'need_two_members'
-        | 'bad_member'
-        | 'bad_name'
-        | 'same_name'
-        | 'bad_pin'
-        | 'bad_started_at'
-        | 'started_at_in_future'
-        | 'server_error';
-    };
-
 /** Ключі кроків конструктора страв (порядок = порядок кроків майстра). */
 export type CulinaryStepKey =
   | 'type' | 'taste' | 'base' | 'ingredients' | 'effort' | 'cuisine';
@@ -835,8 +783,6 @@ export type PortalAccountResponse =
     };
 
 export interface EdgeFunctions {
-  'auth-pin':          { Body: AuthPinRequest; Response: AuthPinResponse };
-  'couple-register':   { Body: CoupleRegisterRequest; Response: CoupleRegisterResponse };
   'portal-account':    { Body: PortalAccountRequest; Response: PortalAccountResponse };
   'culinary-ai':       { Body: CulinaryAiRequest; Response: CulinaryDish };
   'shopping-parse':    { Body: ShoppingParseRequest; Response: ShoppingParseResponse };

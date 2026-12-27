@@ -17,7 +17,6 @@
 // (`AuthIslands.tsx`), вантажаться ліниво: вхід від них не чекає.
 // ============================================================
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { ChevronLeftIcon, CloseIcon } from '@/components/icons/UiIcon';
 import { useAuth, type LinkResult } from '@/providers/AuthProvider';
 import { useTheme, useThemeHere } from '@/providers/ThemeProvider';
@@ -48,7 +47,6 @@ export type Step =
   | { kind: 'password' }
   | { kind: 'claim'; seats: PortalSeat[] }
   | { kind: 'claim-pin'; seat: PortalSeat; seats: PortalSeat[] }
-  | { kind: 'empty' }
   | { kind: 'taken' }
   /** Нова пошта — нова пара (ADR-0230). */
   | { kind: 'new' }
@@ -117,7 +115,8 @@ function Flow({ tab, step, setStep, switchTab, onView }: FlowProps) {
     if (!result.ok) return 'Не вдалося зʼєднатися з порталом. Спробуй ще раз.';
     if (result.state === 'member') setStep({ kind: 'portal', name: name ?? '' });
     else if (result.state === 'claim') setStep({ kind: 'claim', seats: result.seats });
-    else setStep({ kind: result.state });
+    // Порожній портал — та сама нова пара, лише перша.
+    else setStep({ kind: result.state === 'empty' ? 'new' : result.state });
     return null;
   };
 
@@ -157,14 +156,6 @@ function Flow({ tab, step, setStep, switchTab, onView }: FlowProps) {
       );
     case 'new':
       return <NewCoupleFlow onView={onView} invite={invite} onDone={(name) => setStep({ kind: 'portal', name })} />;
-    case 'empty':
-      return (
-        <>
-          <h1 className="auth-title">Тут ще нікого немає</h1>
-          <p className="reg-hint">Портал чекає на свою пару. Створіть його: імена, PIN і день, з якого ви разом.</p>
-          <Link className="btn reg-next" to="/register">Створити портал</Link>
-        </>
-      );
     case 'taken':
       return (
         <>

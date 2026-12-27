@@ -25,6 +25,7 @@ import { relationshipYears } from '@/engine/species/shared/relationshipYear';
 import type { EvolutionSourceSnapshot } from '@/engine/evolution/adapters';
 import type { CrystalV2Snapshot } from '@/engine/species/crystalV2/model';
 import { crystalV2SnapshotFrom } from '@/features/home/crystal3d/v2/crystalV2Sources';
+import { USER_NAME_MAX } from '@/lib/guards';
 import { plural } from '@/lib/plural';
 import {
   padSnapshotWithDeclared,
@@ -32,7 +33,8 @@ import {
   type DeclaredYear,
 } from '@/features/onboarding/declaredCounts';
 
-export const NAME_MAX = 40;
+/** Одна межа з тією, що впускає в портал: інакше довге ім'я зареєструвалось би й не зайшло. */
+export const NAME_MAX = USER_NAME_MAX;
 
 /** Найраніша дата початку, яку приймає і сервер (`create_couple_for`). */
 const EARLIEST_START = '1950-01-01';

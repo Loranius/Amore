@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   batchShoppingText,
-  escapeHtml,
   shoppingInsertDecision,
   shoppingUpdateAuthorId,
   shoppingUpdateText,
@@ -85,7 +84,6 @@ describe('рішення сервера про новий товар (ADR-0262)'
   });
 
   it('назва з «<» не ламає HTML повідомлення', () => {
-    expect(escapeHtml('<script> & co')).toBe('&lt;script&gt; &amp; co');
     expect(singleShoppingText(row(1, 'a<b'))).toContain('<b>a&lt;b</b>');
     expect(batchShoppingText([row(2, 'x>y'), row(1, 'z')])).toBe('🛒 Нові товари у списку покупок (2):\n• <b>z</b>\n• <b>x&gt;y</b>');
   });

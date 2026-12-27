@@ -1,10 +1,10 @@
 // ============================================================
 // Правила сповіщень списку покупок (ADR-0262).
 // ------------------------------------------------------------
-// Без імпортів і без Deno: той самий файл тягне Edge Function
+// Без Deno: той самий файл тягне Edge Function
 // (`./shoppingRules.ts`) і перевіряє vitest
 // (`src/features/shopping/shoppingNotify.test.ts`) — `deno test` у цьому
-// проєкті не ганяє ні CI, ні `package.json` (див. `coupleRegistration.test.ts`).
+// проєкті не ганяє ні CI, ні `package.json`.
 //
 // Дві вказівки власника (2026-11-10):
 //   * «можливість не надсилати сповіщення в телеграм у самому модулі
@@ -20,6 +20,8 @@
 // дубля, хоч скільки викликів прийде і в якому порядку.
 // ============================================================
 
+import { escapeHtml } from "../_shared/telegramText.ts";
+
 export interface ShoppingRowLike {
   id: number;
   title?: string | null;
@@ -28,11 +30,6 @@ export interface ShoppingRowLike {
   notify?: boolean | null;
   batch_id?: string | null;
   batch_size?: number | null;
-}
-
-/** Текст для `parse_mode: "HTML"`: назву товару пише людина, і «<» у ній ламав би повідомлення. */
-export function escapeHtml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function itemLine(row: ShoppingRowLike): string {

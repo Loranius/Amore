@@ -122,13 +122,10 @@ describe('розвилки коду лишились на ключі', () => {
    * розійдуться стовпці графіка, і кристал перестане знаходити джерела.
    * Усе це — тихо, і жодне не видно в тому екрані, де перейменували.
    */
-  it('жіноча група в «Замірах» дивиться на ім’я-ключ', () => {
-    expect(read('features', 'sizes', 'SizesPage.tsx')).toContain('activeUser?.name === FEMALE_NAME');
-  });
-
-  it('вибірка джерел кристала дивиться на ім’я-ключ', () => {
+  it('жіноча група в «Замірах» і кольори кристала дивляться на стать із реєстрації (ADR-0300)', () => {
+    expect(read('features', 'sizes', 'SizesPage.tsx')).toContain("activeUser?.gender === 'female'");
     expect(read('features', 'home', 'crystal3d', 'evolution', 'sourceSnapshot.ts'))
-      .toContain('user.name === name');
+      .toContain("user.gender === 'female'");
   });
 
   it('графік розрізняє людей НЕ підписом — тепер порядком (ADR-0180 → ADR-0209)', () => {

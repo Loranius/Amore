@@ -9,6 +9,8 @@
 // тестом (index.test.ts), а не вірою.
 // ============================================================
 
+import { accusativeName, escapeHtml } from "../_shared/telegramText.ts";
+
 // ── Текст нагадування залежно від відстані ───────────────────
 /**
  * `partnerName` — ім'я того, ЧИЙ це день народження, коли подія
@@ -22,13 +24,13 @@ export function buildText(
   kind: "today" | "tomorrow" | "in3days",
   partnerName: string | null,
 ): string {
-  const desc = ev.description ? `\n💬 ${ev.description}` : "";
-  const title = ev.title || "Подія";
+  const desc = ev.description ? `\n💬 ${escapeHtml(ev.description)}` : "";
+  const title = escapeHtml(ev.title || "Подія");
 
   switch (kind) {
     case "today":
       return `🔴 <b>СЬОГОДНІ — «${title}»</b>\n`
-        + (partnerName ? `📌 Привітай ${partnerName}!` : "📌 Не пропусти!") + desc;
+        + (partnerName ? `📌 Привітай ${escapeHtml(partnerName)}!` : "📌 Не пропусти!") + desc;
     case "tomorrow":
       return `⚠️ <b>Завтра (${displayDate}) — «${title}»</b>\n`
         + (partnerName ? "🎁 Подарунок уже готовий?" : "🎯 Підготуйся заздалегідь") + desc;
@@ -37,15 +39,6 @@ export function buildText(
         + (partnerName ? "🎁 Час подбати про подарунок" : "📋 Плануй заздалегідь") + desc;
   }
 }
-
-/**
- * Знахідний відмінок імені — «Привітай Лєну», а не «Привітай Лєна».
- *
- * Словник, а не правила відмінювання: імен у застосунку рівно два, і
- * писати для них морфологію означало б винайти спосіб помилятись.
- * Незнайоме ім'я лишається як є — краще незграбно, ніж неправильно.
- */
-export const ACCUSATIVE: Record<string, string> = { "Лєна": "Лєну", "Діма": "Діму" };
 
 // ── Плани ────────────────────────────────────────────────────
 /**
@@ -133,7 +126,7 @@ export function reminderTargets(
       : undefined;
     out.push({
       recipient: r,
-      personName: person ? (ACCUSATIVE[person.name] ?? person.name) : null,
+      personName: person ? accusativeName(person.name) : null,
     });
   }
   return out;

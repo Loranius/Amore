@@ -90,14 +90,27 @@ function InspectView({ lift, point, target, reduceMotion }: { lift: number; poin
 
 /** Стільки кадрів сцена малює, перш ніж туман над нею розійдеться. */
 const FIRST_FRAMES = 3;
+/** Довше шейдерів не чекаємо: краще один важкий кадр, ніж жодного. */
+const LONGEST_COMPILE_MS = 4000;
+
+/** Поки змонтований, полотно кадрів не малює: пріоритет > 0 забирає це собі. */
+function HoldFrames() {
+  useFrame(() => {}, 1);
+  return null;
+}
 
 /**
  * Зв'язок полотна з переходом між героями (ADR-0299): каже, що герой уже
  * намальований, і віддає свій останній кадр, коли його змінюють.
+ *
+ * Шейдери збираються ДО першого кадру й осторонь (ADR-0300). Перший кадр із
+ * незібраними шейдерами тримає графічний процесор, і разом зі сценою стає все
+ * на екрані — саме тоді туман «застигав».
  */
 function HeroCrossingLink() {
-  const { gl, scene, camera } = useThree();
+  const { gl, scene, camera, invalidate } = useThree();
   const frames = useRef(0);
+  const [compiled, setCompiled] = useState(false);
   useEffect(() => registerHeroCapture((into) => {
     const from = gl.domElement;
     // Під туманом повна різкість ні до чого.
@@ -107,12 +120,32 @@ function HeroCrossingLink() {
     gl.render(scene, camera);
     into.getContext('2d')?.drawImage(from, 0, 0, into.width, into.height);
   }), [gl, scene, camera]);
+  useEffect(() => {
+    // Непрозоре полотно без жодного кадру — чорне.
+    gl.domElement.style.visibility = 'hidden';
+    let alive = true;
+    const go = () => {
+      if (!alive) return;
+      alive = false;
+      setCompiled(true);
+      invalidate();
+    };
+    const timer = setTimeout(go, LONGEST_COMPILE_MS);
+    gl.compileAsync(scene, camera).then(go, (error: unknown) => {
+      console.error('[PortalStage] шейдери не зібрались заздалегідь:', error);
+      go();
+    });
+    return () => { alive = false; clearTimeout(timer); };
+  }, [gl, scene, camera, invalidate]);
   useFrame(() => {
-    if (frames.current > FIRST_FRAMES) return;
+    if (!compiled || frames.current > FIRST_FRAMES) return;
     frames.current += 1;
+    if (frames.current === 2) gl.domElement.style.visibility = '';
     if (frames.current > FIRST_FRAMES) heroPainted();
+    // На березі полотно малює лише на прохання.
+    else invalidate();
   });
-  return null;
+  return compiled ? null : <HoldFrames />;
 }
 
 export interface PortalStageProps {

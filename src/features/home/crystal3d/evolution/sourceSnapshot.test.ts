@@ -173,8 +173,8 @@ describe('crystal colour partners (ADR-0004)', () => {
     // channel is an application concern precisely so it can move to a profile
     // field later without the engine changing at all.
     const partners = resolveCrystalColorPartners([
-      { id: 2, name: 'Лєна' },
-      { id: 1, name: 'Діма' },
+      { id: 2, gender: 'female' },
+      { id: 1, gender: 'male' },
     ]);
 
     expect(partners).toEqual({ first: 1, second: 2 });
@@ -184,23 +184,28 @@ describe('crystal colour partners (ADR-0004)', () => {
      *
      * Рушій фарбує червоним канал `toFirst` — бажання ПЕРШОГО, які виконав
      * ДРУГИЙ. Тож червоний означає «Лєна виконала бажання Діми» лише
-     * доти, доки Діма тут перший. Поміняти місцями два імені вище — це
+     * доти, доки Діма тут перший. Поміняти місцями дві статі вище — це
      * поміняти місцями червоний і блакитний, і жоден інший тест цього не
      * побачить: обидва стани однаково детерміновані.
      */
     expect(partners?.first).toBe(1);
   });
 
+  it('reads the gender, not the id order: she may have registered first (ADR-0300)', () => {
+    expect(resolveCrystalColorPartners([{ id: 5, gender: 'female' }, { id: 6, gender: 'male' }]))
+      .toEqual({ first: 6, second: 5 });
+  });
+
   it('is stable for an unrecognised couple rather than refusing to colour', () => {
     const partners = resolveCrystalColorPartners([
-      { id: 9, name: 'Sam' },
-      { id: 4, name: 'Alex' },
+      { id: 9, gender: null },
+      { id: 4, gender: null },
     ]);
 
     // Arbitrary but consistent: the couple gets stable colours, just not
     // necessarily the ones they would have chosen.
     expect(partners).toEqual({ first: 4, second: 9 });
-    expect(resolveCrystalColorPartners([{ id: 9, name: 'Sam' }, { id: 4, name: 'Alex' }]))
+    expect(resolveCrystalColorPartners([{ id: 9, gender: null }, { id: 4, gender: null }]))
       .toEqual(partners);
   });
 

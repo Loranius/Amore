@@ -29,7 +29,6 @@ import { usePeople } from '@/features/_shared/useUsers';
 import { SizesBoard } from './SizesBoard';
 import { SizesForm } from './SizesForm';
 import {
-  FEMALE_NAME,
   missingSizeLabels,
   sizesFilled,
 } from './sizesModel';
@@ -55,10 +54,7 @@ export function SizesPage() {
   );
   const activeId = chosenId ?? partnerId;
   const activeUser = users.find((one) => one.id === activeId);
-  // Розвилка — за ІМЕНЕМ-КЛЮЧЕМ, а не за підписом із профілю: набір
-  // жіночих замірів не має мінятися від того, як людину перейменували
-  // (ADR-0180).
-  const isFemale = activeUser?.name === FEMALE_NAME;
+  const isFemale = activeUser?.gender === 'female';
   const { data: sizes = null, isPending } = useUserSizes(activeId);
 
   const { filled, total } = sizesFilled(sizes, isFemale);

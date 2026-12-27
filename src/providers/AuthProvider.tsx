@@ -1,5 +1,5 @@
 // ============================================================
-// AUTH PROVIDER — пошта й пароль (ADR-0228) + старий вхід за PIN
+// AUTH PROVIDER — пошта й пароль (ADR-0228)
 // ------------------------------------------------------------
 // ВХІД ЗА ПОШТОЮ (ADR-0228). Реєстрація: код із шести цифр на пошту
 // (`signInWithOtp` → `verifyOtp`), потім пароль (`updateUser`). Вхід:
@@ -8,14 +8,8 @@
 // Незнайомець лишається із сесією Supabase, але без доступу до даних —
 // це тримає брама членства в базі, а не цей файл.
 //
-// ВХІД ЗА PIN (`login`) з екрана входу прибрано: обидва місця пари
-// прив'язані до пошти. Лишився для `/register` — щойно створена пара
-// заходить ним одразу, а пошту прив'язує при першому вході:
-// Порт modules/auth.js у React-контекст. Логіка входу незмінна:
-//   1) invokeFn('auth-pin', {user_id, pin}) — сервер звіряє PIN
-//      (клієнт не бачить pin_hash) і рахує невдалі спроби;
-//   2) на успіх — тихий signInWithPassword(email, sha256(pin)) для RLS;
-//   3) стан користувача тримаємо тут, а не в DOM.
+// PIN лишився одноразовим: ним підтверджують старе місце пари при першому
+// вході поштою (`claimSeat`).
 //
 // Замість location.reload() при logout — скидаємо стан; RequireAuth
 // сам зробить редірект на /login.
@@ -95,8 +89,6 @@ export type CodeResult =
 export interface AuthContextValue {
   user: AppUser | null;
   status: AuthStatus;
-  /** userId + 8-значний PIN. Не кидає — повертає структурований результат. */
-  login: (userId: number, pin: string) => Promise<LoginResult>;
   /** Чи відкрита реєстрація нових акаунтів (рішення власника на сервері). */
   registrationOpen: () => Promise<boolean>;
   loginWithEmail: (email: string, password: string) => Promise<EmailLoginResult>;
@@ -142,63 +134,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setStatus('unauthenticated');
   }, []);
-
-  // ── Тиха Supabase-сесія для RLS ─────────────────────────────
-  const signInSilently = useCallback(async (email: string, password: string): Promise<boolean> => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      console.warn('Supabase Auth login failed (RLS недоступний):', error.message);
-      return false;
-    }
-    return true;
-  }, []);
-
-  // ── Вхід за PIN ─────────────────────────────────────────────
-  const login = useCallback(
-    async (userId: number, pin: string): Promise<LoginResult> => {
-      let res;
-      try {
-        res = await invokeFn('auth-pin', { user_id: userId, pin });
-      } catch (e) {
-        console.error('auth-pin transport error:', e);
-        return { ok: false, reason: 'error' };
-      }
-
-      if (res.ok) {
-        if (!res.email || !(await signInSilently(res.email, res.password))) {
-          clearLocalSession();
-          return { ok: false, reason: 'error' };
-        }
-
-        // Ім'я валідуємо guard'ом, а не сліпим кастом.
-        const { data, error } = await supabase
-          .from('users')
-          .select('id, name')
-          .eq('id', userId)
-          .single();
-        const appUser = error ? null : toAppUser(data);
-        if (!appUser) {
-          await supabase.auth.signOut().catch(() => {});
-          clearLocalSession();
-          return { ok: false, reason: 'error' };
-        }
-
-        rememberUser(userId);
-        setUser(appUser);
-        setStatus('authenticated');
-        return { ok: true };
-      }
-
-      // Гілка помилки union-відповіді auth-pin.
-      if (res.error === 'locked') {
-        return { ok: false, reason: 'locked', retryAfterSeconds: res.retryAfterSeconds ?? 900 };
-      }
-      if (res.error === 'invalid') return { ok: false, reason: 'invalid' };
-      if (res.error === 'moved_to_email') return { ok: false, reason: 'moved_to_email' };
-      return { ok: false, reason: 'error' };
-    },
-    [clearLocalSession, signInSilently],
-  );
 
   // ── Пошта й пароль (ADR-0228) ──────────────────────────────
   const enter = useCallback((appUser: AppUser) => {
@@ -457,11 +392,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      user, status, login, logout,
+      user, status, logout,
       registrationOpen, loginWithEmail, sendCode, verifyCode, setPassword, linkAccount, claimSeat,
       createCouple, joinCouple, enterPortal: enter,
     }),
-    [user, status, login, logout, registrationOpen, loginWithEmail, sendCode, verifyCode, setPassword, linkAccount, claimSeat, createCouple, joinCouple, enter],
+    [user, status, logout, registrationOpen, loginWithEmail, sendCode, verifyCode, setPassword, linkAccount, claimSeat, createCouple, joinCouple, enter],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

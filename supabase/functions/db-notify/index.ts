@@ -8,6 +8,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callerKind, namedKey } from "../_shared/serverKeys.ts";
+import { escapeHtml } from "../_shared/telegramText.ts";
 import { shoppingInsertDecision, shoppingUpdateAuthorId, shoppingUpdateText } from "./shoppingRules.ts";
 
 const corsHeaders = {
@@ -48,9 +49,9 @@ function buildMessage(
   // Транзакція
   if (table === "transactions" && type === "INSERT") {
     const isInc = record.type === "income";
-    const desc = record.description ? `\n💬 ${record.description}` : "";
+    const desc = record.description ? `\n💬 ${escapeHtml(record.description)}` : "";
     return {
-      text: `${isInc ? "➕" : "➖"} ${isInc ? "Дохід" : "Витрата"}: ${fmtN(record.amount)}\n📂 ${record.category || "Інше"}${desc}`,
+      text: `${isInc ? "➕" : "➖"} ${isInc ? "Дохід" : "Витрата"}: ${fmtN(record.amount)}\n📂 ${escapeHtml(record.category || "Інше")}${desc}`,
       authorName: null,
     };
   }
@@ -58,7 +59,7 @@ function buildMessage(
   // Особисте бажання
   if (table === "personal_wishes" && type === "INSERT") {
     return {
-      text: `🎁 Нове бажання у вішлісті!\n\n<b>${record.name || "без назви"}</b>${record.price ? `\n💰 ${fmtN(record.price)}` : ""}${record.url ? `\n🔗 ${record.url}` : ""}`,
+      text: `🎁 Нове бажання у вішлісті!\n\n<b>${escapeHtml(record.name || "без назви")}</b>${record.price ? `\n💰 ${fmtN(record.price)}` : ""}${record.url ? `\n🔗 ${escapeHtml(record.url)}` : ""}`,
       authorName: record.owner || null,
     };
   }
@@ -69,7 +70,7 @@ function buildMessage(
   if (table === "savings_goals" && type === "UPDATE") {
     if (oldRecord?.status === "pending" && record.status === "confirmed") {
       return {
-        text: `✅ Спільну ціль підтверджено: <b>${record.name}</b>`,
+        text: `✅ Спільну ціль підтверджено: <b>${escapeHtml(record.name)}</b>`,
         authorName: null,
       };
     }
@@ -80,7 +81,7 @@ function buildMessage(
   if (table === "dates" && type === "UPDATE") {
     if (oldRecord?.status === "pending" && record.status === "confirmed") {
       return {
-        text: `✅ Побачення підтверджено: <b>${record.title}</b> — ${fmtDateUA(record.date)}`,
+        text: `✅ Побачення підтверджено: <b>${escapeHtml(record.title)}</b> — ${fmtDateUA(record.date)}`,
         authorName: null,
       };
     }
@@ -168,11 +169,11 @@ async function handleNewGoal(record: any) {
   if (!partner) return true;
 
   const text =
-    `🎯 <b>${record.proposed_by}</b> пропонує нову спільну ціль:\n\n` +
-    `<b>${record.name}</b>` +
-    (record.description ? `\n📝 ${record.description}` : "") +
+    `🎯 <b>${escapeHtml(record.proposed_by)}</b> пропонує нову спільну ціль:\n\n` +
+    `<b>${escapeHtml(record.name)}</b>` +
+    (record.description ? `\n📝 ${escapeHtml(record.description)}` : "") +
     (record.target_amount ? `\n💰 ${fmtN(record.target_amount)}` : "") +
-    (record.url ? `\n🔗 ${record.url}` : "");
+    (record.url ? `\n🔗 ${escapeHtml(record.url)}` : "");
 
   await sendTelegram(partner.chat_id, text, {
     inline_keyboard: [[
@@ -190,13 +191,13 @@ async function handleNewDate(record: any) {
   if (!partner) return true;
 
   const text =
-    `💗 <b>${record.proposed_by}</b> пропонує побачення:\n\n` +
-    `<b>${record.title}</b>\n` +
+    `💗 <b>${escapeHtml(record.proposed_by)}</b> пропонує побачення:\n\n` +
+    `<b>${escapeHtml(record.title)}</b>\n` +
     `📅 ${fmtDateUA(record.date)}` +
     (record.time ? ` о ${String(record.time).slice(0, 5)}` : "") +
-    (record.place ? `\n📍 ${record.place}` : "") +
-    (record.description ? `\n📝 ${record.description}` : "") +
-    (record.url ? `\n🔗 ${record.url}` : "");
+    (record.place ? `\n📍 ${escapeHtml(record.place)}` : "") +
+    (record.description ? `\n📝 ${escapeHtml(record.description)}` : "") +
+    (record.url ? `\n🔗 ${escapeHtml(record.url)}` : "");
 
   await sendTelegram(partner.chat_id, text, {
     inline_keyboard: [[
@@ -217,7 +218,7 @@ async function handleFreeLimitProposal(record: any, oldRecord: any) {
 
   const messageId = await sendTelegram(
     recipient.chat_id,
-    `💰 <b>${record.proposed_by}</b> пропонує новий ліміт вільних витрат: ${fmtN(record.proposal_value)}`,
+    `💰 <b>${escapeHtml(record.proposed_by)}</b> пропонує новий ліміт вільних витрат: ${fmtN(record.proposal_value)}`,
     {
       inline_keyboard: [[
         { text: "✅ Підтвердити", callback_data: "limit_confirm" },
@@ -248,13 +249,13 @@ async function handleWishlist(type: string, record: any, oldRecord: any) {
   const owner = users.find((u: any) => u.id === record.owner) || null;
 
   if (type === "INSERT") {
-    const ownerName = owner?.name || "Партнер";
+    const ownerName = escapeHtml(owner?.name || "Партнер");
     const text =
       `🎀 <b>${ownerName}</b> ${byGender(owner, "додав", "додала", "додав(ла)")} нове бажання!\n\n` +
-      `<b>${record.title || "без назви"}</b>` +
+      `<b>${escapeHtml(record.title || "без назви")}</b>` +
       (record.price ? `\n💰 ${fmtN(record.price)}` : "") +
-      (record.description ? `\n📝 ${record.description}` : "") +
-      (record.link ? `\n🔗 ${record.link}` : "");
+      (record.description ? `\n📝 ${escapeHtml(record.description)}` : "") +
+      (record.link ? `\n🔗 ${escapeHtml(record.link)}` : "");
     const recipients = users.filter((u: any) => u.chat_id && u.id !== record.owner);
     for (const r of recipients) await sendTelegram(r.chat_id, text);
     return `wishlist_insert_sent_${recipients.length}`;
@@ -267,8 +268,8 @@ async function handleWishlist(type: string, record: any, oldRecord: any) {
   // UPDATE — тільки при бронюванні (false → true)
   if (!oldRecord?.reserved && record.reserved && record.reserved_by) {
     const reserver = users.find((u: any) => u.id === record.reserved_by) || null;
-    const reserverName = reserver?.name || "Хтось";
-    const text = `🎁 <b>${reserverName}</b> бронює подарунок:\n<b>${record.title || ""}</b>`;
+    const reserverName = escapeHtml(reserver?.name || "Хтось");
+    const text = `🎁 <b>${reserverName}</b> бронює подарунок:\n<b>${escapeHtml(record.title || "")}</b>`;
     const recipients = users.filter((u: any) => u.chat_id && u.id !== record.owner);
     for (const r of recipients) await sendTelegram(r.chat_id, text);
     return `wishlist_reserve_sent_${recipients.length}`;
@@ -292,17 +293,20 @@ async function handleWishFulfilled(payload: any) {
     return "missing_users";
   }
 
-  const title = itemTitle || "бажання";
+  const title = escapeHtml(itemTitle || "бажання");
 
   // Тексти беруть імена й стать з пари, а не вшиті пестливі імена однієї пари:
   // портал багатопарний (ADR-0229).
+  const ownerName = escapeHtml(owner.name);
+  const buyerName = escapeHtml(buyer.name);
   const ownerMsg =
-    `🎁 <b>${owner.name}!</b> Твоє бажання <b>«${title}»</b> виконано!\n` +
-    `💝 ${buyer.name} ${byGender(buyer, "подбав", "подбала", "подбав(ла)")} про тебе ✨`;
+    `🎁 <b>${ownerName}!</b> Твоє бажання <b>«${title}»</b> виконано!\n` +
+    `💝 ${buyerName} ${byGender(buyer, "подбав", "подбала", "подбав(ла)")} про тебе ✨`;
+  // Ім'я власника — в називному: «бажання Ольга» не українською (ADR-0300).
   const buyerMsg =
-    `🌟 <b>Молодець, ${buyer.name}!</b> Ти ${byGender(buyer, "виконав", "виконала", "виконав(ла)")} бажання ${owner.name} —\n` +
+    `🌟 <b>Молодець, ${buyerName}!</b> Ти ${byGender(buyer, "виконав", "виконала", "виконав(ла)")} бажання\n` +
     `<b>«${title}»</b>!\n` +
-    `${byGender(owner, "Він", "Вона", "Партнер")} точно ${byGender(owner, "буде щасливим", "буде щасливою", "буде щасливий(а)")} 💕`;
+    `${ownerName} точно ${byGender(owner, "буде щасливим", "буде щасливою", "буде щасливий(а)")} 💕`;
 
   await Promise.all([
     owner.chat_id ? sendTelegram(owner.chat_id, ownerMsg) : Promise.resolve(),
@@ -323,7 +327,7 @@ async function handlePhotoCalendar(record: any) {
     const partner = users.find((u: any) => u.id !== record.user_id && u.chat_id);
     if (!partner?.chat_id) return "no_partner_chat_id";
 
-    const name = uploader?.name || "Партнер";
+    const name = escapeHtml(uploader?.name || "Партнер");
 
     // Формат дати: "20 червня 2026"
     const months = [
@@ -335,7 +339,7 @@ async function handlePhotoCalendar(record: any) {
 
     const text =
       `📸 <b>${name}</b> ${byGender(uploader, "додав", "додала", "додав(ла)")} фото на ${dateLabel}` +
-      (record.comment ? `\n💬 ${record.comment}` : "");
+      (record.comment ? `\n💬 ${escapeHtml(record.comment)}` : "");
 
     await sendTelegram(partner.chat_id, text);
     return "photo_calendar_notified";
@@ -375,12 +379,12 @@ async function handleCallback(cbq: any) {
     const { data: goal } = await sb.from("savings_goals").select("name,proposed_by").eq("id", id).eq("couple_id", chatCouple).maybeSingle();
     if (!goal) { await answer("Не знайдено"); return; }
     await sb.from("savings_goals").update({ status: "confirmed" }).eq("id", id).eq("couple_id", chatCouple);
-    await editMsg(`✅ Ціль підтверджено: <b>${goal?.name || id}</b>`);
+    await editMsg(`✅ Ціль підтверджено: <b>${escapeHtml(goal?.name || id)}</b>`);
     await answer("Підтверджено!");
     if (goal?.proposed_by) {
       const author = await resolveUserByName(goal.proposed_by, chatCouple);
       if (author?.chat_id) {
-        await sendTelegram(author.chat_id, `✅ Твою спільну ціль <b>${goal.name}</b> підтверджено!`);
+        await sendTelegram(author.chat_id, `✅ Твою спільну ціль <b>${escapeHtml(goal.name)}</b> підтверджено!`);
       }
     }
     return;
@@ -392,12 +396,12 @@ async function handleCallback(cbq: any) {
     const { data: goal } = await sb.from("savings_goals").select("name,proposed_by").eq("id", id).eq("couple_id", chatCouple).maybeSingle();
     if (!goal) { await answer("Не знайдено"); return; }
     await sb.from("savings_goals").delete().eq("id", id).eq("couple_id", chatCouple);
-    await editMsg(`❌ Ціль відхилено: <b>${goal?.name || id}</b>`);
+    await editMsg(`❌ Ціль відхилено: <b>${escapeHtml(goal?.name || id)}</b>`);
     await answer("Відхилено");
     if (goal?.proposed_by) {
       const author = await resolveUserByName(goal.proposed_by, chatCouple);
       if (author?.chat_id) {
-        await sendTelegram(author.chat_id, `❌ Твою спільну ціль <b>${goal.name}</b> відхилено.`);
+        await sendTelegram(author.chat_id, `❌ Твою спільну ціль <b>${escapeHtml(goal.name)}</b> відхилено.`);
       }
     }
     return;
@@ -409,12 +413,12 @@ async function handleCallback(cbq: any) {
     const { data: dt } = await sb.from("dates").select("title,date,proposed_by").eq("id", id).eq("couple_id", chatCouple).maybeSingle();
     if (!dt) { await answer("Не знайдено"); return; }
     await sb.from("dates").update({ status: "confirmed" }).eq("id", id).eq("couple_id", chatCouple);
-    await editMsg(`✅ Побачення підтверджено: <b>${dt?.title || id}</b>`);
+    await editMsg(`✅ Побачення підтверджено: <b>${escapeHtml(dt?.title || id)}</b>`);
     await answer("Підтверджено!");
     if (dt?.proposed_by) {
       const author = await resolveUserByName(dt.proposed_by, chatCouple);
       if (author?.chat_id) {
-        await sendTelegram(author.chat_id, `✅ Твоє побачення <b>${dt.title}</b> підтверджено!`);
+        await sendTelegram(author.chat_id, `✅ Твоє побачення <b>${escapeHtml(dt.title)}</b> підтверджено!`);
       }
     }
     return;
@@ -426,12 +430,12 @@ async function handleCallback(cbq: any) {
     const { data: dt } = await sb.from("dates").select("title,proposed_by").eq("id", id).eq("couple_id", chatCouple).maybeSingle();
     if (!dt) { await answer("Не знайдено"); return; }
     await sb.from("dates").delete().eq("id", id).eq("couple_id", chatCouple);
-    await editMsg(`❌ Побачення відхилено: <b>${dt?.title || id}</b>`);
+    await editMsg(`❌ Побачення відхилено: <b>${escapeHtml(dt?.title || id)}</b>`);
     await answer("Відхилено");
     if (dt?.proposed_by) {
       const author = await resolveUserByName(dt.proposed_by, chatCouple);
       if (author?.chat_id) {
-        await sendTelegram(author.chat_id, `❌ Твоє побачення <b>${dt.title}</b> відхилено.`);
+        await sendTelegram(author.chat_id, `❌ Твоє побачення <b>${escapeHtml(dt.title)}</b> відхилено.`);
       }
     }
     return;
@@ -629,7 +633,7 @@ serve(async (req) => {
 
     const allUsers = await coupleUsers(coupleId);
     const recipients = allUsers.filter((u: any) => u.chat_id);
-    const authorLabel = author?.name ? `<b>${author.name}</b>\n` : "";
+    const authorLabel = author?.name ? `<b>${escapeHtml(author.name)}</b>\n` : "";
 
     for (const r of recipients) {
       await sendTelegram(r.chat_id, `${authorLabel}${msg.text}`);

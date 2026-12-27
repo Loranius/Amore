@@ -6,19 +6,20 @@
   --part: 900ms;
   --mist: color-mix(in srgb, var(--mist-horizon) 72%, var(--mist-light));
   --mist-light: #ffffff;
-  --wisp: color-mix(in srgb, var(--mist-light) 74%, transparent);
   position: absolute;
   /* Сцена коротша за екран на п'яту частину: туман лягає до самого низу. */
   inset: 0 0 -25%;
   overflow: hidden;
   pointer-events: none;
 }
-[data-day-part='night'] .hero-mist { --mist-light: #7fa3b0; --wisp: color-mix(in srgb, var(--mist-light) 42%, transparent); }
+[data-day-part='night'] .hero-mist { --mist-light: #7fa3b0; }
 .hero-mist[data-phase='clear'] { visibility: hidden; }
 
 .hero-mist__ghost { position: absolute; inset: 0 0 20%; width: 100%; height: 80%; opacity: 0; }
-.hero-mist[data-phase='waiting'] .hero-mist__ghost { opacity: 1; }
-.hero-mist[data-phase='parting'] .hero-mist__ghost { opacity: 0; transition: opacity 260ms ease-out; }
+/* Старий герой тане весь час, поки чекаємо нового: нерухомий кадр під туманом
+   читався як застиглий туман (ADR-0300). */
+.hero-mist[data-phase='waiting'] .hero-mist__ghost { animation: ghost-melts 1100ms ease-in forwards; }
+@keyframes ghost-melts { from { opacity: 1; } to { opacity: 0; } }
 
 .hero-mist__veil {
   position: absolute;
@@ -30,13 +31,7 @@
 .hero-mist__bank i {
   position: absolute;
   inset: 0;
-  /* Світліші пасма всередині: без них зімкнутий туман — знову порожнє небо. */
-  background:
-    radial-gradient(34% 7% at 36% 34%, var(--wisp), transparent),
-    radial-gradient(26% 5% at 62% 46%, var(--wisp), transparent),
-    radial-gradient(38% 8% at 48% 60%, var(--wisp), transparent),
-    radial-gradient(22% 5% at 30% 71%, var(--wisp), transparent),
-    radial-gradient(
+  background: radial-gradient(
     closest-side,
     var(--mist) 0%,
     color-mix(in srgb, var(--mist) 88%, transparent) 30%,
@@ -54,6 +49,25 @@
 .hero-mist[data-phase='clear'] .hero-mist__bank i { animation: none; }
 @keyframes mist-drift { from { transform: translate3d(-9%, 2%, 0) scale(1); } to { transform: translate3d(9%, -2%, 0) scale(1.1); } }
 
+/* Вітер над озером (ADR-0300). Три смуги димки (`mistTexture.ts`) пливуть в один
+   бік зі сталою швидкістю — ближчі швидше — і не мають миті, де рух завмирає:
+   `linear`, а крок анімації дорівнює ширині плитки, тож шва не видно. */
+.hero-mist__flow {
+  --tile: 720px;
+  position: absolute;
+  left: 0;
+  width: calc(100% + var(--tile));
+  background-size: var(--tile) 100%;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: mist-flow 18s linear infinite;
+}
+.hero-mist__flow[data-depth='far'] { top: -4%; height: 46%; }
+.hero-mist__flow[data-depth='mid'] { --tile: 860px; top: 18%; height: 48%; background-position-x: 310px; animation-duration: 13s; }
+.hero-mist__flow[data-depth='near'] { --tile: 1040px; top: 38%; height: 56%; background-position-x: 540px; animation-duration: 10s; }
+.hero-mist[data-phase='clear'] .hero-mist__flow { animation: none; }
+@keyframes mist-flow { from { transform: translate3d(calc(-1 * var(--tile)), 0, 0); } to { transform: none; } }
+
 /* Де туман без фази: по боках і під водою. */
 .hero-mist__bank { transform: translate3d(var(--away), 0) scale(0.9); }
 
@@ -63,15 +77,19 @@
   transition: transform var(--gather) cubic-bezier(0.25, 0.7, 0.35, 1), opacity calc(var(--gather) * 0.85) ease-in;
 }
 .hero-mist:is([data-phase='gathering'], [data-phase='waiting']) .hero-mist__bank { opacity: 0.8; }
-.hero-mist:is([data-phase='gathering'], [data-phase='waiting']) .hero-mist__veil { opacity: 0.55; }
+.hero-mist[data-phase='gathering'] .hero-mist__veil { opacity: 0.55; }
+.hero-mist[data-phase='waiting'] > .hero-mist__veil { opacity: 0.82; transition: opacity 1100ms ease-in; }
+.hero-mist:is([data-phase='gathering'], [data-phase='waiting']) .hero-mist__flow { opacity: 1; transition: opacity var(--gather) ease-in; }
 
 .hero-mist[data-phase='parting'] > .hero-mist__bank {
   transition: transform var(--part) cubic-bezier(0.45, 0, 0.3, 1), opacity calc(var(--part) * 0.8) ease-out calc(var(--part) * 0.2);
 }
+.hero-mist[data-phase='parting'] > .hero-mist__flow { transition: opacity calc(var(--part) * 0.85) ease-in-out; }
 .hero-mist[data-phase='parting'] > .hero-mist__veil { transition: opacity calc(var(--part) * 0.75) ease-in-out; }
 
 /* Без руху: просто розчинення одного героя в другому. */
 @media (prefers-reduced-motion: reduce) {
-  .hero-mist__bank { display: none; }
-  .hero-mist:is([data-phase='gathering'], [data-phase='waiting']) .hero-mist__veil { opacity: 0; }
+  .hero-mist__bank, .hero-mist__flow { display: none; }
+  .hero-mist[data-phase='gathering'] .hero-mist__veil { opacity: 0; }
+  .hero-mist[data-phase='waiting'] > .hero-mist__veil { opacity: 0.55; }
 }

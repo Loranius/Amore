@@ -31,7 +31,8 @@
 .fav-face {
   --face: color-mix(in oklab, var(--tone) 24%, var(--surface));
   --ink: var(--text);
-  --soft: var(--muted);
+  /* Плитка тонована: рівний `--muted` на ній лише 4.3:1. */
+  --soft: color-mix(in srgb, var(--muted) 84%, var(--text));
   display: flex;
   flex-direction: column;
   grid-area: 1 / 1;

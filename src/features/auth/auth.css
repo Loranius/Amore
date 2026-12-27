@@ -69,14 +69,11 @@
 .pin-dot { width: 14px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--text) 26%, transparent); }
 .pin-dot.filled { background: var(--text); }
 .pin-dot.error { background: var(--danger); }
-.reg-pin-stage { margin: 0; font-size: var(--fs-body); font-weight: 600; }
 .pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pin-key { display: grid; place-items: center; min-height: 58px; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-headline); font-weight: 600; cursor: pointer; }
 .pin-key:active { background: var(--surface-3); }
 .pin-key--dim { background: none; color: var(--muted); }
 
-.reg-days { margin: 0; color: var(--muted); font-size: var(--fs-body); }
-.reg-days b { color: var(--text); font-size: var(--fs-display); font-weight: 700; letter-spacing: -0.035em; }
 
 /* Минулі роки пари: лічильники й насиченість. */
 .past-rows { display: grid; }

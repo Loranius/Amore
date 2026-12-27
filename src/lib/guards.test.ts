@@ -1,3 +1,4 @@
+import { NAME_MAX } from '@/features/auth/newCouple';
 import { describe, expect, it } from 'vitest';
 import { USER_NAME_MAX, asUserName, toAppUser } from './guards';
 
@@ -52,7 +53,13 @@ describe('asUserName впускає будь-яке розумне імʼя', ()
 
 describe('toAppUser не мовчить і не бреше', () => {
   it('віддає користувача з обрізаним іменем', () => {
-    expect(toAppUser({ id: 7, name: ' Олексій ' })).toEqual({ id: 7, name: 'Олексій' });
+    expect(toAppUser({ id: 7, name: ' Олексій ' })).toEqual({ id: 7, name: 'Олексій', gender: null });
+    expect(toAppUser({ id: 7, name: 'Олексій', gender: 'male' })?.gender).toBe('male');
+    expect(toAppUser({ id: 7, name: 'Олексій', gender: 'x' })?.gender).toBeNull();
+  });
+
+  it('впускає кожне ім’я, яке впустила реєстрація (ADR-0300)', () => {
+    expect(toAppUser({ id: 7, name: 'я'.repeat(NAME_MAX) })).not.toBeNull();
   });
 
   it('порожній рядок — це не людина', () => {

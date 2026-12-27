@@ -55,7 +55,6 @@ void (async () => {
   const value: import('@/providers/AuthProvider').AuthContextValue = {
     user: null,
     status: 'unauthenticated',
-    login: refuse,
     registrationOpen: async () => true,
     loginWithEmail: refuse,
     sendCode: refuse,

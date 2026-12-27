@@ -11,11 +11,10 @@ import { SHOPPING_CATEGORIES } from '@/app/constants';
 /**
  * Найдовше ім'я, яке портал беруть за ім'я.
  *
- * Межа тут не з бази (`users.name` — `text` без обмеження), а з екрана:
- * підпис довший за це не вміщається ні в чипі доріжки «Графіка», ні в
- * кнопці вибору на вході, і замість імені пара побачила б обрізок.
+ * Та сама межа, що в реєстрації (`NAME_MAX`) і на сервері: коротша тут
+ * зачиняла б двері перед тим, кого реєстрація щойно впустила (ADR-0300).
  */
-export const USER_NAME_MAX = 32;
+export const USER_NAME_MAX = 40;
 
 /**
  * Рядок із-за межі → ім'я, або `null`.
@@ -35,11 +34,11 @@ export function asUserName(value: unknown): UserName | null {
 }
 
 /** Рядок users → AppUser з валідним name (інакше null — не мовчазний каст). */
-export function toAppUser(row: { id: number; name: string } | null | undefined): AppUser | null {
+export function toAppUser(row: { id: number; name: string; gender?: unknown } | null | undefined): AppUser | null {
   if (!row) return null;
   const name = asUserName(row.name);
   if (name === null) return null;
-  return { id: row.id, name };
+  return { id: row.id, name, gender: row.gender === 'male' || row.gender === 'female' ? row.gender : null };
 }
 
 /**

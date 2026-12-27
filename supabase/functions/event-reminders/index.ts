@@ -85,12 +85,18 @@ function yearlyMD(evMD: string, year: number): string {
 async function sendTelegram(chatId: string | number, text: string): Promise<void> {
   const token = Deno.env.get("TG_BOT_TOKEN");
   if (!token) { console.warn("TG_BOT_TOKEN не встановлено"); return; }
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" }),
-  });
-  if (!res.ok) console.error("Telegram error:", await res.text());
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" }),
+    });
+    if (!res.ok) console.error("Telegram error:", await res.text());
+  } catch (error) {
+    // Збій на одному повідомленні не має з'їсти решту нагадувань дня. Текст
+    // помилки fetch містить адресу з ключем бота — у журнал іде лише назва.
+    console.error("Telegram unreachable:", error instanceof Error ? error.name : "unknown");
+  }
 }
 
 // ── Головний обробник ─────────────────────────────────────────

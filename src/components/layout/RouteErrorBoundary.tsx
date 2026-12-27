@@ -12,13 +12,8 @@
 // Тепер помилка зупиняється тут: показуємо, що саме не працює, і лишаємо
 // портал на місці, щоб можна було піти в інший розділ.
 // ============================================================
-import { isRouteErrorResponse, useNavigate, useRouteError } from 'react-router-dom';
-
-function describe(error: unknown): string {
-  if (isRouteErrorResponse(error)) return `${error.status} ${error.statusText}`;
-  if (error instanceof Error) return error.message;
-  return 'Невідома помилка.';
-}
+import { useNavigate, useRouteError } from 'react-router-dom';
+import { routeErrorText } from './routeErrorText';
 
 export function RouteErrorBoundary() {
   const error = useRouteError();
@@ -28,7 +23,7 @@ export function RouteErrorBoundary() {
     <section className="route-error">
       <div className="route-error-card" role="alert">
         <h1 className="route-error-title">Цей розділ не відкрився</h1>
-        <p className="route-error-text">{describe(error)}</p>
+        <p className="route-error-text">{routeErrorText(error)}</p>
         <div className="route-error-actions">
           <button type="button" className="btn" onClick={() => navigate('/')}>
             На головну

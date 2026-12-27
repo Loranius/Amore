@@ -1,5 +1,5 @@
 // ============================================================
-// useUsers — спільний список користувачів (id, name)
+// useUsers — спільний список користувачів (id, name, gender)
 // ------------------------------------------------------------
 // Заміна Auth.getUsers() + локальних usersMap у модулях. Майже
 // статичний довідник → великий staleTime. Ім'я валідується guard'ом.
@@ -20,7 +20,7 @@ export function useUsers() {
     queryFn: async (): Promise<AppUser[]> => {
       const { data, error } = await supabase
         .from('users')
-        .select('id, name')
+        .select('id, name, gender')
         .order('id', { ascending: true });
       if (error) throw error;
       return (data ?? []).map(toAppUser).filter((u): u is AppUser => u !== null);

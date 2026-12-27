@@ -141,6 +141,7 @@ export function toPerson(
   return {
     id: user.id,
     name: user.name,
+    gender: user.gender,
     displayName: profile?.displayName ?? user.name,
     photoUrl: profile?.photoUrl ?? null,
     birthday,
