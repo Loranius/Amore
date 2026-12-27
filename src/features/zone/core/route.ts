@@ -43,7 +43,7 @@ export function routeTo<T extends Stop>(stops: readonly T[], from: string, targe
   throw new Error(`zone: no way from ${from} to the target`);
 }
 
-/** Де чекає пес: на пів дороги до наступної точки, на крок убік від її кільця. */
+/** Де чекає провідниця: на пів дороги до наступної точки, на крок убік від її кільця. */
 export function guideSpot(from: Spot, to: Spot, ahead = 4.6, aside = 1.25): { readonly x: number; readonly z: number } {
   const length = Math.max(apart(from, to), 0.001);
   const dx = (to.x - from.x) / length, dz = (to.z - from.z) / length;

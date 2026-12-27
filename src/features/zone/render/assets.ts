@@ -24,7 +24,7 @@ export type Plant = readonly [number, number, number, number, number, number, nu
 
 export interface PackHeader {
   readonly meshes: readonly PackedMesh[];
-  readonly plants: readonly Plant[];
+  readonly plants: Readonly<Record<'now' | 'then', readonly Plant[]>>;
   readonly kinds: Readonly<Record<string, Cell>>;
   readonly lamps: readonly (readonly [number, number, number])[];
   /** Контури будинків: x на схід, y на північ. */

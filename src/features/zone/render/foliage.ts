@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import type { Cell, Plant } from './assets';
 
 /** Зелень під ногами: дві картки замість трьох. */
-const LOW = new Set(['grass', 'weeds', 'dry', 'flowers']);
+export const LOW: ReadonlySet<string> = new Set(['grass', 'weeds', 'dry', 'flowers', 'roses', 'tulips']);
+/** Цвіт: його колір шейдер не чіпає, а в тихому місті він стулений. */
+const BLOOM = new Set(['flowers', 'roses', 'tulips']);
 
 export interface Foliage {
   readonly geometry: THREE.BufferGeometry;
@@ -36,7 +38,7 @@ export function buildFoliage(plants: readonly Plant[], kinds: Readonly<Record<st
         uv.push(u + ((side + 1) / 2) * w, 1 - v - h + up * h);
         root.push(x, y, z);
         tint.push(r, g, b, yaw * 7);
-        data.push(sky, sun, height * up, name === 'flowers' ? 1 : 0);
+        data.push(sky, sun, height * up, BLOOM.has(name) ? 1 : 0);
       }
       index.push(first, first + 1, first + 2, first, first + 2, first + 3);
     }

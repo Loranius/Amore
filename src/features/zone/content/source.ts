@@ -29,7 +29,7 @@ function placeholderPhoto(label: string): string {
 
 export const placeholderContent: ContentSource = {
   load: async () => ({
-    guideName: 'Фотон',
+    guideName: 'Бася',
     memories: new Map([
       ['pripyat-bouquet', {
         id: 'pripyat-bouquet',

@@ -9,7 +9,8 @@
 | Контури будинків і доріг (`tools/zone_assets/pripyat_*.json`, `city.bin`) | © учасники [OpenStreetMap](https://www.openstreetmap.org/copyright), частково через Overture Maps Foundation | ODbL 1.0 |
 | Будівлі, парк, букет, папери справи | власні, `tools/zone_assets/`, `locations/pripyat/papers.ts` | власне |
 | Фактури, рослини, хмари, запечене світло | власні, створені кодом у `tools/zone_assets/` | власне |
-| Пес, птахи | власні, створені кодом у `locations/` | власне |
+| Провідниця-коргі | власна, виліплена кодом у `tools/zone_assets/dog.py` | власне |
+| Птахи, туман, ореоли | власні, створені кодом у `locations/` і `render/` | власне |
 | Шейдери, туман | власні, `render/` | власне |
 | Звуки (вітер, птахи, дозиметр, затвор, кроки) | власні, синтез у `audio/sound.ts` | власне |
 | Мелодія вальсу | власна, `audio/score.ts` | власне |

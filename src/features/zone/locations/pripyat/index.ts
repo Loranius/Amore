@@ -1,25 +1,39 @@
 // Центр Прип'яті: Палац культури «Енергетик», готель «Полісся», парк і колесо
 // на своїх справжніх місцях. Будівлі й світло зібрано наперед; тут їх лише
 // вдягають у матеріали й оживляють.
+//
+// Міст тут два на одному плані: `now` — занедбане, `then` — воно ж цілим, із
+// шибками, клумбами й свіжою фарбою. Видошукач показує друге, хвиля від кадру
+// лишає його насправді.
 import * as THREE from 'three';
 import { between, createRng } from '../../core/rng';
 import { loadPack, loadTexture, type Pack } from '../../render/assets';
 import { cardGeometry, haloGeometry, type Halo } from '../../render/builder';
 import { buildFoliage } from '../../render/foliage';
-import type { Textured, WorldMaterials } from '../../render/world';
-import { Dog } from '../dog';
-import type { FrameState, LocationLoader, ZoneLocation } from '../types';
+import { createSplit, resplit, type Island, type Split } from '../../render/islands';
+import type { Cloth, Epoch, Textured, WorldMaterials } from '../../render/world';
+import { Dog, loadDog } from '../dog';
+import type { FrameState, LocationLoader, PhotoTarget, ZoneLocation } from '../types';
 import asphaltUrl from './assets/asphalt.webp?url';
 import brickUrl from './assets/brick.webp?url';
 import cityUrl from './assets/city.bin?url';
 import concreteUrl from './assets/concrete.webp?url';
+import concreteThenUrl from './assets/concrete2.webp?url';
 import facadeUrl from './assets/facade.webp?url';
+import facadeThenUrl from './assets/facade2.webp?url';
 import leavesUrl from './assets/leaves.webp?url';
-import lightGroundUrl from './assets/light-ground.webp?url';
-import lightNearUrl from './assets/light-near.webp?url';
-import maskUrl from './assets/mask.webp?url';
+import lawnUrl from './assets/lawn.webp?url';
+import lightGroundUrl from './assets/light-ground-now.webp?url';
+import lightGroundThenUrl from './assets/light-ground-then.webp?url';
+import lightNearUrl from './assets/light-near-now.webp?url';
+import lightNearThenUrl from './assets/light-near-then.webp?url';
+import maskUrl from './assets/mask-now.webp?url';
+import maskThenUrl from './assets/mask-then.webp?url';
 import metalUrl from './assets/metal.webp?url';
+import metalThenUrl from './assets/metal2.webp?url';
 import panelUrl from './assets/panel.webp?url';
+import panelThenUrl from './assets/panel2.webp?url';
+import pavingUrl from './assets/paving.webp?url';
 import plasterUrl from './assets/plaster.webp?url';
 import roofUrl from './assets/roof.webp?url';
 import rustUrl from './assets/rust.webp?url';
@@ -34,21 +48,31 @@ import places from './places.json';
 const WHEEL_SPEED = 0.085;
 const CABINS = 20;
 
-const PLAIN = { data: true, repeat: false } as const;
+const FLAT = { data: true, repeat: false, mipmaps: false } as const;
 const FILES = {
   asphalt: [asphaltUrl], soil: [soilUrl], brick: [brickUrl], concrete: [concreteUrl], facade: [facadeUrl],
   metal: [metalUrl], panel: [panelUrl], plaster: [plasterUrl], roof: [roofUrl], rust: [rustUrl], stone: [stoneUrl],
   leaves: [leavesUrl, { repeat: false }],
-  mask: [maskUrl, { ...PLAIN, mipmaps: false }],
-  lightGround: [lightGroundUrl, { ...PLAIN, mipmaps: false }],
-  lightNear: [lightNearUrl, { ...PLAIN, mipmaps: false }],
+  mask: [maskUrl, FLAT], lightGround: [lightGroundUrl, FLAT], lightNear: [lightNearUrl, FLAT],
+  // Те саме місто цілим.
+  concreteThen: [concreteThenUrl], facadeThen: [facadeThenUrl], metalThen: [metalThenUrl], panelThen: [panelThenUrl],
+  paving: [pavingUrl], lawn: [lawnUrl],
+  maskThen: [maskThenUrl, FLAT], lightGroundThen: [lightGroundThenUrl, FLAT], lightNearThen: [lightNearThenUrl, FLAT],
   sky: [skyUrl, { data: true }],
 } as const;
 type TextureName = keyof typeof FILES;
 type Textures = Readonly<Record<TextureName, THREE.Texture>>;
 
+/** Чим укрито ближні будівлі в кожній епосі; назви — ті, що й у `tools/zone_assets`. */
 const NEAR = ['brick', 'concrete', 'facade', 'metal', 'panel', 'plaster', 'roof', 'rust', 'stone'] as const;
-const FAR = ['brick', 'concrete', 'facade', 'panel', 'roof'] as const;
+const NEAR_THEN = { concrete: 'concreteThen', facade: 'facadeThen', metal: 'metalThen', panel: 'panelThen', roof: 'roof', stone: 'stone' } as const;
+const FAR = { brick: 'brick', concrete: 'concreteThen', facade: 'facadeThen', panel: 'panelThen', roof: 'roof' } as const;
+/** Залізо колеса давно темно-буре, жовта фарба лишилась на кабінах; а було воно світле й сонячне. */
+const WHEEL_PAINT = {
+  now: { iron: [0.66, 0.55, 0.48], cabin: [1.02, 0.90, 0.52] },
+  then: { iron: [0.80, 0.79, 0.75], cabin: [1.06, 0.66, 0.08] },
+} as const;
+const EPOCHS: readonly Epoch[] = ['now', 'then'];
 
 export const loadPripyat: LocationLoader = async (onProgress) => {
   const names = Object.keys(FILES) as TextureName[];
@@ -56,11 +80,12 @@ export const loadPripyat: LocationLoader = async (onProgress) => {
   const counted = async <T>(work: Promise<T>): Promise<T> => {
     const value = await work;
     done += 1;
-    onProgress(done / (names.length + 2));
+    onProgress(done / (names.length + 3));
     return value;
   };
-  const [pack, , ...images] = await Promise.all([
+  const [pack, guide, , ...images] = await Promise.all([
     counted(loadPack(cityUrl)),
+    counted(loadDog()),
     counted(paperFonts()),
     ...names.map((name) => {
       const [url, options] = FILES[name] as readonly [string, Parameters<typeof loadTexture>[1]?];
@@ -68,10 +93,10 @@ export const loadPripyat: LocationLoader = async (onProgress) => {
     }),
   ]);
   const textures = Object.fromEntries(names.map((name, i) => [name, images[i]!])) as unknown as Textures;
-  return (materials) => buildPripyat(materials, pack, textures);
+  return (materials) => buildPripyat(materials, pack, guide, textures);
 };
 
-function buildPripyat(materials: WorldMaterials, pack: Pack, textures: Textures): ZoneLocation {
+function buildPripyat(materials: WorldMaterials, pack: Pack, guide: Pack, textures: Textures): ZoneLocation {
   const root = new THREE.Group();
   const geometries: THREE.BufferGeometry[] = [];
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
@@ -91,29 +116,89 @@ function buildPripyat(materials: WorldMaterials, pack: Pack, textures: Textures)
     mesh.renderOrder = order;
     // Сітки накривають усе місто: відсікати їх цілком нема коли.
     mesh.frustumCulled = false;
-    geometries.push(geometry);
+    if (!geometries.includes(geometry)) geometries.push(geometry);
     parent.add(mesh);
     return mesh;
   };
-  const dressed = (name: string, options: Textured, parent?: THREE.Object3D) =>
-    add(pack.geometry(name), materials.textured(options), 0, parent);
+
+  // ── Два міста ──
+  interface Layer {
+    readonly mesh: THREE.Mesh;
+    readonly cloth: Cloth;
+    readonly source: THREE.BufferGeometry;
+    /** Колесо обертається, тож ділити його нема як; острівці доказів його й не сягають. */
+    readonly solid: boolean;
+    split?: Split;
+  }
+  const city: Record<Epoch, Layer[]> = { now: [], then: [] };
+  const raise = (epoch: Epoch, source: THREE.BufferGeometry, make: (cut: boolean) => THREE.Material, order = 0, parent?: THREE.Object3D) => {
+    const cloth = materials.cloth(make);
+    city[epoch].push({ mesh: add(source, cloth.whole, order, parent), cloth, source, solid: parent !== undefined });
+  };
+  const dressed = (geometry: THREE.BufferGeometry, options: Textured & { readonly epoch: Epoch }, parent?: THREE.Object3D) =>
+    raise(options.epoch, geometry, (cut) => materials.textured(options, cut), 0, parent);
+
+  let worn = '';
+  /**
+   * Яке місто малювати: одне ціле; обидва, поки між ними біжить хвиля; або
+   * тихе й латки живого довкола знайдених доказів.
+   */
+  const show = (state: Epoch | 'border' | 'islands') => {
+    if (state === worn) return;
+    worn = state;
+    for (const epoch of EPOCHS) {
+      for (const { mesh, cloth, source, split } of city[epoch]) {
+        const near = state === 'islands' ? split?.near ?? 0 : 0;
+        mesh.geometry = near > 0 ? split!.geometry : source;
+        if (near > 0) split!.geometry.setDrawRange(source.drawRange.start, source.drawRange.count);
+        mesh.visible = state === 'border' || state === epoch || (state === 'islands' && (epoch === 'now' || near > 0));
+        if (near > 0) mesh.material = epoch === 'now' ? [cloth.cut, cloth.whole] : [cloth.cut];
+        else mesh.material = state === 'border' ? cloth.cut : cloth.whole;
+      }
+    }
+  };
+  let islanded = '';
+  const settleIslands = (alive: readonly PhotoTarget[]) => {
+    const key = alive.map(({ id }) => id).join();
+    if (key === islanded) return;
+    islanded = key;
+    worn = '';
+    const islands: Island[] = alive.map(({ origin, spread }) => ({ ...origin, radius: spread + 0.5 }));
+    for (const layer of [...city.now, ...city.then]) {
+      if (layer.solid) continue;
+      layer.split ??= createSplit(layer.source);
+      if (!geometries.includes(layer.split.geometry)) geometries.push(layer.split.geometry);
+      resplit(layer.split, layer.source, islands);
+    }
+  };
 
   for (const name of NEAR) {
-    dressed(`near/${name}`, { map: textures[name], light: textures.lightNear, facade: name === 'facade', double: name === 'metal' });
+    dressed(pack.geometry(`now/${name}`), { epoch: 'now', map: textures[name], light: textures.lightNear, facade: name === 'facade', double: name === 'metal' });
   }
-  dressed('near/paint', { map: white, light: textures.lightNear, flat: true, double: true });
-  for (const name of FAR) dressed(`far/${name}`, { map: textures[name], facade: name === 'facade' });
-  dressed('props/stand', { map: textures.metal, double: true });
-  dressed('props/treasure', { map: white, flat: true, treasure: true });
+  for (const [name, map] of Object.entries(NEAR_THEN)) {
+    dressed(pack.geometry(`then/${name}`), { epoch: 'then', map: textures[map], light: textures.lightNearThen, facade: name === 'facade', double: name === 'metal' });
+  }
+  for (const epoch of EPOCHS) {
+    dressed(pack.geometry(`${epoch}/paint`), { epoch, map: white, light: epoch === 'now' ? textures.lightNear : textures.lightNearThen, flat: true, double: true });
+  }
+  raise('then', pack.geometry('then/glass'), (cut) => materials.glass(cut), 7);
+  for (const [name, map] of Object.entries(FAR) as [keyof typeof FAR, TextureName][]) {
+    const geometry = pack.geometry(`far/${name}`);
+    dressed(geometry, { epoch: 'now', map: textures[name], facade: name === 'facade' });
+    dressed(geometry, { epoch: 'then', map: textures[map], facade: name === 'facade' });
+  }
+  const stand = pack.geometry('props/stand');
+  dressed(stand, { epoch: 'now', map: textures.metal, double: true });
+  dressed(stand, { epoch: 'then', map: textures.metalThen, double: true, fresh: true, paint: [0.42, 0.55, 0.58] });
+  add(pack.geometry('props/treasure'), materials.textured({ map: white, flat: true, treasure: true }));
 
   // ── Колесо ──
   const wheel = new THREE.Group();
   wheel.position.y = header.wheel.hub;
   wheel.rotation.y = THREE.MathUtils.degToRad(header.wheel.yaw);
   root.add(wheel);
-  const iron = { map: textures.metal, double: true } as const;
-  dressed('wheel/frame', iron, wheel);
-  const rotor = dressed('wheel/rotor', iron, wheel);
+  const rotor = new THREE.Group();
+  wheel.add(rotor);
   const cabin = pack.geometry('wheel/cabin');
   const cabins = new THREE.InstancedBufferGeometry();
   cabins.setIndex(cabin.index);
@@ -122,16 +207,28 @@ function buildPripyat(materials: WorldMaterials, pack: Pack, textures: Textures)
     Float32Array.from({ length: CABINS }, (_, i) => (i / CABINS) * Math.PI * 2), 1));
   cabins.instanceCount = CABINS;
   geometries.push(cabin);
-  add(cabins, materials.textured({ ...iron, cabin: true }), 0, wheel);
+  const frame = pack.geometry('wheel/frame'), spokes = pack.geometry('wheel/rotor');
+  for (const epoch of EPOCHS) {
+    const { iron, cabin: yellow } = WHEEL_PAINT[epoch];
+    const metal = { epoch, map: epoch === 'now' ? textures.metal : textures.metalThen, double: true, fresh: epoch === 'then' };
+    dressed(frame, { ...metal, paint: iron }, wheel);
+    dressed(spokes, { ...metal, paint: iron }, rotor);
+    dressed(cabins, { ...metal, paint: yellow, cabin: true }, wheel);
+  }
 
   // ── Земля, зелень, небо ──
-  const plain = new THREE.PlaneGeometry(1300, 1300).rotateX(-Math.PI / 2);
-  add(plain, materials.terrain(
-    { asphalt: textures.asphalt, soil: textures.soil, mask: textures.mask, light: textures.lightGround },
-    new THREE.Vector3(GROUND.x, GROUND.z, GROUND.size),
-  ), 1);
-  const foliage = buildFoliage(header.plants, header.kinds);
-  add(foliage.geometry, materials.foliage(textures.leaves), 2);
+  const plain = new THREE.PlaneGeometry(1300, 1300, 32, 32).rotateX(-Math.PI / 2);
+  const area = new THREE.Vector3(GROUND.x, GROUND.z, GROUND.size);
+  const ground = {
+    now: { asphalt: textures.asphalt, soil: textures.soil, mask: textures.mask, light: textures.lightGround },
+    then: { asphalt: textures.paving, soil: textures.lawn, mask: textures.maskThen, light: textures.lightGroundThen },
+  };
+  const greenery = EPOCHS.map((epoch) => {
+    raise(epoch, plain, (cut) => materials.terrain(epoch, ground[epoch], area, cut), 1);
+    const foliage = buildFoliage(header.plants[epoch], header.kinds);
+    raise(epoch, foliage.geometry, (cut) => materials.foliage(epoch, textures.leaves, cut), 2);
+    return foliage;
+  });
   add(new THREE.SphereGeometry(1, 24, 16), materials.sky(textures.sky), 3).name = 'sky';
 
   // ── Папери справи ──
@@ -195,7 +292,7 @@ function buildPripyat(materials: WorldMaterials, pack: Pack, textures: Textures)
   birds.setAttribute('aOrbit', new THREE.Float32BufferAttribute(flock.orbit, 4));
   add(birds, materials.birds(), 4);
 
-  const dog = new Dog(materials.surface(0.62));
+  const dog = new Dog(guide, materials.fur());
   root.add(dog.root);
   const dogShadow = add(contactDisc(), materials.contact(), 5);
 
@@ -203,6 +300,7 @@ function buildPripyat(materials: WorldMaterials, pack: Pack, textures: Textures)
   // життя до нього вже дійшло.
   let liveAngle = 0.12;
   let stillAngle = 0.12;
+  let outside: Epoch | 'border' | 'islands' = 'now';
 
   return {
     id: 'pripyat',
@@ -214,13 +312,25 @@ function buildPripyat(materials: WorldMaterials, pack: Pack, textures: Textures)
     update(frame: FrameState) {
       liveAngle += WHEEL_SPEED * frame.dt;
       stillAngle += WHEEL_SPEED * (frame.life.get(BOUQUET) ?? 0) * frame.dt;
+      const wave = frame.life.get(BOUQUET) ?? 0;
+      const alive = TARGETS.filter(({ id }) => (frame.life.get(id) ?? 0) > 0);
+      outside = wave === 1 ? 'then' : wave > 0 ? 'border' : alive.length > 0 ? 'islands' : 'now';
+      if (outside === 'islands') settleIslands(alive);
       dog.update(frame);
       dogShadow.position.set(dog.position.x, 0, dog.position.z);
+      dogShadow.rotation.y = dog.root.rotation.y;
     },
     pose(lens) {
+      show(lens ? 'then' : outside);
       const angle = lens ? liveAngle : stillAngle;
       uniforms.uWheel.value = angle;
       rotor.rotation.z = angle;
+    },
+    rehearse(compile) {
+      for (const state of ['border', 'then', 'now'] as const) {
+        show(state);
+        compile();
+      }
     },
     awaken(target) {
       dog.joy = 1;
@@ -231,8 +341,11 @@ function buildPripyat(materials: WorldMaterials, pack: Pack, textures: Textures)
     },
     setMist(share) {
       mist.geometry.setDrawRange(0, Math.round(mistCards.length * share) * 6);
-      const whole = foliage.geometry.index!.count;
-      foliage.geometry.setDrawRange(0, Math.round((foliage.woody + (whole - foliage.woody) * share) / 6) * 6);
+      for (const { geometry, woody } of greenery) {
+        const whole = geometry.index!.count;
+        geometry.setDrawRange(0, Math.round((woody + (whole - woody) * share) / 6) * 6);
+      }
+      worn = '';
     },
     dispose() {
       dog.dispose();
@@ -273,9 +386,10 @@ function birdShapes(): { readonly position: number[]; readonly orbit: number[] }
 
 function contactDisc(): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
-  const r = 0.62;
+  // Вона довга й низька, тож і тінь під нею довгаста.
+  const x = 0.42, z = 0.74;
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([
-    -r, 0.014, -r, -r, 0.014, r, r, 0.014, r, -r, 0.014, -r, r, 0.014, r, r, 0.014, -r,
+    -x, 0.014, -z, -x, 0.014, z, x, 0.014, z, -x, 0.014, -z, x, 0.014, z, x, 0.014, -z,
   ], 3));
   geometry.setAttribute('aDisc', new THREE.Float32BufferAttribute([-1, -1, -1, 1, 1, 1, -1, -1, 1, 1, 1, -1], 2));
   return geometry;

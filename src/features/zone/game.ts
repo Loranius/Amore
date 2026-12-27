@@ -3,9 +3,10 @@
 import { Sound } from './audio/sound';
 import type { Memory, ZoneContent } from './content/source';
 import { CASE_TITLE, EMPTY_SHOT, FINDINGS, HINTS, INTRO, UI, withGuide, type Finding } from './content/texts';
+import { frameStep } from './core/clock';
 import { frameTarget, readDosimeter, SILENT, type Framing } from './core/dosimeter';
 import { IDLE_SECONDS, nextHint } from './core/hints';
-import { aim, coast, createLook, drag, shortestAngle, stop, type LookState, type Spot } from './core/look';
+import { aim, coast, createLook, glance, drag, shortestAngle, stop, type LookState, type Spot } from './core/look';
 import { createRng } from './core/rng';
 import { guideSpot, routeTo, strideAt, strideOf, type Route, type Stride } from './core/route';
 import { EMPTY_PROGRESS, loadProgress, saveProgress, type KeyValueStore, type Progress } from './core/save';
@@ -72,6 +73,8 @@ export class Game {
   private idle = 0;
   private time = 0;
   private last = 0;
+  /** Куди погляд пливе сам, доки палець його не перехопить. */
+  private gaze: LookState | null = null;
   private raf = 0;
   private width = 1;
   private height = 1;
@@ -132,10 +135,10 @@ export class Game {
     this.last = performance.now();
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
-      const elapsed = now - this.last;
+      const { elapsed, dt } = frameStep(now, this.last);
       this.last = now;
       this.engine.measure(elapsed);
-      this.step(Math.min(elapsed / 1000, 0.06));
+      this.step(dt);
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -253,8 +256,10 @@ export class Game {
       this.setMode('explore');
       return;
     }
+    this.gaze = this.lookAtGuide();
     this.setMode('talk');
     await this.hud.talk(INTRO.map((line) => withGuide(line, this.content.guideName)));
+    this.gaze = this.lookFrom(this.point);
     this.save({ met: true, point: this.point.id });
     this.setMode('explore');
     this.hud.hint(HINTS.look, 7);
@@ -292,6 +297,7 @@ export class Game {
     }
     const stride = strideOf(distance);
     this.sendGuide(to, false);
+    this.gaze = null;
     this.walk = {
       from: this.eye,
       to,
@@ -434,6 +440,13 @@ export class Game {
     return createLook(facing.yaw, facing.pitch);
   }
 
+  /** Погляд на провідницю: вона вгорі кадру, під нею стає картка з її словами. */
+  private lookAtGuide(): LookState {
+    const { x, z } = this.guideAt(this.point);
+    const { yaw, pitch } = aim(this.eye, { x, y: 0.65, z });
+    return createLook(yaw, pitch - 0.16);
+  }
+
   private guideAt(point: Viewpoint): { readonly x: number; readonly z: number } {
     const next = this.route(point.id)?.next;
     return next ? guideSpot(point.at, next.at) : guideSpot(point.at, this.target()?.at ?? point.facing, 3.4, 1.5);
@@ -467,7 +480,11 @@ export class Game {
   private step(dt: number): void {
     this.time += dt;
     if (this.walk) this.stepWalk(this.walk, dt);
-    else if (this.pointers.size === 0) this.look = coast(this.look, dt);
+    else if (this.pointers.size > 0) this.gaze = null;
+    else if (this.gaze) {
+      this.look = glance(this.look, this.gaze, dt);
+      if (this.look === this.gaze) this.gaze = null;
+    } else this.look = coast(this.look, dt);
     // На титулі погляд ледь дихає: кадр живий, хоч місто й завмерло.
     const view = this.mode === 'title' && !this.calm.matches
       ? { ...this.look, yaw: this.look.yaw + Math.sin(this.time * 0.16) * 0.05 }

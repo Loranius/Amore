@@ -8,7 +8,7 @@ import { placeholderContent } from '../../content/source';
 import { FINDINGS } from '../../content/texts';
 import { guideSpot, routeTo } from '../../core/route';
 import { readPack } from '../../render/assets';
-import { buildFoliage } from '../../render/foliage';
+import { buildFoliage, LOW } from '../../render/foliage';
 import { MAX_ZONES } from '../../render/shaders';
 import { GROUND, POINTS, SUN, TARGETS } from './layout';
 
@@ -56,7 +56,7 @@ describe('центр Прип’яті проходиться', () => {
     }
   });
 
-  it('пес теж стоїть не в стіні', () => {
+  it('провідниця теж стоїть не в стіні', () => {
     for (const point of POINTS) {
       for (const link of point.links) {
         const dog = guideSpot(point.at, byId.get(link)!.at);
@@ -66,10 +66,9 @@ describe('центр Прип’яті проходиться', () => {
   });
 
   it('дерева й кущі не ростуть там, де стоять ноги', () => {
-    const low = ['grass', 'weeds', 'dry', 'flowers'];
     const names = Object.keys(pack.header.kinds);
-    for (const [kind, x, , z] of pack.header.plants) {
-      if (low.includes(names[kind]!)) continue;
+    for (const [kind, x, , z] of [...pack.header.plants.now, ...pack.header.plants.then]) {
+      if (LOW.has(names[kind]!)) continue;
       for (const { id, at } of POINTS) expect(Math.hypot(x - at.x, z - at.z), id).toBeGreaterThan(2);
     }
   });
@@ -79,6 +78,13 @@ describe('справа', () => {
   it('два докази ведуть до одного артефакта', () => {
     expect(TARGETS.map((t) => t.kind)).toEqual(['clue', 'clue', 'artefact']);
     expect(TARGETS.length).toBeLessThanOrEqual(MAX_ZONES);
+  });
+
+  it('острівці доказів не сягають колеса: до артефакта воно ціле у своєму часі', () => {
+    const { hub, radius } = pack.header.wheel;
+    for (const { id, origin, spread, kind } of TARGETS) {
+      if (kind === 'clue') expect(Math.hypot(origin.x, origin.y - hub, origin.z) - spread, id).toBeGreaterThan(radius + 1);
+    }
   });
 
   it('спогад відкриває лише артефакт, а слова є в кожної знахідки', async () => {
@@ -97,17 +103,34 @@ describe('ресурси', () => {
   });
 
   it('сітки розпаковуються цілими: числа скінченні, індекси в межах', () => {
-    let triangles = 0;
     for (const { name } of pack.header.meshes) {
       const geometry = pack.geometry(name);
       const position = geometry.getAttribute('position');
       const index = geometry.getIndex()!;
       expect(Array.from(position.array).every(Number.isFinite), name).toBe(true);
       expect(Array.from(index.array).reduce((a, b) => Math.max(a, b), 0), name).toBeLessThan(position.count);
-      triangles += index.count / 3;
     }
-    // Разом із двадцятьма кабінами це той бюджет, що телефон тримає двічі за кадр.
-    expect(triangles).toBeLessThan(80_000);
+  });
+
+  it('кожна епоха — своє місто, і кожна вміщається в бюджет проходу', () => {
+    const size = (prefix: string) => pack.header.meshes
+      .filter(({ name }) => name.startsWith(prefix)).reduce((sum, { indices }) => sum + indices / 3, 0);
+    const shared = size('far/') + size('wheel/frame') + size('wheel/rotor') + size('wheel/cabin') * 20;
+    for (const epoch of ['now', 'then'] as const) {
+      expect(size(`${epoch}/`), epoch).toBeGreaterThan(20_000);
+      const { geometry } = buildFoliage(pack.header.plants[epoch], pack.header.kinds);
+      expect(size(`${epoch}/`) + shared + geometry.getIndex()!.count / 3, epoch).toBeLessThan(125_000);
+    }
+  });
+
+  it('шибки є лише в цілому місті, хащі — лише в занедбаному, клумби — лише в цілому', () => {
+    const names = Object.keys(pack.header.kinds);
+    const grows = (epoch: 'now' | 'then') => new Set(pack.header.plants[epoch].map(([kind]) => names[kind]!));
+    const meshes = pack.header.meshes.map(({ name }) => name);
+    expect(meshes).toContain('then/glass');
+    expect(meshes).not.toContain('now/glass');
+    for (const wild of ['weeds', 'dry', 'sapling']) expect([grows('now').has(wild), grows('then').has(wild)], wild).toEqual([true, false]);
+    for (const tended of ['roses', 'tulips', 'hedge']) expect([grows('now').has(tended), grows('then').has(tended)], tended).toEqual([false, true]);
   });
 
   it('знак «Енергетика» стоїть над площею, а колесо — у початку координат', () => {
@@ -119,13 +142,14 @@ describe('ресурси', () => {
   });
 
   it('трава йде останньою: її можна не домальовувати', () => {
-    const { geometry, woody } = buildFoliage(pack.header.plants, pack.header.kinds);
-    const low = ['grass', 'weeds', 'dry', 'flowers'];
     const names = Object.keys(pack.header.kinds);
-    const grass = pack.header.plants.filter(([kind]) => low.includes(names[kind]!)).length;
-    // Три картки на дерево, дві на травинку, по шість індексів кожна.
-    expect(woody).toBe((pack.header.plants.length - grass) * 3 * 6);
-    expect(geometry.getIndex()!.count - woody).toBe(grass * 2 * 6);
+    for (const plants of [pack.header.plants.now, pack.header.plants.then]) {
+      const { geometry, woody } = buildFoliage(plants, pack.header.kinds);
+      const low = plants.filter(([kind]) => LOW.has(names[kind]!)).length;
+      // Три картки на дерево, дві на травинку, по шість індексів кожна.
+      expect(woody).toBe((plants.length - low) * 3 * 6);
+      expect(geometry.getIndex()!.count - woody).toBe(low * 2 * 6);
+    }
   });
 });
 

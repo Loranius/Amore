@@ -25,7 +25,7 @@ describe('дорога до кадру', () => {
     expect(() => routeTo(stops, 'a', at(500, 0), 5)).toThrow(/no way/);
   });
 
-  it('пес чекає попереду, але не на кільці переходу', () => {
+  it('провідниця чекає попереду, але не на кільці переходу', () => {
     const dog = guideSpot(at(0, 0), at(0, -30));
     expect(dog.z).toBeCloseTo(-4.6);
     expect(Math.abs(dog.x)).toBeCloseTo(1.25);

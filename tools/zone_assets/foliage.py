@@ -19,7 +19,10 @@ CELLS = dict(
     poplar=(0, 0, 512, 1024, 8, 16), birch=(512, 0, 512, 1024, 7, 14), maple=(1024, 0, 768, 1024, 9.75, 13), pine=(1792, 0, 256, 768, 4, 12),
     bush=(0, 1024, 512, 512, 4, 4), shrub=(512, 1024, 512, 512, 4, 4), bare=(1024, 1024, 512, 768, 6, 9), sapling=(1536, 1024, 256, 512, 2, 4),
     grass=(0, 1536, 512, 256, 1.6, .8), weeds=(512, 1536, 512, 256, 1.6, .8), dry=(0, 1792, 512, 256, 1.6, .8), flowers=(512, 1792, 512, 256, 1.6, .8),
+    # Доглянуте місто: клумби, живопліт, молоді тополі й підстрижений кущ.
+    roses=(1024, 1792, 512, 256, 1.6, .8), tulips=(1536, 1536, 512, 256, 1.6, .8), hedge=(1536, 1792, 512, 256, 2.4, 1.2), spire=(1792, 1024, 256, 512, 2, 4), ball=(1792, 768, 256, 256, 2.4, 2.4),
 )
+SUMMER = [(.12, .22, .05), (.16, .28, .07), (.1, .18, .05), (.21, .33, .09)]
 
 
 class Plant:
@@ -56,7 +59,7 @@ class Plant:
 
 UP = np.array([0, 0, 1.0]); GREEN = [(.16, .2, .06), (.2, .23, .07), (.13, .17, .06), (.3, .27, .07), (.38, .3, .08)]; BARK = (.13, .11, .09)
 def tree(kind):
-    p = Plant(dict(poplar=5, birch=8, maple=2, pine=4, bush=9, shrub=12, bare=3, sapling=7, grass=1, weeds=2, dry=3, flowers=4)[kind]); r = p.r; w, h = CELLS[kind][4:]
+    p = Plant(dict(poplar=5, birch=8, maple=2, pine=4, bush=9, shrub=12, bare=3, sapling=7, grass=1, weeds=2, dry=3, flowers=4, roses=15, tulips=16, hedge=17, spire=18, ball=19)[kind]); r = p.r; w, h = CELLS[kind][4:]
     if kind == 'poplar':
         q = np.zeros(3)
         for i in range(16):
@@ -82,6 +85,33 @@ def tree(kind):
     elif kind in ('bush', 'shrub', 'sapling', 'bare'):
         o = dict(bush=dict(leaves=20, spread=.17, leaf=.055, palette=GREEN), shrub=dict(leaves=10, spread=.2, leaf=.06, palette=[(.3, .33, .08), (.4, .37, .09), (.22, .27, .07)]), sapling=dict(leaves=15, spread=.13, leaf=.06, palette=[(.27, .34, .08), (.34, .38, .1)]), bare=dict(leaves=1, spread=.2, leaf=.05, palette=[(.3, .2, .08)]))[kind]
         for _ in range(dict(bush=15, shrub=9, sapling=3, bare=5)[kind]): a = r.uniform(0, 6.28); s = r.uniform(.1, .75) if kind != 'sapling' else .12; p.grow(np.array([r.normal(0, w * .06), r.normal(0, .2), 0]), np.array([math.cos(a) * s, math.sin(a) * s, 1]), h * r.uniform(.42, .72), .02 * h / 2.4, 3 if kind == 'bare' else 2, dict(wander=.13, lift=.02, bark=BARK, split=1, angle=.55, **o))
+    elif kind == 'spire':
+        q = np.zeros(3)
+        for i in range(12):
+            n = q + np.array([*r.normal(0, .02, 2), h * .08]); p.limb(q, n, .05 * (1 - i / 13), .05 * (1 - (i + 1) / 13), BARK, 6); q = n
+            if i > 1:
+                for _ in range(5): a = r.uniform(0, 6.28); p.grow(q, np.array([math.cos(a) * .4, math.sin(a) * .4, 1]), .8 * r.uniform(.8, 1.15), .012, 1, dict(wander=.09, lift=.06, bark=BARK, split=2, angle=.42, leaves=9, spread=.07, leaf=.032, palette=SUMMER))
+    elif kind in ('ball', 'hedge'):
+        # Стрижене: листя лежить рівним шаром на поверхні, а не стирчить.
+        for _ in range(9000 if kind == 'ball' else 12000):
+            if kind == 'ball': d = r.normal(size=3); d /= np.linalg.norm(d); q = np.array([0, 0, h * .5]) + d * h * .47 * r.uniform(.86, 1.02)
+            else: q = np.array([r.uniform(-.49, .49) * w, r.uniform(-.25, .25), h * r.uniform(.02, .9) + r.normal(0, .02)])
+            shade = .55 + .6 * q[2] / h; p.leaf(q, .034 * r.uniform(.7, 1.3), np.array(SUMMER[r.integers(4)]) * shade * r.uniform(.8, 1.2))
+    elif kind == 'roses':
+        # Троянди росли тут на кожній клумбі: темне листя, великі голівки.
+        for _ in range(38):
+            x0 = r.uniform(-.43, .43) * w; top = h * r.uniform(.55, .95); lean = r.normal(0, .06); q = np.array([x0, r.normal(0, .1), 0]); e = np.array([x0 + lean, q[1], top]); p.limb(q, e, .006, .004, (.14, .2, .07), 4)
+            for _ in range(110): t = r.uniform(.12, .95); c = q + (e - q) * t + r.normal(0, .055, 3) * np.array([1, 1, .6]); p.leaf(c, .024 * r.uniform(.7, 1.3), np.array(SUMMER[r.integers(4)]) * r.uniform(.6, 1.1))
+            c = np.array([(.78, .06, .08), (.85, .2, .26), (.9, .55, .52), (.86, .8, .7), (.7, .03, .07)][r.integers(5)])
+            for _ in range(2 + r.integers(2)):
+                m = e + np.array([r.normal(0, .06), r.normal(0, .05), r.normal(-.02, .04)])
+                for i in range(26): d = r.normal(size=3); d /= np.linalg.norm(d); p.leaf(m + d * .026, .022, c * (.55 + .5 * (d[2] * .5 + .5)) * r.uniform(.85, 1.1))
+    elif kind == 'tulips':
+        for i in range(44):
+            x0 = (i / 43 - .5) * w * .9 + r.normal(0, .015); top = h * r.uniform(.5, .74); e = np.array([x0 + r.normal(0, .02), r.normal(0, .08), top]); p.limb(np.array([x0, e[1], 0]), e, .005, .005, (.2, .34, .1), 4)
+            for sgn in (-1, 1): p.quad([(x0, e[1], 0), (x0 + sgn * .05, e[1], top * .5), (x0 + sgn * .03, e[1], top * .85), (x0 + sgn * .012, e[1], top * .4)], np.array((.17, .32, .12)) * r.uniform(.8, 1.2))
+            c = np.array([(.82, .07, .06), (.92, .62, .06), (.88, .3, .34)][(i // 5) % 3])
+            for sgn in (-.6, 0, .6): p.quad([(e[0] + sgn * .012, e[1], top - .005), (e[0] + sgn * .05 + .016, e[1], top + .03), (e[0] + sgn * .035, e[1] - .01 * (sgn == 0), top + .085), (e[0] + sgn * .05 - .016, e[1], top + .03)], c * (1.1 if sgn == 0 else .8) * r.uniform(.9, 1.1))
     else:
         n, tall = dict(grass=(430, .66), weeds=(170, .6), dry=(380, .74), flowers=(230, .58))[kind]
         pal = dict(grass=[(.2, .25, .07), (.27, .29, .09), (.36, .33, .13)], weeds=[(.2, .26, .07), (.26, .3, .09)], dry=[(.42, .34, .19), (.5, .42, .25), (.3, .26, .13)], flowers=[(.2, .28, .07), (.24, .32, .09)])[kind]

@@ -195,4 +195,63 @@ shifted = np.roll(bed, 9, 0)
 light = np.clip(.5 + .22 * bed + .5 * (bed - shifted), 0, 1)
 im = Image.fromarray((light * 255).astype('uint8')).convert('RGB')
 im.save(OUT / 'sky.webp', quality=82, method=6)
+
+# ── Місто, яким воно було: ті самі матеріали, щойно вимиті ────
+# panel2 — 4 м: біле облицювання плитами
+c = flat((214, 211, 203)) + noise(1.5)[..., None] * 3
+tone = R.normal(size=(4, 4)); ix, iy = np.floor(x * 4).astype(int) % 4, np.floor(y * 4).astype(int) % 4
+c += (tone[iy, ix] * 3.2)[..., None]
+sx = np.minimum((x * 4) % 1, 1 - (x * 4) % 1) / 4; sy = np.minimum((y * 4) % 1, 1 - (y * 4) % 1) / 4
+c = mix(c, (150, 147, 139), .8 * (1 - smooth(np.minimum(sx, sy), .0012, .0036)))
+c = mix(c, (190, 184, 172), .22 * smooth(noise(1.9, .16, 2.6), .6, 2.2))
+save(grain(c, 2), 'panel2', 512)
+
+# concrete2 — 4 м: рівний бетон без потьоків
+c = flat((172, 169, 161)) + noise(1.7)[..., None] * 4 + noise(.4)[..., None] * 2.5
+save(grain(c, 3), 'concrete2', 512)
+
+# metal2 — 2 м: свіжа фарба, ледь видно пензель
+c = flat((226, 224, 219)) + noise(1.6, .2, 2.2)[..., None] * 3
+save(grain(c, 2), 'metal2', 512)
+
+# paving — 6 м: бетонні плити 75 см, частина тепліша, шви рівні
+c = flat((168, 164, 155)) + noise(1.2)[..., None] * 4
+ix, iy = np.floor(x * 8).astype(int) % 8, np.floor(y * 8).astype(int) % 8
+c += (R.normal(size=(8, 8))[iy, ix] * 5)[..., None]
+c = mix(c, (176, 150, 128), .55 * ((ix % 4 == 0) | (iy % 4 == 0)))
+sx = np.minimum((x * 8) % 1, 1 - (x * 8) % 1) / 8; sy = np.minimum((y * 8) % 1, 1 - (y * 8) % 1) / 8
+c = mix(c, (108, 104, 96), .85 * (1 - smooth(np.minimum(sx, sy), .0010, .0030)))
+c = mix(c, (140, 136, 128), .3 * smooth(noise(2.3), .6, 1.8))
+save(grain(c, 5), 'paving')
+
+# lawn — 5 м: стрижений газон: травинки купками, кульбаби
+c = flat((74, 104, 40)) + noise(1.4)[..., None] * 10
+c = mix(c, (104, 134, 52), .7 * smooth(noise(1.8), -.4, 1.2)); c = mix(c, (52, 80, 32), .6 * smooth(noise(1.6), .4, 1.6))
+im = Image.fromarray(np.clip(c, 0, 255).astype('uint8')); d = ImageDraw.Draw(im)
+for _ in range(26000):
+    px, py, r, a = R.random() * N, R.random() * N, R.uniform(5, 15), R.normal(-1.57, .55); col = np.array([(86, 122, 44), (120, 152, 62), (62, 94, 36), (142, 164, 78)][R.integers(4)]) * R.uniform(.8, 1.15)
+    for ox in (0, N) if px < 20 else (0, -N) if px > N - 20 else (0,):
+        for oy in (0, N) if py < 20 else (0, -N) if py > N - 20 else (0,): d.line((px + ox, py + oy, px + ox + np.cos(a) * r, py + oy + np.sin(a) * r), fill=tuple(int(v) for v in col), width=2)
+for _ in range(60):
+    px, py = R.uniform(8, N - 8, 2); d.ellipse((px - 3, py - 3, px + 3, py + 3), fill=(232, 200, 62))
+save(grain(np.asarray(im, float), 4), 'lawn')
+
+# facade2 — той самий будинок, обжитий: цілі шибки, штори, вазони на підвіконні
+c = flat((206, 200, 186)) + noise(1.6)[..., None] * 3
+c = mix(c, (138, 132, 122), .7 * (1 - smooth(np.minimum(gx, 1 - gx), .004, .011))); c = mix(c, (138, 132, 122), .7 * (1 - smooth(np.minimum(gy, 1 - gy), .004, .011)))
+im = Image.fromarray(np.clip(grain(c, 2), 0, 255).astype('uint8')); d = ImageDraw.Draw(im); mask = Image.new('L', (N, N), 0); md = ImageDraw.Draw(mask)
+CURTAIN = [(226, 214, 190), (204, 172, 126), (172, 196, 196), (214, 150, 128), (232, 226, 214), (180, 192, 142)]
+for i in range(4):
+    for j in range(4):
+        x0, y0 = i * 256 + 68, j * 256 + 62; x1, y1 = x0 + 122, y0 + 118
+        d.rectangle((x0 - 7, y0 - 6, x1 + 7, y1 + 10), fill=(222, 218, 208)); d.rectangle((x0, y0, x1, y1), fill=(58, 72, 84)); md.rectangle((x0 + 5, y0 + 5, x1 - 5, y1 - 5), fill=255)
+        cur = np.array(CURTAIN[R.integers(6)], float); w = R.uniform(16, 40)
+        for a, b in ((x0 + 4, x0 + 4 + w), (x1 - 4 - w, x1 - 4)):
+            for q in np.arange(a, b, 5): d.rectangle((q, y0 + 4, min(b, q + 4), y1 - 4), fill=tuple(int(v) for v in cur * R.uniform(.62, .92)))
+        if R.random() < .45:
+            for q in range(3): fx = x0 + 20 + q * 34 + R.uniform(-6, 6); d.ellipse((fx - 9, y1 - 24, fx + 9, y1 - 6), fill=(74, 112, 52)); d.ellipse((fx - 4, y1 - 26, fx + 4, y1 - 18), fill=(206, 72, 66))
+        for a, b in ((x0, x0 + 74), (x0 + 74, x1)): d.rectangle((a, y0, b, y1), outline=(236, 232, 222), width=6)
+        d.rectangle((x0 - 10, y1 + 5, x1 + 10, y1 + 11), fill=(190, 186, 176))
+rgba = im.convert('RGBA'); rgba.putalpha(Image.fromarray(255 - (np.asarray(mask) // 255 * 155).astype('uint8'))); rgba.save(OUT / 'facade2.webp', quality=80, method=6, exact=True)
+
 print('ok', sum(p.stat().st_size for p in OUT.glob('*.webp')) >> 10, 'KB')

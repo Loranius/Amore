@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { frameTarget, readDosimeter } from './dosimeter';
 import { nextHint } from './hints';
-import { aim, coast, createLook, drag, PITCH_MAX, PITCH_MIN, shortestAngle } from './look';
+import { aim, coast, createLook, drag, glance, PITCH_MAX, PITCH_MIN, shortestAngle } from './look';
 import { createQuality, LEVELS, sampleFrame, type QualityState } from './quality';
 import { createRng } from './rng';
 import { EMPTY_PROGRESS, loadProgress, parseProgress, saveProgress, type Progress } from './save';
@@ -27,6 +27,19 @@ describe('погляд', () => {
     for (let i = 0; i < 60; i += 1) fast = coast(fast, 1 / 60);
     for (let i = 0; i < 30; i += 1) slow = coast(slow, 1 / 30);
     expect(fast.yaw).toBeCloseTo(slow.yaw, 2);
+  });
+
+  it('погляд, що пливе сам, доїжджає найкоротшим боком і зупиняється', () => {
+    const to = createLook(-3, -0.3);
+    let look = createLook(3, 0.2);
+    let steps = 0;
+    for (; look !== to && steps < 600; steps += 1) {
+      const before = Math.abs(shortestAngle(look.yaw, to.yaw));
+      look = glance(look, to, 1 / 60);
+      expect(Math.abs(shortestAngle(look.yaw, to.yaw))).toBeLessThanOrEqual(before);
+    }
+    expect(look).toBe(to);
+    expect(steps / 60).toBeLessThan(3);
   });
 
   it('прицілювання дивиться туди, де ціль', () => {

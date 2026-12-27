@@ -1,13 +1,13 @@
 // Спільні для всієї гри матеріали. Уніформи світла спільні за посиланням: один
 // запис перед проходом перемикає весь світ між «тихо» і «живе».
 import * as THREE from 'three';
+import { FUR_FRAGMENT, FUR_VERTEX } from './fur';
 import {
   BIRD_FRAGMENT, BIRD_VERTEX, CONTACT_FRAGMENT, CONTACT_VERTEX, HALO_FRAGMENT, HALO_VERTEX,
   MAX_ZONES, MIST_FRAGMENT, MIST_VERTEX, SHAFT_FRAGMENT, SHAFT_VERTEX, SKY_FRAGMENT, SKY_VERTEX,
-  SURFACE_FRAGMENT, SURFACE_VERTEX,
 } from './shaders';
 import {
-  FOLIAGE_FRAGMENT, FOLIAGE_VERTEX, TERRAIN_FRAGMENT, TERRAIN_VERTEX, TEXTURED_FRAGMENT, TEXTURED_VERTEX,
+  FOLIAGE_FRAGMENT, FOLIAGE_VERTEX, GLASS_FRAGMENT, TERRAIN_FRAGMENT, TERRAIN_VERTEX, TEXTURED_FRAGMENT, TEXTURED_VERTEX,
 } from './textured';
 
 /** Чим обклеєно й чим освітлено поверхню з фактурою. */
@@ -23,9 +23,28 @@ export interface Textured {
   readonly cabin?: boolean;
   /** Тонкий метал видно з обох боків. */
   readonly double?: boolean;
+  /** Котре з двох міст. Без нього річ спільна й сама переходить із тиші в життя. */
+  readonly epoch?: Epoch;
+  /** Фарба поверх тону вершин. */
+  readonly paint?: readonly [number, number, number];
+  /** Щойно пофарбоване: іржавий тон вершин лишає тільки світлотінь. */
+  readonly fresh?: boolean;
   /** Знахідка: світиться сама й кольорова навіть у тиші. */
   readonly treasure?: boolean;
 }
+
+/** `now` — місто, яке стоїть зараз; `then` — воно ж, поки було цілим. */
+export type Epoch = 'now' | 'then';
+
+/** Дві викрійки одного матеріалу: `cut` — поки крізь місто йде межа, `whole` — решту часу. */
+export interface Cloth {
+  readonly whole: THREE.Material;
+  readonly cut: THREE.Material;
+}
+
+const seasons = (epoch: Epoch | undefined, cut: boolean): Record<string, string> => ({
+  ...(epoch ? { [epoch.toUpperCase()]: '' } : {}), ...(epoch && cut ? { CUT: '' } : {}),
+});
 
 type Uniform<T> = { value: T };
 
@@ -80,25 +99,37 @@ export class WorldMaterials {
     return material;
   }
 
-  /** Колір у вершинах, без фактури. `baseLife` — для пса: він тут працює, тож кольоровий завжди. */
-  surface(baseLife = 0): THREE.ShaderMaterial {
-    return this.make(SURFACE_VERTEX, SURFACE_FRAGMENT, {}, baseLife);
+  /** Провідниця тут працює, тож кольорова завжди: `baseLife` не дає їй вицвісти. */
+  fur(): THREE.ShaderMaterial {
+    return this.make(FUR_VERTEX, FUR_FRAGMENT, { side: THREE.DoubleSide }, 0.62);
   }
 
-  textured(options: Textured): THREE.ShaderMaterial {
-    const { map, light, flat, facade, cabin, double, treasure } = options;
+  textured(options: Textured, cut = false): THREE.ShaderMaterial {
+    const { map, light, flat, facade, cabin, double, treasure, epoch, paint, fresh } = options;
     return this.make(TEXTURED_VERTEX, TEXTURED_FRAGMENT, {
-      uniforms: { uMap: { value: map }, uLight: { value: light ?? null } },
+      uniforms: { uMap: { value: map }, uLight: { value: light ?? null }, uPaint: { value: new THREE.Vector3(...(paint ?? [1, 1, 1])) } },
       defines: {
         ...(light ? { BAKED: '' } : {}), ...(flat ? { FLAT: '' } : {}), ...(facade ? { FACADE: '' } : {}),
-        ...(cabin ? { CABIN: '' } : {}), ...(treasure ? { TREASURE: '' } : {}),
+        ...(cabin ? { CABIN: '' } : {}), ...(treasure ? { TREASURE: '' } : {}), ...(fresh ? { FRESH: '' } : {}), ...seasons(epoch, cut),
       },
       side: treasure || double ? THREE.DoubleSide : THREE.FrontSide,
     }, treasure ? 0.7 : 0);
   }
 
-  terrain(textures: { readonly asphalt: THREE.Texture; readonly soil: THREE.Texture; readonly mask: THREE.Texture; readonly light: THREE.Texture }, area: THREE.Vector3): THREE.ShaderMaterial {
+  /** Одне вбрання на обидва стани міста. */
+  cloth(make: (cut: boolean) => THREE.Material): Cloth {
+    return { whole: make(false), cut: make(true) };
+  }
+
+  glass(cut = false): THREE.ShaderMaterial {
+    return this.make(TEXTURED_VERTEX, GLASS_FRAGMENT, {
+      defines: seasons('then', cut), transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    });
+  }
+
+  terrain(epoch: Epoch, textures: { readonly asphalt: THREE.Texture; readonly soil: THREE.Texture; readonly mask: THREE.Texture; readonly light: THREE.Texture }, area: THREE.Vector3, cut = false): THREE.ShaderMaterial {
     return this.make(TERRAIN_VERTEX, TERRAIN_FRAGMENT, {
+      defines: seasons(epoch, cut),
       uniforms: {
         uAsphalt: { value: textures.asphalt }, uSoil: { value: textures.soil }, uMask: { value: textures.mask },
         uLight: { value: textures.light }, uArea: { value: area },
@@ -106,8 +137,9 @@ export class WorldMaterials {
     });
   }
 
-  foliage(map: THREE.Texture): THREE.ShaderMaterial {
+  foliage(epoch: Epoch, map: THREE.Texture, cut = false): THREE.ShaderMaterial {
     return this.make(FOLIAGE_VERTEX, FOLIAGE_FRAGMENT, {
+      defines: seasons(epoch, cut),
       uniforms: { uMap: { value: map } }, side: THREE.DoubleSide, alphaToCoverage: true,
     });
   }

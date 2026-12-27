@@ -98,6 +98,8 @@ export class Engine {
     location.setMist(LEVELS[this.quality.level]!.mist);
     // Текстури їдуть у відеопам'ять тут, під екраном завантаження, а не посеред ходи.
     for (const texture of location.textures) this.renderer.initTexture(texture);
+    // Шейдери теж: інакше перша ж хвиля завмерла б, поки телефон їх збирає.
+    location.rehearse(() => this.renderer.compile(this.scene, this.camera));
     return location;
   }
 

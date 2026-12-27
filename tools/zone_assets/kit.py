@@ -13,7 +13,7 @@ from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
 # Скільки метрів накриває одна плитка фактури.
-SIZES = dict(panel=4, concrete=4, brick=2.4, metal=2, rust=2, stone=1.6, plaster=4, roof=6, facade=12.8, paint=1)
+SIZES = dict(panel=4, concrete=4, brick=2.4, metal=2, rust=2, stone=1.6, plaster=4, roof=6, facade=12.8, paint=1, glass=1)
 FACADE_V = 11.6
 
 
@@ -41,13 +41,14 @@ WORLD = Frame((0, 0), (1, 0))
 
 
 class Kit:
-    def __init__(self, seed=3):
+    def __init__(self, seed=3, swap=None):
+        self.swap = swap or {}  # яким матеріалом стає названий: у цілому місті цегли з-під плитки не видно
         self.faces = []  # (матеріал, точки, нормаль, uv, тон, сяйво)
         self.rng = np.random.default_rng(seed)
 
     # ── Грань ─────────────────────────────────────────────
     def face(self, pts, mat, tint=1.0, glow=0.0, uv=None, normal=None):
-        p = np.array(pts, float)
+        mat = self.swap.get(mat, mat); p = np.array(pts, float)
         if normal is None:
             n = np.zeros(3)
             for i in range(len(p)):
@@ -123,6 +124,18 @@ class Kit:
                 if r.random() < broken: continue
                 g = r.uniform(.2, .42); z = y0 + (y1 - y0) * (r.uniform(.2, .6) if r.random() < .3 else 0)
                 self.quad(f, x0, x1, z + w, y1 - w, o + .02, 'paint', (g, g * 1.08, g * 1.1))
+        return draw
+
+    def whole_window(self, glass, frame_tint=(1.02, 1.0, .95), lit=.5):
+        """Те саме вікно, поки в ньому жили: кімната, штори, цілі шибки (окремим набором `glass`)."""
+        def draw(f, b0, b1, y0, y1, e):
+            r = self.rng; warm = np.array([.34, .27, .19]) * r.uniform(.5, 1.1); w = .07; o = e - .08; split = b0 + (b1 - b0) * .62
+            self.face([f(b0, e, y0), f(b1, e, y0), f(b1, e, y1), f(b0, e, y1)], 'paint', warm, glow=r.uniform(.35, .7) if r.random() < lit else 0)
+            c = np.array([(.86, .8, .68), (.72, .55, .34), (.55, .66, .66), (.78, .46, .36), (.88, .86, .8), (.6, .66, .42)][r.integers(6)])
+            for x0, x1 in ((b0, b0 + (b1 - b0) * r.uniform(.12, .3)), (b1 - (b1 - b0) * r.uniform(.12, .3), b1)): self.quad(f, x0, x1, y0, y1, e - .02, 'paint', c * r.uniform(.8, 1))
+            for x in (b0, split, b1 - w): self.quad(f, x, x + w, y0, y1, o, 'metal', frame_tint)
+            for z in (y0, y1 - w): self.quad(f, b0, b1, z, z + w, o, 'metal', frame_tint)
+            glass.quad(f, b0 + w, b1 - w, y0 + w, y1 - w, o + .02, 'glass')
         return draw
 
     def quad(self, f, a0, a1, z0, z1, d, mat, tint=1.0, glow=0.0):

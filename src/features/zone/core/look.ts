@@ -47,6 +47,15 @@ export function drag(state: LookState, dx: number, dy: number, dt: number, radia
   };
 }
 
+/** Плавно перевести погляд на інший напрямок. Не залежить від частоти кадрів. */
+export function glance(state: LookState, to: LookState, dt: number): LookState {
+  const share = 1 - Math.exp(-2.6 * dt);
+  const yaw = shortestAngle(state.yaw, to.yaw), pitch = to.pitch - state.pitch;
+  // Останні частки градуса — одразу, інакше погляд доїжджав би вічно.
+  if (Math.hypot(yaw, pitch) < 0.002) return to;
+  return createLook(state.yaw + yaw * share, state.pitch + pitch * share);
+}
+
 /** Крок інерції, коли палець відпущено. Не залежить від частоти кадрів. */
 export function coast(state: LookState, dt: number): LookState {
   if (state.yawVelocity === 0 && state.pitchVelocity === 0) return state;

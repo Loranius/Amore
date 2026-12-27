@@ -46,6 +46,8 @@ export interface ZoneLocation {
   update(frame: FrameState): void;
   /** Перед кожним проходом: поставити рухоме так, як воно стоїть у цьому світі. */
   pose(lens: boolean): void;
+  /** Вдягнути місто в кожен його стан і дати рушієві зібрати шейдери — поки екран ще закритий. */
+  rehearse(compile: () => void): void;
   /** Кадр зроблено: тихий світ підхоплює живий із тієї самої миті. */
   awaken(target: string): void;
   guideTo(place: { readonly x: number; readonly z: number }, instant: boolean): void;
