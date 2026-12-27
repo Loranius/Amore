@@ -42,7 +42,6 @@ import {
 } from './sharedArtifact';
 import { canSwitchArtifact } from '../home/artifactChoice';
 import { useAuth } from '@/providers/AuthProvider';
-import { themeOfPart } from '@/lib/dayPart';
 import { useDayTime } from '@/lib/useDayTime';
 import { HeroMist } from './HeroMist';
 import { heroPainted } from './heroCrossing';
@@ -179,7 +178,7 @@ export function ArtifactWorld() {
   );
 
   return (
-    <div className="artifact-world" data-artifact-world={artifact} data-day-part={part} data-theme={themeOfPart(part)} aria-hidden="true">
+    <div className="artifact-world" data-artifact-world={artifact} data-day-part={part} aria-hidden="true">
       <PortalBackdrop artifact={artifact} />
       <div className="artifact-world__scene">
         {webglSupported ? (

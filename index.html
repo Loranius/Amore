@@ -28,14 +28,11 @@
       html[data-theme='light'] { background: #f5f8f9; }
     </style>
     <script>
-      try {
-        // Головна живе за годинником (ADR-0295), решта — за обраною темою.
-        var home = /^#?\/?$/.test(location.hash);
-        if (home ? new Date().getHours() >= 6 : localStorage.getItem('amore:theme') === 'light') {
-          document.documentElement.setAttribute('data-theme', 'light');
-          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f5f8f9');
-        }
-      } catch (e) { /* сховище закрите — лишається ніч */ }
+      // Тему вибирає годинник (ADR-0302): з півночі до шостої — ніч.
+      if (new Date().getHours() >= 6) {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f5f8f9');
+      }
     </script>
   </head>
   <body>

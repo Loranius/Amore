@@ -19,7 +19,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ChevronLeftIcon, CloseIcon } from '@/components/icons/UiIcon';
 import { useAuth, type LinkResult } from '@/providers/AuthProvider';
-import { useTheme, useThemeHere } from '@/providers/ThemeProvider';
+import { useTheme } from '@/providers/ThemeProvider';
 import type { PortalSeat } from '@/types';
 import { PortalConfetti } from './PortalConfetti';
 import { NewCoupleFlow } from './NewCoupleFlow';
@@ -59,7 +59,6 @@ const RESEND_SECONDS = 60;
 /** `initialStep` — лише для лабораторії (`new-couple-lab.html`); портал його не передає. */
 export function LoginPage({ initialStep = { kind: 'form' } }: { initialStep?: Step } = {}) {
   const { theme } = useTheme();
-  useThemeHere(null);
   const [tab, setTab] = useState<Tab>(initialStep.kind === 'form' ? 'login' : 'register');
   const [step, setStep] = useState<Step>(initialStep);
   const [view, setView] = useState<IslandsView>(BACKDROP);
@@ -76,7 +75,7 @@ export function LoginPage({ initialStep = { kind: 'form' } }: { initialStep?: St
   return (
     <div className={`auth-screen auth-screen--account${docked ? ' auth-screen--docked' : ''}`}>
       <Suspense fallback={null}>
-        <AuthIslands theme={theme === 'light' ? 'light' : 'dark'} view={step.kind === 'new' ? view : BACKDROP} />
+        <AuthIslands theme={theme} view={step.kind === 'new' ? view : BACKDROP} />
       </Suspense>
       {step.kind === 'portal' && <PortalConfetti />}
       <div className="auth-card auth-card--account">

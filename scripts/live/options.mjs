@@ -204,7 +204,7 @@ function asList(value) {
 export function parseSeed(raw) {
   const at = raw.indexOf('=');
   if (at <= 0) {
-    throw new OptionError('--seed приймає форму ключ=значення, напр. --seed=amore:theme=light.');
+    throw new OptionError('--seed приймає форму ключ=значення, напр. --seed=amore:home-artifact=tree.');
   }
   return [raw.slice(0, at), raw.slice(at + 1)];
 }

@@ -34,8 +34,7 @@ import { EvolutionSandboxProvider } from '@/features/home/evolutionSandbox';
 import { lakeBackdrop } from '@/features/home/diorama/lake/lakePalette';
 import { worldStageForRoute } from '@/features/world/worldStage';
 import { useWorldStage } from '@/features/world/useWorldStage';
-import { useTheme, useThemeHere } from '@/providers/ThemeProvider';
-import { themeOfPart } from '@/lib/dayPart';
+import { useSkyAbove } from '@/providers/ThemeProvider';
 import { useDayTime } from '@/lib/useDayTime';
 import { useRealtime } from '@/lib/realtime';
 
@@ -49,14 +48,11 @@ export function Layout() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { pathname } = useLocation();
 
-  // Адреса вирішує, де стоїть світ і чиє на сторінці світло: Головна живе за
-  // годинником, решта — за обраною темою (ADR-0295, ADR-0297).
+  // Адреса вирішує, де стоїть світ і чи видно небо над сторінкою (ADR-0297).
   const stage = worldStageForRoute(pathname);
   const { part } = useDayTime();
-  const { theme } = useTheme();
-  const clockTheme = stage === 'hero' ? themeOfPart(part) : null;
   useWorldStage(stage, pathname);
-  useThemeHere(clockTheme, stage === 'hero' || stage === 'shore' ? lakeBackdrop(part).sky : null);
+  useSkyAbove(stage === 'hero' || stage === 'shore' ? lakeBackdrop(part).sky : null);
 
   const contentRef = useRef<HTMLElement>(null);
 
@@ -87,7 +83,7 @@ export function Layout() {
           <Sidebar onOpenSettings={() => setSettingsOpen(true)} />
 
           <main className="content" ref={contentRef}>
-            <PageStage path={pathname} stage={stage} theme={clockTheme ?? theme} scroller={contentRef} />
+            <PageStage path={pathname} stage={stage} scroller={contentRef} />
           </main>
 
           <EvolutionConstructor />

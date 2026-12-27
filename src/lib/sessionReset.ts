@@ -19,7 +19,6 @@ import { storedPhotos } from './storedPhotos';
 
 /** Що лишається: вибір пристрою, а не дані пари. */
 export const DEVICE_PREFERENCE_KEYS: readonly string[] = [
-  'amore:theme',
   'amore:wishlist:view-modes:v1',
 ];
 

@@ -1,5 +1,5 @@
 // ============================================================
-// SettingsModal — профіль, історія, тема, вихід
+// SettingsModal — профіль, історія, вихід
 // ------------------------------------------------------------
 // Тепер це передусім ПРОФІЛЬ: ім'я, фото й дата народження людини —
 // тобто те, чим портал її називає й показує скрізь (ADR-0180).
@@ -18,8 +18,6 @@ import { Link } from 'react-router-dom';
 import { ModalClose } from '@/components/ui/ModalClose';
 import { useAuth } from '@/providers/AuthProvider';
 import { useConfirm } from '@/providers/ConfirmProvider';
-import { MoonIcon, SunIcon } from '@/components/icons/UiIcon';
-import { useTheme } from '@/providers/ThemeProvider';
 import { ProfileSection } from '@/features/profile/ProfileSection';
 import { ArtifactFormSection } from './ArtifactFormSection';
 import { PartnerInviteSection } from './PartnerInviteSection';
@@ -89,8 +87,6 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
         {/* Лише для пари з однієї людини — див. сам розділ (ADR-0232). */}
         <PartnerInviteSection />
 
-        <ThemeSection />
-
         {/*
           * «Вийти» тиха, і це не боязкість.
           *
@@ -111,44 +107,5 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </div>
-  );
-}
-
-// ============================================================
-// ТЕМА
-// ============================================================
-
-/**
- * Вибір теми.
- *
- * Сегмент, а не перемикач: тем рівно дві й обидві мають імена, тож
- * показати обидві чесніше, ніж ховати одну за станом тумблера. Той самий
- * вибір намальований на обох аркушах референсу.
- */
-function ThemeSection() {
-  const { theme, setTheme } = useTheme();
-  return (
-    <section className="settings-section">
-      <div className="settings-section-title">Тема</div>
-      <div className="segmented" role="group" aria-label="Тема порталу">
-        <button
-          type="button"
-          aria-pressed={theme === 'light'}
-          onClick={() => setTheme('light')}
-        >
-          <SunIcon size={18} />
-          Світла
-        </button>
-        <button
-          type="button"
-          aria-pressed={theme === 'dark'}
-          onClick={() => setTheme('dark')}
-        >
-          <MoonIcon size={18} />
-          Темна
-        </button>
-      </div>
-      <p className="settings-section-desc">На Головній світло змінює час доби.</p>
-    </section>
   );
 }

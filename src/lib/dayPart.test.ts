@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
 import { DAY_STEP_MIN, dayTimeOf, msToNextStep, partOfTheme, themeOfPart } from './dayPart';
 
 const at = (h: number, m = 0, s = 0) => new Date(2026, 11, 26, h, m, s);
@@ -34,7 +37,38 @@ describe('пора доби (ADR-0295)', () => {
     expect(themeOfPart(partOfTheme('light'))).toBe('light');
   });
 
-  it('перший кадр в index.html бере ту саму межу ночі', () => {
-    expect(readFileSync('index.html', 'utf8')).toContain('new Date().getHours() >= 6');
+});
+
+/** Що ставить скрипт першого кадру о цій годині. */
+function firstFrame(hour: number): 'light' | 'dark' {
+  const script = /<script>([\s\S]*?)<\/script>/.exec(readFileSync('index.html', 'utf8'))![1]!;
+  let theme = 'dark';
+  const document = {
+    documentElement: { setAttribute: (_: string, value: string) => { theme = value; } },
+    querySelector: () => ({ setAttribute: () => undefined }),
+  };
+  class Clock extends Date { override getHours() { return hour; } }
+  new Function('document', 'Date', script)(document, Clock);
+  return theme as 'light' | 'dark';
+}
+
+describe('тему вибирає годинник (ADR-0302)', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('перший кадр і портал згодні щогодини', () => {
+    vi.useFakeTimers();
+    const Probe = () => createElement('i', null, useTheme().theme);
+    for (let hour = 0; hour < 24; hour += 1) {
+      vi.setSystemTime(at(hour, 30));
+      const portal = renderToStaticMarkup(createElement(ThemeProvider, null, createElement(Probe)));
+      expect(portal, `${hour}:30`).toBe(`<i>${hour < 6 ? 'dark' : 'light'}</i>`);
+      expect(firstFrame(hour), `${hour}:30`).toBe(hour < 6 ? 'dark' : 'light');
+    }
+  });
+
+  it('вибору теми не лишилось: ні кнопки, ні пам’яті', () => {
+    for (const file of ['src/features/settings/SettingsModal.tsx', 'src/providers/ThemeProvider.tsx', 'index.html']) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/setTheme|localStorage|amore:theme/);
+    }
   });
 });

@@ -35,7 +35,7 @@ describe('скидання сесії', () => {
     const local = new MemoryStorage();
     const session = new MemoryStorage();
     local.setItem('amore:startDate', '2022-12-26');
-    local.setItem('amore:theme', 'dark');
+    local.setItem('amore:wishlist:view-modes:v1', '{}');
     session.setItem('amore:wishlist-storage-cleanup:v1', 'done');
     vi.stubGlobal('window', { localStorage: local, sessionStorage: session });
     queryClient.setQueryData(['settings', 'relationship_start_date'], '2022-12-26');
@@ -44,7 +44,7 @@ describe('скидання сесії', () => {
 
     expect(queryClient.getQueryData(['settings', 'relationship_start_date'])).toBeUndefined();
     expect(local.getItem('amore:startDate')).toBeNull();
-    expect(local.getItem('amore:theme')).toBe('dark');
+    expect(local.getItem('amore:wishlist:view-modes:v1')).toBe('{}');
     expect(session.length).toBe(0);
   });
 });

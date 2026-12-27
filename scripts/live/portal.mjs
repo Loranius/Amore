@@ -402,11 +402,12 @@ export async function openPortal({ baseUrl, device, tier, theme = null, hour = n
   page.on('pageerror', (error) => logs.push({ type: 'pageerror', text: error.message }));
 
   /*
-   * Головна живе за годинником пристрою (ADR-0295): без `--hour` знімок о
-   * третій ночі покаже ніч, хоч яку тему просили. Зсувається лише година;
+   * Портал живе за годинником пристрою (ADR-0302), тож `--theme` — це теж
+   * година: темна — друга ночі, світла — перша дня. `--hour` точніший. Зсувається лише година;
    * день і хід часу справжні, тож сеанс і дати пари не ламаються.
    */
-  if (hour !== null) {
+  const clock = hour ?? (theme === null ? null : { dark: 2, light: 13 }[theme]);
+  if (clock !== null) {
     await page.addInitScript((wanted) => {
       const Real = Date;
       const now = new Real();
@@ -415,19 +416,16 @@ export async function openPortal({ baseUrl, device, tier, theme = null, hour = n
         constructor(...args) { if (args.length === 0) super(Real.now() + shift); else super(...args); }
         static now() { return Real.now() + shift; }
       };
-    }, hour);
+    }, clock);
   }
 
-  await page.addInitScript(({ memory, cores, wanted, entries }) => {
+  await page.addInitScript(({ memory, cores, entries }) => {
     Object.defineProperty(navigator, 'deviceMemory', { get: () => memory });
     Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => cores });
-    if (wanted !== null) {
-      try { window.localStorage.setItem('amore:theme', wanted); } catch { /* приватний режим */ }
-    }
     for (const [key, value] of entries) {
       try { window.localStorage.setItem(key, value); } catch { /* приватний режим */ }
     }
-  }, { memory: tier.memory, cores: tier.cores, wanted: theme, entries: seed });
+  }, { memory: tier.memory, cores: tier.cores, entries: seed });
 
   /*
    * Реле вішається на КОНТЕКСТ, а не на сторінку.
