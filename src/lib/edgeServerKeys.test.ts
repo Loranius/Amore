@@ -123,9 +123,25 @@ describe('функції самі перевіряють виклик там, д
     expect(guard).toBeLessThan(src.indexOf('.from("events")'));
   });
 
-  it('config.toml вимикає verify_jwt рівно цим трьом', () => {
+  it('zone: без перепустки не читає нічого, без перепустки власника не міняє нічого (ADR-0303)', () => {
+    const src = read('supabase/functions/zone/index.ts');
+    const photo = src.indexOf('if (kind !== "owner") return json({ error: "not_owner" }, 401);');
+    expect(photo).toBeGreaterThan(-1);
+    expect(photo).toBeLessThan(src.indexOf('await req.arrayBuffer()'));
+    expect(photo).toBeLessThan(src.indexOf('files.upload('));
+    const pass = src.indexOf('if (kinds.every((kind) => kind === null)) return json({ error: "no_pass" }, 401);');
+    expect(pass).toBeGreaterThan(photo);
+    expect(pass).toBeLessThan(src.indexOf('.from("zone_state")'));
+    const owner = src.indexOf('if (!owner) return json({ error: "not_owner" }, 401);');
+    expect(owner).toBeGreaterThan(pass);
+    for (const work of ['desk', 'set-stage', 'caption', 'drop-photo', 'letter', 'forget']) {
+      expect(owner).toBeLessThan(src.indexOf(`case "${work}"`));
+    }
+  });
+
+  it('config.toml вимикає verify_jwt рівно цим чотирьом', () => {
     const off = [...read('supabase/config.toml').matchAll(/\[functions\.([\w-]+)\]\nverify_jwt = false/g)].map((m) => m[1]);
-    expect(off.sort()).toEqual(['db-notify', 'event-reminders', 'tg-commands']);
+    expect(off.sort()).toEqual(['db-notify', 'event-reminders', 'tg-commands', 'zone']);
   });
 });
 
