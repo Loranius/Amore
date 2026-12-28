@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 export async function serveZone(port, query = 'demo&debug&q=4') {
+  // Чужий сервер на цьому порту відповів би замість нашого, і два прогони йшли б упереміш.
+  if (await fetch(`http://localhost:${port}/`).then(() => true, () => false)) throw new Error(`порт ${port} зайнятий: зупини попередній прогін`);
   let log = '';
   let exit = null;
   const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
