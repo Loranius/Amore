@@ -108,10 +108,10 @@ def calm(light, at, nor, has, reach=.05, near=20):
     d, i = tree.query(key, k=near, distance_upper_bound=reach * 3, workers=-1); ok = np.isfinite(d); w = np.where(ok, np.exp(-(np.where(ok, d, 0) / reach) ** 2), 0); s = w.sum(1); out[has] = np.where(s > 0, (src[np.where(ok, i, 0)] * w).sum(1) / np.maximum(s, 1e-9), val); return out
 
 
-def shone(parts, blockers, windows, sun, still, samples, size, fills=(), bounces=6, reach=.05):
+def shone(parts, blockers, windows, sun, still, samples, size, fills=(), bounces=6, reach=.05, more=None):
     """Небо, сонце й відбите — окремими картами. `fills` — (x, y, z, ват): лампи; у тиші — слабке світло, без якого передпокій
     лишився б чорним, у цілому часі — справжні плафони (тепле, тож іде до відбитого). `windows` — (рамка, a0, a1, z0, z1): крізь них Cycles шукає небо. `reach` — на скільки метрів
-    згладжується шум: для зали, де тексель більший, і радіус більший."""
+    згладжується шум: для зали, де тексель більший, і радіус більший. `more` — докласти в сцену своє: крони дерев."""
     s = begin(samples); s.cycles.max_bounces = bounces; s.cycles.diffuse_bounces = bounces; s.render.threads = 2
     P, N, L, I, C, b = [], [], [], [], [], 0
     for d in parts: P.append(d['pos']); N.append(d['nor']); L.append(d['lm']); I.append(d['idx'] + b); C.append(d['albedo']); b += len(d['pos'])
@@ -122,6 +122,7 @@ def shone(parts, blockers, windows, sun, still, samples, size, fills=(), bounces
         q = mesh(name, bp, bi); m = bpy.data.materials.new(name); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*tint, 1); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 1; q.data.materials.append(m)
     for f, a0, a1, z0, z1 in windows:
         lamp = bpy.data.lights.new('portal', 'AREA'); lamp.shape = 'RECTANGLE'; lamp.size, lamp.size_y = a1 - a0, z1 - z0; lamp.cycles.is_portal = True; q = bpy.data.objects.new('portal', lamp); q.location = Vector(f((a0 + a1) / 2, .31, (z0 + z1) / 2)); q.rotation_euler = Vector(f.d).to_track_quat('Z', 'Y').to_euler(); s.collection.objects.link(q)
+    if more: more()
     options = dict(margin=2, margin_type='EXTEND', use_clear=True); res = shine(o, sun, still, read, **options)
     if fills:
         s.world.node_tree.nodes['Background'].inputs[1].default_value = 0; bpy.data.lights['sun'].energy = 0

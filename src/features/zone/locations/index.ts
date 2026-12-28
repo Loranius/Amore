@@ -9,6 +9,7 @@ import * as lazurnyi from './lazurnyi/layout';
 import * as lis from './lis/layout';
 import * as noha from './noha/layout';
 import * as pripyat from './pripyat/layout';
+import * as reaktor from './reaktor/layout';
 import * as shchyt from './shchyt/layout';
 import type { LocationLoader, PhotoTarget, Viewpoint } from './types';
 
@@ -51,5 +52,9 @@ export const PLACES: readonly Place[] = [
   {
     id: 'noha', targets: ids(noha.TARGETS), points: ids(noha.POINTS),
     load: async (onProgress) => (await import('./noha')).loadNoha(onProgress),
+  },
+  {
+    id: 'reaktor', targets: ids(reaktor.TARGETS), points: ids(reaktor.POINTS),
+    load: async (onProgress) => (await import('./reaktor')).loadReaktor(onProgress),
   },
 ];

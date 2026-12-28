@@ -71,6 +71,11 @@ export const placeholderContent: ContentSource = {
         photo: placeholderPhoto('Тут буде наше фото'),
         caption: 'Тут буде підпис до цього спогаду.',
       }],
+      ['rea-perfume', {
+        id: 'rea-perfume',
+        photo: placeholderPhoto('Тут буде наше фото'),
+        caption: 'Тут буде підпис до цього спогаду.',
+      }],
     ]),
   }),
 };
