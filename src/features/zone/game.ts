@@ -5,6 +5,7 @@ import type { Memory, ZoneContent } from './content/source';
 import { CASES, type Finding } from './content/cases';
 import { EMPTY_SHOT, HINTS, INTRO, UI, withGuide } from './content/texts';
 import { frameStep } from './core/clock';
+import { createFps, rewarmFps, sampleFps, type FpsState } from './core/fps';
 import { frameTarget, readDosimeter, SILENT, type Framing } from './core/dosimeter';
 import { IDLE_SECONDS, nextHint } from './core/hints';
 import { isClosed, isReachable, nextOpen } from './core/journey';
@@ -86,6 +87,8 @@ export class Game {
   private width = 1;
   private height = 1;
   private warnedSave = false;
+  /** null — лічильник не показуємо: вмикають його в «Справі», і до перезавантаження. */
+  private fps: FpsState | null = null;
 
   constructor(options: GameOptions) {
     this.host = options.host;
@@ -116,6 +119,7 @@ export class Game {
       onCase: () => this.openCase(),
       onCaseClosed: () => this.leaveCase(),
       onTravel: (id) => void this.travel(id),
+      onFps: () => this.toggleFps(),
     });
     this.hud.setGuide(this.content.guideName);
     this.hud.setSound(this.progress.sound);
@@ -137,9 +141,22 @@ export class Game {
       const { elapsed, dt } = frameStep(now, this.last);
       this.last = now;
       if (this.stage) this.engine.measure(elapsed);
+      if (this.fps && this.stage) this.countFps(sampleFps(this.fps, elapsed));
       this.step(dt);
     };
     this.raf = requestAnimationFrame(loop);
+  }
+
+  private countFps(next: FpsState): void {
+    const fresh = next.now !== null && next.windowMs === 0 && next.warmup <= 0;
+    this.fps = next;
+    if (fresh) this.hud.setFps(`${next.now} кадр/с\nнайменше ${next.lowest} · ×${this.engine.stats.pixelRatio}`);
+  }
+
+  private toggleFps(): void {
+    this.fps = this.fps ? null : createFps();
+    this.hud.setFps(this.fps ? 'рахую…' : null);
+    this.leaveCase();
   }
 
   private get location(): ZoneLocation {
@@ -307,6 +324,7 @@ export class Game {
     // Записано одразу: якщо зв'язок зникне, перезавантаження продовжить дорогу.
     this.save({ place: to.id, point: null });
     this.stage = null;
+    if (this.fps) this.fps = rewarmFps(this.fps);
     this.engine.leave();
     const loading = showLoading(this.host, CASES[to.id].loading);
     try {

@@ -78,6 +78,11 @@ html, body {
 }
 .zone-case-open i { width: 23px; height: 23px; }
 .zone-case-open b { font-weight: 650; color: var(--amber-hot); }
+.zone-fps {
+  position: absolute; top: var(--top); right: calc(var(--side) + 54px); min-height: 46px; box-sizing: border-box; padding: 5px 8px; border-radius: var(--radius-sm);
+  display: grid; align-content: center; pointer-events: none; background: rgb(19 27 29 / .78); font-size: 13px; line-height: 1.35; text-align: center; white-space: pre;
+}
+.zone-fps[hidden] { display: none; }
 :is([data-mode='print'], [data-mode='case'], [data-mode='travel']) :is(.zone-sound, .zone-case-open), [data-mode='title'] .zone-case-open { visibility: hidden; }
 
 /* ── Справа ── */

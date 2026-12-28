@@ -21,6 +21,7 @@ export interface HudHandlers {
   onCase(): void;
   onCaseClosed(): void;
   onTravel(place: string): void;
+  onFps(): void;
 }
 
 export type HudMode = 'title' | 'talk' | 'explore' | 'camera' | 'walk' | 'print' | 'case' | 'travel';
@@ -105,6 +106,8 @@ export class Hud {
   private readonly caseBack: HTMLButtonElement;
   private readonly casePlaces = element('ul', 'zone-case-places');
   private readonly nextButton: HTMLButtonElement;
+  private readonly fpsButton: HTMLButtonElement;
+  private readonly fps = element('div', 'zone-fps');
   private nextPlace = '';
   private advance: (() => void) | null = null;
   private hintTimer = 0;
@@ -172,10 +175,12 @@ export class Hud {
     this.case.setAttribute('aria-modal', 'true');
     this.case.setAttribute('aria-label', CASE.label);
     this.caseBack = button('zone-case-back', CASE.back, CASE.back, handlers.onCaseClosed);
+    this.fpsButton = button('zone-again', CASE.showFps, CASE.showFps, handlers.onFps);
+    this.fps.hidden = true;
     const folder = element('div', 'zone-case-folder');
     const credits = element('details', 'zone-case-credits');
     credits.append(element('summary', '', CASE.credits), ...Object.values(CASES).flatMap(({ credits: lines }) => lines).map((line) => element('p', '', line)));
-    folder.append(this.caseTitle, this.caseList, this.caseBack, element('h3', '', CASE.places), this.casePlaces, this.againButton, credits);
+    folder.append(this.caseTitle, this.caseList, this.caseBack, element('h3', '', CASE.places), this.casePlaces, this.againButton, this.fpsButton, credits);
     this.case.append(folder);
 
     this.nextButton = button('zone-next-case', CASE.next, '', () => handlers.onTravel(this.nextPlace));
@@ -186,7 +191,7 @@ export class Hud {
     bar.append(this.dosimeter, this.cameraButton, this.lowerButton, this.printButton);
     this.root.append(
       this.hotspots, this.guideButton, this.lens, this.edges.left, this.edges.right, bar, this.nextButton, this.speech,
-      this.caseButton, this.title, this.case, this.print, this.soundButton, this.notice, this.flash, this.veil,
+      this.caseButton, this.title, this.case, this.print, this.soundButton, this.fps, this.notice, this.flash, this.veil,
       element('div', 'zone-rotate', `<p>${UI.rotate}</p>`),
     );
     this.setMode('title');
@@ -393,6 +398,15 @@ export class Hud {
 
   setAgain(visible: boolean): void {
     this.againButton.hidden = !visible;
+  }
+
+  /** null — лічильник вимкнено; порожній рядок — ще рахує. */
+  setFps(text: string | null): void {
+    this.fps.hidden = text === null;
+    this.fps.textContent = text ?? '';
+    const label = text === null ? CASE.showFps : CASE.hideFps;
+    this.fpsButton.textContent = label;
+    this.fpsButton.setAttribute('aria-label', label);
   }
 
   warn(text: string): void {

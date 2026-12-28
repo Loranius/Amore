@@ -55,6 +55,8 @@ export const CASE = {
   go: 'Поїхати',
   sealed: 'Відкриється згодом',
   next: 'Наступна справа',
+  showFps: 'Показати кадри за секунду',
+  hideFps: 'Сховати кадри за секунду',
 } as const;
 
 export const EMPTY_SHOT: Readonly<Record<'off' | 'far', string>> = {
