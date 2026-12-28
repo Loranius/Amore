@@ -1,5 +1,5 @@
 // Проходження «Зони» самими дотиками (ADR-0303). Падає, якщо якийсь крок не настав.
-// Незалежні частини; без аргументів ідуть по дві водночас, на одному сервері — двох
+// Незалежні частини; без аргументів ідуть усі, по три водночас, на одному сервері — двох
 // vite на один проєкт замок збірника не пускає.
 //   node scripts/live/zone-play.mjs gate      КПП: титул, знайомство, кадр навмання, аркуш на стенді, перезавантаження в дорозі
 //   node scripts/live/zone-play.mjs kit       КПП: аркуш контролю, пудра, хвиля, переїзд до лісу
@@ -27,6 +27,7 @@
 // Кадри — .live/zone/play-*.png
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { resolveChromium } from './portal.mjs';
 import { serveZone } from './zone-server.mjs';
@@ -53,13 +54,13 @@ const OWN = process.env.ZONE_OWN ?? `${ROOT}src/features/zone/locations/labor/as
 mkdirSync(OUT, { recursive: true });
 const server = await serveZone(5197);
 const { url } = server;
-const browser = await chromium.launch({
-  executablePath: resolveChromium(),
-  args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader-webgl', '--ignore-gpu-blocklist'],
-});
 
-/** Одна половина — своя вкладка зі своєю пам'яттю. Повертає помилки. */
+/** Кожна частина — свій браузер: сторінки одного браузера малює один спільний потік. Повертає помилки. */
 async function play(part) {
+  const browser = await chromium.launch({
+    executablePath: resolveChromium(),
+    args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader-webgl', '--ignore-gpu-blocklist'],
+  });
   const page = await browser.newPage({ viewport: { width: 393, height: 740 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -900,16 +901,18 @@ async function play(part) {
     // Завислу сторінку знімок не дочекається: справжня причина має лишитись видною.
     await page.screenshot({ path: `${OUT}/play-failed-${part}.png`, timeout: 8000 }).catch(() => errors.push(`${part}: і кадру з місця збою нема`));
   } finally {
-    // Незакрита сторінка малює далі й душить наступні частини.
-    await page.close();
+    await browser.close();
   }
   return errors;
 }
 
-// По дві: чотири програмні рендери водночас самі себе душать.
+// Рендер кожної частини займає ядро; одне лишаємо серверу й самому сценарію.
+const LANES = Math.max(1, Math.min(3, availableParallelism() - 1));
 const errors = [];
-for (let i = 0; i < PARTS.length; i += 2) errors.push(...(await Promise.all(PARTS.slice(i, i + 2).map(play))).flat());
-await browser.close();
+const queue = [...PARTS];
+await Promise.all(Array.from({ length: LANES }, async () => {
+  for (let part = queue.shift(); part; part = queue.shift()) errors.push(...(await play(part)));
+}));
 if (errors.length > 0) {
   console.error('✗ проходження зламалось:\n' + errors.join('\n'));
   process.exit(1);
