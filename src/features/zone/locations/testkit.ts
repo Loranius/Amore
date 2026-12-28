@@ -28,7 +28,16 @@ export function triangles(pack: Pack<unknown>, prefix: string): readonly Triangl
 
 /** Відстань по плану до всього, що стоїть між низом і верхом. Довгі грані поділено, щоб крізь стіну не «пройти». */
 export function clearance(scene: readonly Triangle[], low: number, high: number): (at: Flat) => number {
-  const spots: Flat[] = [];
+  // Крапки розкладено по метрових клітинках: шукаємо кільцями від себе, а не по всій залі.
+  const cells = new Map<string, Flat[]>();
+  let widest = 0;
+  const put = (spot: Flat) => {
+    const [i, j] = [Math.floor(spot.x), Math.floor(spot.z)];
+    widest = Math.max(widest, Math.abs(i), Math.abs(j));
+    const cell = cells.get(`${i},${j}`);
+    if (cell) cell.push(spot);
+    else cells.set(`${i},${j}`, [spot]);
+  };
   for (const triangle of scene) {
     const heights = triangle.map(([, y]) => y);
     if (Math.max(...heights) < low || Math.min(...heights) > high) continue;
@@ -37,11 +46,23 @@ export function clearance(scene: readonly Triangle[], low: number, high: number)
       const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.1) || 1;
       for (let k = 0; k <= n; k += 1) {
         const y = a[1] + ((b[1] - a[1]) * k) / n;
-        if (y >= low && y <= high) spots.push({ x: a[0] + ((b[0] - a[0]) * k) / n, z: a[2] + ((b[2] - a[2]) * k) / n });
+        if (y >= low && y <= high) put({ x: a[0] + ((b[0] - a[0]) * k) / n, z: a[2] + ((b[2] - a[2]) * k) / n });
       }
     }
   }
-  return ({ x, z }) => spots.reduce((best, spot) => Math.min(best, Math.hypot(spot.x - x, spot.z - z)), Infinity);
+  return ({ x, z }) => {
+    const [i, j] = [Math.floor(x), Math.floor(z)];
+    let best = Infinity;
+    // Кільце `ring` не ближче ніж за `ring - 1` метрів, тож далі за знайдене дивитись нема сенсу.
+    for (let ring = 0; ring - 1 < best && ring <= widest + Math.max(Math.abs(i), Math.abs(j)) + 1; ring += 1) {
+      for (let di = -ring; di <= ring; di += 1) {
+        for (let dj = -ring; dj <= ring; dj += Math.abs(di) === ring ? 1 : Math.max(1, ring * 2)) {
+          for (const spot of cells.get(`${i + di},${j + dj}`) ?? []) best = Math.min(best, Math.hypot(spot.x - x, spot.z - z));
+        }
+      }
+    }
+    return best;
+  };
 }
 
 /** Чи затуляє щось промінь від ока до речі: перетин відрізка з трикутниками (Мьоллер — Трумбор). */

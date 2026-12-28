@@ -207,6 +207,15 @@ void main() {
   // Сонце, відбите водою: повільна сітка на стелі й стінах.
   c += base * vec3(0.95, 0.80, 0.58) * ripples(vWorld.xz * 0.8 + vWorld.y * 0.5, uTime * 0.8) * 0.16;
 #endif
+#ifdef LAMPS
+  // Табло світяться самі; де на них лампочки (стільки їх уздовж сторони), кожна блимає у своєму ритмі.
+  float lamp = 0.35;
+#if LAMPS > 0
+  float own = knot(floor(vUv * float(LAMPS)));
+  lamp = 0.15 + 0.95 * pow(0.5 + 0.5 * sin(uTime * (0.5 + own * 1.4) + own * 43.0), 5.0);
+#endif
+  c += base * lamp;
+#endif
 #ifdef FACADE
   // Шибки: у текстурі їх позначено прозорістю. Світиться кожна четверта.
   float pane = smoothstep(0.75, 0.55, map.a);

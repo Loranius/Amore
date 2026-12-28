@@ -13,6 +13,8 @@
 //   node scripts/live/zone-play.mjs dresser   квартира: вітальня, спальня, трюмо, хвиля
 //   node scripts/live/zone-play.mjs pool      басейн: переїзд із квартири, правила, перезавантаження, вікна, картка косметолога
 //   node scripts/live/zone-play.mjs mask      басейн: вишка, маска, хвиля, вода
+//   node scripts/live/zone-play.mjs board     щит: переїзд із басейну, заявка, перезавантаження, мнемотабло, журнал зміни
+//   node scripts/live/zone-play.mjs remote    щит: третій пульт, пульт до лазера, хвиля, увімкнений щит
 // Кадри — .live/zone/play-*.png
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
@@ -22,7 +24,7 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 /** Закрита перша справа: без неї далі не пускають. */
@@ -31,6 +33,7 @@ const FOREST = [...GATE, 'lis-leaflet', 'lis-waybill', 'lis-cream'];
 const GRAB = [...FOREST, 'kiv-notice', 'kiv-card', 'kiv-laser'];
 const CITY = [...GRAB, 'pripyat-poster', 'pripyat-receipt', 'pripyat-bouquet'];
 const FLAT = [...CITY, 'kva-notice', 'kva-recipe', 'kva-dresser'];
+const POOL = [...FLAT, 'laz-rules', 'laz-card', 'laz-mask'];
 mkdirSync(OUT, { recursive: true });
 const server = await serveZone(5197);
 const { url } = server;
@@ -536,8 +539,58 @@ async function play(part) {
     await shot('l9-alive');
   }
 
+  async function board() {
+    await seed({ place: 'lazurnyi', briefed: ['lazurnyi'], point: 'tower', memories: POOL });
+    await begin();
+    await mode('explore');
+    await tap('.zone-next-case');
+    await mode('talk');
+    await page.waitForTimeout(700);
+    await shot('s1-dog');
+    await talkThrough();
+    await mode('explore');
+    await standsAt('door');
+    await collect('s2-order');
+    await caseSays('1/3');
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await standsAt('door');
+    await go('Мнемотабло');
+    await page.waitForTimeout(600);
+    await shot('s3-map');
+    await go('Другий пульт');
+    await collect('s4-journal');
+    await caseSays('2/3');
+  }
+
+  async function remote() {
+    await seed({ place: 'shchyt', briefed: ['shchyt'], point: 'middle', memories: [...POOL, 'shc-order', 'shc-journal'] });
+    await begin();
+    await mode('explore');
+    await go('Третій пульт');
+    await page.waitForTimeout(600);
+    await shot('s5-third');
+    await photograph('s6-remote');
+    await page.waitForTimeout(5500);
+    await shot('s7-memory');
+    await tap('.zone-print-done');
+    await mode('walk');
+    await waveReaches('shc-remote', 0.35);
+    await shot('s8-wave');
+    await waveReaches('shc-remote', 1);
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await caseSays('3/3');
+    await go('Дальній край щита');
+    await page.waitForTimeout(600);
+    await shot('s9-alive');
+  }
+
   try {
-    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask }[part]();
+    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());

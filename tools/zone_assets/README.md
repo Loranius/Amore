@@ -107,6 +107,22 @@ python $Z/lazurnyi.py $W pack $G
 Потрібен `leaves.json` із `foliage.py`; фарба, штукатурка, фасади й земля — позичені в квартири та центру
 Прип'яті. Воду не моделюють: її дно, вікна й стелю рахує `render/water.ts` за тими самими числами з `places.json`.
 
+## Щит керування
+
+```bash
+G=src/features/zone/locations/shchyt/assets
+python $Z/textures_shchyt.py $W/tex-shc    # атлас приладів, мнемотабло, сельсини, підлога, фарба
+for E in now then; do                      # `now` заразом будує пульт до лазера й сліди до нього
+  python $Z/shchyt.py $W build $E
+  python $Z/shchyt.py $W bake 1536 28 $E
+done
+python $Z/shchyt.py $W pack $G
+```
+
+Місце кожного приладу в атласі — таблиця `GEAR`, спільна для фактур і моделі: новий прилад — новий рядок там,
+малюнок у `gear()` і виклик `device()` у `wall()` чи `consoles()`. Скільки клітинок у мнемотабло, стільки ж
+лампочок блимає в шейдері (`CELLS` у `locations/shchyt/index.ts`).
+
 ## Що пам'ятати
 
 Змінилась форма чи рослини — світло запекти знову. `places.json` кожного місця спільний із грою: точки огляду,

@@ -8,6 +8,7 @@ import * as kvartyra from './kvartyra/layout';
 import * as lazurnyi from './lazurnyi/layout';
 import * as lis from './lis/layout';
 import * as pripyat from './pripyat/layout';
+import * as shchyt from './shchyt/layout';
 import type { LocationLoader, PhotoTarget, Viewpoint } from './types';
 
 export interface Place extends Stop {
@@ -41,5 +42,9 @@ export const PLACES: readonly Place[] = [
   {
     id: 'lazurnyi', targets: ids(lazurnyi.TARGETS), points: ids(lazurnyi.POINTS),
     load: async (onProgress) => (await import('./lazurnyi')).loadLazurnyi(onProgress),
+  },
+  {
+    id: 'shchyt', targets: ids(shchyt.TARGETS), points: ids(shchyt.POINTS),
+    load: async (onProgress) => (await import('./shchyt')).loadShchyt(onProgress),
   },
 ];
