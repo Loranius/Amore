@@ -7,6 +7,7 @@ import * as kivsh from './kivsh/layout';
 import * as kvartyra from './kvartyra/layout';
 import * as lazurnyi from './lazurnyi/layout';
 import * as lis from './lis/layout';
+import * as noha from './noha/layout';
 import * as pripyat from './pripyat/layout';
 import * as shchyt from './shchyt/layout';
 import type { LocationLoader, PhotoTarget, Viewpoint } from './types';
@@ -46,5 +47,9 @@ export const PLACES: readonly Place[] = [
   {
     id: 'shchyt', targets: ids(shchyt.TARGETS), points: ids(shchyt.POINTS),
     load: async (onProgress) => (await import('./shchyt')).loadShchyt(onProgress),
+  },
+  {
+    id: 'noha', targets: ids(noha.TARGETS), points: ids(noha.POINTS),
+    load: async (onProgress) => (await import('./noha')).loadNoha(onProgress),
   },
 ];

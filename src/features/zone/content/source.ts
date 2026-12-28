@@ -66,6 +66,11 @@ export const placeholderContent: ContentSource = {
         photo: placeholderPhoto('Тут буде наше фото'),
         caption: 'Тут буде підпис до цього спогаду.',
       }],
+      ['noh-cream', {
+        id: 'noh-cream',
+        photo: placeholderPhoto('Тут буде наше фото'),
+        caption: 'Тут буде підпис до цього спогаду.',
+      }],
     ]),
   }),
 };

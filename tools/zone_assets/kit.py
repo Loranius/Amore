@@ -214,8 +214,9 @@ class Kit:
         return a
 
 
-def pack(faces, size, pad=1.5, limit=14.0):
-    """Місце кожної грані в карті світла: прямокутники полицями, щільність — найбільша, що влазить."""
+def pack(faces, size, pad=1.5, limit=14.0, tall=None):
+    """Місце кожної грані в карті світла: прямокутники полицями, щільність — найбільша, що влазить.
+    `tall` — скільки рядків знизу зайняти, коли решту карти віддано ліпленню з власною розгорткою."""
     boxes = []
     for _, p, n, *_ in faces:
         if abs(n[2]) > .8: t = np.array([1.0, 0, 0])
@@ -233,7 +234,7 @@ def pack(faces, size, pad=1.5, limit=14.0):
             w, h, _ = dims[i]
             if w > size: return None
             if x + w > size: x, y, shelf = 0.0, y + shelf, 0.0
-            if y + h > size: return None
+            if y + h > (tall or size): return None
             spot[i] = (x, y); x += w; shelf = max(shelf, h)
         return spot, dims
 
