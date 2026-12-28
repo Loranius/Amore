@@ -3,6 +3,7 @@
 // південь (туди дивляться вікна), метри; нуль — південна стіна вітальні. Місця
 // точок і знахідок — у `places.json`, спільному з `tools/zone_assets/kvartyra.py`.
 import { EYE, spot } from '../plan';
+import { roomsOf } from '../rooms';
 import type { PhotoTarget, Viewpoint } from '../types';
 import places from './places.json';
 
@@ -27,30 +28,5 @@ export const TARGETS: readonly PhotoTarget[] = [
 
 export const SUN = { x: sun[0]!, y: sun[2]!, z: -sun[1]! } as const;
 
-type Flat = { readonly x: number; readonly z: number };
-type Bounds = readonly [x0: number, y0: number, x1: number, y1: number];
-
-const ROOMS = Object.entries(places.rooms) as unknown as readonly (readonly [name: string, bounds: Bounds])[];
-const DOORS = places.doors as unknown as readonly (readonly [from: string, to: string, x: number, y: number])[];
-
-/** Кімната, у якій стоять; на порозі — найближча. */
-export function roomAt({ x, z }: Flat): string {
-  const outside = ([, [x0, y0, x1, y1]]: (typeof ROOMS)[number]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 + z, 0, -z - y1));
-  return ROOMS.reduce((best, room) => (outside(room) < outside(best) ? room : best))[0];
-}
-
-/** Двері, які треба пройти дорогою від одного місця до іншого, по порядку. */
-export function doorways(from: Flat, to: Flat): readonly Flat[] {
-  const goal = roomAt(to);
-  const queue: { readonly room: string; readonly path: readonly Flat[] }[] = [{ room: roomAt(from), path: [] }];
-  const seen = new Set<string>();
-  for (const { room, path } of queue) {
-    if (room === goal) return path;
-    if (seen.has(room)) continue;
-    seen.add(room);
-    for (const [a, b, x, y] of DOORS) {
-      if (a === room || b === room) queue.push({ room: a === room ? b : a, path: [...path, { x, z: -y }] });
-    }
-  }
-  throw new Error(`zone: no doors to ${goal}`);
-}
+const { roomAt, doorways } = roomsOf(places);
+export { roomAt, doorways };

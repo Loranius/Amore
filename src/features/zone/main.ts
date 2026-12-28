@@ -9,7 +9,7 @@ import { CASES } from './content/cases';
 import { placeOf } from './core/journey';
 import { browserStore, loadProgress } from './core/save';
 import { Game } from './game';
-import { PLACES } from './locations';
+import { FINALE, PLACES } from './locations';
 import type { LocationFactory } from './locations/types';
 import { showFatal, showLoading } from './ui/loading';
 
@@ -41,7 +41,7 @@ async function boot(): Promise<void> {
   const query = new URLSearchParams(window.location.search);
   const level = query.get('q');
   const store = browserStore();
-  const place = placeOf(PLACES, loadProgress(store));
+  const place = placeOf([...PLACES, FINALE], loadProgress(store));
   const loading = showLoading(host, CASES[place.id].loading);
   let content: ZoneContent;
   let createLocation: LocationFactory;

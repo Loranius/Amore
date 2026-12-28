@@ -2,11 +2,13 @@
 
     python tools/zone_assets/scene.py <тека> plant now|then       розставити рослини, намалювати маску бруківки
     python tools/zone_assets/scene.py <тека> bake near|ground <зразків> now|then
+    python tools/zone_assets/scene.py <тека> bake near|ground <зразків> dusk
     python tools/zone_assets/scene.py <тека> pack <тека гри>
 
 `now` — місто, яке стоїть зараз; `then` — воно ж цілим. Геометрія, рослини й
 світло в кожної епохи свої. Занедбане місто сонця не бачить, тож йому печемо
-саме небо.
+саме небо. `dusk` — ціле місто ввечері: замість сонця ліхтарі, гірлянди й колесо
+(місця ламп — у `final/places.json`, їх розставляє `evening.py`).
 
 Карта світла: червоний — небо, зелений — сонце з тінями, синій — відбите від
 сусідів. Гра множить кожен канал на свій колір, тож тиха й жива пора беруть
@@ -40,7 +42,9 @@ CELL = json.loads((OUT / 'leaves.json').read_text())
 LOW = ('grass', 'weeds', 'dry', 'flowers', 'roses', 'tulips')
 
 
-EPOCH = sys.argv[-1] if sys.argv[-1] in ('now', 'then') else 'now'
+DUSK = sys.argv[-1] == 'dusk'
+EPOCH = 'then' if DUSK else sys.argv[-1] if sys.argv[-1] in ('now', 'then') else 'now'
+BULBS = json.loads((HERE / '../../src/features/zone/locations/final/places.json').read_text())['lights'] if DUSK else None
 
 
 def city(epoch=None): return np.load(OUT / f'city-{epoch or EPOCH}.npz')
@@ -209,8 +213,8 @@ def bake(target, samples):
     ground = mesh('ground', gp, np.array(gi), np.stack([xx.ravel() + .5, yy.ravel() + .5], 1)); grey(ground, (.3, .29, .25) if EPOCH == 'now' else (.4, .41, .33), img if target == 'ground' else None)
     P, I = soup(('far',)); grey(mesh('far', P, I), (.45, .43, .4)); w = wheel_soup(); grey(mesh('wheel', w, np.arange(len(w)).reshape(-1, 3)), (.4, .3, .15))
     foliage(np.load(OUT / f'plants-{EPOCH}.npz')['plants'], KINDS, CELL, LOW, OUT / 'leaves.webp')
-    res = shine(dict(near=near, ground=ground)[target], SUN, EPOCH == 'now', read, margin=2, margin_type='EXTEND', use_clear=True)
-    np.save(OUT / f'light-{target}-{EPOCH}.npy', np.stack(res, 2)); print('@@', target, [tuple(np.round((q.min(), q.mean(), q.max()), 2)) for q in res])
+    res = shine(dict(near=near, ground=ground)[target], SUN, EPOCH == 'now', read, BULBS, margin=2, margin_type='EXTEND', use_clear=True)
+    np.save(OUT / f'light-{target}-{sys.argv[-1] if DUSK else EPOCH}.npy', np.stack(res, 2)); print('@@', target, [tuple(np.round((q.min(), q.mean(), q.max()), 2)) for q in res])
 
 
 def finish(target, epoch):

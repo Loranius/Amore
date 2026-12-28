@@ -4,10 +4,14 @@ import type { Reading } from '../core/dosimeter';
 import type { Framing } from '../core/dosimeter';
 import type { Rect } from '../render/engine';
 import { CASES } from '../content/cases';
+import type { Letter } from '../content/source';
 import { CASE, GUIDE_ROLE, UI } from '../content/texts';
+import { button, element, relabel } from './dom';
 import { ICONS } from './icons';
+import { Closing, LetterSheet } from './letter';
+import { PrintCard, type PrintHandlers } from './print';
 
-export interface HudHandlers {
+export interface HudHandlers extends PrintHandlers {
   onStart(): void;
   onSound(): void;
   onCamera(): void;
@@ -15,16 +19,20 @@ export interface HudHandlers {
   onLower(): void;
   onWalk(point: string): void;
   onGuide(): void;
-  onPrintClosed(): void;
   onReopenPrint(): void;
   onAgain(): void;
   onCase(): void;
   onCaseClosed(): void;
   onTravel(place: string): void;
+  /** Велика кнопка дороги: наступна справа, проявка, площа. */
+  onNext(): void;
+  onFrame(id: string): void;
+  onLetterRead(): void;
+  onLookAround(): void;
   onFps(): void;
 }
 
-export type HudMode = 'title' | 'talk' | 'explore' | 'camera' | 'walk' | 'print' | 'case' | 'travel';
+export type HudMode = 'title' | 'talk' | 'explore' | 'camera' | 'walk' | 'print' | 'case' | 'travel' | 'letter' | 'closing';
 
 export interface CaseEntry {
   readonly kind: 'clue' | 'artefact';
@@ -40,21 +48,6 @@ export interface PlaceEntry {
 }
 
 const SEGMENTS = 11;
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, html = ''): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (html) node.innerHTML = html;
-  return node;
-}
-
-function button(className: string, label: string, html: string, onClick: () => void): HTMLButtonElement {
-  const node = element('button', className, html);
-  node.type = 'button';
-  node.setAttribute('aria-label', label);
-  node.addEventListener('click', onClick);
-  return node;
-}
 
 /** Дуга сегментів приладу: від −120° до 120°. */
 function gaugeSegments(): string {
@@ -96,11 +89,11 @@ export class Hud {
   private readonly flash = element('div', 'zone-flash');
   private readonly veil = element('div', 'zone-veil');
   private readonly notice = element('div', 'zone-notice');
-  private readonly print = element('div', 'zone-print');
-  private readonly printShot = element('div', 'zone-print-shot');
-  private readonly printPhoto = element('img', 'zone-print-photo');
-  private readonly printCaption = element('p', 'zone-print-caption');
-  private readonly printClose: HTMLButtonElement;
+  private readonly print: PrintCard;
+  private readonly letter: LetterSheet;
+  private readonly closing: Closing;
+  private readonly frames = element('div', 'zone-frames');
+  private readonly frameButtons = new Map<string, HTMLButtonElement>();
   private readonly caseButton: HTMLButtonElement;
   private readonly caseCount = element('b', '');
   private readonly labelHalf = new Map<string, number>();
@@ -112,7 +105,6 @@ export class Hud {
   private readonly nextButton: HTMLButtonElement;
   private readonly fpsButton: HTMLButtonElement;
   private readonly fps = element('div', 'zone-fps');
-  private nextPlace = '';
   private advance: (() => void) | null = null;
   private hintTimer = 0;
   private litSegments = -1;
@@ -162,16 +154,9 @@ export class Hud {
       if (this.advance && !(event.target as Element).closest('button')) this.advance();
     });
 
-    this.print.setAttribute('role', 'dialog');
-    this.print.setAttribute('aria-modal', 'true');
-    const card = element('div', 'zone-print-card');
-    const frame = element('div', 'zone-print-frame');
-    this.printPhoto.alt = '';
-    this.printPhoto.draggable = false;
-    frame.append(this.printShot, this.printPhoto);
-    card.append(frame, this.printCaption);
-    this.printClose = button('zone-print-done', UI.closePrint, UI.closePrint, handlers.onPrintClosed);
-    this.print.append(card, this.printClose);
+    this.print = new PrintCard(handlers);
+    this.letter = new LetterSheet(handlers.onLetterRead);
+    this.closing = new Closing(handlers.onLookAround);
 
     this.caseButton = button('zone-case-open', CASE.open, `<i>${ICONS.folder}</i><span>${CASE.label}</span>`, handlers.onCase);
     this.caseButton.append(this.caseCount);
@@ -187,14 +172,14 @@ export class Hud {
     folder.append(this.caseTitle, this.caseList, this.caseBack, element('h3', '', CASE.places), this.casePlaces, this.againButton, this.fpsButton, credits);
     this.case.append(folder);
 
-    this.nextButton = button('zone-next-case', CASE.next, '', () => handlers.onTravel(this.nextPlace));
+    this.nextButton = button('zone-next-case', CASE.next, '', handlers.onNext);
     this.nextButton.hidden = true;
 
     this.notice.setAttribute('role', 'status');
     this.bar.append(this.dosimeter, this.cameraButton, this.lowerButton, this.printButton);
     this.root.append(
-      this.hotspots, this.guideButton, this.lens, this.edges.left, this.edges.right, this.bar, this.nextButton, this.speech,
-      this.caseButton, this.title, this.case, this.print, this.soundButton, this.fps, this.notice, this.flash, this.veil,
+      this.frames, this.hotspots, this.guideButton, this.lens, this.edges.left, this.edges.right, this.bar, this.nextButton, this.speech,
+      this.caseButton, this.title, this.case, this.letter.root, this.print.root, this.closing.root, this.soundButton, this.fps, this.notice, this.flash, this.veil,
       element('div', 'zone-rotate', `<p>${UI.rotate}</p>`),
     );
     this.setMode('title');
@@ -210,15 +195,16 @@ export class Hud {
     this.root.dataset.mode = mode;
     const camera = mode === 'camera';
     this.cameraButton.setAttribute('aria-label', camera ? UI.shoot : UI.raise);
-    this.print.inert = mode !== 'print';
+    this.print.root.inert = mode !== 'print';
+    this.letter.root.inert = mode !== 'letter';
+    this.closing.root.inert = mode !== 'closing';
     this.title.inert = mode !== 'title';
     this.case.inert = mode !== 'case';
   }
 
   setResume(resume: boolean): void {
     const label = resume ? UI.resume : UI.start;
-    this.startButton.textContent = label;
-    this.startButton.setAttribute('aria-label', label);
+    relabel(this.startButton, label);
   }
 
   setSound(on: boolean): void {
@@ -363,13 +349,12 @@ export class Hud {
     }));
   }
 
-  /** Справу закрито: дорога до наступної — на видноті, а не в глибині теки. */
-  setNext(next: { readonly id: string; readonly name: string } | null): void {
+  /** Справу закрито: дорога далі — на видноті, а не в глибині теки. */
+  setNext(next: { readonly small: string; readonly strong: string } | null): void {
     this.nextButton.hidden = next === null;
     if (next) {
-      this.nextPlace = next.id;
-      this.nextButton.setAttribute('aria-label', `${CASE.next}: ${next.name}`);
-      this.nextButton.replaceChildren(element('small', '', CASE.next), element('strong', '', next.name));
+      this.nextButton.setAttribute('aria-label', `${next.small}: ${next.strong}`);
+      this.nextButton.replaceChildren(element('small', '', next.small), element('strong', '', next.strong));
     }
     this.measure();
   }
@@ -378,27 +363,45 @@ export class Hud {
     this.caseBack.focus({ preventScroll: true });
   }
 
-  /** Доказ — це сам кадр із підписом: спогади проступають лише з артефактів. */
-  showEvidence(caption: string, shot: HTMLCanvasElement): void {
-    this.printShot.replaceChildren(shot);
-    this.printPhoto.hidden = true;
-    this.printCaption.textContent = caption;
-    this.print.classList.remove('is-developing');
-    this.print.setAttribute('aria-label', caption);
-    this.printClose.focus({ preventScroll: true });
+  /** Свято: шукати нема чого, тож дозиметр, фотоапарат і лічильник доказів відпочивають. */
+  setFestive(on: boolean): void {
+    this.root.classList.toggle('is-festive', on);
   }
 
-  /** `shot` — щойно зроблений кадр: на папері спершу він, а з нього проступає спогад. */
-  showPrint(photo: string, caption: string, shot: HTMLCanvasElement | null): void {
-    this.printPhoto.hidden = false;
-    this.printShot.replaceChildren(...(shot ? [shot] : []));
-    this.printPhoto.src = photo;
-    this.printPhoto.alt = caption;
-    this.printCaption.textContent = caption;
-    this.print.classList.toggle('is-developing', shot !== null);
-    this.print.setAttribute('aria-label', caption);
-    this.printButton.style.backgroundImage = `url("${photo.replaceAll('"', '%22')}")`;
-    this.printClose.focus({ preventScroll: true });
+  get card(): PrintCard {
+    return this.print;
+  }
+
+  openLetter(letter: Letter): void {
+    this.letter.write(letter);
+    this.letter.open();
+  }
+
+  openClosing(): void {
+    this.closing.open();
+  }
+
+  /** Кадри на мотузці: малює їх сцена, а торкаються — кнопок над ними. */
+  setFrames(frames: readonly { readonly id: string; readonly label: string; readonly x: number; readonly y: number; readonly width: number; readonly height: number }[]): void {
+    const seen = new Set<string>();
+    for (const { id, label, x, y, width, height } of frames) {
+      seen.add(id);
+      let spot = this.frameButtons.get(id);
+      if (!spot) {
+        spot = button('zone-frame', label, '', () => this.handlers.onFrame(id));
+        this.frameButtons.set(id, spot);
+        this.frames.append(spot);
+      }
+      spot.setAttribute('aria-label', label);
+      spot.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      spot.style.width = `${width.toFixed(0)}px`;
+      spot.style.height = `${height.toFixed(0)}px`;
+    }
+    for (const [id, spot] of this.frameButtons) {
+      if (seen.has(id)) continue;
+      spot.remove();
+      this.frameButtons.delete(id);
+    }
   }
 
   setAlbum(photo: string | null): void {
@@ -414,9 +417,7 @@ export class Hud {
   setFps(text: string | null): void {
     this.fps.hidden = text === null;
     this.fps.textContent = text ?? '';
-    const label = text === null ? CASE.showFps : CASE.hideFps;
-    this.fpsButton.textContent = label;
-    this.fpsButton.setAttribute('aria-label', label);
+    relabel(this.fpsButton, text === null ? CASE.showFps : CASE.hideFps);
   }
 
   warn(text: string): void {

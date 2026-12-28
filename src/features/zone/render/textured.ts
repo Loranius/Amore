@@ -92,10 +92,20 @@ vec3 seamGlow(vec3 p) {
 `;
 
 const LIT = /* glsl */ `
+#ifdef DUSK
+/** Чи вже засвітилось тут: вогні йдуть за гравчинею. Ледь тліють вони й до того. */
+float lampsAt(vec3 p) {
+  return 0.10 + 0.90 * lifeAt(p);
+}
+#endif
 /** Світло точки: l.r — небо, l.g — сонце, l.b — відбите. */
 vec3 litBy(vec3 base, vec3 l, float life) {
   float grey = dot(base, vec3(0.30, 0.59, 0.11));
   vec3 still = mix(vec3(grey) * vec3(0.95, 1.0, 1.02), base, 0.80) * vec3(1.10, 1.14, 1.14) * (l.r * 1.0 + 0.03);
+#ifdef DUSK
+  // Вечір: зелений канал — лампи, а не сонце; небо лишає тільки синю тінь.
+  return base * (vec3(0.070, 0.092, 0.205) * l.r + vec3(2.35, 1.30, 0.54) * l.g + vec3(1.5, 0.80, 0.36) * l.b);
+#endif
   vec3 alive = base * (vec3(0.40, 0.50, 0.76) * l.r + vec3(2.25, 1.55, 0.86) * l.g + vec3(1.3, 0.90, 0.54) * l.b);
   return mix(still, alive, life);
 }
@@ -202,6 +212,17 @@ void main() {
   float up = n.y * 0.5 + 0.5;
   vec3 l = vec3(mix(0.42, 1.0, up) * mix(0.72, 1.0, smoothstep(0.0, 5.0, vWorld.y)), max(dot(n, uSunDir), 0.0), 0.10 * (1.0 - up));
 #endif
+#ifdef DUSK
+  #ifndef BAKED
+    #ifdef FRESH
+  // Колесо сяє від власних вогнів: знизу й з лиця тепліше, верхні грані лишаються в синьому.
+  l = vec3(0.8, 0.07 + 0.20 * (0.5 - 0.5 * n.y) + 0.15 * abs(dot(n, view)), 0.05);
+    #elif !defined(LIT_VERTICES)
+  l.gb = vec2(0.0);
+    #endif
+  #endif
+  l.gb *= lampsAt(vWorld);
+#endif
   vec3 c = litBy(base, l, life);
 #ifdef RIPPLED
   // Сонце, відбите водою: повільна сітка на стелі й стінах.
@@ -222,7 +243,13 @@ void main() {
   // Шибки: у текстурі їх позначено прозорістю. Світиться кожна четверта.
   float pane = smoothstep(0.75, 0.55, map.a);
   vec2 flat_ = floor(vUv * 4.0) + floor(vWorld.xz * 0.05).x;
+#ifdef DUSK
+  // Увечері світиться більша половина вікон, і кожне своїм теплом.
+  float lamp_ = hash21(flat_);
+  glow = pane * step(0.42, lamp_) * (0.7 + 1.5 * fract(lamp_ * 7.0)) * lampsAt(vWorld);
+#else
   glow = pane * step(0.70, hash21(flat_));
+#endif
 #endif
 #if defined(FACADE) && defined(THEN)
   vec3 mirrored = reflect(view, normalize(vNormalW));
@@ -373,7 +400,12 @@ void main() {
   vec3 l = mix(vec3(1.0, 1.0, 0.0), texture2D(uLight, at).rgb, inside);
   l *= l;
   l.b *= 0.5;
+#ifdef DUSK
+  l.g *= inside;
+  l.gb *= lampsAt(vWorld);
+#else
   l.g = mix(uSunDir.y, l.g, inside);
+#endif
 
 #ifndef THEN
   float puddle = vnoise(vWorld.xz * 0.17 + 17.0) + (vnoise(vWorld.xz * 1.9) - 0.5) * 0.07;
@@ -484,7 +516,11 @@ void main() {
 #else
   base = mix(base, vec3(grey) * vec3(0.80, 1.06, 0.50), 0.62 * life * (1.0 - vShade.z));
 #endif
+#ifdef DUSK
+  l = vec3(l.r, l.g * lampsAt(vWorld), 0.0);
+#else
   l.g *= mix(1.0, 0.72, life);
+#endif
   vec3 c = litBy(base, l, life);
   c = haze(c, view, dist, vWorld.y, life);
   c += vec3(1.6, 0.86, 0.34) * waveEdge(vWorld);

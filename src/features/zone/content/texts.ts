@@ -74,6 +74,51 @@ export const HINTS: Readonly<Record<HintId, string>> = {
   rest: 'Тут уже все живе. Просто подивись. За це теж платять.',
 };
 
+/** Темна кімната: проявка тертям і її власний кадр. */
+export const DARKROOM = {
+  rub: 'Потри папір пальцем',
+  almost: 'Ще трохи, вже видно',
+  self: 'Хай проявиться саме',
+  develop: 'Проявити кадр',
+  left: (count: number) => `У кюветі ще ${count}`,
+  nextFrame: 'Наступний кадр',
+  toOwn: 'До останнього кадру',
+  own: 'Зробити свій кадр',
+  ownSmall: 'Останній кадр',
+  ownAsk: 'Цей кадр робиш ти. Де ти, там і кадр.',
+  camera: 'Камера',
+  gallery: 'З галереї',
+  later: 'Пізніше',
+  preparing: 'Готую папір…',
+  broken: 'Цей файл не відкривається. Спробуй інший кадр.',
+  other: 'Інший кадр',
+  keep: 'Лишити цей',
+  notKept: 'Телефон не дає зберегти кадр. Він буде тут, доки сторінку не закрито.',
+  laterSaid: 'Гаразд, місце я притримаю лапою. Папір висітиме на площі, там його й заповниш.',
+  room: 'Темна кімната',
+  roomSmall: 'Кадри чекають',
+  square: 'На площу',
+  squareSmall: 'Усе готово',
+} as const;
+
+export const FINALE = {
+  thought: 'Де ти, там усе оживає',
+  /** Провідниця біля колеса, перед листом. */
+  before: [
+    'От і все, слідча. Справ більше нема. Зате є лист. Я несла його в зубах, але дуже акуратно.',
+  ],
+  letter: 'Лист',
+  read: 'Далі',
+  again: 'Перечитати лист',
+  againSmall: 'Він твій',
+  look: 'Роззирнутись',
+  top: 'Верхні ноти',
+  heart: 'Серце',
+  base: 'База',
+  frame: (caption: string) => `Кадр: ${caption}`,
+  blank: 'Місце для твого кадру',
+} as const;
+
 export function withGuide(text: string, guide: string): string {
   return text.replaceAll('{guide}', guide);
 }

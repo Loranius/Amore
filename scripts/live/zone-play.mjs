@@ -19,6 +19,11 @@
 //   node scripts/live/zone-play.mjs jar       нога: баночка крему, хвиля, цілий коридор
 //   node scripts/live/zone-play.mjs arch      реактор: переїзд від ноги, журнал проб, перезавантаження, паспорт аромату
 //   node scripts/live/zone-play.mjs perfume   реактор: парфум, хвиля, цілий блок просто неба
+//   node scripts/live/zone-play.mjs studio    лабораторія: переїзд від реактора, бланк, перезавантаження, контактний аркуш
+//   node scripts/live/zone-play.mjs trays     лабораторія: проявник, кадр під пальцем, хвиля
+//   node scripts/live/zone-play.mjs rub       темна кімната: три кадри плівки, свій кадр з файлу, перезавантаження, інший кадр
+//   node scripts/live/zone-play.mjs evening   площа: чистий папір, кадри на мотузках, свій кадр уже тут
+//   node scripts/live/zone-play.mjs letter    площа: колесо, лист, головна думка, перезавантаження, перечитати
 // Кадри — .live/zone/play-*.png
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
@@ -28,7 +33,7 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'rub', 'evening', 'letter'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 /** Закрита перша справа: без неї далі не пускають. */
@@ -40,6 +45,12 @@ const FLAT = [...CITY, 'kva-notice', 'kva-recipe', 'kva-dresser'];
 const POOL = [...FLAT, 'laz-rules', 'laz-card', 'laz-mask'];
 const BOARD = [...POOL, 'shc-order', 'shc-journal', 'shc-remote'];
 const FOOT = [...BOARD, 'noh-card', 'noh-recipe', 'noh-cream'];
+const VAULT = [...FOOT, 'rea-log', 'rea-passport', 'rea-perfume'];
+const LAB = [...VAULT, 'lab-order', 'lab-sheet', 'lab-developer'];
+const ROLL = ['roll-1', 'roll-2', 'roll-3'];
+/** Кадр «із телефона»: будь-яке фото, що вже лежить у репозиторії. */
+/** Її «знімок»; ZONE_OWN=<файл .heic> — той самий шлях зі справжнім кадром iPhone. */
+const OWN = process.env.ZONE_OWN ?? `${ROOT}src/features/zone/locations/labor/assets/backdrop.webp`;
 mkdirSync(OUT, { recursive: true });
 const server = await serveZone(5197);
 const { url } = server;
@@ -55,7 +66,7 @@ async function play(part) {
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 
-  const mode = (name) => page.waitForFunction((m) => document.querySelector('.zone-hud')?.dataset.mode === m, name, { timeout: 45000 });
+  const mode = (name, patience = 45000) => page.waitForFunction((m) => document.querySelector('.zone-hud')?.dataset.mode === m, name, { timeout: patience });
   const shot = async (name) => {
     await page.screenshot({ path: `${OUT}/play-${name}.png` });
     // Playwright гортає все, що гортається, аби дістати накриту кнопку; людина так не вміє.
@@ -149,7 +160,7 @@ async function play(part) {
     await photograph(name);
     await page.waitForTimeout(1200);
     await shot(`${name}-print`);
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('talk');
     await talkThrough();
     await mode('explore');
@@ -207,7 +218,7 @@ async function play(part) {
     await photograph('g8-kit');
     await page.waitForTimeout(5500);
     await shot('g9-memory');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('walk');
     await waveReaches('dyt-kit', 0.35);
     await shot('g10-wave');
@@ -241,7 +252,7 @@ async function play(part) {
     await photograph('f5-leaflet');
     await page.waitForTimeout(1200);
     await shot('f6-leaflet-print');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('talk');
     await talkThrough();
     await mode('explore');
@@ -265,7 +276,7 @@ async function play(part) {
     await mode('explore');
     await go('Біля колії');
     await photograph('f8-waybill');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('talk');
     await talkThrough();
     await mode('explore');
@@ -274,7 +285,7 @@ async function play(part) {
     await photograph('f9-cream');
     await page.waitForTimeout(5500);
     await shot('f10-memory');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('walk');
     await waveReaches('lis-cream', 0.35);
     await shot('f11-wave');
@@ -350,7 +361,7 @@ async function play(part) {
     await photograph('k7-laser');
     await page.waitForTimeout(5500);
     await shot('k8-memory');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('walk');
     await waveReaches('kiv-laser', 0.35);
     await shot('k9-wave');
@@ -379,7 +390,7 @@ async function play(part) {
     await photograph('5-poster');
     await page.waitForTimeout(1200);
     await shot('6-poster-print');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('talk');
     await talkThrough();
     await mode('explore');
@@ -408,7 +419,7 @@ async function play(part) {
     await mode('explore');
     await go('Автодром');
     await photograph('9-receipt');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('talk');
     await talkThrough();
     await mode('explore');
@@ -417,7 +428,7 @@ async function play(part) {
     await photograph('10-bouquet');
     await page.waitForTimeout(5500);
     await shot('11-memory');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('walk');
     await waveReaches('pripyat-bouquet', 0.35);
     await shot('12-wave');
@@ -480,7 +491,7 @@ async function play(part) {
     await photograph('q7-dresser');
     await page.waitForTimeout(5500);
     await shot('q8-memory');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('walk');
     await waveReaches('kva-dresser', 0.35);
     await shot('q9-wave');
@@ -531,7 +542,7 @@ async function play(part) {
     await photograph('l6-mask');
     await page.waitForTimeout(5500);
     await shot('l7-memory');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('walk');
     await waveReaches('laz-mask', 0.35);
     await shot('l8-wave');
@@ -581,7 +592,7 @@ async function play(part) {
     await photograph('s6-remote');
     await page.waitForTimeout(5500);
     await shot('s7-memory');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('walk');
     await waveReaches('shc-remote', 0.35);
     await shot('s8-wave');
@@ -631,7 +642,7 @@ async function play(part) {
     await photograph('n6-cream');
     await page.waitForTimeout(5500);
     await shot('n7-memory');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('walk');
     await waveReaches('noh-cream', 0.35);
     await shot('n8-wave');
@@ -680,7 +691,7 @@ async function play(part) {
     await photograph('r6-perfume');
     await page.waitForTimeout(5500);
     await shot('r7-memory');
-    await tap('.zone-print-done');
+    await tap('.zone-print .zone-print-done');
     await mode('walk');
     await waveReaches('rea-perfume', 0.35);
     await shot('r8-wave');
@@ -694,8 +705,196 @@ async function play(part) {
     await shot('r9-alive');
   }
 
+  /** Палець стирає папір смугами, як людина; кадр має проступити раніше, ніж скінчаться смуги. */
+  const rubPaper = async (name) => {
+    await page.waitForSelector('.zone-print.is-red', { timeout: 20000 });
+    // Картка в'їжджає: зміряти папір раніше — терти повз нього.
+    await page.locator('.zone-print-card').evaluate((card) => Promise.all(card.getAnimations().map((a) => a.finished)));
+    const box = await page.locator('.zone-paper').boundingBox();
+    const done = () => page.evaluate(() => !document.querySelector('.zone-print').classList.contains('is-red'));
+    for (let row = 0; row < 12 && !(await done()); row += 1) {
+      const y = box.y + box.height * (0.08 + (row % 6) * 0.17), [a, b] = row % 2 ? [0.95, 0.05] : [0.05, 0.95];
+      await page.mouse.move(box.x + box.width * a, y);
+      await page.mouse.down();
+      for (let i = 1; i <= 8; i += 1) await page.mouse.move(box.x + box.width * (a + ((b - a) * i) / 8), y + 6 * Math.sin(i));
+      await page.mouse.up();
+      if (name && row === 1) await shot(`${name}-half`);
+    }
+    await page.waitForSelector('.zone-print.is-developed', { timeout: 20000 });
+    await page.waitForTimeout(1300);
+    if (name) await shot(name);
+  };
+  const developedIs = async (expected) => {
+    const developed = await page.evaluate(() => JSON.parse(localStorage.getItem('zone:progress:v1')).developed);
+    if (developed.join() !== expected.join()) throw new Error(`проявлено ${developed}, а мало бути ${expected}`);
+  };
+  const pick = (label) => page.locator(`.zone-own-pick:has-text("${label}") input`).setInputFiles(OWN);
+
+  async function studio() {
+    await seed({ place: 'reaktor', briefed: ['reaktor'], point: 'buttress', memories: VAULT });
+    await begin();
+    await mode('explore');
+    await tap('.zone-next-case');
+    await mode('talk');
+    await page.waitForTimeout(700);
+    await shot('p1-dog');
+    await talkThrough();
+    await mode('explore');
+    await standsAt('salon');
+    await collect('p2-order');
+    await caseSays('1/3');
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await standsAt('salon');
+    await go('Знімальний куток');
+    await page.waitForTimeout(600);
+    await shot('p3-studio');
+    await go('Темна кімната');
+    await collect('p4-sheet');
+    await caseSays('2/3');
+  }
+
+  async function trays() {
+    await seed({ place: 'labor', briefed: ['labor'], point: 'enlarger', memories: [...VAULT, 'lab-order', 'lab-sheet'] });
+    await begin();
+    await mode('explore');
+    await go('Мокрий стіл');
+    await page.waitForTimeout(600);
+    await shot('p5-trays');
+    await photograph('p6-developer');
+    await rubPaper('p7-memory');
+    await tap('.zone-print .zone-print-done');
+    await mode('walk');
+    await waveReaches('lab-developer', 0.35);
+    await shot('p8-wave');
+    await waveReaches('lab-developer', 1);
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await caseSays('3/3');
+    await page.waitForTimeout(500);
+    await shot('p9-next');
+  }
+
+  async function rub() {
+    await seed({ place: 'labor', briefed: ['labor'], point: 'trays', memories: LAB });
+    await begin();
+    await mode('explore');
+    await tap('.zone-next-case');
+    await mode('print');
+    await rubPaper('p10-roll');
+    await tap('.zone-print .zone-print-done');
+    // Другий — кнопкою, без тертя: так його проявить і та, кому важко терти.
+    await tap('.zone-print-quiet:has-text("саме")');
+    await page.waitForSelector('.zone-print.is-developed', { timeout: 20000 });
+    await tap('.zone-print .zone-print-done');
+    await developedIs(ROLL.slice(0, 2));
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await tap('.zone-next-case');
+    await mode('print');
+    await rubPaper();
+    await tap('.zone-print .zone-print-done');
+    await page.waitForSelector('.zone-own:visible', { timeout: 20000 });
+    await page.waitForTimeout(500);
+    await shot('p11-own');
+    await pick('Камера');
+    await rubPaper('p12-own');
+    await developedIs([...ROLL, 'own-frame']);
+    await tap('.zone-print-quiet:has-text("Інший")');
+    await pick('З галереї');
+    await rubPaper();
+    // Перезавантаження: кадр лишився в телефоні, тож темна кімната вже веде на площу.
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await developedIs([...ROLL, 'own-frame']);
+    if (!(await page.evaluate(() => window.__zone.ownUrl))) throw new Error('її кадр не пережив перезавантаження');
+    await shot('p13-square');
+    await tap('.zone-next-case');
+    await mode('talk');
+    await standsAt('evening');
+    await page.waitForTimeout(900);
+    await shot('p14-evening');
+  }
+
+  async function evening() {
+    // Свій кадр вона відклала: на площі для нього висить чистий папір.
+    await seed({ place: 'final', briefed: ['final'], point: 'evening', memories: LAB, developed: ROLL, later: true });
+    await begin();
+    await mode('explore');
+    await page.waitForTimeout(3000);
+    await shot('v1-park');
+    await go('Перші кадри');
+    await page.waitForTimeout(3000);
+    await shot('v2-early');
+    await tap('.zone-frame >> nth=2');
+    await mode('print');
+    await page.waitForTimeout(400);
+    await shot('v3-frame');
+    await tap('.zone-print .zone-print-done');
+    await mode('explore');
+    await go('Останні кадри');
+    await page.waitForTimeout(3000);
+    await shot('v4-late');
+    await turnTo("g.location.framesAt('late').at(-1).corners[0]", async () => {
+      const box = await page.locator('.zone-frame').last().boundingBox();
+      return box !== null && box.x > 0 && box.x + box.width < 393;
+    });
+    await tap('.zone-frame >> nth=-1');
+    await mode('print');
+    await pick('З галереї');
+    await rubPaper('v5-own');
+    await tap('.zone-print .zone-print-done');
+    await mode('explore');
+    await page.waitForTimeout(2500);
+    await shot('v6-hung');
+  }
+
+  async function letter() {
+    await seed({ place: 'final', briefed: ['final'], point: 'late', memories: LAB, developed: ROLL, later: true });
+    await begin();
+    await mode('explore');
+    await go('Перед колесом');
+    await page.waitForTimeout(2500);
+    await shot('v7-wheel');
+    // Бася чекає, доки колесо розгориться; час гри тут іде повільніше за справжній.
+    await mode('talk', 150000);
+    await shot('v8-before');
+    await talkThrough();
+    await mode('letter');
+    await page.waitForTimeout(700);
+    await shot('v9-letter');
+    // Лист довший за екран, і гортається він пальцем.
+    await page.locator('.zone-formula').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    await shot('v10-formula');
+    await tap('.zone-letter .zone-print-done');
+    await mode('closing');
+    await page.waitForTimeout(2500);
+    await shot('v11-closing');
+    await tap('.zone-closing-look');
+    await mode('explore');
+    await page.waitForTimeout(500);
+    await shot('v12-free');
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await standsAt('glow');
+    await tap('.zone-next-case');
+    await mode('letter');
+    await tap('.zone-letter .zone-print-done');
+    await mode('explore');
+  }
+
   try {
-    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume }[part]();
+    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, rub, evening, letter }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());

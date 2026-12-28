@@ -40,14 +40,19 @@ def begin(samples):
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = samples; s.cycles.max_bounces = 3; s.cycles.diffuse_bounces = 2; s.cycles.transparent_max_bounces = 12; s.render.threads_mode = 'FIXED'; s.render.threads = 2; return s
 
 
-def shine(obj, sun, still, read, **options):
-    """Печемо `obj`; `read()` забирає готовий прохід. Тиха пора (`still`) бачить лише небо."""
+def shine(obj, sun, still, read, bulbs=None, **options):
+    """Печемо `obj`; `read()` забирає готовий прохід. Тиха пора (`still`) бачить лише небо.
+    `bulbs` — вечір: замість сонця лампи, кожна [x, y, z, вати]."""
     s = bpy.context.scene; world = bpy.data.worlds.new('w'); s.world = world; world.use_nodes = True; bg = world.node_tree.nodes['Background']
     lamp = bpy.data.lights.new('sun', 'SUN'); lamp.angle = .02; lo = bpy.data.objects.new('sun', lamp); lo.rotation_euler = Vector(sun).to_track_quat('Z', 'Y').to_euler(); s.collection.objects.link(lo)
+    for i, (x, y, z, watts) in enumerate(bulbs or ()):
+        b = bpy.data.lights.new(f'bulb{i}', 'POINT'); b.energy = watts; b.shadow_soft_size = .12; bo = bpy.data.objects.new(f'bulb{i}', b); bo.location = (x, y, z); s.collection.objects.link(bo)
+    bulbs = [q for q in s.objects if q.name.startswith('bulb')]
     for q in s.objects: q.select_set(q is obj)
     bpy.context.view_layer.objects.active = obj; res = []
     for sky, power, passes in ((1, 0, {'DIRECT', 'INDIRECT'}), (0, math.pi, {'DIRECT'}), (0, math.pi, {'INDIRECT'}))[:1 if still else 3]:
-        bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = sky; lamp.energy = power
+        bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = sky; lamp.energy = 0 if bulbs else power
+        for q in bulbs: q.hide_render = sky == 1
         bpy.ops.object.bake(type='DIFFUSE', pass_filter=passes, **options); res.append(read())
     return res + [np.zeros_like(res[0])] * (3 - len(res))
 

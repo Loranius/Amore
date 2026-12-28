@@ -18,6 +18,7 @@ export class Sound {
   private loopStart = 0;
   private nextBird = 0;
   private life = 0;
+  private nextRub = 0;
 
   constructor(private enabled: boolean) {}
 
@@ -183,6 +184,13 @@ export class Sound {
     this.click(900, 0.05, 0.5);
     this.click(2300, 0.03, 0.4, 0.075);
     this.click(500, 0.09, 0.3, 0.09);
+  }
+
+  /** Палець шурхотить вологим папером; частіше за це вухо не розрізняє. */
+  rub(): void {
+    if (!this.context || this.context.currentTime < this.nextRub) return;
+    this.nextRub = this.context.currentTime + 0.09;
+    this.click(between(this.rng, 620, 980), 0.13, 0.05);
   }
 
   step(): void {

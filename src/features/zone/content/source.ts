@@ -7,9 +7,23 @@ export interface Memory {
   readonly caption: string;
 }
 
+/** Аркуш у фіналі: лист і формула парфуму. */
+export interface Letter {
+  readonly greeting: string;
+  readonly lines: readonly string[];
+  readonly sign: string;
+  readonly formula: { readonly name: string; readonly top: string; readonly heart: string; readonly base: string };
+}
+
 export interface ZoneContent {
   readonly guideName: string;
+  /** Спогади артефактів: ключ — знахідка. */
   readonly memories: ReadonlyMap<string, Memory>;
+  /** Кадри, що чекають у темній кімнаті, по порядку. */
+  readonly roll: readonly Memory[];
+  /** Підпис під її власним кадром. */
+  readonly ownCaption: string;
+  readonly letter: Letter;
 }
 
 export interface ContentSource {
@@ -27,55 +41,30 @@ function placeholderPhoto(label: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+/** Знахідки, за якими стоїть спогад: по одній на справу. */
+const ARTEFACTS = ['dyt-kit', 'lis-cream', 'kiv-laser', 'pripyat-bouquet', 'kva-dresser', 'laz-mask', 'shc-remote', 'noh-cream', 'rea-perfume', 'lab-developer'];
+
+const placeholder = (id: string, label: string): Memory => ({ id, photo: placeholderPhoto(label), caption: 'Тут буде підпис до цього спогаду.' });
+
 export const placeholderContent: ContentSource = {
   load: async () => ({
     guideName: 'Бася',
-    memories: new Map([
-      ['dyt-kit', {
-        id: 'dyt-kit',
-        photo: placeholderPhoto('Тут буде наше фото'),
-        caption: 'Тут буде підпис до цього спогаду.',
-      }],
-      ['lis-cream', {
-        id: 'lis-cream',
-        photo: placeholderPhoto('Тут буде наше фото'),
-        caption: 'Тут буде підпис до цього спогаду.',
-      }],
-      ['kiv-laser', {
-        id: 'kiv-laser',
-        photo: placeholderPhoto('Тут буде наше фото'),
-        caption: 'Тут буде підпис до цього спогаду.',
-      }],
-      ['pripyat-bouquet', {
-        id: 'pripyat-bouquet',
-        photo: placeholderPhoto('Тут буде наше фото'),
-        caption: 'Тут буде підпис до цього спогаду.',
-      }],
-      ['kva-dresser', {
-        id: 'kva-dresser',
-        photo: placeholderPhoto('Тут буде наше фото'),
-        caption: 'Тут буде підпис до цього спогаду.',
-      }],
-      ['laz-mask', {
-        id: 'laz-mask',
-        photo: placeholderPhoto('Тут буде наше фото'),
-        caption: 'Тут буде підпис до цього спогаду.',
-      }],
-      ['shc-remote', {
-        id: 'shc-remote',
-        photo: placeholderPhoto('Тут буде наше фото'),
-        caption: 'Тут буде підпис до цього спогаду.',
-      }],
-      ['noh-cream', {
-        id: 'noh-cream',
-        photo: placeholderPhoto('Тут буде наше фото'),
-        caption: 'Тут буде підпис до цього спогаду.',
-      }],
-      ['rea-perfume', {
-        id: 'rea-perfume',
-        photo: placeholderPhoto('Тут буде наше фото'),
-        caption: 'Тут буде підпис до цього спогаду.',
-      }],
-    ]),
+    memories: new Map(ARTEFACTS.map((id) => [id, placeholder(id, 'Тут буде наше фото')])),
+    roll: [1, 2, 3].map((number) => placeholder(`roll-${number}`, `Кадр із кювети ${number}`)),
+    ownCaption: 'Тут буде підпис до останнього кадру.',
+    letter: {
+      greeting: 'Тут буде звертання.',
+      lines: [
+        'Тут буде лист. Перший абзац, кілька рядків: місце вже є, слова ще в дорозі.',
+        'Тут буде другий абзац. Лист може бути й довшим: аркуш гортається.',
+      ],
+      sign: 'Тут буде підпис',
+      formula: {
+        name: 'Назва парфуму',
+        top: 'Тут будуть верхні ноти.',
+        heart: 'Тут будуть ноти серця.',
+        base: 'Тут будуть ноти бази.',
+      },
+    },
   }),
 };

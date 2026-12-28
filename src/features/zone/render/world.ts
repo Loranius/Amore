@@ -113,6 +113,8 @@ export class WorldMaterials {
   };
 
   private readonly owned: THREE.Material[] = [];
+  /** Вечір замість дня: локація вмикає його до першого матеріалу, від'їзд — вимикає. */
+  dusk = false;
 
   private make(
     vertexShader: string,
@@ -120,12 +122,13 @@ export class WorldMaterials {
     options: THREE.ShaderMaterialParameters = {},
     baseLife = 0,
   ): THREE.ShaderMaterial {
-    const { uniforms: extra, ...rest } = options;
+    const { uniforms: extra, defines, ...rest } = options;
     const material = new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
       // Посилання, а не копії: інакше кожен матеріал жив би у своєму часі.
       uniforms: { ...this.uniforms, uBaseLife: { value: baseLife }, ...extra },
+      defines: { ...defines, ...(this.dusk ? { DUSK: '' } : {}) },
       ...rest,
     });
     this.owned.push(material);
@@ -225,5 +228,6 @@ export class WorldMaterials {
   dispose(): void {
     for (const material of this.owned) material.dispose();
     this.owned.length = 0;
+    this.dusk = false;
   }
 }

@@ -41,6 +41,18 @@ export interface FrameState {
   readonly life: ReadonlyMap<string, number>;
 }
 
+export interface HungPhoto {
+  readonly id: string;
+  /** null — ще не знято. */
+  readonly photo: string | null;
+}
+
+export interface HungFrame {
+  readonly id: string;
+  /** Протилежні кути картки: з них видно, де вона на екрані. */
+  readonly corners: readonly [Spot, Spot];
+}
+
 export interface ZoneLocation {
   readonly id: string;
   readonly root: THREE.Object3D;
@@ -56,6 +68,14 @@ export interface ZoneLocation {
   awaken(target: string): void;
   guideTo(place: { readonly x: number; readonly z: number }, instant: boolean): void;
   setMist(share: number): void;
+  /** Лише фінал: дійшли до точки — засвітилось довкола неї. */
+  arrive?(point: string): void;
+  /** Лише фінал: скільки вже сяє, 0…1. */
+  glow?(): number;
+  /** Лише фінал: розвісити кадри; без фото — чистий папір. */
+  hang?(photos: readonly HungPhoto[]): Promise<void>;
+  /** Кадри, які звідси можна торкнутись. */
+  framesAt?(point: string): readonly HungFrame[];
   /** Усе, що треба завезти у відеопам'ять до першого кадру. */
   readonly textures: readonly THREE.Texture[];
   dispose(): void;

@@ -19,6 +19,9 @@
 | Щит керування: панелі, пульти, прилади, мнемотабло, меблі, пульт до лазера, папери справи | власні, `tools/zone_assets/shchyt.py`, `textures_shchyt.py`, `locations/shchyt/papers.ts`. Зразок для звіряння (не в грі й не в репозиторії) — [знімок щита третього блока](https://commons.wikimedia.org/wiki/File:Control_Room_of_Chernobyl_Nuclear_Power_Plant_Unit_3.jpg) у Wikimedia Commons | власне |
 | Коридор зі «слоновою ногою»: маса, труби, рама, рослина в діжці, баночка крему, папери справи | власні, `tools/zone_assets/noha.py`, `textures_noha.py`, `locations/noha/papers.ts`. Зразок для звіряння (не в грі й не в репозиторії) — [фото ДСП «Чорнобильська АЕС»](https://commons.wikimedia.org/wiki/File:Elephant%27s_Foot,_Reactor_4_of_Chernobyl_Nuclear_Power_Plant.jpg) у Wikimedia Commons, CC BY 4.0 | власне |
 | Двір четвертого блока: саркофаг, арка, опора, крани, цілий блок із трубою, флакон, папери справи | власні, `tools/zone_assets/reaktor.py`, `textures_reaktor.py`, `locations/reaktor/papers.ts`. Контури — [OpenStreetMap](https://www.openstreetmap.org/copyright). Зразок для звіряння висот (не в грі й не в репозиторії) — [«Chernobyl Nuclear Power Plant Simplified»](https://sketchfab.com/3d-models/chernobyl-nuclear-power-plant-simplified-dc8d54211f3b464ead6f03d6ea3b1c13), ml64, CC BY | власне; контури — ODbL |
+| Фотоательє: павільйонна камера, збільшувач, кювети, проявник, папери справи | власні, `tools/zone_assets/labor.py`, `textures_labor.py`, `locations/labor/papers.ts` | власне |
+| Кадри на стінах ательє, на плівці й контактному аркуші | власні: кадри самої гри, `scripts/live/zone-frames.mjs` | власне |
+| Вечірнє світло, мотузки, гірлянди, стовпчики | власні, `tools/zone_assets/evening.py`, `locations/final/`; місто — те саме, що в Прип'яті | власне; контури — ODbL |
 | Таблички, поїзд, туба крему, папери справи Рудого лісу | власні, `tools/zone_assets/lis.py`, `locations/lis/papers.ts` | власне |
 | Будівлі, парк, букет, папери справи | власні, `tools/zone_assets/`, `locations/pripyat/papers.ts` | власне |
 | Фактури, рослини, хмари, запечене світло | власні, створені кодом у `tools/zone_assets/` | власне |
@@ -29,6 +32,7 @@
 | Мелодія вальсу | власна, `audio/score.ts` | власне |
 | Піктограми | власні, `ui/icons.ts` | власне |
 | Фото-заглушка | власна, `content/source.ts` | власне |
+| Розбір HEIC (`heic-to`, той самий, що в порталу; лише коли браузер не вміє сам) | https://github.com/hoppergee/heic-to | LGPL-3.0 |
 | Three.js | https://github.com/mrdoob/three.js | MIT |
 | Шрифт Onest | https://fontsource.org/fonts/onest | OFL-1.1 |
 | Шрифт Sofia Sans Extra Condensed | https://fontsource.org/fonts/sofia-sans-extra-condensed | OFL-1.1 |

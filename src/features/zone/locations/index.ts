@@ -3,8 +3,10 @@
 import type { PlaceId } from '../content/cases';
 import type { Stop } from '../core/journey';
 import * as dytiatky from './dytiatky/layout';
+import * as final from './final/layout';
 import * as kivsh from './kivsh/layout';
 import * as kvartyra from './kvartyra/layout';
+import * as labor from './labor/layout';
 import * as lazurnyi from './lazurnyi/layout';
 import * as lis from './lis/layout';
 import * as noha from './noha/layout';
@@ -57,4 +59,17 @@ export const PLACES: readonly Place[] = [
     id: 'reaktor', targets: ids(reaktor.TARGETS), points: ids(reaktor.POINTS),
     load: async (onProgress) => (await import('./reaktor')).loadReaktor(onProgress),
   },
+  {
+    id: 'labor', targets: ids(labor.TARGETS), points: ids(labor.POINTS),
+    load: async (onProgress) => (await import('./labor')).loadLabor(onProgress),
+  },
 ];
+
+/** Де проявляють плівку. */
+export const DARKROOM_PLACE: PlaceId = 'labor';
+
+/** Свято після всіх справ. Знахідок тут нема, тож у черзі справ місце не стоїть. */
+export const FINALE: Place = {
+  id: 'final', targets: [], points: ids(final.POINTS),
+  load: async (onProgress) => (await import('./final')).loadFinal(onProgress),
+};

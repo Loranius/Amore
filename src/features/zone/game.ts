@@ -3,9 +3,11 @@
 import { Sound } from './audio/sound';
 import type { Memory, ZoneContent } from './content/source';
 import { CASES, type Finding } from './content/cases';
-import { EMPTY_SHOT, HINTS, INTRO, UI, withGuide } from './content/texts';
+import { clearOwnFrame, loadOwnFrame, prepareOwnFrame, saveOwnFrame } from './content/ownFrame';
+import { CASE, DARKROOM, EMPTY_SHOT, FINALE as FINALE_WORDS, HINTS, INTRO, UI, withGuide } from './content/texts';
 import { frameStep } from './core/clock';
 import { createFps, rewarmFps, sampleFps, type FpsState } from './core/fps';
+import { darkroomStep, OWN_FRAME, type DarkroomStep } from './core/darkroom';
 import { frameTarget, readDosimeter, SILENT, type Framing } from './core/dosimeter';
 import { IDLE_SECONDS, nextHint } from './core/hints';
 import { isClosed, isReachable, nextOpen } from './core/journey';
@@ -13,7 +15,7 @@ import { aim, aimAhead, coast, createLook, glance, drag, shortestAngle, stop, ty
 import { createRng } from './core/rng';
 import { guideSpot, routeTo, strideAt, strideOf, type Route, type Stride } from './core/route';
 import { EMPTY_PROGRESS, loadProgress, saveProgress, type KeyValueStore, type Progress } from './core/save';
-import { PLACES, type Place } from './locations';
+import { DARKROOM_PLACE, FINALE, PLACES, type Place } from './locations';
 import type { LocationFactory, PhotoTarget, Viewpoint, ZoneLocation } from './locations/types';
 import { Engine, type Rect } from './render/engine';
 import { Hud, type HudMode } from './ui/hud';
@@ -89,6 +91,12 @@ export class Game {
   private warnedSave = false;
   /** null — лічильник не показуємо: вмикають його в «Справі», і до перезавантаження. */
   private fps: FpsState | null = null;
+  /** Її кадр: адреса картинки, поки він є. */
+  private ownUrl: string | null = null;
+  /** Що записати, коли папір проявиться, і куди вести, коли картку закрито. */
+  private onPaper: { readonly developed: () => void; readonly closed: () => void } | null = null;
+  /** Куди веде велика кнопка. */
+  private onNext: (() => void) | null = null;
 
   constructor(options: GameOptions) {
     this.host = options.host;
@@ -120,6 +128,15 @@ export class Game {
       onCaseClosed: () => this.leaveCase(),
       onTravel: (id) => void this.travel(id),
       onFps: () => this.toggleFps(),
+      onNext: () => this.onNext?.(),
+      onRub: () => this.sound.rub(),
+      onDeveloped: () => this.onPaper?.developed(),
+      onOwnFrame: (file) => void this.takeOwn(file),
+      onOwnLater: () => this.postponeOwn(),
+      onOwnAgain: () => this.askOwn(),
+      onFrame: (id) => this.openFrame(id),
+      onLetterRead: () => this.letterRead(),
+      onLookAround: () => this.setMode('explore'),
     });
     this.hud.setGuide(this.content.guideName);
     this.hud.setSound(this.progress.sound);
@@ -131,6 +148,7 @@ export class Game {
     this.observer.observe(this.host);
     this.listen();
     this.resize();
+    void this.recallOwn();
   }
 
   run(): void {
@@ -176,6 +194,8 @@ export class Game {
     this.walk = null;
     this.raised = 0;
     this.sendGuide(this.point, true);
+    location.arrive?.(this.point.id);
+    void this.hangFrames();
     this.awakening.clear();
     for (const { id } of location.targets) if (this.progress.memories.includes(id)) this.awakening.set(id, 1);
   }
@@ -229,8 +249,8 @@ export class Game {
       document.addEventListener(type, (event) => event.preventDefault(), { signal, passive: false });
     }
     document.addEventListener('touchmove', (event) => {
-      // Тека зі справою довша за екран — її гортають.
-      if (!(event.target as Element).closest?.('.zone-case-folder')) event.preventDefault();
+      // Тека зі справою й лист бувають довші за екран — їх гортають.
+      if (!(event.target as Element).closest?.('.zone-case-folder, .zone-letter-sheet')) event.preventDefault();
     }, { signal, passive: false });
 
     window.addEventListener('keydown', (event) => {
@@ -259,7 +279,7 @@ export class Game {
 
   private canLook(): boolean {
     // Поки місто оживає, роззиратись можна: заради цього кадр і робили.
-    return this.mode === 'explore' || this.mode === 'camera' || this.mode === 'talk' || (this.mode === 'walk' && !this.walk);
+    return this.mode === 'explore' || this.mode === 'camera' || this.mode === 'talk' || this.mode === 'closing' || (this.mode === 'walk' && !this.walk);
   }
 
   private setMode(mode: HudMode): void {
@@ -316,8 +336,8 @@ export class Game {
 
   /** До іншої справи. Старе місце звільняє пам'ять раніше, ніж нове її просить. */
   private async travel(id: string): Promise<void> {
-    const to = PLACES.find((place) => place.id === id);
-    if ((this.mode !== 'explore' && this.mode !== 'case') || !to || to === this.place || !isReachable(to, PLACES, this.progress)) return;
+    const to = [...PLACES, FINALE].find((place) => place.id === id);
+    if ((this.mode !== 'explore' && this.mode !== 'case') || !to || to === this.place || !this.reachable(to)) return;
     this.hud.clearHint();
     this.setMode('travel');
     await this.hud.fade(true, 320);
@@ -404,6 +424,7 @@ export class Game {
     this.walk = null;
     this.point = to;
     this.save({ point: to.id });
+    this.location.arrive?.(to.id);
     this.setMode('explore');
   }
 
@@ -427,8 +448,11 @@ export class Game {
     // Знахідку записано ще до того, як картка виїхала: закрита вкладка її не з'їсть.
     this.save({ memories: [...this.progress.memories, target.id] });
     this.hud.clearHint();
-    if (memory) this.hud.showPrint(memory.photo, memory.caption, shot);
-    else this.hud.showEvidence(finding.title, shot);
+    this.onPaper = null;
+    if (!memory) this.hud.card.evidence(finding.title, shot);
+    // Проявник знайдено: від цього кадру папір оживає під пальцем.
+    else if (this.place.id === DARKROOM_PLACE) this.hud.card.rubbing(memory.photo, memory.caption, UI.closePrint);
+    else this.hud.card.memory(memory.photo, memory.caption, shot);
     this.refreshCase();
     this.setMode('print');
   }
@@ -436,6 +460,12 @@ export class Game {
   private closePrint(): void {
     if (this.mode !== 'print') return;
     this.raised = 0;
+    if (this.onPaper) {
+      const { closed } = this.onPaper;
+      this.onPaper = null;
+      closed();
+      return;
+    }
     this.setMode('walk');
     const waking = [...this.awakening].some(([, life]) => life < 1);
     if (!waking) this.setMode('explore');
@@ -444,8 +474,159 @@ export class Game {
   private reopenPrint(): void {
     const memory = this.lastMemory();
     if (this.mode !== 'explore' || !memory) return;
-    this.hud.showPrint(memory.photo, memory.caption, null);
+    this.showMemory(memory);
+  }
+
+  private showMemory({ photo, caption }: Memory): void {
+    this.onPaper = null;
+    this.hud.card.memory(photo, caption, null);
     this.setMode('print');
+  }
+
+  // ── Темна кімната ───────────────────────────────────────
+
+  private get darkroom(): DarkroomStep | null {
+    return darkroomStep(PLACES, this.content.roll.map(({ id }) => id), this.progress);
+  }
+
+  private reachable(place: Place): boolean {
+    return place === FINALE ? this.darkroom?.kind === 'finale' : isReachable(place, PLACES, this.progress);
+  }
+
+  /** Кадр за кадром, тоді її власний; далі — площа. */
+  private developNext(): void {
+    if (this.mode !== 'explore' && this.mode !== 'print') return;
+    this.hud.clearHint();
+    const step = this.darkroom;
+    if (step?.kind === 'own') this.askOwn();
+    if (step?.kind !== 'develop') return;
+    const { roll } = this.content;
+    const at = roll.findIndex(({ id }) => id === step.id);
+    const { photo, caption } = roll[at]!;
+    this.hud.card.rubbing(photo, caption, at + 1 < roll.length ? DARKROOM.nextFrame : DARKROOM.toOwn);
+    this.onPaper = {
+      developed: () => {
+        this.save({ developed: [...this.progress.developed, step.id] });
+        this.refreshCase();
+      },
+      closed: () => this.developNext(),
+    };
+    this.setMode('print');
+  }
+
+  private askOwn(words?: string): void {
+    this.onPaper = null;
+    this.hud.card.askOwn(words);
+    this.setMode('print');
+  }
+
+  private postponeOwn(): void {
+    if (this.mode !== 'print') return;
+    // Відкладати нема чого, якщо кадр уже є: передумала міняти.
+    const first = !this.ownUrl && !this.progress.later;
+    if (first) this.save({ later: true });
+    this.setMode('explore');
+    this.refreshCase();
+    if (first) this.hud.hint(DARKROOM.laterSaid, 7);
+  }
+
+  private async takeOwn(file: File): Promise<void> {
+    this.hud.card.busy(true, DARKROOM.preparing);
+    let frame: Blob;
+    try {
+      frame = await prepareOwnFrame(file);
+    } catch (error) {
+      console.info('[zone] кадр не відкрився', error);
+      this.askOwn(DARKROOM.broken);
+      return;
+    }
+    if (!await saveOwnFrame(frame)) this.hud.warn(DARKROOM.notKept);
+    this.setOwn(frame);
+    const inFinale = this.place === FINALE;
+    this.onPaper = {
+      developed: () => {
+        this.save({ developed: [...new Set([...this.progress.developed, OWN_FRAME])] });
+        this.refreshCase();
+        void this.hangFrames();
+      },
+      closed: () => {
+        this.setMode('explore');
+        if (!inFinale) void this.travel(FINALE.id);
+      },
+    };
+    this.hud.card.rubbing(this.ownUrl!, this.content.ownCaption, inFinale ? UI.closePrint : DARKROOM.square, true);
+  }
+
+  private setOwn(frame: Blob): void {
+    if (this.ownUrl) URL.revokeObjectURL(this.ownUrl);
+    this.ownUrl = URL.createObjectURL(frame);
+  }
+
+  /** Після перезавантаження: кадр лежить на диску; зник — місце знову чисте. */
+  private async recallOwn(): Promise<void> {
+    if (!this.progress.developed.includes(OWN_FRAME)) return;
+    const frame = await loadOwnFrame();
+    // Поки диск відповідав, вона могла вже зробити новий.
+    if (this.ownUrl) return;
+    if (frame) this.setOwn(frame);
+    else this.save({ developed: this.progress.developed.filter((id) => id !== OWN_FRAME) });
+    this.refreshCase();
+    void this.hangFrames();
+  }
+
+  // ── Фінал ───────────────────────────────────────────────
+
+  /** Усе, що вже проявлено, у порядку справ; null замість фото — її кадр ще попереду. */
+  private album(): readonly { readonly id: string; readonly photo: string | null; readonly caption: string }[] {
+    const { memories, developed } = this.progress;
+    return [
+      ...[...this.content.memories.values()].filter(({ id }) => memories.includes(id)),
+      ...this.content.roll.filter(({ id }) => developed.includes(id)),
+      { id: OWN_FRAME, photo: this.ownUrl, caption: this.ownUrl ? this.content.ownCaption : FINALE_WORDS.blank },
+    ];
+  }
+
+  private async hangFrames(): Promise<void> {
+    try {
+      await this.stage?.hang?.(this.album());
+    } catch (error) {
+      // Папір лишається чистим, а торкнутись кадру все одно можна.
+      console.error('[zone] кадр не повісився', error);
+    }
+  }
+
+  private openFrame(id: string): void {
+    if (this.mode !== 'explore') return;
+    const frame = this.album().find((one) => one.id === id);
+    if (!frame) return;
+    if (frame.photo === null) this.askOwn();
+    else this.showMemory({ ...frame, photo: frame.photo });
+  }
+
+  private async giveLetter(): Promise<void> {
+    this.hud.clearHint();
+    this.gaze = this.lookAtGuide();
+    this.setMode('talk');
+    await this.hud.talk(FINALE_WORDS.before);
+    this.openLetter();
+  }
+
+  private openLetter(): void {
+    this.hud.clearHint();
+    this.setMode('letter');
+    this.hud.openLetter(this.content.letter);
+  }
+
+  private letterRead(): void {
+    if (this.mode !== 'letter') return;
+    const first = !this.progress.letter;
+    this.save({ letter: true });
+    this.refreshCase();
+    this.setMode(first ? 'closing' : 'explore');
+    if (!first) return;
+    const { yaw, pitch } = aim(this.eye, this.point.facing);
+    this.gaze = createLook(yaw, pitch);
+    this.hud.openClosing();
   }
 
   private async awakened(target: PhotoTarget): Promise<void> {
@@ -468,7 +649,7 @@ export class Game {
 
   private restart(): void {
     this.save({ ...EMPTY_PROGRESS, sound: this.progress.sound });
-    window.location.reload();
+    void clearOwnFrame().then(() => window.location.reload());
   }
 
   private hint(): void {
@@ -502,8 +683,8 @@ export class Game {
   }
 
   private lastMemory(): Memory | undefined {
-    const id = this.progress.memories.filter((found) => this.content.memories.has(found)).at(-1);
-    return id === undefined ? undefined : this.content.memories.get(id);
+    const last = this.album().filter(({ photo }) => photo !== null).at(-1);
+    return last && { ...last, photo: last.photo! };
   }
 
   /** Дорога до наступної знахідки; null — усе знайдено. */
@@ -552,19 +733,41 @@ export class Game {
   }
 
   private refreshCase(): void {
+    this.hud.setFestive(this.location.targets.length === 0);
     const found = new Set(this.progress.memories);
     this.hud.setAlbum(this.lastMemory()?.photo ?? null);
     this.hud.setAgain(found.size > 0);
     this.hud.setCase(CASES[this.place.id].title, this.location.targets.map(({ id, kind }) => ({
       kind, found: found.has(id) ? this.finding(id) : null,
     })));
-    this.hud.setPlaces(PLACES.map((place) => ({
+    const places = this.reachable(FINALE) || this.place === FINALE ? [...PLACES, FINALE] : PLACES;
+    this.hud.setPlaces(places.map((place) => ({
       id: place.id,
       name: CASES[place.id].place,
-      state: place === this.place ? 'here' : !isReachable(place, PLACES, this.progress) ? 'sealed' : isClosed(place, this.progress) ? 'closed' : 'open',
+      state: place === this.place ? 'here' : !this.reachable(place) ? 'sealed' : place !== FINALE && isClosed(place, this.progress) ? 'closed' : 'open',
     })));
-    const next = isClosed(this.place, this.progress) ? nextOpen(PLACES, this.progress) : null;
-    this.hud.setNext(next && { id: next.id, name: CASES[next.id].place });
+    const next = this.nextStep();
+    this.onNext = next?.go ?? null;
+    this.hud.setNext(next);
+  }
+
+  /** Велика кнопка: наступна справа, а як справ нема — темна кімната, площа й лист. */
+  private nextStep(): { readonly small: string; readonly strong: string; readonly go: () => void } | null {
+    if (this.place === FINALE) {
+      return this.progress.letter ? { small: FINALE_WORDS.againSmall, strong: FINALE_WORDS.again, go: () => { if (this.mode === 'explore') this.openLetter(); } } : null;
+    }
+    if (!isClosed(this.place, this.progress)) return null;
+    const travel = (place: Place, small: string, strong: string) => ({ small, strong, go: () => void this.travel(place.id) });
+    const next = nextOpen(PLACES, this.progress);
+    if (next) return travel(next, CASE.next, CASES[next.id].place);
+    const step = this.darkroom;
+    if (step?.kind === 'finale') return travel(FINALE, DARKROOM.squareSmall, DARKROOM.square);
+    if (this.place.id !== DARKROOM_PLACE) return travel(PLACES.find(({ id }) => id === DARKROOM_PLACE)!, DARKROOM.roomSmall, DARKROOM.room);
+    const left = this.content.roll.filter(({ id }) => !this.progress.developed.includes(id)).length;
+    return {
+      ...(step?.kind === 'develop' ? { small: DARKROOM.left(left), strong: DARKROOM.develop } : { small: DARKROOM.ownSmall, strong: DARKROOM.own }),
+      go: () => this.developNext(),
+    };
   }
 
   // ── Кадр ────────────────────────────────────────────────
@@ -594,9 +797,11 @@ export class Game {
     );
     // Музика повертається з артефактом; доказ додає лише кілька нот.
     const life = Math.max(0, ...this.location.targets.map((t) => (this.awakening.get(t.id) ?? 0) * (t.kind === 'artefact' ? 1 : 0.3)));
-    this.sound.setLife(Math.max(life, this.mode === 'camera' ? 0.85 : 0, this.mode === 'print' ? 0.55 : 0));
+    this.sound.setLife(Math.max(life, this.location.glow?.() ?? 0, this.mode === 'camera' ? 0.85 : 0, this.mode === 'print' ? 0.55 : 0));
     this.sound.update();
     this.stepHud(dt);
+    // Лист — лише коли колесо вже розгорілось; після перезавантаження він теж дочекається.
+    if (this.place === FINALE && this.mode === 'explore' && !this.progress.letter && this.location.glow?.() === 1) void this.giveLetter();
   }
 
   private stepWalk(walk: Walk, dt: number): void {
@@ -692,6 +897,12 @@ export class Game {
       const distance = Math.hypot(p.at.x - this.eye.x, p.at.z - this.eye.z);
       return [{ id: p.id, label: p.label, x: at.x, y: at.y, scale: Math.min(1.25, Math.max(0.5, 13 / distance)) }];
     }), this.width);
+    this.hud.setFrames((this.location.framesAt?.(this.point.id) ?? []).flatMap(({ id, corners }) => {
+      const [a, b] = corners.map((corner) => this.engine.project(corner));
+      const words = this.album().find((frame) => frame.id === id);
+      if (!a || !b || !words) return [];
+      return [{ id, label: FINALE_WORDS.frame(words.caption), x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) }];
+    }));
     const guide = this.guideAt(this.point);
     const at = this.engine.project({ x: guide.x, y: 0.5, z: guide.z });
     const distance = Math.hypot(guide.x - this.eye.x, guide.z - this.eye.z);

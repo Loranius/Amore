@@ -78,12 +78,20 @@ vec3 quietSky(vec3 d) {
 }
 vec3 liveSky(vec3 d) {
   float h = max(d.y, 0.0);
+#ifdef DUSK
+  // Сонце щойно сіло: над обрієм ще жарина, вище — синє, що густішає на очах.
+  float west = dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))) * 0.5 + 0.5;
+  vec3 ember = mix(vec3(0.085, 0.085, 0.165), vec3(0.62, 0.235, 0.115), west * west * west);
+  vec3 violet = mix(vec3(0.040, 0.058, 0.135), vec3(0.150, 0.092, 0.170), west * west);
+  return mix(mix(ember, violet, smoothstep(0.0, 0.22, h)), vec3(0.010, 0.020, 0.062), smoothstep(0.12, 0.62, h));
+#else
   float toSun = dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))) * 0.5 + 0.5;
   vec3 horizon = mix(vec3(0.62, 0.50, 0.42), vec3(1.12, 0.74, 0.36), toSun);
   vec3 middle = mix(vec3(0.27, 0.36, 0.50), vec3(0.46, 0.44, 0.46), toSun);
   vec3 zenith = vec3(0.070, 0.165, 0.40);
   vec3 c = mix(horizon, middle, smoothstep(0.0, 0.26, h));
   return mix(c, zenith, smoothstep(0.14, 0.72, h));
+#endif
 }
 vec3 horizonColor(vec3 d, float life) {
   vec3 flat_ = normalize(vec3(d.x, max(d.y, 0.0) * 0.45, d.z));
@@ -152,6 +160,18 @@ void main() {
   vec3 still = quietSky(d) * mix(1.0, 0.62 + 0.78 * cloud, veil * 0.85);
   still += vec3(0.16, 0.17, 0.165) * smoothstep(0.86, 1.0, s);
   vec3 live = still;
+#ifdef DUSK
+  live = liveSky(d);
+  vec3 dimCloud = mix(vec3(0.030, 0.036, 0.075), vec3(0.42, 0.165, 0.130), pow(max(dot(d, uSunDir) * 0.5 + 0.5, 0.0), 4.0));
+  float veiled = smoothstep(0.50, 0.84, cloud) * veil;
+  live = mix(live, dimCloud, veiled * 0.7);
+  // Зорі: рідкі, рівні й ледь тремтять; хмара їх ховає.
+  vec2 dome = d.xz / (d.y + 0.35) * 46.0;
+  vec2 cell = floor(dome);
+  float star = step(0.955, knot(cell + 300.0));
+  float shine = smoothstep(0.16, 0.0, length(fract(dome) - 0.5 - 0.28 * (vec2(knot(cell + 700.0), knot(cell + 900.0)) - 0.5)));
+  live += vec3(0.75, 0.80, 1.0) * star * shine * (0.45 + 0.30 * sin(uTime * 1.3 + knot(cell) * 40.0)) * smoothstep(0.10, 0.42, d.y) * (1.0 - veiled);
+#else
   if (life > 0.001) {
     live = liveSky(d);
     float cover = smoothstep(0.46, 0.80, cloud) * veil;
@@ -160,6 +180,7 @@ void main() {
     live += vec3(1.5, 0.80, 0.30) * pow(max(s, 0.0), 9.0) * 0.55;
     live += vec3(6.0, 4.2, 2.2) * smoothstep(0.9972, 0.9986, s);
   }
+#endif
   gl_FragColor = vec4(finish(mix(still, live, life), life), 1.0);
 }
 `;

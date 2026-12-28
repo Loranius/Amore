@@ -167,7 +167,8 @@ export class Stage {
     const life = (target: PhotoTarget) => frame.life.get(target.id) ?? 0;
     const wave = Math.max(0, ...this.targets.filter(({ kind }) => kind === 'artefact').map(life));
     const alive = this.targets.filter((target) => life(target) > 0);
-    this.outside = wave === 1 ? 'then' : wave > 0 ? 'border' : alive.length > 0 ? 'islands' : 'now';
+    // Без знахідок місце живе від початку.
+    this.outside = wave === 1 || this.targets.length === 0 ? 'then' : wave > 0 ? 'border' : alive.length > 0 ? 'islands' : 'now';
     if (this.outside === 'islands') this.settleIslands(alive);
     this.dog.update(frame);
     this.dogShadow.position.set(this.dog.position.x, 0, this.dog.position.z);
@@ -179,7 +180,7 @@ export class Stage {
   }
 
   rehearse(compile: () => void): void {
-    for (const state of ['border', 'then', 'now'] as const) {
+    for (const state of this.targets.length === 0 ? ['then'] as const : ['border', 'then', 'now'] as const) {
       this.show(state);
       compile();
     }

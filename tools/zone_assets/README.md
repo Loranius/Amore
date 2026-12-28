@@ -154,6 +154,30 @@ python $Z/reaktor.py $W pack $G
 скільки їхнього світла вважати повним — `FULL`. Споруда велика, тож густота карти світла спадає з відстанню від точок
 огляду (`weight`): зміниш точки — запечи знову.
 
+## Фотоательє
+
+```bash
+G=src/features/zone/locations/labor/assets
+node scripts/live/zone-frames.mjs $W/frames       # кадри самої гри для стін, плівки й контактного аркуша
+python $Z/textures_labor.py $W/tex-lab $W/frames  # тло, атлас кадрів
+for E in now then; do                             # `now` заразом будує проявник і вулицю за вітриною
+  python $Z/labor.py $W build $E
+  python $Z/labor.py $W bake 1536 28 $E
+done
+python $Z/labor.py $W pack $G
+```
+
+## Вечір на площі
+
+```bash
+python $Z/evening.py $W plan                      # точки, мотузки, лампи → final/places.json
+for T in near ground; do python $Z/scene.py $W bake $T 12 dusk; done
+python $Z/evening.py $W pack src/features/zone/locations/final/assets
+```
+
+Сітки й рослини беруться готові з Прип'яті: перебудував її — запечи й вечір. Зрушив стовпчик, мотузку чи лампу —
+теж. Провідницю й підписи точок можна рухати без запікання.
+
 ## Що пам'ятати
 
 Змінилась форма чи рослини — світло запекти знову. `places.json` кожного місця спільний із грою: точки огляду,

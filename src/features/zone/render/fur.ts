@@ -50,6 +50,9 @@ void main() {
 
   float wrap = max((dot(n, uSunDir) + 0.35) / 1.35, 0.0);
   vec3 alive = base * (mix(vec3(0.42, 0.31, 0.33), vec3(0.50, 0.56, 0.86), up) * grounded + vec3(2.9, 1.8, 0.9) * wrap * wrap);
+#ifdef DUSK
+  alive = base * (vec3(0.30, 0.34, 0.62) * (0.4 + 0.6 * up) + vec3(3.0, 1.75, 0.80) * (0.25 + 0.75 * wrap) * lifeAt(vWorld)) * grounded;
+#endif
   // Проти сонця край шерсті загоряється.
   float back = max(dot(view, uSunDir), 0.0);
   alive += vec3(1.5, 0.86, 0.38) * rim * (0.16 + 0.9 * back * back) * vStrand.x;
