@@ -11,6 +11,8 @@
 //   node scripts/live/zone-play.mjs photo     Прип'ять: квитанція, букет, хвиля, перезавантаження
 //   node scripts/live/zone-play.mjs flat      квартира: переїзд із Прип'яті, оголошення, перезавантаження, рецепт на кухні
 //   node scripts/live/zone-play.mjs dresser   квартира: вітальня, спальня, трюмо, хвиля
+//   node scripts/live/zone-play.mjs pool      басейн: переїзд із квартири, правила, перезавантаження, вікна, картка косметолога
+//   node scripts/live/zone-play.mjs mask      басейн: вишка, маска, хвиля, вода
 // Кадри — .live/zone/play-*.png
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
@@ -20,7 +22,7 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 /** Закрита перша справа: без неї далі не пускають. */
@@ -28,6 +30,7 @@ const GATE = ['dyt-permit', 'dyt-report', 'dyt-kit'];
 const FOREST = [...GATE, 'lis-leaflet', 'lis-waybill', 'lis-cream'];
 const GRAB = [...FOREST, 'kiv-notice', 'kiv-card', 'kiv-laser'];
 const CITY = [...GRAB, 'pripyat-poster', 'pripyat-receipt', 'pripyat-bouquet'];
+const FLAT = [...CITY, 'kva-notice', 'kva-recipe', 'kva-dresser'];
 mkdirSync(OUT, { recursive: true });
 const server = await serveZone(5197);
 const { url } = server;
@@ -482,8 +485,59 @@ async function play(part) {
     await shot('q10-alive');
   }
 
+  async function pool() {
+    await seed({ place: 'kvartyra', briefed: ['kvartyra'], point: 'bedroom', memories: FLAT });
+    await begin();
+    await mode('explore');
+    await tap('.zone-next-case');
+    await mode('talk');
+    await page.waitForTimeout(700);
+    await shot('l1-dog');
+    await talkThrough();
+    await mode('explore');
+    await standsAt('foyer');
+    await collect('l2-rules');
+    await caseSays('1/3');
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await standsAt('foyer');
+    await go('Під вікнами');
+    await page.waitForTimeout(600);
+    await shot('l3-windows');
+    await go('Вхід до зали');
+    await go('Під балконом');
+    await collect('l4-card');
+    await caseSays('2/3');
+  }
+
+  async function mask() {
+    await seed({ place: 'lazurnyi', briefed: ['lazurnyi'], point: 'balcony', memories: [...FLAT, 'laz-rules', 'laz-card'] });
+    await begin();
+    await mode('explore');
+    await go('Вишка');
+    await page.waitForTimeout(600);
+    await shot('l5-tower');
+    await photograph('l6-mask');
+    await page.waitForTimeout(5500);
+    await shot('l7-memory');
+    await tap('.zone-print-done');
+    await mode('walk');
+    await waveReaches('laz-mask', 0.35);
+    await shot('l8-wave');
+    await waveReaches('laz-mask', 1);
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await caseSays('3/3');
+    await go('Під балконом');
+    await page.waitForTimeout(600);
+    await shot('l9-alive');
+  }
+
   try {
-    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser }[part]();
+    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());

@@ -14,6 +14,8 @@
 | Ківш, кран, вантажівки, вагончик, маніпула, папери справи ківша | власні, `tools/zone_assets/kivsh.py`, `locations/kivsh/papers.ts` | власне |
 | Кімнати, меблі, трюмо, косметика, кіт, папери справи квартири | власні, `tools/zone_assets/kvartyra.py`, `cat.py`, `locations/kvartyra/papers.ts` | власне |
 | Відбитки в дзеркалах трюмо | власні: кадри самої гри, `scripts/live/zone-mirror.mjs`, `tools/zone_assets/mirror.py` | власне |
+| Обрис басейну «Лазурний», будинки й дороги довкола (`locations/lazurnyi/places.json`, `laz.bin`) | © учасники [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL 1.0 |
+| Зала басейну, вишка, годинник, маска, вода, папери справи «Лазурного» | власні, `tools/zone_assets/lazurnyi.py`, `textures_lazurnyi.py`, `render/water.ts`, `locations/lazurnyi/papers.ts` | власне |
 | Таблички, поїзд, туба крему, папери справи Рудого лісу | власні, `tools/zone_assets/lis.py`, `locations/lis/papers.ts` | власне |
 | Будівлі, парк, букет, папери справи | власні, `tools/zone_assets/`, `locations/pripyat/papers.ts` | власне |
 | Фактури, рослини, хмари, запечене світло | власні, створені кодом у `tools/zone_assets/` | власне |

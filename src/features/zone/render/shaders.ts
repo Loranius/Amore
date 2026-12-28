@@ -91,6 +91,20 @@ vec3 horizonColor(vec3 d, float life) {
 }
 `;
 
+/** Сонячна сітка, яку вода кидає на дно, а від неї — на стелю. */
+export const RIPPLES = /* glsl */ `
+float ripples(vec2 p, float time) {
+  vec2 q = p;
+  float sum = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float k = float(i);
+    q += vec2(sin(q.y * 1.7 + time * (0.9 + k * 0.2) + k * 2.1), cos(q.x * 1.9 - time * (0.7 + k * 0.25) + k)) * 0.42;
+    sum += 1.0 / (0.12 + abs(sin(q.x * 1.45 + k) + cos(q.y * 1.3 - k)));
+  }
+  return min(sum * 0.11, 1.6);
+}
+`;
+
 export const FINISH = /* glsl */ `
 vec3 finish(vec3 c, float life) {
   c *= mix(1.0, uDim, 1.0 - uLens);

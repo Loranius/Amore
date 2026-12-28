@@ -10,7 +10,7 @@
 // потрібні, тільки поки між ними лежить межа (`CUT`): тоді кожне відкидає
 // чужий бік. Без межі `discard` у шейдері нема навмисно — він забирає в
 // телефона дешеве відсіювання закритих пікселів.
-import { COMMON, FINISH, MAX_ZONES, SKY } from './shaders';
+import { COMMON, FINISH, MAX_ZONES, RIPPLES, SKY } from './shaders';
 
 /** Туман обох світів: тихий ховає далекі квартали, живий — золотить їх. */
 export const HAZE = /* glsl */ `
@@ -22,7 +22,7 @@ vec3 haze(vec3 c, vec3 view, float dist, float height, float life) {
 }
 `;
 
-const EPOCH = /* glsl */ `
+export const EPOCH = /* glsl */ `
 /** Наскільки край плями тут далі чи ближче за рівне коло, метрів. */
 float roughAt(vec3 p) {
   p *= uSeam;
@@ -56,7 +56,7 @@ float standsAt(vec3 root) {
 `;
 
 /** Лише для фрагментів: чуже місто відкидаємо, своє має сталу міру життя. */
-const OWN_LIFE = /* glsl */ `
+export const OWN_LIFE = /* glsl */ `
 #ifdef ROOTED
 varying float vRooted;
 #endif
@@ -168,6 +168,9 @@ ${FINISH}
 ${EPOCH}
 ${OWN_LIFE}
 ${LIT}
+#ifdef RIPPLED
+${RIPPLES}
+#endif
 void main() {
   vec3 toEye = cameraPosition - vWorld;
   float dist = length(toEye);
@@ -200,6 +203,10 @@ void main() {
   vec3 l = vec3(mix(0.42, 1.0, up) * mix(0.72, 1.0, smoothstep(0.0, 5.0, vWorld.y)), max(dot(n, uSunDir), 0.0), 0.10 * (1.0 - up));
 #endif
   vec3 c = litBy(base, l, life);
+#ifdef RIPPLED
+  // Сонце, відбите водою: повільна сітка на стелі й стінах.
+  c += base * vec3(0.95, 0.80, 0.58) * ripples(vWorld.xz * 0.8 + vWorld.y * 0.5, uTime * 0.8) * 0.16;
+#endif
 #ifdef FACADE
   // Шибки: у текстурі їх позначено прозорістю. Світиться кожна четверта.
   float pane = smoothstep(0.75, 0.55, map.a);

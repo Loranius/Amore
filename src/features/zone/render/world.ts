@@ -9,6 +9,7 @@ import {
 import {
   FOLIAGE_FRAGMENT, FOLIAGE_VERTEX, GLASS_FRAGMENT, MIRROR_FRAGMENT, TERRAIN_FRAGMENT, TERRAIN_VERTEX, TEXTURED_FRAGMENT, TEXTURED_VERTEX,
 } from './textured';
+import { WATER_FRAGMENT } from './water';
 
 /** Чим обклеєно й чим освітлено поверхню з фактурою. */
 export interface Textured {
@@ -33,8 +34,29 @@ export interface Textured {
   readonly paint?: readonly [number, number, number];
   /** Щойно пофарбоване: іржавий тон вершин лишає тільки світлотінь. */
   readonly fresh?: boolean;
+  /** Стеля чи стіна над водою: сонце кидає сюди рухому сітку. */
+  readonly rippled?: boolean;
   /** Знахідка: світиться сама й кольорова навіть у тиші. */
   readonly treasure?: boolean;
+}
+
+/** Зала з ванною: вода сама рахує, що в ній відбилось і що під нею. Метри, осі гри. */
+export interface Pool {
+  /** Плитка дна. */
+  readonly map: THREE.Texture;
+  /** x і z ванни: від і до. */
+  readonly tank: readonly [x0: number, z0: number, x1: number, z1: number];
+  /** Чотири зломи дна: x і висота. */
+  readonly floor: readonly (readonly [x: number, y: number])[];
+  readonly lanes: number;
+  /** Довжина, ширина, висота стелі біля вікон, її нахил. */
+  readonly hall: readonly [length: number, width: number, top: number, slope: number];
+  /** Скляна стіна: крок колон, ширина колони, низ вікон, відступ верху від стелі. */
+  readonly bays: readonly [step: number, column: number, sill: number, beam: number];
+  /** Два вікна торців: z від і до. */
+  readonly ends: readonly [number, number, number, number];
+  /** Висоти поперечин. */
+  readonly tiers: readonly [number, number];
 }
 
 /** `now` — місто, яке стоїть зараз; `then` — воно ж, поки було цілим. */
@@ -114,12 +136,12 @@ export class WorldMaterials {
   }
 
   textured(options: Textured, cut = false): THREE.ShaderMaterial {
-    const { map, light, lit, rooted, flat, facade, cabin, double, treasure, epoch, paint, fresh } = options;
+    const { map, light, lit, rooted, flat, facade, cabin, double, rippled, treasure, epoch, paint, fresh } = options;
     return this.make(TEXTURED_VERTEX, TEXTURED_FRAGMENT, {
       uniforms: { uMap: { value: map }, uLight: { value: light ?? null }, uPaint: { value: new THREE.Vector3(...(paint ?? [1, 1, 1])) } },
       defines: {
         ...(light ? { BAKED: '' } : {}), ...(lit ? { LIT_VERTICES: '' } : {}), ...(rooted ? { ROOTED: '' } : {}), ...(flat ? { FLAT: '' } : {}), ...(facade ? { FACADE: '' } : {}),
-        ...(cabin ? { CABIN: '' } : {}), ...(treasure ? { TREASURE: '' } : {}), ...(fresh ? { FRESH: '' } : {}), ...seasons(epoch, cut),
+        ...(cabin ? { CABIN: '' } : {}), ...(rippled ? { RIPPLED: '' } : {}), ...(treasure ? { TREASURE: '' } : {}), ...(fresh ? { FRESH: '' } : {}), ...seasons(epoch, cut),
       },
       side: treasure || double ? THREE.DoubleSide : THREE.FrontSide,
     }, treasure ? 0.7 : 0);
@@ -133,6 +155,16 @@ export class WorldMaterials {
   glass(cut = false): THREE.ShaderMaterial {
     return this.make(TEXTURED_VERTEX, GLASS_FRAGMENT, {
       defines: seasons('then', cut), transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    });
+  }
+
+  water({ map, tank, floor, lanes, hall, bays, ends, tiers }: Pool, cut = false): THREE.ShaderMaterial {
+    return this.make(TERRAIN_VERTEX, WATER_FRAGMENT, {
+      defines: seasons('then', cut),
+      uniforms: {
+        uMap: { value: map }, uTank: { value: new THREE.Vector4(...tank) }, uFloor: { value: floor.map(([x, y]) => new THREE.Vector2(x, y)) }, uLanes: { value: lanes },
+        uHall: { value: new THREE.Vector4(...hall) }, uBays: { value: new THREE.Vector4(...bays) }, uEnds: { value: new THREE.Vector4(...ends) }, uTiers: { value: new THREE.Vector2(...tiers) },
+      },
     });
   }
 

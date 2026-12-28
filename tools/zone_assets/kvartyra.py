@@ -18,6 +18,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 sys.path.insert(0, str(Path(__file__).parent))
+from blocks import block  # noqa: E402
 from indoors import Loose, Room, arrays, bar, lathe, pillow, shone  # noqa: E402
 from kit import SIZES, Frame, Kit, pack as chart  # noqa: E402
 from packing import Packer  # noqa: E402
@@ -367,18 +368,9 @@ def phone(k, q):
 # ── За вікном ─────────────────────────────────────────────
 def outside():
     """Двір п'ятьма поверхами нижче: панельні будинки, які видно з вікон на фото. Світла тут не печемо: далеко."""
-    k = Kit(6); g = GROUND
-    def block(x, y, along, length, floors, deep, boxes):
-        f = Frame((x, y), along, g); h = floors * 2.9 + .9; fac = 'facade'
-        for q, L in ((f, length), (f.turn(length, 0, True), deep), (f.turn(length, deep, True).turn(0, 0, False).turn(0, 0, True), length), (f.turn(0, 0, True), 0)):
-            if L: k.quad(q, 0, L, .9, h, 0, fac if L == length else 'panel', 1.0); k.quad(q, 0, L, 0, .9, -.02, 'panel', .7)
-        k.poly([f(0, 0, h), f(length, 0, h), f(length, deep, h), f(0, deep, h)], 'roof'); k.box(f, -.1, length + .1, -.12, .2, h - .1, h + .45, 'panel', .9, skip='b'); k.quad(f.turn(length, 0, True), 0, deep, 0, h, 0, 'panel')
-        end = Frame(f(0, deep, 0)[:2], -f.d[:2], g); k.quad(end, 0, deep, 0, h, 0, 'panel')
-        for i in range(boxes): a = length * (i + .5) / boxes; k.box(f, a - 2.2, a + 2.2, 3, 8, h, h + 2.6, 'panel', .95, skip='b')
-        for i in range(int(length // 12.8)):
-            for fl in range(1, floors): a = i * 12.8 + 6.4; z = .9 + fl * 2.9; k.box(f, a - 1.5, a + 1.5, -1.05, 0, z - .16, z + .92, 'panel', (1.0, .98, .95) if fl % 2 else (.86, .9, .92), skip='k')
+    k = Kit(6); g = GROUND; put = lambda *q: block(k, g, *q)
     # Наш будинок дивиться на південь, тож лице сусідів — на північ: уздовж −x.
-    block(20, -46, (-1, .06), 51.2, 5, 12, 0); block(-30, -104, (-1, .16), 51.2, 9, 12, 3); block(52, -112, (-1, -.05), 38.4, 9, 12, 2); block(-88, -58, (-.35, 1), 38.4, 5, 12, 0); block(74, -40, (-.2, -1), 51.2, 5, 12, 0)
+    put(20, -46, (-1, .06), 51.2, 5, 12, 0); put(-30, -104, (-1, .16), 51.2, 9, 12, 3); put(52, -112, (-1, -.05), 38.4, 9, 12, 2); put(-88, -58, (-.35, 1), 38.4, 5, 12, 0); put(74, -40, (-.2, -1), 51.2, 5, 12, 0)
     out = arrays(k.faces); np.savez(OUT / 'kva-far.npz', **{f'{m}/{q}': v for m, d in out.items() for q, v in d.items()}); print('далина', sum(len(d['idx']) for d in out.values()))
     cells = json.loads((OUT / 'leaves.json').read_text()); names = list(cells); r = np.random.default_rng(15); road = [(-60, 60, -24, -19)]
     for epoch in ('now', 'then'):

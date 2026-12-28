@@ -56,6 +56,11 @@ export const placeholderContent: ContentSource = {
         photo: placeholderPhoto('Тут буде наше фото'),
         caption: 'Тут буде підпис до цього спогаду.',
       }],
+      ['laz-mask', {
+        id: 'laz-mask',
+        photo: placeholderPhoto('Тут буде наше фото'),
+        caption: 'Тут буде підпис до цього спогаду.',
+      }],
     ]),
   }),
 };

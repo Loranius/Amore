@@ -108,9 +108,10 @@ def calm(light, at, nor, has, reach=.05, near=20):
     d, i = tree.query(key, k=near, distance_upper_bound=reach * 3, workers=-1); ok = np.isfinite(d); w = np.where(ok, np.exp(-(np.where(ok, d, 0) / reach) ** 2), 0); s = w.sum(1); out[has] = np.where(s > 0, (src[np.where(ok, i, 0)] * w).sum(1) / np.maximum(s, 1e-9), val); return out
 
 
-def shone(parts, blockers, windows, sun, still, samples, size, fills=(), bounces=6):
+def shone(parts, blockers, windows, sun, still, samples, size, fills=(), bounces=6, reach=.05):
     """Небо, сонце й відбите — окремими картами. `fills` — (x, y, z, ват): лампи; у тиші — слабке світло, без якого передпокій
-    лишився б чорним, у цілому часі — справжні плафони (тепле, тож іде до відбитого). `windows` — (рамка, a0, a1, z0, z1): крізь них Cycles шукає небо."""
+    лишився б чорним, у цілому часі — справжні плафони (тепле, тож іде до відбитого). `windows` — (рамка, a0, a1, z0, z1): крізь них Cycles шукає небо. `reach` — на скільки метрів
+    згладжується шум: для зали, де тексель більший, і радіус більший."""
     s = begin(samples); s.cycles.max_bounces = bounces; s.cycles.diffuse_bounces = bounces; s.render.threads = 2
     P, N, L, I, C, b = [], [], [], [], [], 0
     for d in parts: P.append(d['pos']); N.append(d['nor']); L.append(d['lm']); I.append(d['idx'] + b); C.append(d['albedo']); b += len(d['pos'])
@@ -127,4 +128,4 @@ def shone(parts, blockers, windows, sun, still, samples, size, fills=(), bounces
         for x, y, z, watts in fills: lamp = bpy.data.lights.new('fill', 'POINT'); lamp.energy = watts; lamp.shadow_soft_size = .25; q = bpy.data.objects.new('fill', lamp); q.location = (x, y, z); s.collection.objects.link(q)
         bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, **options); i = 0 if still else 2; res[i] = res[i] + read()
     at, nor, has = texels(P, N, L, I, size); print('@@ карта', size, 'зайнято', round(float(has.mean()), 2))
-    return [calm(r, at, nor, has) if i != 1 and r.any() else r for i, r in enumerate(res)]
+    return [calm(r, at, nor, has, reach) if i != 1 and r.any() else r for i, r in enumerate(res)]

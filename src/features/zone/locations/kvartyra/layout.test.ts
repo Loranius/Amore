@@ -1,78 +1,20 @@
 // Чи проходиться квартира. Ресурси — ті самі файли, що їдуть на телефон.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { routeTo } from '../../core/route';
-import { readPack } from '../../render/assets';
 import { buildFoliage } from '../../render/foliage';
 import { MAX_ZONES } from '../../render/shaders';
+import { along, blocked, clearance, packFrom, triangles, type Flat } from '../testkit';
 import type { FlatHeader } from './index';
 import { doorways, DRESSER, POINTS, roomAt, TARGETS } from './layout';
 import places from './places.json';
 
 const LOCATIONS = 'src/features/zone/locations';
 const ASSETS = `${LOCATIONS}/kvartyra/assets`;
-const raw = gunzipSync(readFileSync(`${ASSETS}/kva.bin`));
-const pack = readPack<FlatHeader>(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
+const pack = packFrom<FlatHeader>(`${ASSETS}/kva.bin`);
 const byId = new Map(POINTS.map((point) => [point.id, point]));
 const EPOCHS = ['now', 'then'] as const;
-type Epoch = (typeof EPOCHS)[number];
-type Flat = { readonly x: number; readonly z: number };
-type Point = readonly [x: number, y: number, z: number];
-type Triangle = readonly [Point, Point, Point];
-
-function triangles(epoch: Epoch): Triangle[] {
-  const out: Triangle[] = [];
-  for (const { name } of pack.header.meshes.filter((mesh) => mesh.name.startsWith(`${epoch}/`))) {
-    const geometry = pack.geometry(name);
-    const at = geometry.getAttribute('position');
-    const index = geometry.getIndex()!;
-    const corner = (i: number): Point => [at.getX(index.getX(i)), at.getY(index.getX(i)), at.getZ(index.getX(i))];
-    for (let i = 0; i < index.count; i += 3) out.push([corner(i), corner(i + 1), corner(i + 2)]);
-  }
-  return out;
-}
-const flat = { now: triangles('now'), then: triangles('then') };
-
-/** Відстань по плану до всього, що стоїть між низом і верхом. Довгі грані поділено, щоб крізь стіну не «пройти». */
-function clearance(epoch: Epoch, low: number, high: number): (at: Flat) => number {
-  const spots: Flat[] = [];
-  for (const triangle of flat[epoch]) {
-    const heights = triangle.map(([, y]) => y);
-    if (Math.max(...heights) < low || Math.min(...heights) > high) continue;
-    for (const [i, a] of triangle.entries()) {
-      const b = triangle[(i + 1) % 3]!;
-      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.1) || 1;
-      for (let k = 0; k <= n; k += 1) {
-        const y = a[1] + ((b[1] - a[1]) * k) / n;
-        if (y >= low && y <= high) spots.push({ x: a[0] + ((b[0] - a[0]) * k) / n, z: a[2] + ((b[2] - a[2]) * k) / n });
-      }
-    }
-  }
-  return ({ x, z }) => spots.reduce((best, spot) => Math.min(best, Math.hypot(spot.x - x, spot.z - z)), Infinity);
-}
-
-/** Чи затуляє щось промінь від ока до речі: перетин відрізка з трикутниками (Мьоллер — Трумбор). */
-function blocked(epoch: Epoch, eye: Point, at: Point): boolean {
-  const dir = [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]] as const;
-  const cross = (a: Point, b: Point): Point => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const less = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  return flat[epoch].some(([a, b, c]) => {
-    const e = less(b, a), f = less(c, a), p = cross(dir, f), det = dot(e, p);
-    if (Math.abs(det) < 1e-9) return false;
-    const t = less(eye, a), u = dot(t, p) / det, q = cross(t, e), v = dot(dir, q) / det, s = dot(f, q) / det;
-    return u >= 0 && v >= 0 && u + v <= 1 && s > 0.02 && s < 0.95;
-  });
-}
-
-function* along(path: readonly Flat[], step = 0.1): Generator<Flat> {
-  for (const [i, to] of path.slice(1).entries()) {
-    const from = path[i]!;
-    const length = Math.hypot(to.x - from.x, to.z - from.z);
-    for (let d = 0; d <= length; d += step) yield { x: from.x + ((to.x - from.x) * d) / length, z: from.z + ((to.z - from.z) * d) / length };
-  }
-}
+const flat = { now: triangles(pack, 'now/'), then: triangles(pack, 'then/') };
 
 describe('квартира проходиться', () => {
   it('переходи двобічні, і до кожної знахідки є дорога з кожної точки', () => {
@@ -85,7 +27,7 @@ describe('квартира проходиться', () => {
   });
 
   it.each(EPOCHS)('%s: голова й плечі не чіпляють ні стін, ні меблів — ні в точках, ні дорогою', (epoch) => {
-    const near = clearance(epoch, 0.35, 2);
+    const near = clearance(flat[epoch], 0.35, 2);
     for (const from of POINTS) {
       expect(near(from.at), from.id).toBeGreaterThan(0.55);
       // Кут ближньої площини камери — за 15 см від ока: ближчий одвірок просвічував би наскрізь.
@@ -96,7 +38,7 @@ describe('квартира проходиться', () => {
   });
 
   it.each(EPOCHS)('%s: провідниця сидить на вільному місці, а з кімнати в кімнату ходить дверима', (epoch) => {
-    const near = clearance(epoch, 0.1, 0.6);
+    const near = clearance(flat[epoch], 0.1, 0.6);
     for (const from of POINTS) {
       const post = from.post!;
       expect(roomAt(post), from.id).toBe(roomAt(from.at));
@@ -123,7 +65,7 @@ describe('квартира проходиться', () => {
         if (inside) expect(distance, id).toBeLessThan(reach);
         if (inside) expect(distance, id).toBeGreaterThan(2.2);
         // Аркуш прикладено до стіни, тож дивимось на крок перед ним.
-        expect(blocked(epoch, [point.at.x, point.at.y, point.at.z], [at.x, at.y, at.z]), `${id} із ${point.id}`).toBe(!inside);
+        expect(blocked(flat[epoch], [point.at.x, point.at.y, point.at.z], [at.x, at.y, at.z]), `${id} із ${point.id}`).toBe(!inside);
       }
     }
   });
