@@ -227,10 +227,10 @@ html, body {
 }
 [data-mode='print'] .zone-print { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .zone-print-card {
-  position: relative; width: min(82vw, 50dvh, 400px); padding: 13px 13px 0; background: var(--paper); border-radius: var(--radius-hair); box-shadow: 0 20px 50px rgb(0 0 0 / .5);
+  position: relative; width: min(82vw, 48dvh, 400px); padding: 13px 13px 0; background: var(--paper); border-radius: var(--radius-hair); box-shadow: 0 20px 50px rgb(0 0 0 / .5);
   transform: translateY(60dvh) rotate(7deg);
 }
-[data-mode='print'] .zone-print-card { transform: rotate(-1.6deg); transition: transform .9s cubic-bezier(.16,.9,.24,1); }
+[data-mode='print'] .zone-print-card { transform: rotate(-1.6deg); transition: transform .9s cubic-bezier(.16,.9,.24,1), background-color 1.1s ease-out; }
 .zone-print-frame { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #2b2a2c; }
 .zone-print-shot canvas, .zone-print-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .zone-print-caption {
@@ -248,9 +248,14 @@ html, body {
 
 /* ── Темна кімната: червоне світло й папір під пальцем ── */
 .zone-print.is-red { background: rgb(38 5 3 / .94); }
-.zone-print-card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #ff4a2e; mix-blend-mode: multiply; pointer-events: none; opacity: 0; transition: opacity 1.1s ease-out; }
-.is-red .zone-print-card::after { opacity: 1; }
-.zone-paper { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+/* Без змішування шарів: рушій Safari малював замість нього суцільний червоний аркуш. Папір і кадр
+   під червоним світлом намальовано червоними одразу (`ui/paper.ts`, `ui/print.ts`). */
+.zone-print-card { transition: background-color 1.1s ease-out; }
+.is-red .zone-print-card { background-color: #f5462a; }
+.is-red .zone-print-caption { color: #33090a; }
+.zone-safelight { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); opacity: 0; transition: opacity 1.1s ease-out; }
+.is-red .zone-safelight { opacity: 1; transition: none; }
+.zone-paper { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); touch-action: none; cursor: grab; }
 .is-developed .zone-print-caption { animation: zone-ink .9s ease-out both; }
 .is-developed .zone-print-done { animation: zone-ink .5s .4s ease-out both; }
 .zone-print-actions { min-height: 108px; display: flex; flex-direction: column; align-items: center; gap: 8px; }

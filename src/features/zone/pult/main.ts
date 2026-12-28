@@ -61,7 +61,12 @@ class Pult {
     play.href = this.page(`o=${key}`);
     play.textContent = 'Пройти гру самому';
     const self = element('section', '');
-    self.append(play, text('p', 'pult-note', 'За цим посиланням відкрито все, а твій прогрес у сховище не йде.'));
+    const check = element('a', 'pult-link');
+    check.href = new URL('zone.html?check', window.location.href).href;
+    check.textContent = 'Перевірити телефон';
+    const links = element('div', 'pult-row');
+    links.append(play, check);
+    self.append(links, text('p', 'pult-note', 'Пройти можна всю гру одразу, а твій прогрес у сховище не йде. Перевірка міряє швидкість у кожному місці на цьому телефоні.'));
     host.replaceChildren(text('h1', '', 'Пульт'), this.ready, this.stages, this.progress, photos, letter, self, this.sheet);
     this.sheet.addEventListener('click', (event) => { if (event.target === this.sheet) this.sheet.close(); });
     this.refresh();

@@ -1,0 +1,19 @@
+/* Перевірка телефона: один екран, який зручно зняти. */
+.check-card {
+  position: absolute; inset: 0; overflow-y: auto; touch-action: pan-y; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px;
+  padding: calc(var(--top) + 4px) var(--side) var(--bottom); background: var(--ink); font-size: 16px; line-height: 1.4;
+}
+.check-card:not(.check-result) { justify-content: center; gap: 16px; font-size: 18px; }
+.check-card h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 40px; line-height: .95; color: var(--paper); }
+.check-card p { margin: 0; }
+.check-card .check-bad { color: #ffb3a1; }
+.check-card table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; line-height: 1.2; }
+.check-card :is(th, td) { padding: 3px 0 4px; text-align: right; font-weight: 550; border-bottom: 1px solid #2f3c3e; }
+.check-card th { color: var(--mist-dim); }
+.check-card :is(th, td) { width: 50px; }
+.check-card :is(th, td):first-child { width: auto; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.check-card .is-slow td { color: #ffb3a1; }
+.check-parts { font-size: 13px; line-height: 1.4; color: var(--mist-dim); }
+.check-go { align-self: flex-start; flex: none; min-height: 48px; padding: 0 24px; border: 0; border-radius: var(--radius-md); background: var(--amber); color: #2b1c05; font: inherit; font-size: 17px; font-weight: 650; touch-action: manipulation; }
+.check-status { position: absolute; left: var(--side); bottom: var(--bottom); margin: 0; padding: 8px 14px 9px; border-radius: var(--radius-sm); background: rgb(19 27 29 / .78); font-weight: 600; }
+.check-insets { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }

@@ -9,6 +9,7 @@ import { demoSource, type Opened, type ZoneContent } from './content/source';
 import { UI } from './content/texts';
 import { CASES } from './content/cases';
 import { placeOf } from './core/journey';
+import { watchPace } from './core/pace';
 import { browserStore, loadProgress, recallProgress } from './core/save';
 import { Game } from './game';
 import { FINALE, PLACES } from './locations';
@@ -41,16 +42,22 @@ async function boot(): Promise<void> {
   const host = document.getElementById('zone');
   if (!host) throw new Error('zone: #zone is missing');
   const query = new URLSearchParams(window.location.search);
+  if (query.has('check')) {
+    (await import('./check')).openCheck(host);
+    return;
+  }
   const level = query.get('q');
   const store = browserStore();
   const source = query.has('demo') ? demoSource : remoteSource({ store, hash: window.location.hash });
   // Новий код у тій самій вкладці міняє лише кінець адреси: сторінка сама не перезавантажиться.
   window.addEventListener('hashchange', () => window.location.reload());
+  const rhythm = watchPace();
   const door = showLoading(host, UI.checking);
   let opened: Opened;
   try {
     opened = await source.open();
   } catch (error) {
+    rhythm.stop();
     console.info('[zone] не пустили', error);
     const refused = error instanceof NoPass;
     showFatal(host, refused ? UI.noPass : UI.loadFailed, !refused);
@@ -65,10 +72,12 @@ async function boot(): Promise<void> {
   try {
     [content, createLocation] = await Promise.all([source.content(), place.load(loading.set)]);
   } catch (error) {
+    rhythm.stop();
     console.error('[zone] не довантажилась', error);
     showFatal(host, UI.loadFailed, true);
     return;
   }
+  const pace = rhythm.stop();
   try {
     const game = new Game({
       host,
@@ -78,6 +87,7 @@ async function boot(): Promise<void> {
       place,
       createLocation,
       store,
+      pace,
       ...(level === null ? {} : { level: Number(level) || 0, lockLevel: true }),
     });
     loading.remove();

@@ -8,6 +8,29 @@ const HEIGHT = 300;
 /** Скільки папір допроявляє себе сам. */
 const SETTLE_MS = 1100;
 
+/** Колір лампи темної кімнати. */
+const LAMP = '#ff4a2e';
+
+/**
+ * Кадр під червоною лампою. Множення кольорів робить полотно, а не CSS: шари
+ * сторінки рушій Safari змішує не всюди.
+ */
+export function underLamp(canvas: HTMLCanvasElement, photo: HTMLImageElement | null): void {
+  canvas.width = WIDTH * 2;
+  canvas.height = HEIGHT * 2;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('zone: no 2d context for the lamp');
+  const { width, height } = canvas;
+  if (photo && photo.naturalWidth > 0) {
+    const scale = Math.max(width / photo.naturalWidth, height / photo.naturalHeight);
+    const w = photo.naturalWidth * scale, h = photo.naturalHeight * scale;
+    context.drawImage(photo, (width - w) / 2, (height - h) / 2, w, h);
+    context.globalCompositeOperation = 'multiply';
+    context.fillStyle = LAMP;
+  } else context.fillStyle = '#6b1a10';
+  context.fillRect(0, 0, width, height);
+}
+
 export interface PaperEvents {
   /** Палець іде папером. */
   onRub(share: number): void;
@@ -58,12 +81,13 @@ export class RubbingPaper {
     this.finger = null;
     canvas.hidden = false;
     context.globalCompositeOperation = 'source-over';
-    context.fillStyle = '#efe7d4';
+    // Кольори паперу вже під червоним світлом: змішування шарів у CSS Safari малює не всюди.
+    context.fillStyle = '#ef4326';
     context.fillRect(0, 0, WIDTH, HEIGHT);
     const wet = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
-    wet.addColorStop(0, 'rgb(255 255 255 / .5)');
-    wet.addColorStop(0.5, 'rgb(190 170 130 / .22)');
-    wet.addColorStop(1, 'rgb(150 120 80 / .3)');
+    wet.addColorStop(0, 'rgb(255 74 46 / .5)');
+    wet.addColorStop(0.5, 'rgb(190 49 23 / .22)');
+    wet.addColorStop(1, 'rgb(150 35 14 / .3)');
     context.fillStyle = wet;
     context.fillRect(0, 0, WIDTH, HEIGHT);
   }

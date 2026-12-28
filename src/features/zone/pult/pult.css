@@ -59,3 +59,4 @@ body { font-family: var(--text); color: var(--mist); background: var(--ink); fon
 .pult-qr canvas { width: 100%; height: auto; image-rendering: pixelated; }
 #pult .pult-qr button, .pult-qr .pult-link { background: #dfd6c2; color: var(--paper-ink); }
 #pult .pult-qr .pult-link { background: var(--amber); color: #2b1c05; }
+#pult .pult-row + .pult-note { margin-top: 10px; }

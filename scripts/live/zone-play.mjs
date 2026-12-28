@@ -26,6 +26,7 @@
 //   node scripts/live/zone-play.mjs letter    площа: колесо, лист, головна думка, перезавантаження, перечитати
 //   node scripts/live/zone-play.mjs door      перепустка: без неї, чужа, ранкова; фото зі сховища, копія прогресу, другий телефон
 //   node scripts/live/zone-play.mjs news      етапи: ранок закрито, новини, наступний етап; без зв'язку; новий код у тій самій вкладці
+//   node scripts/live/zone-play.mjs phone     перевірка телефона: два місця, таблиця, пам'ять звільнено, прогресу гри не чіпає
 // Кадри — .live/zone/play-*.png
 import { chromium } from 'playwright-core';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -36,7 +37,7 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'rub', 'evening', 'letter', 'door', 'news'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'rub', 'evening', 'letter', 'door', 'news', 'phone'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 /** Закрита перша справа: без неї далі не пускають. */
@@ -923,6 +924,22 @@ async function play(part) {
   const says = (words, selector = '.zone-speech-text') => page.waitForFunction(([s, w]) => document.querySelector(s)?.textContent.includes(w), [selector, words], { timeout: 45000 });
   const refused = () => { for (let i = errors.length - 1; i >= 0; i -= 1) if (/401|INTERNET_DISCONNECTED/.test(errors[i])) errors.splice(i, 1); };
 
+  async function phone() {
+    await vault(page.context(), { desk: 0, progress: null, photos: 0, offline: false });
+    await page.goto(url.replace('demo&', 'check=noha,final&'));
+    await page.evaluate(() => localStorage.setItem('zone:progress:v1', '{"version":1,"met":true}'));
+    await page.locator('.check-go').tap();
+    await page.waitForSelector('.check-result, .check-card h1:has-text("зупинилась")', { timeout: 120000 });
+    refused();
+    await page.screenshot({ path: `${OUT}/play-x1-phone.png` });
+    const said = await page.locator('.check-card').innerText();
+    if (await page.locator('.check-result tr').count() !== 3) throw new Error(`перевірка телефона: ${said}`);
+    for (const words of ['Пам’ять прогресу: так', 'Пам’ять фото: так', 'Сховище: так', ': 0 форм, 0 фактур']) if (!said.includes(words)) throw new Error(`нема «${words}»: ${said}`);
+    const left = await page.evaluate(() => [localStorage.getItem('zone:progress:v1'), localStorage.getItem('zone:check:v1')]);
+    if (left[0] !== '{"version":1,"met":true}' || left[1] !== null) throw new Error(`перевірка лишила слід: ${left}`);
+    console.log('✓ x1-phone');
+  }
+
   async function door() {
     const state = await vault(page.context(), { desk: 0, progress: null, photos: 0, offline: false });
     await page.goto(withPass(''));
@@ -1021,7 +1038,7 @@ async function play(part) {
   }
 
   try {
-    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, rub, evening, letter, door, news }[part]();
+    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, rub, evening, letter, door, news, phone }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());

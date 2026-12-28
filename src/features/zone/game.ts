@@ -6,6 +6,8 @@ import { CASES, type Finding } from './content/cases';
 import { clearOwnFrame, loadOwnFrame, prepareOwnFrame, saveOwnFrame } from './content/ownFrame';
 import { CASE, DARKROOM, EMPTY_SHOT, FINALE as FINALE_WORDS, HINTS, INTRO, UI, WAITING, withGuide } from './content/texts';
 import { frameStep } from './core/clock';
+import { lensOn } from './core/lens';
+import { FULL_PACE } from './core/pace';
 import { createFps, rewarmFps, sampleFps, type FpsState } from './core/fps';
 import { darkroomStep, OWN_FRAME, type DarkroomStep } from './core/darkroom';
 import { frameTarget, readDosimeter, SILENT, type Framing } from './core/dosimeter';
@@ -55,6 +57,8 @@ export interface GameOptions {
   readonly store: KeyValueStore | null;
   readonly level?: number;
   readonly lockLevel?: boolean;
+  /** Скільки телефон дає на кадр, мс (`core/pace`). */
+  readonly pace?: number;
 }
 
 export class Game {
@@ -124,6 +128,7 @@ export class Game {
       canvas: this.canvas,
       ...(options.level === undefined ? {} : { level: options.level }),
       lockLevel: options.lockLevel ?? false,
+      ...(options.pace === undefined ? {} : { pace: options.pace }),
     });
     this.sound = new Sound(this.progress.sound);
     this.place = options.place;
@@ -187,7 +192,11 @@ export class Game {
   private countFps(next: FpsState): void {
     const fresh = next.now !== null && next.windowMs === 0 && next.warmup <= 0;
     this.fps = next;
-    if (fresh) this.hud.setFps(`${next.now} кадр/с\nнайменше ${next.lowest} · ×${this.engine.stats.pixelRatio}`);
+    if (fresh) {
+      const { pixelRatio, pace } = this.engine.stats;
+      const ceiling = pace > FULL_PACE ? '\nтелефон тримає 30' : '';
+      this.hud.setFps(`${next.now} кадр/с\nнайменше ${next.lowest} · ×${pixelRatio}${ceiling}`);
+    }
   }
 
   private toggleFps(): void {
@@ -321,16 +330,7 @@ export class Game {
     this.height = this.host.clientHeight;
     this.engine.resize(this.width, this.height);
     this.hud.measure();
-    // Видошукач 4:5 — як і відбиток, що з нього вийде.
-    const top = 74, bottom = 178;
-    const width = Math.min(this.width * 0.86, (this.height - top - bottom) * 0.8, 520);
-    const height = width * 1.25;
-    this.lens = {
-      x: Math.round((this.width - width) / 2),
-      y: Math.round(top + (this.height - top - bottom - height) / 2),
-      width: Math.round(width),
-      height: Math.round(height),
-    };
+    this.lens = lensOn(this.width, this.height);
   }
 
   // ── Дії ─────────────────────────────────────────────────

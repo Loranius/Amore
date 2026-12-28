@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { frameTarget, readDosimeter } from './dosimeter';
 import { nextHint } from './hints';
 import { aim, aimAhead, coast, createLook, drag, glance, PITCH_MAX, PITCH_MIN, shortestAngle } from './look';
+import { HALF_PACE } from './pace';
 import { createQuality, LEVELS, sampleFrame, type QualityState } from './quality';
 import { createRng } from './rng';
 import { EMPTY_PROGRESS, loadProgress, parseProgress, saveProgress, type Progress } from './save';
@@ -113,6 +114,25 @@ describe('якість під FPS', () => {
     const saver = run(createQuality(), 30, () => 33.4);
     expect(saver.level).toBe(0);
     expect(saver.settled).toBe(true);
+  });
+
+  it('екран на 60 Гц ховає перші сходинки: спускаємось далі, поки не допоможе', () => {
+    const cost = [30, 26, 22, 14, 12];
+    const settled = run(createQuality(), 30, (level) => (cost[level]! > 16.7 ? 33.4 : 16.7));
+    expect(settled.level).toBe(3);
+  });
+
+  it('важче місце далі дорогою не повертає найвищу якість', () => {
+    const light = run(createQuality(), 20, (level) => [22, 19, 16, 15, 14][level]!);
+    expect(light.level).toBe(2);
+    expect(run(light, 30, (level) => [60, 50, 40, 32, 28][level]!).level).toBe(4);
+    expect(run(light, 30, () => 33.4).level).toBe(2);
+  });
+
+  it('телефон одразу на половинному ритмі: 30 — це повна швидкість', () => {
+    const steady = run(createQuality(0, false, HALF_PACE), 30, () => 33.4);
+    expect([steady.level, steady.settled]).toEqual([0, false]);
+    expect(run(createQuality(0, false, HALF_PACE), 30, (level) => (level < 1 ? 50 : 33.4)).level).toBe(1);
   });
 
   it('згорнута вкладка — не повільна графіка', () => {

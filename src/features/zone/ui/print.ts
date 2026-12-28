@@ -2,7 +2,7 @@
 // папір, який треба потерти, і порожнє місце, яке чекає на її власний кадр.
 import { DARKROOM, UI } from '../content/texts';
 import { button, element, relabel } from './dom';
-import { RubbingPaper } from './paper';
+import { RubbingPaper, underLamp } from './paper';
 
 export interface PrintHandlers {
   onPrintClosed(): void;
@@ -23,6 +23,7 @@ export class PrintCard {
   readonly root = element('div', 'zone-print');
   private readonly shot = element('div', 'zone-print-shot');
   private readonly photo = element('img', 'zone-print-photo');
+  private readonly safelight = element('canvas', 'zone-safelight');
   private readonly caption = element('p', 'zone-print-caption');
   private readonly closeButton: HTMLButtonElement;
   private readonly selfButton: HTMLButtonElement;
@@ -56,7 +57,7 @@ export class PrintCard {
       },
     });
     this.caption.setAttribute('aria-live', 'polite');
-    frame.append(this.shot, this.photo, this.paper.canvas);
+    frame.append(this.shot, this.photo, this.safelight, this.paper.canvas);
     card.append(frame, this.caption);
     this.closeButton = button('zone-print-done', UI.closePrint, UI.closePrint, handlers.onPrintClosed);
     this.selfButton = button('zone-print-quiet', DARKROOM.self, DARKROOM.self, () => this.paper.finish());
@@ -120,6 +121,10 @@ export class PrintCard {
     // Поки папір чистий, підпису ще нема й для читача з екрана.
     this.photo.alt = '';
     this.root.setAttribute('aria-label', DARKROOM.rub);
+    underLamp(this.safelight, null);
+    this.photo.decode().then(() => {
+      if (this.photo.src === photo) underLamp(this.safelight, this.photo);
+    }, () => undefined); // Або вже інший кадр, або файл не читається: папір і так проявиться.
     this.paper.lay();
     this.selfButton.focus({ preventScroll: true });
   }

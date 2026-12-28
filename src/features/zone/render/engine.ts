@@ -2,17 +2,12 @@
 // воно зараз є; далі прямокутник видошукача — те саме місто, але живе.
 import * as THREE from 'three';
 import { createQuality, LEVELS, sampleFrame, type QualityState } from '../core/quality';
+import type { Rect } from '../core/lens';
 import type { LookState, Spot } from '../core/look';
 import type { LocationFactory, ZoneLocation } from '../locations/types';
 import { WorldMaterials } from './world';
 
-/** Прямокутник у пікселях CSS від лівого верхнього кута. */
-export interface Rect {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
+export type { Rect };
 
 export interface View {
   readonly eye: Spot;
@@ -31,17 +26,21 @@ export interface EngineStats {
   readonly pixelRatio: number;
   readonly calls: number;
   readonly triangles: number;
+  readonly pace: number;
 }
 
 export interface EngineOptions {
   readonly canvas: HTMLCanvasElement;
   readonly level?: number;
   readonly lockLevel?: boolean;
+  /** Скільки телефон дає на кадр, мс. */
+  readonly pace?: number;
 }
 
 export class Engine {
   readonly materials = new WorldMaterials();
   readonly camera = new THREE.PerspectiveCamera(66, 1, 0.12, 620);
+  readonly canvas: HTMLCanvasElement;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private quality: QualityState;
@@ -52,6 +51,7 @@ export class Engine {
   private triangles = 0;
 
   constructor(options: EngineOptions) {
+    this.canvas = options.canvas;
     this.renderer = new THREE.WebGLRenderer({
       canvas: options.canvas,
       antialias: true,
@@ -61,7 +61,7 @@ export class Engine {
     });
     this.renderer.autoClear = false;
     this.renderer.info.autoReset = false;
-    this.quality = createQuality(options.level ?? 0, options.lockLevel ?? false);
+    this.quality = createQuality(options.level ?? 0, options.lockLevel ?? false, options.pace);
   }
 
   get pixelRatio(): number {
@@ -171,6 +171,12 @@ export class Engine {
     this.triangles = this.renderer.info.render.triangles;
   }
 
+  /** Дочекатись, доки відеокарта справді домалює. Лише для перевірки телефона: гру це гальмувало б. */
+  finish(): void {
+    const gl = this.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+
   private renderLens(lens: Rect, location: ZoneLocation): void {
     const { uniforms } = this.materials;
     uniforms.uLens.value = 1;
@@ -216,6 +222,7 @@ export class Engine {
       pixelRatio: this.renderer.getPixelRatio(),
       calls: this.calls,
       triangles: this.triangles,
+      pace: this.quality.pace,
     };
   }
 
