@@ -2,6 +2,7 @@
 // окремі модулі зі своїми файлами й вантажаться, коли до них доходять.
 import type { PlaceId } from '../content/cases';
 import type { Stop } from '../core/journey';
+import * as dytiatky from './dytiatky/layout';
 import * as lis from './lis/layout';
 import * as pripyat from './pripyat/layout';
 import type { LocationLoader, PhotoTarget, Viewpoint } from './types';
@@ -14,6 +15,10 @@ export interface Place extends Stop {
 const ids = (things: readonly (Viewpoint | PhotoTarget)[]): readonly string[] => things.map(({ id }) => id);
 
 export const PLACES: readonly Place[] = [
+  {
+    id: 'dytiatky', targets: ids(dytiatky.TARGETS), points: ids(dytiatky.POINTS),
+    load: async (onProgress) => (await import('./dytiatky')).loadDytiatky(onProgress),
+  },
   {
     id: 'lis', targets: ids(lis.TARGETS), points: ids(lis.POINTS),
     load: async (onProgress) => (await import('./lis')).loadLis(onProgress),

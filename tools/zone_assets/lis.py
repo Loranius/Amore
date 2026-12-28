@@ -11,14 +11,11 @@
 import json
 import math
 import sys
-from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
-import bpy
 import numpy as np
-from mathutils import Vector
-from mathutils.bvhtree import BVHTree
-from PIL import Image, ImageDraw
+from PIL import Image
 from scipy import ndimage as nd
 from shapely import contains_xy
 from shapely.geometry import LineString, Point, Polygon, box
@@ -26,13 +23,13 @@ from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).parent))
 from kit import SIZES, Frame, Kit  # noqa: E402
-from light import begin, cards, foliage, grey, mesh, sheet, shine  # noqa: E402
-from packing import Packer  # noqa: E402
+from outdoors import Bed, Place, Things, Trunks, along, gather, lattice, rebar, scatter, wires  # noqa: E402
 
 OUT = Path(sys.argv[1]); HERE = Path(__file__).parent; EPOCH = sys.argv[-1] if sys.argv[-1] in ('now', 'then') else 'now'
 PLACES = json.loads((HERE / '../../src/features/zone/locations/lis/places.json').read_text()); PLAN = json.loads((HERE / 'lis_plan.json').read_text())
-SUN = np.array(PLACES['sun'], float); SUN /= np.linalg.norm(SUN); GX, GY, GS = (PLACES['ground'][k] for k in ('x', 'y', 'size'))
-CELL = json.loads((OUT / 'leaves-lis.json').read_text()); KINDS = list(CELL); LOW = ('straw', 'straw2', 'sedge', 'fern', 'berry', 'heather', 'chanterelle', 'dock')
+LOW = ('straw', 'straw2', 'sedge', 'fern', 'berry', 'heather', 'chanterelle', 'dock')
+CELL = json.loads((OUT / 'leaves-lis.json').read_text()); KINDS = list(CELL)
+PLACE = Place('lis', OUT, PLACES, CELL, OUT / 'leaves-lis.webp', LOW); GX, GY, GS = PLACE.gx, PLACE.gy, PLACE.gs
 SIZES.update(gravel=2, wood=2, bark=1.2, birch=1)
 AREA = box(-330, -330, 330, 330); ROAD = LineString(PLAN['road']).intersection(AREA); RAIL = LineString(PLAN['rail']).intersection(AREA)
 if ROAD.geom_type != 'LineString': ROAD = max(ROAD.geoms, key=lambda g: g.length)
@@ -41,40 +38,12 @@ if RAIL.coords[0][1] > RAIL.coords[-1][1]: RAIL = RAIL.reverse()
 POINTS = PLACES['points']; WAYS = unary_union([LineString([POINTS[a], (x, y)]) for a, x, y in PLACES['views']] + [Point(p) for p in POINTS.values()])
 FOREST = unary_union([Polygon(q).buffer(0) for q in PLAN['forest']]); POWER = unary_union([LineString(q) for q in PLAN['lines'] if len(q) > 1])
 R = np.random.default_rng(41 if EPOCH == 'now' else 42)
+scatter = partial(scatter, R)
 HAND = .15  # радіус стовбура під відбитками
 YELLOW, ORANGE, BLACK, RED = (.86, .5, .03), (.8, .27, .02), (.03, .028, .026), (.62, .05, .03)
 
 
-def raster(shape, n=1024):
-    im = Image.new('L', (n, n), 0); d = ImageDraw.Draw(im)
-    for g in getattr(shape, 'geoms', [shape]): d.polygon([((x - GX + GS / 2) / GS * n, (GY + GS / 2 - y) / GS * n) for x, y in g.exterior.coords], fill=255)
-    return np.asarray(im, float) / 255
-
-
 # ── Рослини ───────────────────────────────────────────────
-class Bed:
-    """Хто де росте; дерева тримають відстань одне від одного."""
-
-    def __init__(self): self.out, self.spots, self.n = [], np.zeros((9000, 3)), 0
-
-    def put(self, kind, x, y, h, z=0.0, tint=(1, 1, 1), yaw=None):
-        self.out.append((KINDS.index(kind), x, y, z, h, R.uniform(0, math.pi) if yaw is None else yaw, *(np.array(tint) * R.uniform(.9, 1.08, 3) * R.uniform(.84, 1.1))))
-
-    def free(self, x, y, gap):
-        q = self.spots[:self.n]; ok = bool(np.all((q[:, 0] - x) ** 2 + (q[:, 1] - y) ** 2 > (q[:, 2] + gap) ** 2))
-        if ok: self.spots[self.n] = x, y, gap; self.n += 1
-        return ok
-
-
-def scatter(count, bounds, test):
-    """Точки навмання в прямокутнику, які пройшли перевірку."""
-    x0, y0, x1, y1 = bounds; found = 0
-    for _ in range(count * 30):
-        if found >= count: return
-        x, y = R.uniform(x0, x1), R.uniform(y0, y1)
-        if test(x, y): found += 1; yield x, y
-
-
 def lay(bed, count, reach, kinds, share, size, hollow=1.0, blocked=None):
     """Низьке: густо біля стежок, далі рідше."""
     x0, y0, x1, y1 = WAYS.bounds
@@ -85,7 +54,7 @@ def lay(bed, count, reach, kinds, share, size, hollow=1.0, blocked=None):
 
 def autumn():
     """Осінь: торішня трава, голі й золоті берези, темні молоді сосни, за дорогою — посадки."""
-    bed = Bed(); road = ROAD.buffer(3.4); bank = RAIL.buffer(3.3); clear = unary_union([WAYS.buffer(1.9), ROAD.buffer(6.2), RAIL.buffer(5.2), LineString([POINTS['glade'], PLAN['arch']]).buffer(7)])
+    bed = Bed(KINDS, R); road = ROAD.buffer(3.4); bank = RAIL.buffer(3.3); clear = unary_union([WAYS.buffer(1.9), ROAD.buffer(6.2), RAIL.buffer(5.2), LineString([POINTS['glade'], PLAN['arch']]).buffer(7)])
     signs = unary_union([Point(PLACES[k][:2]).buffer(2.4) for k in ('board', 'warning', 'post', 'cream')]); wires = POWER.buffer(9)
     for x, y, _ in PLACES['hands']: bed.free(x, y, .8); bed.put('birchgold' if R.random() < .55 else 'birchbare', x, y, R.uniform(10, 13))
     for kind, x, y, h in (('youngpine', -20.6, -16.2, 5.6), ('youngpine', -24.4, -13.8, 6.6), ('birchbare', -29, -30, 11), ('birchbare', -32, -26.5, 12), ('birchgold', -34, -33, 10.5), ('birchbare', -27.6, -34.5, 9.5), ('brush', -27, -26, 2.2)):
@@ -115,7 +84,7 @@ def autumn():
 
 def pinewood():
     """Бір: стовбури на відстані кількох кроків, унизу чорниця, папороть, верес."""
-    bed = Bed(); trunks = []; hard = unary_union([WAYS.buffer(1.8), ROAD.buffer(5.6), RAIL.buffer(6), Point(PLACES['cream'][:2]).buffer(2), Point(PLACES['board']).buffer(2.4), Point(PLACES['post']).buffer(2), Point(-23.4, 7.4).buffer(3.4), POWER.buffer(5)])
+    bed = Bed(KINDS, R); trunks = []; hard = unary_union([WAYS.buffer(1.8), ROAD.buffer(5.6), RAIL.buffer(6), Point(PLACES['cream'][:2]).buffer(2), Point(PLACES['board']).buffer(2.4), Point(PLACES['post']).buffer(2), Point(-23.4, 7.4).buffer(3.4), POWER.buffer(5)])
     def tree(x, y, gap):
         if contains_xy(hard, x, y) or not bed.free(x, y, gap): return False
         h = R.uniform(17, 21.5)
@@ -142,41 +111,6 @@ def pinewood():
 
 
 # ── Предмети ──────────────────────────────────────────────
-class Things(Kit):
-    """Kit, який пам'ятає, чому належить грань. Річ із коренем межа двох часів не ріже: вона з'являється цілою."""
-
-    def __init__(self, seed): super().__init__(seed); self.stands, self.root = [], None
-
-    def face(self, *a, **kw):
-        n = len(self.faces); super().face(*a, **kw)
-        if len(self.faces) > n: self.stands.append((*self.root, 1) if self.root is not None else (0, 0, 0))
-
-    @contextmanager
-    def thing(self, x, y): self.root = (x, y); yield; self.root = None
-
-
-class Trunks:
-    """Стовбури гладкі: спільні вершини, нормалі назовні, кора обгортає коло ціле число разів."""
-
-    def __init__(self): self.pos, self.nor, self.uv, self.idx, self.tint, self.stand = [], [], [], [], [], []
-
-    def add(self, x, y, height, radius, lean=0.0, sides=9, step=1.1, wrap=1, tall=1.2, root=1.5, tint=1.0, top=.62, stands=True):
-        n = max(3, int(height / step)); b = len(self.pos); a = R.uniform(0, 6.28); u0 = R.random()
-        for i in range(n + 1):
-            k = i / n; z = height * k ** 1.25; r = radius * (1 - (1 - top) * z / height) * (1 + (root - 1) * math.exp(-z * 3.2)); c = np.array([x + math.cos(a) * lean * z * z / height, y + math.sin(a) * lean * z * z / height])
-            for j in range(sides + 1):
-                self.stand.append((x, y, 1) if stands else (0, 0, 0)); t = j / sides * math.tau; w = r * (1 + .05 * math.sin(t * 3 + a)); self.pos.append((c[0] + math.cos(t) * w, c[1] + math.sin(t) * w, z)); self.nor.append((math.cos(t), math.sin(t), .05)); self.uv.append((u0 + j / sides * wrap, z / tall)); self.tint.append((*(np.ones(3) * tint * (.72 + .28 * min(1, z / .5))), 0))
-        for i in range(n):
-            for j in range(sides): p = b + i * (sides + 1) + j; q = p + sides + 1; self.idx += [(p, p + 1, q + 1), (p, q + 1, q)]
-
-    def arrays(self): return dict(pos=np.array(self.pos), nor=np.array(self.nor), uv=np.array(self.uv), tint=np.array(self.tint), stand=np.array(self.stand, float), idx=np.array(self.idx).reshape(-1, 3))
-
-
-def along(line, s0, s1, step):
-    """Точка й напрямок уздовж ламаної."""
-    for s in np.arange(s0, s1, step): p, q = line.interpolate(s), line.interpolate(s + .4); yield Frame((p.x, p.y), (q.x - p.x, q.y - p.y))
-
-
 def railway(k, new):
     s = RAIL.project(Point(POINTS['rails'])); L = RAIL.length; f = [(q.o, q) for q in along(RAIL, 0, L - 1, 6)]
     gravel = (.92, .88, .84) if not new else (1.12, 1.1, 1.06)
@@ -197,9 +131,6 @@ def trefoil(k, at, right, up, size, color):
     for c in (math.pi / 2, math.pi * 7 / 6, math.pi * 11 / 6):
         a = np.linspace(c + math.pi / 3 - .52, c + math.pi / 3 + .52, 7)
         for u, v in zip(a, a[1:]): k.face([P(.27, u), P(1, u), P(1, v), P(.27, v)], 'paint', color, normal=n)
-
-
-def rebar(k, a, b, tint, r=.013): k.tube([a, b], r, 'metal', 5, tint)
 
 
 def triangle(k, foot, toward, height, size, tilt, paint, mark, rim):
@@ -228,25 +159,6 @@ def mast(k, x, y, yaw, new):
         k.tube([(x - c * w, y - s * w, z), (x + c * w, y + s * w, z)], .06, 'metal', 4, (.4, .4, .4)); k.tube([(x - c * w, y - s * w, z), (x, y, z + .9)], .03, 'metal', 4, (.4, .4, .4), False); k.tube([(x + c * w, y + s * w, z), (x, y, z + .9)], .03, 'metal', 4, (.4, .4, .4), False)
         for q in (-1, 1): e = (x + c * w * q, y + s * w * q, z); k.tube([e, (e[0], e[1], z - 1.3)], .07, 'paint', 5, (.3, .2, .14)); ends.append((e[0], e[1], z - 1.3))
     return ends
-
-
-def lattice(k, x, y, yaw, new):
-    """Ґратчаста опора: чотири пояси, розкоси, три пари траверс."""
-    f = Frame((x, y), (math.cos(yaw), math.sin(yaw))); t = (.42, .42, .42) if new else (.34, .3, .28); w = lambda z: 1.7 - 1.25 * min(1, z / 17); hs = [0, 3.4, 6.6, 9.6, 12.4, 15, 17.4, 20, 23, 26]; C = ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    for a, b in zip(hs, hs[1:]):
-        for i, (u, v) in enumerate(C):
-            u2, v2 = C[(i + 1) % 4]; A, B = w(a), w(b); k.tube([f(u * A, v * A, a), f(u * B, v * B, b)], .06, 'metal', 4, t, False); k.tube([f(u * A, v * A, a), f(u2 * B, v2 * B, b)], .035, 'metal', 3, t, False); k.tube([f(u2 * A, v2 * A, a), f(u * B, v * B, b)], .035, 'metal', 3, t, False)
-    ends = []
-    for z, L in ((17.4, 3), (20.6, 4.2), (23.8, 3)):
-        for q in (-1, 1):
-            for v in (-.4, .4): k.tube([f(q * .4, v, z), f(q * L, 0, z)], .045, 'metal', 4, t, False); k.tube([f(q * .4, v, z + 1.3), f(q * L, 0, z)], .035, 'metal', 4, t, False)
-            e = f(q * L, 0, z); k.tube([e, e - [0, 0, 1.4]], .07, 'paint', 5, (.3, .2, .14)); ends.append(tuple(e - [0, 0, 1.4]))
-    return ends
-
-
-def wires(k, a, b, sag=2.6):
-    for p, q in zip(a, b):
-        pts = [np.array(p) + (np.array(q) - np.array(p)) * i / 10 - np.array([0, 0, sag * 4 * i / 10 * (1 - i / 10)]) for i in range(11)]; k.tube(pts, .022, 'paint', 3, (.08, .08, .08), False)
 
 
 def power(k, new):
@@ -280,7 +192,7 @@ def road(k):
 
 
 def objects():
-    k = Things(9); new = EPOCH == 'then'; bark, birch = Trunks(), Trunks(); railway(k, new); power(k, new); road(k)
+    k = Things(9); new = EPOCH == 'then'; bark, birch = Trunks(R), Trunks(R); railway(k, new); power(k, new); road(k)
     # Кілометровий стовпчик біля колії і пень, на якому стоїть знахідка, — в обох часах ті самі.
     px, py = PLACES['post']; to = np.array(POINTS['rails']) - np.array([px, py]); f = Frame((px, py), (-to[1], to[0])); k.box(f, -.11, .11, 0, .16, 0, 1.25, 'concrete', (1.25, 1.24, 1.2) if new else (1, 1, .96)); k.box(f, -.115, .115, -.005, .165, .0, .3, 'paint', (.05, .05, .05))
     cx, cy, cz = PLACES['cream']; bark.add(cx, cy, cz - .02, .37, sides=14, step=.14, wrap=3, root=1.35, top=.94, stands=False); k.poly([(cx + math.cos(i / 14 * math.tau) * .35, cy + math.sin(i / 14 * math.tau) * .35, cz - .015) for i in range(14)], 'wood', tint=(1.15, .95, .7) if new else (.8, .72, .62))
@@ -308,13 +220,7 @@ def objects():
         left = lambda p, d, s: p + np.array([-d[1], d[0]]) * s
         triangle(k, left(a, t, -1.5), t, 2.2, .62, -.3, ORANGE, BLACK, BLACK); triangle(k, left(b, u, 1.25), u, 2.05, .52, 0, YELLOW, RED, YELLOW)
         for q in ((-13, 44, .1), (1, -72, -.16), (-36, -48, .22)): triangle(k, q[:2], np.array(POINTS['glade']) - np.array(q[:2]), 1.5, .4, q[2], YELLOW, RED, YELLOW)
-    groups = {}
-    for (mat, p, n, uv, c, glow), at in zip(k.faces, k.stands): groups.setdefault(mat, []).append((p, n, uv, (*c, glow), at))
-    out = {}
-    for mat, faces in groups.items():
-        P, N, U, T, I, A = [], [], [], [], [], []
-        for p, n, uv, c, at in faces: A += [at] * len(p); b = len(P); P += list(p); N += [n] * len(p); U += list(uv); T += [c] * len(p); I += [(b, b + j, b + j + 1) for j in range(1, len(p) - 1)]
-        out[mat] = dict(pos=np.array(P), nor=np.array(N), uv=np.array(U), tint=np.array(T), idx=np.array(I), stand=np.array(A, float))
+    out = gather(k)
     out['bark'] = bark.arrays()
     if not new: out['birch'] = birch.arrays()
     np.savez(OUT / f'lis-{EPOCH}.npz', **{f'{m}/{q}': v for m, d in out.items() for q, v in d.items()}); print(EPOCH, 'трикутників', {m: len(d['idx']) for m, d in out.items()})
@@ -407,70 +313,20 @@ def train():
 def build():
     out, trunks = autumn() if EPOCH == 'now' else pinewood(); np.save(OUT / f'lis-plants-{EPOCH}.npy', np.array(out)); a = np.array(out)
     if EPOCH == 'then': (OUT / 'lis-trunks.json').write_text(json.dumps(trunks))
-    f = raster(ROAD.buffer(3.5, cap_style=2)); r = np.random.default_rng(3); n = nd.gaussian_filter(r.normal(size=f.shape), 3); n /= n.std(); m = nd.gaussian_filter(f, 1.0) + (.13 * n * nd.gaussian_filter(f, 3) if EPOCH == 'now' else 0)
+    f = PLACE.raster(ROAD.buffer(3.5, cap_style=2)); r = np.random.default_rng(3); n = nd.gaussian_filter(r.normal(size=f.shape), 3); n /= n.std(); m = nd.gaussian_filter(f, 1.0) + (.13 * n * nd.gaussian_filter(f, 3) if EPOCH == 'now' else 0)
     Image.fromarray((np.clip(m, 0, 1) * 255).astype('uint8')).convert('RGB').save(OUT / f'lis-mask-{EPOCH}.webp', quality=84, method=6)
     print('рослин', len(a), dict(zip(KINDS, np.bincount(a[:, 0].astype(int), minlength=len(KINDS)).tolist())), 'стовбурів', len(trunks)); objects()
     if EPOCH == 'now': props(); train()
 
 
-def merged():
-    d = np.load(OUT / f'lis-{EPOCH}.npz'); mats = [k[:-4] for k in d.files if k.endswith('/pos')]; P, I, b = [], [], 0
-    for m in mats: P.append(d[m + '/pos']); I.append(d[m + '/idx'] + b); b += len(P[-1])
-    return np.concatenate(P), np.concatenate(I)
-
-
-def bake(target, samples):
-    begin(samples); P, I = merged(); near = mesh('near', P, I); grey(near, (.4, .36, .3)); size = 2048 if EPOCH == 'then' and samples > 7 else 1024; img, read = sheet(size)
-    n = 60; g = np.linspace(-.5, .5, n + 1); xx, yy = np.meshgrid(g, g); gp = np.stack([GX + xx.ravel() * GS, GY + yy.ravel() * GS, np.zeros(xx.size)], 1); gi = np.array([t for r in range(n) for c in range(n) for t in ((r * (n + 1) + c, r * (n + 1) + c + 1, (r + 1) * (n + 1) + c + 1), (r * (n + 1) + c, (r + 1) * (n + 1) + c + 1, (r + 1) * (n + 1) + c))])
-    ground = mesh('ground', gp, gi, np.stack([xx.ravel() + .5, yy.ravel() + .5], 1)); grey(ground, (.36, .3, .2) if EPOCH == 'now' else (.2, .2, .1), img if target == 'ground' else None); foliage(np.load(OUT / f'lis-plants-{EPOCH}.npy'), KINDS, CELL, LOW, OUT / 'leaves-lis.webp')
-    if target == 'ground': res = shine(ground, SUN, EPOCH == 'now', read, margin=2, margin_type='EXTEND', use_clear=True); np.save(OUT / f'lis-light-ground-{EPOCH}.npy', np.stack(res, 2).astype('f4'))
-    else:
-        tone = near.data.color_attributes.new('light', 'FLOAT_COLOR', 'POINT'); near.data.color_attributes.active_color = tone
-        def read(): a = np.empty(len(P) * 4, 'f'); tone.data.foreach_get('color', a); return a.reshape(-1, 4)[:, :3].mean(1)
-        res = shine(near, SUN, EPOCH == 'now', read, target='VERTEX_COLORS'); np.save(OUT / f'lis-light-near-{EPOCH}.npy', np.stack(res, 1))
-    print('@@', target, EPOCH, [tuple(np.round((float(q.min()), float(q.mean()), float(q.max())), 2)) for q in res])
-
-
-def lighten(plants, epoch):
-    """Небо й сонце для рослин: трава бере його з карти землі, дерева — променями крізь чужі крони."""
-    ground = np.load(OUT / f'lis-light-ground-{epoch}.npy'); n = len(ground); soft = np.stack([nd.uniform_filter(ground[..., i], max(1, n // 512)) for i in range(2)], 2); alpha = np.asarray(Image.open(OUT / 'leaves-lis.webp').convert('RGBA'))[..., 3]; size = len(alpha)
-    P, I, T = cards(plants, KINDS, CELL, LOW); tree = BVHTree.FromPolygons([Vector(p) for p in P], [tuple(int(j) for j in t) for t in I]); out = []
-    def open_(o, d, reach=60):
-        o = Vector(o); d = Vector(d)
-        for _ in range(14):
-            hit, _, i, dist = tree.ray_cast(o, d, reach)
-            if hit is None: return 1.0
-            q = I[i]; A, B, C = P[q]; v0, v1, v2 = B - A, C - A, np.array(hit) - A; a, b, c, e, g = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1; k = a * c - b * b; v = (c * e - b * g) / k; w = (a * g - b * e) / k; uv = T[q[0]] * (1 - v - w) + T[q[1]] * v + T[q[2]] * w
-            if alpha[min(size - 1, int((1 - uv[1]) * size)), min(size - 1, int(uv[0] * size))] > 110: return 0.0
-            o = hit + d * .02; reach -= dist
-        return 0.0
-    s = SUN / np.linalg.norm(SUN)
-    for q in plants:
-        x, y, z, h = q[1:5]; i, j = int(np.clip((GY + GS / 2 - y) / GS * n, 0, n - 1)), int(np.clip((x - GX + GS / 2) / GS * n, 0, n - 1)); inside = max(abs(x - GX), abs(y - GY)) < GS * .47
-        if KINDS[int(q[0])] in LOW: out.append((min(1, soft[i, j, 0] * 1.25), min(1, soft[i, j, 1] / s[2])) if inside else (.8, .5)); continue
-        up = .55 + .45 * min(1, soft[i, j, 0] * 1.2) if inside else .9; sun = 1.0 if epoch == 'now' else np.mean([open_((x, y, z + h * k), s) for k in (.35, .6, .85)]) * .8 + .12; out.append((up, sun))
-    return np.array(out)
-
-
-def finish(epoch):
-    a = np.load(OUT / f'lis-light-ground-{epoch}.npy'); soft = nd.median_filter(a[..., 2], 3); a = np.stack([nd.median_filter(a[..., 0], 3), a[..., 1], nd.gaussian_filter(soft, .8) * 2], 2); im = Image.fromarray((np.sqrt(np.clip(a, 0, 1)) * 255).astype('uint8')); im.save(OUT / f'lis-light-{epoch}.webp', quality=80, method=6)
-
-
 def pack(game):
-    game = Path(game); pk = Packer(); turn = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1)
-    for epoch in ('now', 'then'):
-        d = np.load(OUT / f'lis-{epoch}.npz'); light = np.load(OUT / f'lis-light-near-{epoch}.npy'); b = 0
-        for m in [k[:-4] for k in d.files if k.endswith('/pos')]:
-            n = len(d[m + '/pos']); l = light[b:b + n]; b += n; uv = d[m + '/uv']; pk.mesh(f'{epoch}/{m}', turn(d[m + '/pos']), turn(d[m + '/nor']), uv - np.floor(uv.min(0)), np.stack([np.clip(l[:, 0] + (l[:, 2] * .5 if epoch == 'then' else 0), 0, 1), np.clip(l[:, 1], 0, 1)], 1), d[m + '/tint'], d[m + '/idx'], d[m + '/stand'] * [1, -1, 1])
+    extra = {}
     for name, file in (('props', 'lis-props'), ('train', 'lis-train')):
-        d = np.load(OUT / f'{file}.npz')
-        for m in [k[:-4] for k in d.files if k.endswith('/pos')]: n = len(d[m + '/pos']); uv = d[m + '/uv']; pk.mesh(f'{name}/{m}', turn(d[m + '/pos']), turn(d[m + '/nor']), uv - np.floor(uv.min(0)), np.zeros((n, 2)), d[m + '/tint'], d[m + '/idx'] if m + '/idx' in d.files else np.arange(n))
-    plants = {}
-    for e in ('now', 'then'): a = np.load(OUT / f'lis-plants-{e}.npy'); plants[e] = [[int(q[0]), *(round(float(v), 2) for v in (q[1], q[3], -q[2], *q[4:]))] for q in np.c_[a, lighten(a, e)]]; finish(e); (game / f'light-{e}.webp').write_bytes((OUT / f'lis-light-{e}.webp').read_bytes()); (game / f'mask-{e}.webp').write_bytes((OUT / f'lis-mask-{e}.webp').read_bytes())
-    (game / 'leaves.webp').write_bytes((OUT / 'leaves-lis.webp').read_bytes()); size = pk.write(game / 'lis.bin', dict(plants=plants, kinds=CELL, track=[[round(x, 2), round(-y, 2)] for x, y in RAIL.coords])); print('lis.bin', size >> 10, 'KB', 'усе', sum(f.stat().st_size for f in game.iterdir()) >> 10, 'KB')
+        d = np.load(OUT / f'{file}.npz'); extra.update({f'{name}/{k}': d[k] for k in d.files})
+    PLACE.pack(game, extra, dict(track=[[round(x, 2), round(-y, 2)] for x, y in RAIL.coords]))
 
 
 cmd = sys.argv[2]
 if cmd == 'build': build()
-elif cmd == 'bake': bake(sys.argv[3], int(sys.argv[4]))
+elif cmd == 'bake': PLACE.bake(sys.argv[3], int(sys.argv[4]), EPOCH)
 else: pack(sys.argv[3])

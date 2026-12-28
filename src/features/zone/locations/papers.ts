@@ -44,6 +44,25 @@ export function age(c: CanvasRenderingContext2D, w: number, h: number, stains: r
   }
 }
 
+/** Відбиток пальця: пляма й папілярні лінії. */
+export function fingerprint(c: CanvasRenderingContext2D, x: number, y: number, r: number, stain: string, ink: string): void {
+  c.save();
+  c.translate(x, y);
+  c.rotate(-0.35);
+  c.fillStyle = stain;
+  c.beginPath();
+  c.ellipse(0, 0, r, r * 1.35, 0, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = ink;
+  c.lineWidth = r * 0.075;
+  for (let i = 1; i < 7; i += 1) {
+    c.beginPath();
+    c.ellipse(0, r * 0.12, r * 0.14 * i, r * 0.19 * i, 0, 0.25 * (i % 2), Math.PI * (1.72 + 0.04 * i));
+    c.stroke();
+  }
+  c.restore();
+}
+
 /** Без цього папери встигли б намалюватись запасним шрифтом. */
 export async function paperFonts(): Promise<void> {
   await Promise.all([

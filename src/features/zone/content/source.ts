@@ -31,6 +31,11 @@ export const placeholderContent: ContentSource = {
   load: async () => ({
     guideName: 'Бася',
     memories: new Map([
+      ['dyt-kit', {
+        id: 'dyt-kit',
+        photo: placeholderPhoto('Тут буде наше фото'),
+        caption: 'Тут буде підпис до цього спогаду.',
+      }],
       ['lis-cream', {
         id: 'lis-cream',
         photo: placeholderPhoto('Тут буде наше фото'),

@@ -2,14 +2,9 @@
 // Янів. Початок координат — 30.0770° сх. д., 51.3848° пн. ш.; x — на схід, z — на
 // південь, метри. Місця точок і знахідок — у `places.json`, спільному з
 // `tools/zone_assets/lis.py`.
-import type { Spot } from '../../core/look';
+import { EYE, spot } from '../plan';
 import type { PhotoTarget, Viewpoint } from '../types';
 import places from './places.json';
-
-export const EYE = 1.65;
-
-/** План дивиться на північ, гра — на −z. */
-export const spot = (at: readonly number[], y: number): Spot => ({ x: at[0]!, y, z: -at[1]! });
 
 export const LEAFLET = 'lis-leaflet';
 export const WAYBILL = 'lis-waybill';

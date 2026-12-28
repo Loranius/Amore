@@ -1,7 +1,7 @@
 // Написи Рудого лісу: справжні попереджувальні таблички, стара лісова й папери
 // справи. Усе малюється кодом.
 import * as THREE from 'three';
-import { age, DISPLAY, HAND, sheet } from '../papers';
+import { age, DISPLAY, fingerprint, HAND, sheet } from '../papers';
 
 const RUST = '#8f3f16';
 const COPPER = '#b85a1c';
@@ -73,25 +73,6 @@ export function placard(): THREE.CanvasTexture {
   });
 }
 
-/** Відбиток пальця тим самим кремом. */
-function fingerprint(c: CanvasRenderingContext2D, x: number, y: number, r: number): void {
-  c.save();
-  c.translate(x, y);
-  c.rotate(-0.35);
-  c.fillStyle = 'rgb(200 96 24 / .34)';
-  c.beginPath();
-  c.ellipse(0, 0, r, r * 1.35, 0, 0, Math.PI * 2);
-  c.fill();
-  c.strokeStyle = 'rgb(158 66 14 / .75)';
-  c.lineWidth = r * 0.075;
-  for (let i = 1; i < 7; i += 1) {
-    c.beginPath();
-    c.ellipse(0, r * 0.12, r * 0.14 * i, r * 0.19 * i, 0, 0.25 * (i % 2), Math.PI * (1.72 + 0.04 * i));
-    c.stroke();
-  }
-  c.restore();
-}
-
 export function leafletTexture(): THREE.CanvasTexture {
   return sheet(640, 840, (c) => {
     c.fillStyle = '#ead9ad';
@@ -158,7 +139,8 @@ export function waybillTexture(): THREE.CanvasTexture {
     c.fillText('Відтінок: мідний', 54, 368);
     c.fillText('Здати в', 54, 488);
     c.fillText('березовий гай', 54, 608);
-    fingerprint(c, 470, 742, 62);
+    // Тим самим кремом.
+    fingerprint(c, 470, 742, 62, 'rgb(200 96 24 / .34)', 'rgb(158 66 14 / .75)');
     age(c, 640, 860, [[0.12, 0.84, 0.3], [0.82, 0.24, 0.24]]);
   });
 }

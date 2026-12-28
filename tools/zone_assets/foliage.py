@@ -4,6 +4,7 @@
     python tools/zone_assets/foliage.py <робоча тека> <види…>       зняти рослини по одній
     python tools/zone_assets/foliage.py <робоча тека>               скласти leaves.webp, leaves.json
     python tools/zone_assets/foliage.py <робоча тека> lis [види…]   те саме для Рудого лісу → leaves-lis.*
+    python tools/zone_assets/foliage.py <робоча тека> dyt [види…]   те саме для Дитяток → leaves-dyt.*
 """
 import json
 import math
@@ -15,7 +16,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 
-OUT = Path(sys.argv[1]); SIZE = 2048; ATLAS = 'lis' if sys.argv[2:3] == ['lis'] else 'city'; NAMES = sys.argv[3 if ATLAS == 'lis' else 2:]
+OUT = Path(sys.argv[1]); SIZE = 2048; ATLAS = sys.argv[2] if sys.argv[2:3] in (['lis'], ['dyt']) else 'city'; NAMES = sys.argv[2 if ATLAS == 'city' else 3:]
 # Клітинка атласу: x, y, ширина, висота в пікселях; розмір рослини в метрах.
 CELLS = dict(
     poplar=(0, 0, 512, 1024, 8, 16), birch=(512, 0, 512, 1024, 7, 14), maple=(1024, 0, 768, 1024, 9.75, 13), pine=(1792, 0, 256, 768, 4, 12),
@@ -31,6 +32,15 @@ if ATLAS == 'lis':
         poplargold=(0, 1024, 256, 1024, 4.5, 18), youngpine=(256, 1024, 512, 768, 5, 7.5), brush=(768, 1024, 512, 512, 4, 4), rowan=(1280, 1024, 512, 512, 4, 4), dock=(1792, 1024, 256, 512, .8, 1.6),
         straw=(768, 1536, 512, 256, 1.9, .95), straw2=(1280, 1536, 512, 256, 1.9, .95), fern=(768, 1792, 512, 256, 1.6, .8), berry=(1280, 1792, 512, 256, 1.0, .5), sedge=(256, 1792, 512, 256, 1.6, .8),
         heather=(1792, 1536, 256, 256, .8, .8), chanterelle=(1792, 1792, 256, 256, .4, .4),
+    )
+if ATLAS == 'dyt':
+    CELLS = dict(
+        # Осінь на пропускному пункті; тополя, береза й сосна — ті самі знімки, що в лісі.
+        poplargold=(0, 0, 256, 1024, 4.5, 18), birchgold=(512, 0, 512, 1024, 7, 14), lindengold=(1536, 0, 512, 768, 8, 12), spruce=(0, 1024, 384, 768, 5, 10), brush=(896, 1024, 512, 512, 4, 4),
+        straw=(384, 1536, 512, 256, 1.9, .95), straw2=(896, 1536, 512, 256, 1.9, .95),
+        # Літо на сільській дорозі: ті самі дерева, соняхи, мальви, яблуні.
+        poplargreen=(256, 0, 256, 1024, 4.5, 18), linden=(1024, 0, 512, 768, 8, 12), apple=(384, 1024, 512, 512, 5, 5), lilac=(1408, 1024, 512, 512, 4, 4),
+        wheat=(1024, 768, 512, 256, 1.8, .9), meadow=(1536, 768, 512, 256, 1.6, .8), daisies=(896, 1792, 512, 256, 1.6, .8), sunflower=(1408, 1536, 256, 512, 1.1, 2.2), mallow=(1664, 1536, 256, 512, .9, 1.8), sunrow=(384, 1792, 512, 256, 3.8, 1.9),
     )
 SUMMER = [(.12, .22, .05), (.16, .28, .07), (.1, .18, .05), (.21, .33, .09)]
 
@@ -68,7 +78,7 @@ class Plant:
 
 
 UP = np.array([0, 0, 1.0]); GREEN = [(.16, .2, .06), (.2, .23, .07), (.13, .17, .06), (.3, .27, .07), (.38, .3, .08)]; BARK = (.13, .11, .09)
-NEEDLES = [(.045, .085, .04), (.06, .105, .045), (.04, .07, .035), (.075, .12, .05)]; GOLD = [(.62, .29, .03), (.7, .38, .05), (.5, .2, .025), (.42, .27, .05)]; SEEDS = dict(crown=21, crown2=22, tallpine=23, birchbare=24, birchgold=25, poplargold=26, youngpine=27, brush=28, rowan=29, dock=30, straw=31, straw2=32, fern=33, berry=34, sedge=35, heather=36, chanterelle=37)
+NEEDLES = [(.045, .085, .04), (.06, .105, .045), (.04, .07, .035), (.075, .12, .05)]; GOLD = [(.62, .29, .03), (.7, .38, .05), (.5, .2, .025), (.42, .27, .05)]; SEEDS = dict(crown=21, crown2=22, tallpine=23, birchbare=24, birchgold=25, poplargold=26, youngpine=27, brush=28, rowan=29, dock=30, straw=31, straw2=32, fern=33, berry=34, sedge=35, heather=36, chanterelle=37, lindengold=41, linden=41, poplargreen=26, spruce=43, apple=44, lilac=45, wheat=46, meadow=47, daisies=48, sunflower=49, mallow=50, sunrow=51)
 
 
 def pine_top(p, z0, z1, reach, count):
@@ -186,8 +196,87 @@ def wild(p, kind, w, h):
                     p.quad([f(k, ra, za), f(k + 1, ra, za), f(k + 1, rb, zb), f(k, rb, zb)], np.array((.85, .38, .03)) * r.uniform(.85, 1.1) * (.8 if .3 < zb < .97 else 1))
 
 
+def heart(p, at, d, L, wide, color):
+    """Широкий листок: дві половини вздовж жилки, кінчик звисає. Кожен — на своїй глибині, інакше сусіди мерехтять чорним."""
+    r = p.r; at = at + np.array([0, r.uniform(-.09, .02), 0]); d = d / np.linalg.norm(d); e = np.array([-d[2], 0, d[0]]); drop = np.array([0, 0, -L]); y = np.array([0, 1.0, 0])
+    mid = [at, at + d * L * .4 + drop * .04, at + d * L * .75 + drop * .16, at + d * L + drop * .4]
+    for sg, tone in ((-1, .82), (1, 1.12)):
+        rim = [at, at + d * L * .12 + e * sg * L * wide * .8 - y * .015, at + d * L * .42 + e * sg * L * wide + drop * .06 - y * .025, at + d * L * .78 + e * sg * L * wide * .52 + drop * .2 - y * .02, mid[3]]
+        for q in ([mid[0], rim[1], rim[2], mid[1]], [mid[1], rim[2], rim[3], mid[2]], [mid[2], rim[3], mid[3]]): p.quad(q, np.array(color) * tone)
+
+
+def sunflower(p, x0, h, size, face=0.0):
+    """Сонях: стебло, серцеподібне листя, голівка з пелюстками навколо темного кошика."""
+    r = p.r; q = np.array([x0, r.normal(0, .05), 0]); lean = r.normal(0, .05); n = 9
+    for i in range(n):
+        m = q + np.array([lean / n, 0, h / n]); p.limb(q, m, .02 * size, .016 * size, (.16, .26, .07), 6)
+        if 0 < i < n - 1:
+            for sg in (-1, 1): heart(p, m, np.array([sg, 0, r.uniform(-.1, .5)]), size * r.uniform(.24, .36) * (1.15 - .4 * i / n), .42, np.array(SUMMER[r.integers(4)]) * r.uniform(.75, 1.35))
+        q = m
+    c = q + np.array([face * .1 * size, -.06, 0]); R1, R2 = .1 * size, .21 * size
+    for ring, tone in ((0, .8), (1, 1.05)):
+        for i in range(21): a = (i + ring * .5) / 21 * math.tau + r.normal(0, .05); d = np.array([math.cos(a), 0, math.sin(a)]); e = np.array([-d[2], 0, d[0]]); L = R2 * r.uniform(.9, 1.1); y = np.array([0, -.012 * ring - .0011 * (i % 5), 0]); p.quad([c + d * R1 * .8 + y, c + d * (R1 + L) * .55 + e * L * .2 + y, c + d * L + y, c + d * (R1 + L) * .55 - e * L * .2 + y], np.array((.95, .56, .03)) * tone * r.uniform(.88, 1.08))
+    for i in range(260): a = r.uniform(0, 6.28); d = R1 * math.sqrt(r.random()); u = np.array([c[0] + math.cos(a) * d, c[1] - .02 - i * .0002, c[2] + math.sin(a) * d]); s = .011 * size; tone = np.array((.1, .05, .02) if d < R1 * .6 else (.24, .12, .03)) * r.uniform(.7, 1.4); p.quad([u + [-s, 0, 0], u + [0, 0, -s], u + [s, 0, 0], u + [0, 0, s]], tone)
+
+
+def village(p, kind, w, h):
+    """Рослини Дитяток, яких немає в лісі."""
+    r = p.r
+    if kind in ('linden', 'lindengold'):  # одне дерево у дві пори: зерно те саме, інакше лише листя
+        pal, n = (SUMMER, 19) if kind == 'linden' else ([(.42, .33, .06), (.52, .36, .05), (.3, .28, .06), (.58, .32, .04), (.22, .24, .06)], 13); q = np.zeros(3)
+        for i in range(12):
+            m = q + np.array([*r.normal(0, .04, 2), h * .068]); p.limb(q, m, .2 * (1 - i / 14), .2 * (1 - (i + 1) / 14), BARK, 7); q = m
+            if i > 2:
+                for _ in range(5): a = r.uniform(0, 6.28); p.grow(q, np.array([math.cos(a) * .85, math.sin(a) * .85, .7]), 3.5 * math.sin(min(1, (13 - i) / 7) * 1.57) * r.uniform(.75, 1.1), .045, 1, dict(wander=.12, lift=.03, bark=BARK, split=3, angle=.6, leaves=n, spread=.27, leaf=.085, palette=pal))
+    elif kind == 'poplargreen':
+        q = np.zeros(3)
+        for i in range(17):
+            n = q + np.array([*r.normal(0, .03, 2), h * .055]); p.limb(q, n, .2 * (1 - i / 18), .2 * (1 - (i + 1) / 18), BARK, 7); q = n
+            if i > 1:
+                for _ in range(5): a = r.uniform(0, 6.28); p.grow(q, np.array([math.cos(a) * .3, math.sin(a) * .3, 1]), 2.3 * math.sin(min(1, (18 - i) / 11) * 1.57) * r.uniform(.8, 1.15), .035, 1, dict(wander=.08, lift=.06, bark=BARK, split=2, angle=.34, leaves=15, spread=.17, leaf=.065, palette=SUMMER))
+    elif kind == 'spruce':
+        p.limb(np.zeros(3), UP * h * .97, .13, .015, (.13, .09, .06), 7); pal = [(.035, .075, .04), (.05, .095, .05), (.03, .06, .035), (.065, .11, .065)]
+        for i in range(46):
+            z = h * (.05 + .92 * i / 46); L = (w * .47) * (1 - i / 47) ** .9 + .12
+            for _ in range(6): a = r.uniform(0, 6.28); p.grow(UP * z, np.array([math.cos(a), math.sin(a), -.12]), L * r.uniform(.8, 1.05), .018, 0, dict(wander=.05, lift=.05, bark=(.12, .08, .05), split=0, angle=.4, leaves=46, spread=.1, droop=.1, leaf=.04, palette=pal))
+    elif kind in ('apple', 'lilac'):
+        o = dict(wander=.16, lift=.0, bark=(.15, .12, .1), split=2, angle=.7, leaves=17, spread=.17, leaf=.05, palette=SUMMER)
+        if kind == 'apple': p.limb(np.zeros(3), UP * h * .26, .12, .1, (.17, .14, .11), 7)
+        for i in range(7 if kind == 'apple' else 13): a = i / 7 * math.tau + r.uniform(0, .5); k = .75 if kind == 'apple' else r.uniform(.12, .7); p.grow(UP * h * .24 if kind == 'apple' else np.array([r.normal(0, .25), r.normal(0, .2), 0]), np.array([math.cos(a) * k, math.sin(a) * k, 1]), h * r.uniform(.5, .66), .05, 2 if kind == 'apple' else 1, o)
+        if kind == 'apple':
+            for _ in range(46): a = r.uniform(0, 6.28); d = w * .4 * math.sqrt(r.random()); c = np.array([math.cos(a) * d, -w * .3, h * r.uniform(.36, .9)]); [p.leaf(c + r.normal(0, .012, 3), .042, np.array((.75, .07, .04) if r.random() < .75 else (.8, .5, .08)) * r.uniform(.8, 1.15)) for _ in range(14)]
+    elif kind == 'wheat':
+        for _ in range(420):
+            q = np.array([r.uniform(-.48, .48) * w, r.normal(0, .12), 0]); L = h * r.uniform(.62, .95); lean = r.normal(.06, .06); c = np.array([(.62, .42, .13), (.72, .52, .2), (.52, .34, .1)][r.integers(3)]) * r.uniform(.8, 1.1); wd = .0035
+            for i in range(4): m = q + np.array([lean * (i + 1) * .4, 0, L / 4]); s = np.array([wd, 0, 0]); p.quad([q - s, q + s, m + s, m - s], c * (.55 + .13 * i)); q = m
+            for j in range(9): e = q + np.array([lean * j * .05, r.normal(0, .004), j * .011]); [p.leaf(e + np.array([sg * .006, 0, 0]), .011, c * r.uniform(.95, 1.25)) for sg in (-1, 1)]; p.quad([e, e + [.001, 0, 0], e + [.02 * r.choice([-1, 1]), 0, .05], e + [.018, 0, .05]], c * 1.1)
+    elif kind in ('meadow', 'daisies'):
+        for _ in range(520 if kind == 'meadow' else 330):
+            q = np.array([r.uniform(-.44, .44) * w, r.normal(0, .12), 0]); L = h * r.uniform(.35, .95) * (1 - (abs(q[0]) / w * 1.7) ** 2); t = np.array([r.normal(0, .26), 0, 1.0]); g = np.array([r.normal(0, .07), 0, -.1]); c = np.array([(.14, .24, .05), (.2, .31, .07), (.1, .19, .04), (.3, .36, .1)][r.integers(4)]) * r.uniform(.7, 1.2); wd = r.uniform(.003, .0065)
+            for i in range(5): m = q + t / np.linalg.norm(t) * L / 5; t = t + g; s = np.array([wd * (1 - i / 6), 0, 0]); p.quad([q - s, q + s, m + s * .8, m - s * .8], c * (.6 + .12 * i)); q = m
+            if kind == 'daisies' and r.random() < .3:
+                kd = r.integers(3); col = [(.92, .9, .84), (.75, .1, .04), (.2, .3, .75)][kd]; R1 = [.03, .034, .022][kd]
+                for i in range(11): a = i / 11 * math.tau; d = np.array([math.cos(a), -.2, math.sin(a)]); e = np.array([-d[2], 0, d[0]]); p.quad([q, q + d * R1 * .6 + e * R1 * .3, q + d * R1, q + d * R1 * .6 - e * R1 * .3], np.array(col) * r.uniform(.85, 1.08))
+                [p.leaf(q + r.normal(0, .003, 3) - [0, .012, 0], .009, (.85, .55, .05) if kd == 0 else (.06, .05, .05)) for _ in range(6)]
+    elif kind == 'sunflower': sunflower(p, 0, h * .84, 1.25)
+    elif kind == 'sunrow':
+        for i, x0 in enumerate(np.linspace(-.43, .43, 8)): sunflower(p, x0 * w + r.normal(0, .04), h * r.uniform(.68, .86), r.uniform(.85, 1.05), r.normal(0, .5))
+    elif kind == 'mallow':
+        for x0, H, col in ((-.2, .8, (.78, .12, .26)), (.0, .97, (.88, .5, .56)), (.2, .7, (.5, .04, .1))):
+            q = np.array([x0, r.normal(0, .03), 0]); n = 16
+            for i in range(n):
+                m = q + np.array([r.normal(0, .006), 0, h * H / n]); p.limb(q, m, .009, .007, (.16, .25, .08), 5); k = i / n
+                if k < .55:
+                    for sg in (-1, 1): heart(p, m, np.array([sg, 0, r.uniform(-.1, .7)]), .2 * (1.1 - k), .55, np.array(SUMMER[r.integers(4)]) * r.uniform(.8, 1.4))
+                if k > .22:
+                    c = m + np.array([r.choice([-1, 1]) * .035, -.03, 0]); R1 = .078 * (1.12 - k)
+                    for j in range(7): a = j / 7 * math.tau; d = np.array([math.cos(a), 0, math.sin(a)]); e = np.array([-d[2], 0, d[0]]); z = np.array([0, -.0015 * j, 0]); p.quad([c + z, c + d * R1 * .8 + e * R1 * .5 + z, c + d * R1 + z, c + d * R1 * .8 - e * R1 * .5 + z], np.array(col) * r.uniform(.8, 1.12))
+                    p.leaf(c - [0, .02, 0], .012, (.9, .75, .3))
+                q = m
+
+
 def tree(kind):
-    if ATLAS == 'lis': p = Plant(SEEDS[kind]); wild(p, kind, *CELLS[kind][4:]); return fit(p, *CELLS[kind][4:])
+    if ATLAS != 'city': p = Plant(SEEDS[kind]); (wild if ATLAS == 'lis' else village)(p, kind, *CELLS[kind][4:]); return fit(p, *CELLS[kind][4:])
     p = Plant(dict(poplar=5, birch=8, maple=2, pine=4, bush=9, shrub=12, bare=3, sapling=7, grass=1, weeds=2, dry=3, flowers=4, roses=15, tulips=16, hedge=17, spire=18, ball=19)[kind]); r = p.r; w, h = CELLS[kind][4:]
     if kind == 'poplar':
         q = np.zeros(3)
@@ -274,7 +363,7 @@ def shoot(kind):
     s.render.filepath = str(OUT / f'plant-{kind}.png'); s.render.image_settings.color_mode = 'RGBA'; bpy.ops.render.render(write_still=True); print('@@', kind, len(p.f), 'граней')
 
 
-SHEET = 'leaves' if ATLAS == 'city' else 'leaves-lis'
+SHEET = 'leaves' if ATLAS == 'city' else f'leaves-{ATLAS}'
 if NAMES:
     for kind in NAMES: shoot(kind)
 else:

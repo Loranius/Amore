@@ -3,7 +3,8 @@
 Збирають локації для `zone.html` (ADR-0303). Гра бачить лише результат —
 `src/features/zone/locations/<місце>/assets/`. Кожне місце будується двічі:
 `now` — яким воно є, `then` — яким було. Спільне: `kit.py` (сітки), `fabric.py` (фактури),
-`light.py` (запікання), `packing.py` (файл для гри). Потрібні `bpy`, `numpy`, `scipy`, `pillow`, `shapely`, `scikit-image`.
+`light.py` (запікання), `packing.py` (файл для гри),
+`outdoors.py` (місця просто неба: рослини, стовпи, світло, пакунок). Потрібні `bpy`, `numpy`, `scipy`, `pillow`, `shapely`, `scikit-image`.
 
 ## Центр Прип'яті
 
@@ -40,6 +41,22 @@ python $Z/lis.py $W pack $G
 ```
 
 План — `lis_plan.json` (OpenStreetMap: дорога, колія, опори, межі лісу).
+
+## КПП «Дитятки»
+
+```bash
+G=src/features/zone/locations/dytiatky/assets
+python $Z/foliage.py $W dyt           # атлас рослин
+for E in now then; do
+  python $Z/dytiatky.py $W build $E
+  python $Z/dytiatky.py $W bake near 16 $E
+  python $Z/dytiatky.py $W bake ground 16 $E
+done
+python $Z/dytiatky.py $W pack $G
+```
+
+План — `dytiatky_plan.json` (OpenStreetMap: дорога, будівлі, щогли, лінія 110 кВ, межі лісу).
+Фактури — ті, що вже є в міста й лісу.
 
 ## Що пам'ятати
 

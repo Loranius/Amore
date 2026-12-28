@@ -38,14 +38,18 @@ export class Stage {
   private mist: { readonly geometry: THREE.BufferGeometry; readonly count: number } | null = null;
   private outside: Worn = 'now';
   private worn: Worn | null = null;
+  /** Біле полотно: колір самого предмета вже у вершинах. */
+  readonly white = blank();
+  readonly textures: readonly THREE.Texture[];
   private islanded = '';
 
   constructor(
     private readonly materials: WorldMaterials,
     private readonly targets: readonly PhotoTarget[],
     guide: Pack,
-    readonly textures: readonly THREE.Texture[],
+    textures: readonly THREE.Texture[],
   ) {
+    this.textures = [...textures, this.white];
     this.dog = new Dog(guide, materials.fur());
     this.root.add(this.dog.root);
     this.dogShadow = this.add(contactDisc(), materials.contact(), 5);
@@ -70,6 +74,12 @@ export class Stage {
 
   dressed(geometry: THREE.BufferGeometry, options: Textured & { readonly epoch: Epoch }, parent?: THREE.Object3D): void {
     this.raise(options.epoch, geometry, (cut) => this.materials.textured(options, cut), 0, parent);
+  }
+
+  /** Аркуш в обох часах: справа жива завжди. Зі спини він чистий: двобічна картинка просвічувала б дзеркальним написом. */
+  pin(width: number, height: number, at: Spot, [pitch, yaw, roll]: readonly [pitch: number, yaw: number, roll: number], map: THREE.Texture): void {
+    this.add(paper(width, height, at, [pitch, yaw, roll]), this.materials.textured({ map, flat: true }));
+    this.add(paper(width, height, at, [-pitch, yaw + Math.PI, -roll]), this.materials.textured({ map: this.white, flat: true, paint: [0.62, 0.52, 0.34] }));
   }
 
   greens(epoch: Epoch, foliage: Foliage, leaves: THREE.Texture, wild = false): void {
@@ -207,8 +217,11 @@ export async function loadTextures<F extends TextureFiles>(files: F, counted: <T
 }
 
 /** Аркуш лицем до +z, верх угорі. `root` — на чому він тримається: з тим і з'являється. */
-export function paper(width: number, height: number, at: Spot, turn: readonly [pitch: number, yaw: number, roll: number], root?: Spot): THREE.BufferGeometry {
-  const geometry = new THREE.PlaneGeometry(width, height);
+export const paper = (width: number, height: number, at: Spot, turn: readonly [pitch: number, yaw: number, roll: number], root?: Spot): THREE.BufferGeometry =>
+  mounted(new THREE.PlaneGeometry(width, height), at, turn, root);
+
+/** Те саме для будь-якої пласкої форми: круглий знак теж треба кудись повісити. */
+export function mounted(geometry: THREE.BufferGeometry, at: Spot, turn: readonly [pitch: number, yaw: number, roll: number], root?: Spot): THREE.BufferGeometry {
   const count = geometry.attributes.position!.count;
   geometry.setAttribute('aTint', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [0.5, 0.5, 0.5, 0]).flat(), 4));
   geometry.setAttribute('aLight', new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
@@ -218,6 +231,12 @@ export function paper(width: number, height: number, at: Spot, turn: readonly [p
   place.rotation.set(...turn, 'YXZ');
   place.updateMatrix();
   return geometry.applyMatrix4(place.matrix);
+}
+
+function blank(): THREE.DataTexture {
+  const texture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function birdShapes(): { readonly position: number[]; readonly orbit: number[] } {

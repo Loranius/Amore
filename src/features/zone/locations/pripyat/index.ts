@@ -89,11 +89,10 @@ export const loadPripyat: LocationLoader = async (onProgress) => {
 };
 
 function buildPripyat(materials: WorldMaterials, pack: Pack<CityHeader>, guide: Pack, textures: Textures): ZoneLocation {
-  const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-  white.needsUpdate = true;
   const poster = posterTexture();
   const receipt = receiptTexture();
-  const stage = new Stage(materials, TARGETS, guide, [...Object.values(textures), white, poster, receipt]);
+  const stage = new Stage(materials, TARGETS, guide, [...Object.values(textures), poster, receipt]);
+  const { white } = stage;
 
   const { uniforms } = materials;
   const { header } = pack;

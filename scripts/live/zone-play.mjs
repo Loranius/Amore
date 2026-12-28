@@ -1,7 +1,9 @@
 // Проходження «Зони» самими дотиками (ADR-0303). Падає, якщо якийсь крок не настав.
 // Незалежні частини; без аргументів ідуть по дві водночас, на одному сервері — двох
 // vite на один проєкт замок збірника не пускає.
-//   node scripts/live/zone-play.mjs forest    титул, знайомство, листівка, перезавантаження в дорозі
+//   node scripts/live/zone-play.mjs gate      КПП: титул, знайомство, кадр навмання, аркуш на стенді, перезавантаження в дорозі
+//   node scripts/live/zone-play.mjs kit       КПП: аркуш контролю, пудра, хвиля, переїзд до лісу
+//   node scripts/live/zone-play.mjs forest    ліс: нова справа, листівка, перезавантаження, галявина
 //   node scripts/live/zone-play.mjs cream     накладна, крем, хвиля, переїзд до Прип'яті й назад
 //   node scripts/live/zone-play.mjs walk      Прип'ять: площа, афіша, перезавантаження, дорога до парку
 //   node scripts/live/zone-play.mjs photo     Прип'ять: квитанція, букет, хвиля, перезавантаження
@@ -14,9 +16,11 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['forest', 'walk', 'cream', 'photo'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'photo'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
+/** Закрита перша справа: без неї далі не пускають. */
+const GATE = ['dyt-permit', 'dyt-report', 'dyt-kit'];
 mkdirSync(OUT, { recursive: true });
 const server = await serveZone(5197);
 const { url } = server;
@@ -34,7 +38,9 @@ async function play(part) {
 
   const mode = (name) => page.waitForFunction((m) => document.querySelector('.zone-hud')?.dataset.mode === m, name, { timeout: 45000 });
   const shot = async (name) => { await page.screenshot({ path: `${OUT}/play-${name}.png` }); console.log('✓', name); };
-  const tap = (selector) => page.locator(selector).tap({ timeout: 15000 });
+  // Перший дотик після завантаження чекає, доки програмний рендер намалює першу сцену:
+  // наодинці це 5 с, удвох бувало понад 15. Терпіння те саме, що й у `mode`.
+  const tap = (selector) => page.locator(selector).tap({ timeout: 45000 });
   const dragBy = async (dx, dy) => {
     await page.mouse.move(196, 330);
     await page.mouse.down();
@@ -84,6 +90,16 @@ async function play(part) {
     await tap('.zone-camera');
     await mode('print');
   };
+  /** Хвиля йде за часом гри, а він тут повільний: чекаємо, доки вона росте, і падаємо, лише коли стала. */
+  const waveReaches = async (id, share) => {
+    for (let last = -1; ;) {
+      const life = await page.evaluate((target) => window.__zone.awakening.get(target) ?? 0, id);
+      if (life >= share) return;
+      if (life <= last) throw new Error(`хвиля «${id}» стала на ${life}`);
+      last = life;
+      await page.waitForTimeout(2500);
+    }
+  };
   const caseSays = async (expected) => {
     const count = await page.locator('.zone-case-open b').textContent();
     if (count !== expected) throw new Error(`у справі ${count}, а мало бути ${expected}`);
@@ -103,19 +119,31 @@ async function play(part) {
     if (point !== expected) throw new Error(`стоїмо в ${point}, а мали б у ${expected}`);
   };
 
-  async function forest() {
+  /** Кадр, відбиток і розмова після нього: далі знову можна роззиратись. */
+  const collect = async (name) => {
+    await photograph(name);
+    await page.waitForTimeout(1200);
+    await shot(`${name}-print`);
+    await tap('.zone-print-done');
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+  };
+
+  async function gate() {
     await page.goto(url);
     await mode('title');
     await page.waitForTimeout(900);
-    await shot('f1-title');
+    await shot('g1-title');
     await tap('.zone-start');
     await mode('talk');
     await page.waitForTimeout(800);
-    await shot('f2-dog');
+    await shot('g2-dog');
     await talkThrough();
     await mode('explore');
+    await standsAt('bay');
     await page.waitForTimeout(400);
-    await shot('f3-explore');
+    await shot('g3-explore');
 
     // Кадр навмання — не поразка.
     await tap('.zone-camera');
@@ -123,10 +151,66 @@ async function play(part) {
     await dragBy(-120, 60);
     await tap('.zone-camera');
     await page.waitForTimeout(800);
-    await shot('f4-empty-shot');
+    await shot('g4-empty-shot');
     await tap('.zone-lower');
     await mode('explore');
     await dragBy(160, -60);
+
+    await go('Перед шлагбаумом');
+    await go('Біля стенда');
+    await collect('g5-permit');
+    await caseSays('1/3');
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await standsAt('stand-near');
+    await caseSays('1/3');
+    await go('Перед шлагбаумом');
+    await go('Під навісом');
+    await page.waitForTimeout(600);
+    await shot('g6-canopy');
+  }
+
+  async function kit() {
+    await seed({ place: 'dytiatky', briefed: ['dytiatky'], point: 'canopy', memories: ['dyt-permit'] });
+    await begin();
+    await mode('explore');
+    await go('Дозиметричний контроль');
+    await collect('g7-report');
+    await go('Під навісом');
+    await photograph('g8-kit');
+    await page.waitForTimeout(5500);
+    await shot('g9-memory');
+    await tap('.zone-print-done');
+    await mode('walk');
+    await waveReaches('dyt-kit', 0.35);
+    await shot('g10-wave');
+    await waveReaches('dyt-kit', 1);
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await caseSays('3/3');
+    await page.waitForTimeout(500);
+    await shot('g11-next');
+    await tap('.zone-next-case');
+    await mode('talk');
+    await page.waitForTimeout(900);
+    await shot('g12-forest');
+    await talkThrough();
+    await mode('explore');
+    await standsAt('shoulder');
+    await caseSays('0/3');
+  }
+
+  async function forest() {
+    await seed({ place: 'lis', briefed: ['dytiatky'], point: 'shoulder', memories: GATE });
+    await begin();
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await page.waitForTimeout(400);
+    await shot('f3-explore');
 
     await go('Біля таблички');
     await photograph('f5-leaflet');
@@ -151,7 +235,7 @@ async function play(part) {
   }
 
   async function cream() {
-    await seed({ place: 'lis', briefed: ['lis'], point: 'glade', memories: ['lis-leaflet'] });
+    await seed({ place: 'lis', briefed: ['lis'], point: 'glade', memories: [...GATE, 'lis-leaflet'] });
     await begin();
     await mode('explore');
     await go('Біля колії');
@@ -167,8 +251,9 @@ async function play(part) {
     await shot('f10-memory');
     await tap('.zone-print-done');
     await mode('walk');
-    await page.waitForFunction(() => (window.__zone.awakening.get('lis-cream') ?? 0) > 0.35, null, { timeout: 45000 });
+    await waveReaches('lis-cream', 0.35);
     await shot('f11-wave');
+    await waveReaches('lis-cream', 1);
     await mode('talk');
     await talkThrough();
     await mode('explore');
@@ -189,7 +274,7 @@ async function play(part) {
     await mode('case');
     await page.waitForTimeout(500);
     await shot('f14-places');
-    await tap('.zone-case-places button');
+    await tap('.zone-case-places button:has-text("Рудий ліс")');
     await mode('explore');
     await standsAt('shoulder');
     await caseSays('3/3');
@@ -203,7 +288,7 @@ async function play(part) {
   }
 
   async function walk() {
-    await seed({ place: 'pripyat', briefed: ['pripyat'], point: 'square', memories: ['lis-leaflet', 'lis-waybill', 'lis-cream'] });
+    await seed({ place: 'pripyat', briefed: ['pripyat'], point: 'square', memories: [...GATE, 'lis-leaflet', 'lis-waybill', 'lis-cream'] });
     await begin();
     await mode('explore');
     await go('Сходи «Енергетика»');
@@ -250,8 +335,9 @@ async function play(part) {
     await shot('11-memory');
     await tap('.zone-print-done');
     await mode('walk');
-    await page.waitForFunction(() => (window.__zone.awakening.get('pripyat-bouquet') ?? 0) > 0.35, null, { timeout: 45000 });
+    await waveReaches('pripyat-bouquet', 0.35);
     await shot('12-wave');
+    await waveReaches('pripyat-bouquet', 1);
     await mode('talk');
     await talkThrough();
     await mode('explore');
@@ -272,11 +358,12 @@ async function play(part) {
   }
 
   try {
-    await { forest, cream, walk, photo }[part]();
+    await { gate, kit, forest, cream, walk, photo }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());
-    await page.screenshot({ path: `${OUT}/play-failed-${part}.png` });
+    // Завислу сторінку знімок не дочекається: справжня причина має лишитись видною.
+    await page.screenshot({ path: `${OUT}/play-failed-${part}.png`, timeout: 8000 }).catch(() => errors.push(`${part}: і кадру з місця збою нема`));
   }
   return errors;
 }

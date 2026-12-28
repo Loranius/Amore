@@ -2,7 +2,6 @@
 // колією, а у видошукачі — сосновий бір, який тут шумів, і дизель-поїзд до
 // Янова. Дорога, колія й опори — за планом OpenStreetMap.
 import * as THREE from 'three';
-import type { Spot } from '../../core/look';
 import { between, createRng } from '../../core/rng';
 import { loadPack, type Pack } from '../../render/assets';
 import { cardGeometry } from '../../render/builder';
@@ -10,6 +9,7 @@ import { buildFoliage } from '../../render/foliage';
 import type { Epoch, WorldMaterials } from '../../render/world';
 import { loadDog } from '../dog';
 import { paperFonts } from '../papers';
+import { ahead, facing, spot } from '../plan';
 // Бетон, метал і хмари — ті самі, що в місті.
 import concreteUrl from '../pripyat/assets/concrete.webp?url';
 import metalUrl from '../pripyat/assets/metal.webp?url';
@@ -31,7 +31,7 @@ import roadUrl from './assets/road.webp?url';
 import roadThenUrl from './assets/road2.webp?url';
 import strawUrl from './assets/straw.webp?url';
 import woodUrl from './assets/wood.webp?url';
-import { GROUND, POINTS, spot, SUN, TARGETS } from './layout';
+import { GROUND, POINTS, SUN, TARGETS } from './layout';
 import { labelTexture, leafletTexture, orangeBoard, placard, waybillTexture, yellowBoard } from './papers';
 import places from './places.json';
 import { alongTrack, measureTrack } from './track';
@@ -72,10 +72,9 @@ export const loadLis: LocationLoader = async (onProgress) => {
 };
 
 function buildLis(materials: WorldMaterials, pack: Pack<ForestHeader>, guide: Pack, textures: Textures): ZoneLocation {
-  const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-  white.needsUpdate = true;
   const words = { orange: orangeBoard(), yellow: yellowBoard(), placard: placard(), leaflet: leafletTexture(), waybill: waybillTexture(), label: labelTexture() };
-  const stage = new Stage(materials, TARGETS, guide, [...Object.values(textures), white, ...Object.values(words)]);
+  const stage = new Stage(materials, TARGETS, guide, [...Object.values(textures), ...Object.values(words)]);
+  const { white } = stage;
   const { uniforms } = materials;
   uniforms.uSunDir.value.set(SUN.x, SUN.y, SUN.z).normalize();
   uniforms.uFlock.value.set(-30, 26, -40);
@@ -97,25 +96,14 @@ function buildLis(materials: WorldMaterials, pack: Pack<ForestHeader>, guide: Pa
   }
 
   // ── Таблички й папери ──
-  const facing = (at: readonly number[], from: readonly number[]) => Math.atan2(from[0]! - at[0]!, -(from[1]! - at[1]!));
   const { board, warning, post } = places;
   const boardYaw = facing(board, places.points.shoulder), warningYaw = facing(warning, places.points.glade), postYaw = facing(post, places.points.rails);
-  /** На крок попереду того, до чого приколото. */
-  const ahead = (at: readonly number[], yaw: number, y: number, step: number) => {
-    const { x, z } = spot(at, y);
-    return { x: x + Math.sin(yaw) * step, y, z: z + Math.cos(yaw) * step };
-  };
   const sign = (epoch: Epoch, geometry: THREE.BufferGeometry, map: THREE.Texture) => stage.dressed(geometry, { epoch, map, flat: true, rooted: true });
   sign('now', paper(1.25, 0.62, ahead(board, boardYaw, 1.15, 0.004), [0, boardYaw, 0], spot(board, 0)), words.orange);
   sign('now', paper(1.18, 0.62, ahead(warning, warningYaw, 1.69, 0.004), [0, warningYaw, 0], spot(warning, 0)), words.yellow);
   sign('then', paper(1.4, 0.75, ahead(board, boardYaw, 1.375, 0.004), [0, boardYaw, 0], spot(board, 0)), words.placard);
-  // Зі спини папір чистий: двобічна картинка просвічувала б дзеркальним написом.
-  const pinned = (width: number, height: number, at: Spot, [pitch, yaw, roll]: readonly [number, number, number], map: THREE.Texture) => {
-    stage.add(paper(width, height, at, [pitch, yaw, roll]), materials.textured({ map, flat: true }));
-    stage.add(paper(width, height, at, [-pitch, yaw + Math.PI, -roll]), materials.textured({ map: white, flat: true, paint: [0.62, 0.52, 0.34] }));
-  };
-  pinned(0.54, 0.71, ahead(board, boardYaw, 0.45, 0.05), [-0.05, boardYaw, 0.03], words.leaflet);
-  pinned(0.42, 0.56, ahead(post, postYaw, 0.88, 0.03), [-0.03, postYaw, -0.05], words.waybill);
+  stage.pin(0.54, 0.71, ahead(board, boardYaw, 0.45, 0.05), [-0.05, boardYaw, 0.03], words.leaflet);
+  stage.pin(0.42, 0.56, ahead(post, postYaw, 0.88, 0.03), [-0.03, postYaw, -0.05], words.waybill);
 
   // ── Крем і його сліди ──
   stage.add(pack.geometry('props/cream'), materials.textured({ map: white, flat: true, treasure: true }));

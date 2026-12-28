@@ -1,14 +1,9 @@
 // Центр Прип'яті в числах. Початок координат — вісь колеса огляду; x — на схід,
 // z — на південь, метри. Місця точок і знахідок — у `places.json`: з того самого
 // файлу `tools/zone_assets` прибирає рослини з дороги й розсипає пелюстки.
-import type { Spot } from '../../core/look';
+import { EYE, spot } from '../plan';
 import type { PhotoTarget, Viewpoint } from '../types';
 import places from './places.json';
-
-export const EYE = 1.65;
-
-/** План дивиться на північ, гра — на −z. */
-const spot = (at: readonly number[], y: number): Spot => ({ x: at[0]!, y, z: -at[1]! });
 
 export const POSTER = 'pripyat-poster';
 export const RECEIPT = 'pripyat-receipt';

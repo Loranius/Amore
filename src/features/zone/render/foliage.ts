@@ -7,9 +7,10 @@ import type { Cell, Plant } from './assets';
 export const LOW: ReadonlySet<string> = new Set([
   'grass', 'weeds', 'dry', 'flowers', 'roses', 'tulips',
   'straw', 'straw2', 'sedge', 'fern', 'berry', 'heather', 'chanterelle', 'dock',
+  'wheat', 'meadow', 'daisies', 'sunflower', 'sunrow', 'mallow',
 ]);
 /** Цвіт: його колір шейдер не чіпає, а в тихому місті він стулений. */
-const BLOOM = new Set(['flowers', 'roses', 'tulips', 'heather', 'chanterelle']);
+const BLOOM = new Set(['flowers', 'roses', 'tulips', 'heather', 'chanterelle', 'daisies', 'sunflower', 'sunrow', 'mallow']);
 
 export interface Foliage {
   readonly geometry: THREE.BufferGeometry;
