@@ -48,8 +48,7 @@ const FOOT = [...BOARD, 'noh-card', 'noh-recipe', 'noh-cream'];
 const VAULT = [...FOOT, 'rea-log', 'rea-passport', 'rea-perfume'];
 const LAB = [...VAULT, 'lab-order', 'lab-sheet', 'lab-developer'];
 const ROLL = ['roll-1', 'roll-2', 'roll-3'];
-/** Кадр «із телефона»: будь-яке фото, що вже лежить у репозиторії. */
-/** Її «знімок»; ZONE_OWN=<файл .heic> — той самий шлях зі справжнім кадром iPhone. */
+/** Кадр «із телефона»: фото, що вже лежить у репозиторії, або ZONE_OWN=<файл>, наприклад справжній .heic. */
 const OWN = process.env.ZONE_OWN ?? `${ROOT}src/features/zone/locations/labor/assets/backdrop.webp`;
 mkdirSync(OUT, { recursive: true });
 const server = await serveZone(5197);
@@ -900,6 +899,9 @@ async function play(part) {
     errors.push(`${part}: ${error.message}`, server.log());
     // Завислу сторінку знімок не дочекається: справжня причина має лишитись видною.
     await page.screenshot({ path: `${OUT}/play-failed-${part}.png`, timeout: 8000 }).catch(() => errors.push(`${part}: і кадру з місця збою нема`));
+  } finally {
+    // Незакрита сторінка малює далі й душить наступні частини.
+    await page.close();
   }
   return errors;
 }
