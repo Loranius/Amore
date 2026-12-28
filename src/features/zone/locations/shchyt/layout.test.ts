@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { routeTo } from '../../core/route';
 import { MAX_ZONES } from '../../render/shaders';
-import { along, blocked, clearance, packFrom, triangles, type Flat } from '../testkit';
+import { along, blocked, clearance, insideOut, packFrom, triangles, type Flat } from '../testkit';
 import { CELLS, type BoardHeader } from './index';
 import { journal, onArc, POINTS, REMOTE, TARGETS } from './layout';
 import places from './places.json';
@@ -117,6 +117,15 @@ describe('щит — той самий у двох часах', () => {
 
   it('лампочки мнемотабло блимають по тих самих клітинках, що намальовані', () => {
     expect(readFileSync('tools/zone_assets/textures_shchyt.py', 'utf8')).toContain(`return board(new, ${CELLS}, draw)`);
+  });
+});
+
+describe('пульти й панелі цілі', () => {
+  it.each(EPOCHS)('%s: з жодної точки не видно виворот грані', { timeout: 30_000 }, (epoch) => {
+    for (const { id, at } of POINTS) {
+      const holes = insideOut(hall[epoch], [at.x, at.y, at.z]).map((hole) => hole.map((v) => v.toFixed(1)).join(', '));
+      expect(holes.length ? [id, ...holes].join(' | ') : '').toBe('');
+    }
   });
 });
 

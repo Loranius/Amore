@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { routeTo } from '../../core/route';
 import { buildFoliage } from '../../render/foliage';
 import { MAX_ZONES } from '../../render/shaders';
-import { along, blocked, clearance, packFrom, triangles, type Flat } from '../testkit';
+import { along, blocked, clearance, insideOut, packFrom, triangles, type Flat } from '../testkit';
 import type { FlatHeader } from './index';
 import { doorways, DRESSER, POINTS, roomAt, TARGETS } from './layout';
 import places from './places.json';
@@ -86,6 +86,15 @@ describe('справа про рецепт', () => {
   it('хвиля від трюмо накриває квартиру, двір і ліс на обрії', () => {
     const { origin, spread } = TARGETS.find(({ id }) => id === DRESSER)!;
     for (const { id, at } of POINTS) expect(spread - Math.hypot(at.x - origin.x, at.z - origin.z), id).toBeGreaterThan(300);
+  });
+});
+
+describe('стіни й меблі цілі', () => {
+  it.each(EPOCHS)('%s: з жодної точки не видно виворот грані', { timeout: 30_000 }, (epoch) => {
+    for (const { id, at } of POINTS) {
+      const holes = insideOut(flat[epoch], [at.x, at.y, at.z]).map((hole) => hole.map((v) => v.toFixed(1)).join(', '));
+      expect(holes.length ? [id, ...holes].join(' | ') : '').toBe('');
+    }
   });
 });
 

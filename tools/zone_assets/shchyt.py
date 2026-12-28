@@ -118,6 +118,7 @@ def consoles(k):
             strip = lambda p, q, m, tint: k.face([f(-w(p[0]), *p), f(w(p[0]), *p), f(w(q[0]), *q), f(-w(q[0]), *q)], m, tint)
             strip((F, zf - .08), (F, zf), 'paint', np.array(BODY) * .55); strip((F, zf), (F + deep, zb), SHELL, body if NEW else np.array((.60, .63, .62)) * t); strip((F + deep, zb), (F + deep + slope, top), SHELL, face); strip((F + deep + slope, top), (B, top), SHELL, body * .92); k.face([f(w(B), B, 0), f(-w(B), B, 0), f(-w(B), B, top), f(w(B), B, top)], SHELL, body * .8); strip((F + .6, zf - .02), (F, zf - .08), 'paint', np.array(BODY) * .3)
             if open_:
+                for s in (-1, 1): p = [f(s * w(q), q, z) for q, z in ((F + .55, 0), (F + deep + .3, 0), (F + deep + .3, zf - .02), (F + .55, zf - .02))]; k.face(p if s < 0 else p[::-1], SHELL, body * .45)  # нутро тумби: стінки до сусідів
                 strip((F + deep + .3, 0), (F + deep + .3, zf), 'paint', (.035, .032, .028)); [k.box(Frame(tuple(f(s * (w(F + .5) - .04), F + .5, 0)[:2]), f.a[:2]), -.03, .03, 0, .05, 0, zf - .04, 'paint', (.17, .15, .11), skip='tb') for s in (-1, 1)]
                 for _ in range(16): a = r.uniform(-w(F) + .1, w(F) - .1); q = [f(a, F + .75 + r.uniform(-.1, .1), .68)]; [q.append(q[-1] + f.a * r.normal(0, .07) + f.d * r.normal(-.04, .07) - np.array((0, 0, r.uniform(.08, .16)))) for _ in range(4)]; k.tube(q, .006, 'paint', 3, ((.30, .12, .07), (.12, .13, .10), (.36, .29, .16), (.08, .08, .08))[r.integers(4)], False)
             else: strip((F + .55, .08), (F + .55, zf), SHELL, body * .9); strip((F + .6, 0), (F + .6, .08), 'paint', DARK); [k.box(f, s * w(F) * .3 - .03, s * w(F) * .3 + .03, F + .53, F + .55, .42, .45, 'paint', DARK, skip='k') for s in (-1, 1)]
@@ -134,8 +135,10 @@ def consoles(k):
             if NEW and (c, i) in ((0, 2), (1, 0), (2, 1)): phone(k, d, -.24); print_(k, d, 'pad', .02, .03, .13, .21, -.012); print_(k, d, 'pad', .19, .03, .13, .21, -.012)
             if NEW and (c, i) in ((0, 0), (1, 3), (2, 3)): q = Tilt(f, F, zf + .004, pitch); k.quad(q, -.16, .06, .02, .25, -.004, 'paint', (.92, .90, .82)); k.quad(q, .08, .29, .03, .25, -.005, 'paint', (.86, .84, .74)); k.box(q, -.02, -.01, -.012, -.004, .05, .19, 'paint', (.10, .22, .52))
         for a, side in ((a0, -1), (a1, 1)):  # торці сині, як на обох фото
-            f = arc(a); P = [(B, 0), (B, top), (F + deep + slope, top), (F + deep, zb), (F + .55, zb - .05), (F + .55, 0)]; Q = [(F, zf - .08), (F, zf), (F + deep, zb), (F + deep, zf - .02)]; blue = (.26, .42, .58) if NEW else (.72, 1.0, 1.32)
-            for ring in (P, Q): p = [f(0, *q) for q in ring]; k.face(p if side < 0 else p[::-1], SHELL, blue)
+            f = arc(a - side * step / 2); blue = (.26, .42, .58) if NEW else (.72, 1.0, 1.32); low = zf - .02
+            # Три опуклі куски: увігнутий контур `arrays` розрізав би віялом повз форму. Лицем — назовні.
+            for ring in ([(B, 0), (B, low), (F + .55, low), (F + .55, 0)], [(B, low), (B, top), (F + deep + slope, top), (F + deep, zb), (F + deep, low)], [(F, zf - .08), (F + deep, low), (F + deep, zb), (F, zf)]):
+                p = [f(side * w(q), q, z) for q, z in ring]; n = np.cross(p[1] - p[0], p[2] - p[0]); k.face(p if (n @ f.a) * side > 0 else p[::-1], SHELL, blue)
     if not NEW:  # порох і крихти штукатурки на стільницях
         for _ in range(170): c = r.integers(3); a0, a1, F = PLACES['consoles'][c]; f = arc(r.uniform(a0 + .5, a1 - .5)); q = r.uniform(.05, .85); s = r.uniform(.01, .035); k.rock(f(0, F + q, zf + (zb - zf) * q / deep + s * .3), (s, s * .8, s * .5), 'slab', r.uniform(.6, 1.0))
 
@@ -207,7 +210,7 @@ def furniture(k):
         g = lambda a, d, z: f(1.3 + a, -.4 + d, z); lathe(k, g, 0, 0, .75, [(.07, 0), (.10, .14), (.085, .14)], 'paint', (.62, .30, .18), 12); r = np.random.default_rng(4)
         for i in range(17):
             a = i * 2.4; L = r.uniform(.2, .38); h = r.uniform(.16, .36); c, s = math.cos(a), math.sin(a); p, q, e = (c * .02, s * .02, .88), (c * L * .55, s * L * .55, .88 + h), (c * L, s * L, .88 + h * .55); n = (-s * .035, c * .035)
-            for u, v, wu, wv in ((p, q, .3, 1), (q, e, 1, .1)): z = [g(u[0] - n[0] * wu, u[1] - n[1] * wu, u[2]), g(u[0] + n[0] * wu, u[1] + n[1] * wu, u[2]), g(v[0] + n[0] * wv, v[1] + n[1] * wv, v[2]), g(v[0] - n[0] * wv, v[1] - n[1] * wv, v[2])]; m = np.array((.16, .42, .14)) * r.uniform(.8, 1.3); k.face(z, 'paint', m); k.face(z[::-1], 'paint', m * .8)
+            for u, v, wu, wv in ((p, q, .3, 1), (q, e, 1, .1)): z = [g(u[0] - n[0] * wu, u[1] - n[1] * wu, u[2]), g(u[0] + n[0] * wu, u[1] + n[1] * wu, u[2]), g(v[0] + n[0] * wv, v[1] + n[1] * wv, v[2]), g(v[0] - n[0] * wv, v[1] - n[1] * wv, v[2])]; m = np.array((.16, .42, .14)) * r.uniform(.8, 1.3); k.face(z, 'paint', m); k.face([z[0], *z[:0:-1]], 'paint', m * .8)
         f = Frame((8.0, 4.05), (-1, 0)); k.box(f, 0, 1.4, 0, .62, 0, 1.12, 'paint', (.80, .81, .78), skip='bk'); [k.quad(f, a, a + .008, .06, 1.06, -.002, 'paint', (.4, .4, .4)) for a in (.47, .93)]
         return
     # Брухт із фото: лист обшивки сторчма, обрізки труб, кабелі, крихти бетону.

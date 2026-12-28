@@ -86,3 +86,40 @@ export function* along(path: readonly Flat[], step = 0.1): Generator<Flat> {
     for (let d = 0; d <= length; d += step) yield { x: from.x + ((to.x - from.x) * d) / length, z: from.z + ((to.z - from.z) * d) / length };
   }
 }
+
+/**
+ * Куди з ока видно виворіт: грань, повернуту спиною, рушій не малює, тож на її місці діра. Промені — рівномірно
+ * по сфері; повертає місця, де перше на шляху — саме спина грані.
+ */
+export function insideOut(scene: readonly Triangle[], eye: Point, rays = 2500): readonly Point[] {
+  const found: Point[] = [];
+  // Кожен трикутник відносно ока: далі для променя лишаються самі скалярні добутки.
+  const near = scene.map(([a, b, c]) => {
+    const [ax, ay, az] = [a[0] - eye[0], a[1] - eye[1], a[2] - eye[2]];
+    const [bx, by, bz] = [b[0] - eye[0], b[1] - eye[1], b[2] - eye[2]];
+    const [cx, cy, cz] = [c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]];
+    const n = [(by - ay) * (cz - az) - (bz - az) * (cy - ay), (bz - az) * (cx - ax) - (bx - ax) * (cz - az), (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)] as const;
+    return [
+      ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx,
+      by * cz - bz * cy, bz * cx - bx * cz, bx * cy - by * cx,
+      cy * az - cz * ay, cz * ax - cx * az, cx * ay - cy * ax,
+      ...n, n[0] * ax + n[1] * ay + n[2] * az,
+    ] as const;
+  });
+  for (let i = 0; i < rays; i += 1) {
+    const y = 1 - (2 * i + 1) / rays, r = Math.sqrt(1 - y * y), turn = i * Math.PI * (3 - Math.sqrt(5));
+    const x = Math.cos(turn) * r, z = Math.sin(turn) * r;
+    let front = Infinity, back = Infinity;
+    for (const t of near) {
+      const u = t[0] * x + t[1] * y + t[2] * z, v = t[3] * x + t[4] * y + t[5] * z, w = t[6] * x + t[7] * y + t[8] * z;
+      if (!((u > 0 && v > 0 && w > 0) || (u < 0 && v < 0 && w < 0))) continue;
+      const facing = t[9] * x + t[10] * y + t[11] * z, far = t[12] / facing;
+      if (far <= 0.02) continue;
+      if (facing < 0) front = Math.min(front, far);
+      else back = Math.min(back, far);
+    }
+    // Листок із двох граней спина до спини лежить на одній відстані: лицьову там видно.
+    if (back < front - 1e-3) found.push([eye[0] + x * back, eye[1] + y * back, eye[2] + z * back]);
+  }
+  return found;
+}

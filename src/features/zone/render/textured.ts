@@ -212,7 +212,9 @@ void main() {
   float lamp = 0.35;
 #if LAMPS > 0
   float own = knot(floor(vUv * float(LAMPS)));
-  lamp = 0.15 + 0.95 * pow(0.5 + 0.5 * sin(uTime * (0.5 + own * 1.4) + own * 43.0), 5.0);
+  // Поле лампочок кругле: кути картинки — просто фарба.
+  float field = step(length((floor(vUv * float(LAMPS)) + 0.5) / float(LAMPS) - 0.5), 0.5 - 0.4 / float(LAMPS));
+  lamp = field * (0.15 + 0.95 * pow(0.5 + 0.5 * sin(uTime * (0.5 + own * 1.4) + own * 43.0), 5.0));
 #endif
   c += base * lamp;
 #endif
