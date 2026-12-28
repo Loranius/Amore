@@ -24,9 +24,11 @@
 //   node scripts/live/zone-play.mjs rub       темна кімната: три кадри плівки, свій кадр з файлу, перезавантаження, інший кадр
 //   node scripts/live/zone-play.mjs evening   площа: чистий папір, кадри на мотузках, свій кадр уже тут
 //   node scripts/live/zone-play.mjs letter    площа: колесо, лист, головна думка, перезавантаження, перечитати
+//   node scripts/live/zone-play.mjs door      перепустка: без неї, чужа, ранкова; фото зі сховища, копія прогресу, другий телефон
+//   node scripts/live/zone-play.mjs news      етапи: ранок закрито, новини, наступний етап; без зв'язку; новий код у тій самій вкладці
 // Кадри — .live/zone/play-*.png
 import { chromium } from 'playwright-core';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { resolveChromium } from './portal.mjs';
@@ -34,7 +36,7 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'rub', 'evening', 'letter'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'rub', 'evening', 'letter', 'door', 'news'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 /** Закрита перша справа: без неї далі не пускають. */
@@ -52,6 +54,8 @@ const ROLL = ['roll-1', 'roll-2', 'roll-3'];
 /** Кадр «із телефона»: фото, що вже лежить у репозиторії, або ZONE_OWN=<файл>, наприклад справжній .heic. */
 const OWN = process.env.ZONE_OWN ?? `${ROOT}src/features/zone/locations/labor/assets/backdrop.webp`;
 mkdirSync(OUT, { recursive: true });
+// Сховище в частинах `door` і `news` грає сам сценарій: справжнього вони не чіпають.
+process.env.VITE_SUPABASE_URL = 'https://vault.test';
 const server = await serveZone(5197);
 const { url } = server;
 
@@ -893,8 +897,131 @@ async function play(part) {
     await mode('explore');
   }
 
+  /** Сховище на час перевірки: те саме питання й та сама відповідь, що в `functions/zone`. */
+  const KEYS = { morning: 'm'.repeat(22), session: 's'.repeat(22) };
+  async function vault(target, state) {
+    const bytes = readFileSync(OWN);
+    await target.route('https://vault.test/**', async (route) => {
+      if (state.offline) return route.abort('internetdisconnected');
+      if (route.request().url().includes('/photo/')) {
+        state.photos += 1;
+        return route.fulfill({ body: bytes, contentType: 'image/webp', headers: { 'access-control-allow-origin': '*' } });
+      }
+      const { action, keys, progress } = JSON.parse(route.request().postData());
+      const passes = keys.map((key) => (key === KEYS.morning ? 1 : key === KEYS.session ? 2 : 0));
+      const json = (body, status = 200) => route.fulfill({ status, json: body, headers: { 'access-control-allow-origin': '*' } });
+      if (!passes.some(Boolean)) return json({ error: 'no_pass' }, 401);
+      const stage = Math.max(...passes, state.desk);
+      if (action === 'stage') return json({ stage });
+      if (action === 'keep') { state.progress = progress; return json({ ok: true }); }
+      const ids = ['dyt-kit', 'lis-cream', 'kiv-laser', ...(stage > 1 ? ['pripyat-bouquet'] : [])];
+      return json({ stage, passes, owner: false, letter: null, progress: state.progress, frames: ids.map((id) => ({ id, caption: `Слова ${id}`, path: `${id}/1.webp`, url: `https://vault.test/photo/${id}` })) });
+    });
+    return state;
+  }
+  const withPass = (key) => `${url.replace('demo&', '')}${key ? `#k=${key}` : ''}`;
+  const says = (words, selector = '.zone-speech-text') => page.waitForFunction(([s, w]) => document.querySelector(s)?.textContent.includes(w), [selector, words], { timeout: 45000 });
+  const refused = () => { for (let i = errors.length - 1; i >= 0; i -= 1) if (/401|INTERNET_DISCONNECTED/.test(errors[i])) errors.splice(i, 1); };
+
+  async function door() {
+    const state = await vault(page.context(), { desk: 0, progress: null, photos: 0, offline: false });
+    await page.goto(withPass(''));
+    await says('Вхід за перепусткою', '.zone-fatal');
+    await page.screenshot({ path: `${OUT}/play-w1-door.png` });
+    await page.goto(withPass('x'.repeat(22)));
+    await says('Вхід за перепусткою', '.zone-fatal');
+    refused();
+    await page.goto(withPass(KEYS.morning));
+    await mode('title');
+    await shot('w2-morning');
+    if (state.photos !== 3) throw new Error(`фото привезено ${state.photos}, а відкрито три`);
+    await tap('.zone-start');
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await page.waitForFunction(() => window.__zone.progress.met);
+    for (let i = 0; i < 40 && !state.progress?.met; i += 1) await page.waitForTimeout(250);
+    if (state.progress?.place !== 'dytiatky') throw new Error('копія прогресу не доїхала');
+    await tap('.zone-case-open');
+    await mode('case');
+    const sealed = await page.locator('.zone-case-places .is-sealed').count();
+    if (sealed !== 9) throw new Error(`зачинених справ ${sealed}, а мало бути дев'ять`);
+    // Код відкрили іншим браузером: на диску порожньо, а дорога продовжується.
+    state.progress = { ...state.progress, place: 'lis', briefed: ['dytiatky', 'lis'], memories: GATE, point: null };
+    const other = await browser.newContext({ viewport: { width: 393, height: 740 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+    await vault(other, state);
+    const second = await other.newPage();
+    await second.goto(withPass(KEYS.morning));
+    await second.waitForFunction(() => window.__zone?.place.id === 'lis', null, { timeout: 45000 });
+    console.log('✓ w3-second-phone');
+  }
+
+  async function news() {
+    const state = await vault(page.context(), { desk: 0, progress: null, photos: 0, offline: false });
+    await page.addInitScript((memories) => {
+      if (localStorage.getItem('zone:progress:v1') === null) localStorage.setItem('zone:progress:v1', JSON.stringify({ version: 1, met: true, place: 'kivsh', briefed: ['dytiatky', 'lis', 'kivsh'], point: null, memories, sound: false }));
+    }, GRAB);
+    await page.goto(withPass(KEYS.morning));
+    await tap('.zone-start');
+    await mode('explore');
+    await says('Чи є новини?', '.zone-next-case');
+    await tap('.zone-next-case');
+    await says('Ще тихо');
+    await shot('w4-quiet');
+    // Зв'язок зник: гра відкривається з того, що вже привезла, і чесно каже про новини.
+    state.offline = true;
+    const brought = state.photos;
+    await page.reload();
+    await tap('.zone-start');
+    await mode('explore');
+    await tap('.zone-next-case');
+    await says('Зв’язок заблукав');
+    await tap('.zone-reprint');
+    await mode('print');
+    await page.waitForFunction(() => document.querySelector('.zone-print-photo').src.startsWith('blob:') && document.querySelector('.zone-print-photo').naturalWidth > 0);
+    await page.waitForTimeout(500);
+    await shot('w5-offline-photo');
+    await tap('.zone-print .zone-print-done');
+    await mode('explore');
+    state.offline = false;
+    refused();
+    if (state.photos !== brought) throw new Error('фото вантажилось удруге');
+    // Етап відкрили з пульта: гра помічає сама або на запит.
+    state.desk = 2;
+    await tap('.zone-next-case');
+    await says('Прип’яті', '.zone-next-case');
+    await shot('w6-opened');
+    // Інша вкладка пішла далі: повернувшись, ця перечитує, а не пише старе.
+    state.desk = 0;
+    await page.evaluate(() => {
+      const later = JSON.parse(localStorage.getItem('zone:progress:v1'));
+      localStorage.setItem('zone:progress:v1', JSON.stringify({ ...later, place: 'lis' }));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForFunction(() => window.__zone?.place.id === 'lis', null, { timeout: 45000 });
+    await page.evaluate((key) => { window.location.hash = `k=${key}`; }, KEYS.session);
+    await page.waitForFunction(() => window.__zone?.place.id === 'pripyat', null, { timeout: 45000 });
+    await page.reload();
+    await mode('title');
+    if (await page.evaluate(() => window.__zone.place.id) !== 'pripyat') throw new Error('перезавантаження на титулі загубило новий код');
+    await shot('w7-session');
+    // А коли вже зайшли, той самий код більше нікуди не веде: гра стоїть там, де її лишили.
+    await tap('.zone-start');
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await page.evaluate(() => {
+      const now = JSON.parse(localStorage.getItem('zone:progress:v1'));
+      localStorage.setItem('zone:progress:v1', JSON.stringify({ ...now, place: 'kivsh' }));
+    });
+    await page.reload();
+    await mode('title');
+    if (await page.evaluate(() => window.__zone.place.id) !== 'kivsh') throw new Error('старий код повів удруге');
+    console.log('✓ w8-landed-once');
+  }
+
   try {
-    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, rub, evening, letter }[part]();
+    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, rub, evening, letter, door, news }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());

@@ -16,6 +16,9 @@ export interface PrintHandlers {
 
 type Look = 'plain' | 'developing' | 'rubbing' | 'own';
 
+/** Довші слова пишемо дрібніше, а картку робимо вужчою: інакше фото вилізе за екран. */
+const WORDY = 70;
+
 export class PrintCard {
   readonly root = element('div', 'zone-print');
   private readonly shot = element('div', 'zone-print-shot');
@@ -85,6 +88,7 @@ export class PrintCard {
     if (photo !== null) this.photo.src = photo;
     this.photo.alt = photo === null ? '' : caption;
     this.words = caption;
+    this.root.classList.toggle('is-wordy', caption.length > WORDY);
     this.caption.textContent = caption;
     this.root.setAttribute('aria-label', caption);
     relabel(this.closeButton, close);

@@ -14,7 +14,7 @@ if (!out) throw new Error('zone-mirror: куди класти знімки?');
 mkdirSync(out, { recursive: true });
 const raw = gunzipSync(readFileSync('src/features/zone/locations/kvartyra/assets/kva.bin'));
 const { mirrors } = JSON.parse(raw.subarray(4, 4 + raw.readUInt32LE(0)).toString());
-const { url } = await serveZone(Number(process.env.ZONE_PORT ?? 5199), 'debug&q=0');
+const { url } = await serveZone(Number(process.env.ZONE_PORT ?? 5199), 'demo&debug&q=0');
 const browser = await chromium.launch({ executablePath: resolveChromium(), args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader-webgl', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 400, height: 820 }, serviceWorkers: 'block' });
 page.on('pageerror', (error) => { throw error; });

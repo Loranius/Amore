@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { darkroomStep, OWN_FRAME } from './darkroom';
 import { EMPTY_PROGRESS, type Progress } from './save';
 
-const STOPS = [{ id: 'a', targets: ['a1', 'a2'], points: [] }];
+const STOPS = [{ id: 'a', stage: 3 as const, targets: ['a1', 'a2'], points: [] }];
 const ROLL = ['r1', 'r2'];
 const after = (change: Partial<Progress>): Progress => ({ ...EMPTY_PROGRESS, memories: ['a1', 'a2'], ...change });
 const step = (progress: Progress) => darkroomStep(STOPS, ROLL, progress);

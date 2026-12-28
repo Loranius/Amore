@@ -1,5 +1,7 @@
-// Особистий вміст гри. Поки що — заглушки; на етапі сховища з'явиться друга
-// реалізація `ContentSource`, а гра про це не дізнається.
+// Особистий вміст гри і звідки він береться: зі сховища за перепусткою
+// (`remote.ts`) або, з `?demo`, — заглушки.
+import type { Progress } from '../core/save';
+import type { Stage } from './vault';
 
 export interface Memory {
   readonly id: string;
@@ -26,8 +28,27 @@ export interface ZoneContent {
   readonly letter: Letter;
 }
 
+export interface Opened {
+  readonly stage: Stage;
+  /** Етап перепустки, яку щойно принесли; 0 — нової нема. */
+  readonly arrived: Stage;
+  /** Копія прогресу зі сховища. */
+  readonly progress: unknown;
+}
+
 export interface ContentSource {
-  load(): Promise<ZoneContent>;
+  /** Показати перепустки: що вже відкрито. */
+  open(): Promise<Opened>;
+  /** Фото й слова того, що відкрив останній `open`. */
+  content(): Promise<ZoneContent>;
+  /** Лише спитати, чи не відкрили більше. */
+  stage(): Promise<Stage>;
+  /** Гра стала на місце нової перепустки: удруге вона туди не поведе. */
+  landed(): void;
+  /** Копія прогресу у сховище: поїде, коли кроки вщухнуть. */
+  keep(progress: Progress): void;
+  /** Те, що ще не поїхало, — зараз: сторінку закривають. */
+  flush(): Promise<void>;
 }
 
 /** Намальована картка на місці майбутнього фото: видно, що це заглушка. */
@@ -46,25 +67,35 @@ const ARTEFACTS = ['dyt-kit', 'lis-cream', 'kiv-laser', 'pripyat-bouquet', 'kva-
 
 const placeholder = (id: string, label: string): Memory => ({ id, photo: placeholderPhoto(label), caption: 'Тут буде підпис до цього спогаду.' });
 
-export const placeholderContent: ContentSource = {
-  load: async () => ({
-    guideName: 'Бася',
-    memories: new Map(ARTEFACTS.map((id) => [id, placeholder(id, 'Тут буде наше фото')])),
-    roll: [1, 2, 3].map((number) => placeholder(`roll-${number}`, `Кадр із кювети ${number}`)),
-    ownCaption: 'Тут буде підпис до останнього кадру.',
-    letter: {
-      greeting: 'Тут буде звертання.',
-      lines: [
-        'Тут буде лист. Перший абзац, кілька рядків: місце вже є, слова ще в дорозі.',
-        'Тут буде другий абзац. Лист може бути й довшим: аркуш гортається.',
-      ],
-      sign: 'Тут буде підпис',
-      formula: {
-        name: 'Назва парфуму',
-        top: 'Тут будуть верхні ноти.',
-        heart: 'Тут будуть ноти серця.',
-        base: 'Тут будуть ноти бази.',
-      },
+export const GUIDE = 'Бася';
+
+export const placeholders = (): ZoneContent => ({
+  guideName: GUIDE,
+  memories: new Map(ARTEFACTS.map((id) => [id, placeholder(id, 'Тут буде наше фото')])),
+  roll: [1, 2, 3].map((number) => placeholder(`roll-${number}`, `Кадр із кювети ${number}`)),
+  ownCaption: 'Тут буде підпис до останнього кадру.',
+  letter: {
+    greeting: 'Тут буде звертання.',
+    lines: [
+      'Тут буде лист. Перший абзац, кілька рядків: місце вже є, слова ще в дорозі.',
+      'Тут буде другий абзац. Лист може бути й довшим: аркуш гортається.',
+    ],
+    sign: 'Тут буде підпис',
+    formula: {
+      name: 'Назва парфуму',
+      top: 'Тут будуть верхні ноти.',
+      heart: 'Тут будуть ноти серця.',
+      base: 'Тут будуть ноти бази.',
     },
-  }),
+  },
+});
+
+/** Без сховища: усі етапи відкрито, прогрес лишається на телефоні. */
+export const demoSource: ContentSource = {
+  open: async () => ({ stage: 3, arrived: 0, progress: null }),
+  content: async () => placeholders(),
+  stage: async () => 3,
+  landed: () => undefined,
+  keep: () => undefined,
+  flush: async () => undefined,
 };

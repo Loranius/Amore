@@ -78,6 +78,21 @@ export function saveProgress(store: KeyValueStore | null, progress: Progress): b
   }
 }
 
+/** Запис як він лежить: за ним видно, чи не пішла гра далі в іншій вкладці. */
+export function savedText(store: KeyValueStore | null): string | null {
+  try {
+    return store?.getItem(SAVE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Копія прогресу зі сховища — лише на телефон, де своєї ще нема. */
+export function recallProgress(store: KeyValueStore | null, copy: unknown): void {
+  if (copy === null || copy === undefined || savedText(store) !== null) return;
+  saveProgress(store, parseProgress(JSON.stringify(copy)));
+}
+
 export function browserStore(): KeyValueStore | null {
   try {
     return window.localStorage;

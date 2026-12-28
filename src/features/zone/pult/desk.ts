@@ -1,0 +1,62 @@
+// Що пульт знає про сховище: чого бракує і де зараз гра. Чисті функції.
+import { CASES } from '../content/cases';
+import { CAPTION_ONLY, FRAME_STAGE, type Desk, type Stage } from '../content/vault';
+import { isClosed } from '../core/journey';
+import { parseProgress } from '../core/save';
+import { FINALE, PLACES } from '../locations';
+
+export const STAGES = [
+  { stage: 1, pass: 'morning', name: 'Ранок' },
+  { stage: 2, pass: 'session', name: 'Фотосесія' },
+  { stage: 3, pass: 'supper', name: 'Вечеря' },
+] as const;
+
+/** Стільки слів лягає на картку разом із фото навіть на невеликому екрані. */
+export const CAPTION_FITS = 160;
+
+export interface Slot {
+  readonly id: string;
+  readonly stage: Stage;
+  readonly title: string;
+  readonly where: string;
+}
+
+export const SLOTS: readonly Slot[] = Object.entries(FRAME_STAGE).map(([id, stage]) => {
+  const place = PLACES.find(({ targets }) => targets.includes(id));
+  if (place) return { id, stage, title: CASES[place.id].findings[id]!.title, where: CASES[place.id].place };
+  if (id === CAPTION_ONLY) return { id, stage, title: 'Її власний кадр', where: 'Фото додається в грі, тут лише підпис' };
+  return { id, stage, title: `Кадр із кювети ${id.replace('roll-', '')}`, where: 'Проявляється тертям у темній кімнаті' };
+});
+
+/** Чого ще бракує, словами, у порядку сторінки. Порожньо — усе готово. */
+export function missing({ frames, letter, progress, stage }: Desk): readonly string[] {
+  const of = (id: string) => frames.find((frame) => frame.id === id);
+  const photos = SLOTS.filter(({ id }) => id !== CAPTION_ONLY && !of(id)?.path).length;
+  const captions = SLOTS.filter(({ id }) => !of(id)?.caption).length;
+  const formula = letter ? Object.values(letter.formula) : [];
+  return [
+    ...(photos ? [`Фото: ще ${photos}`] : []),
+    ...(captions ? [`Підписи: ще ${captions}`] : []),
+    ...(letter && letter.greeting && letter.lines.length > 0 && letter.sign ? [] : ['Лист не дописано']),
+    ...(formula.length > 0 && formula.every(Boolean) ? [] : ['Формулу парфуму не дописано']),
+    // Проби власника лишають слід: без цього гра почалась би з середини.
+    ...(progress === null ? [] : ['У сховищі лежить прогрес: перед показом його стирають']),
+    ...(stage === 0 ? [] : ['Етапи відкрито з пульта: перед показом їх зачиняють']),
+  ];
+}
+
+/** Де гра зараз; null — ще не починали. */
+export function whereabouts(progress: unknown): { readonly place: string; readonly closed: number; readonly of: number; readonly letter: boolean } | null {
+  if (progress === null || progress === undefined) return null;
+  const read = parseProgress(JSON.stringify(progress));
+  const place = [...PLACES, FINALE].find(({ id }) => id === read.place);
+  return {
+    place: place ? CASES[place.id].place : 'ще на порозі',
+    closed: PLACES.filter((stop) => isClosed(stop, read)).length,
+    of: PLACES.length,
+    letter: read.letter,
+  };
+}
+
+/** Абзаци розділяє порожній рядок; один перенос лишається всередині абзацу. */
+export const paragraphs = (text: string): readonly string[] => text.split(/\n\s*\n/).map((one) => one.trim()).filter(Boolean);

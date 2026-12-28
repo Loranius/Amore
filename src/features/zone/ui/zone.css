@@ -1,26 +1,5 @@
 /* Зона оживає: власний світ, не портал. Метал приладу, папір фотокартки й
    одне тепле світло — бурштин означає «тут є кадр» і більше нічого. */
-:root {
-  --ink: #131b1d;
-  --case: #232e30;
-  --paper: #f5efe1;
-  --paper-ink: #2a2723;
-  --mist: #e6eceb;
-  --mist-dim: #b9c6c6;
-  --amber: #ffb84d;
-  --amber-hot: #ffd48a;
-  --radius-hair: 3px;
-  --radius-sm: 9px;
-  --radius-md: 14px;
-  --radius-lg: 23px;
-  --display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
-  --text: 'Onest Variable', system-ui, sans-serif;
-  --hand: 'Caveat Variable', 'Bradley Hand', cursive;
-  --top: max(14px, env(safe-area-inset-top));
-  --bottom: max(18px, calc(env(safe-area-inset-bottom) + 6px));
-  --side: max(18px, env(safe-area-inset-left));
-}
-
 html, body {
   overflow: hidden;
   overscroll-behavior: none;
@@ -231,6 +210,8 @@ html, body {
 .zone-speech.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; pointer-events: auto; }
 .zone-speech[data-kind='talk'] { bottom: var(--bottom); padding-bottom: 12px; }
 .zone-speech[data-kind='hint'] { pointer-events: none; }
+/* Підказка не лягає на велику кнопку: саме її вона часто й пояснює. */
+[data-mode='explore'] .zone-next-case:not([hidden]) ~ .zone-speech[data-kind='hint'] { bottom: calc(var(--bottom) + 182px); }
 :is([data-mode='title'], [data-mode='print'], [data-mode='case'], [data-mode='letter'], [data-mode='closing']) .zone-speech { display: none; }
 .zone-speech-name { margin: 0 0 5px; font-weight: 700; font-size: 16px; }
 .zone-speech-name span { margin-left: 7px; font-weight: 450; font-size: 14px; color: #6b6458; }
@@ -256,6 +237,8 @@ html, body {
   margin: 0; min-height: 84px; padding: 11px 6px 15px; font-family: var(--hand); font-size: 27px; line-height: 1.12; font-weight: 550;
   color: #2f3a56; text-wrap: balance; display: flex; align-items: center; justify-content: center; text-align: center;
 }
+.is-wordy .zone-print-card { width: min(82vw, 42dvh, 400px); }
+.is-wordy .zone-print-caption { font-size: 21px; line-height: 1.14; }
 .is-developing .zone-print-photo { animation: zone-develop 2.6s 2.1s cubic-bezier(.4,0,.3,1) both; }
 .is-developing .zone-print-caption { animation: zone-ink .9s 3.9s ease-out both; }
 .is-developing .zone-print-done { animation: zone-ink .5s 4.6s ease-out both; }

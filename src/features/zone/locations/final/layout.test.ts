@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { OWN_FRAME } from '../../core/darkroom';
-import { placeholderContent } from '../../content/source';
+import { placeholders } from '../../content/source';
 import { buildFoliage, LOW } from '../../render/foliage';
 import { MAX_ZONES } from '../../render/shaders';
 import type { CityHeader } from '../pripyat';
@@ -96,7 +96,7 @@ describe('кадри на мотузках', () => {
   });
 
   it('уміщаються всі спогади, вся плівка і її кадр', async () => {
-    const { memories, roll } = await placeholderContent.load();
+    const { memories, roll } = placeholders();
     expect(() => hangings([...memories.keys(), ...roll.map(({ id }) => id), OWN_FRAME])).not.toThrow();
     expect(() => hangings(some(ROOM + 1))).toThrow();
   });

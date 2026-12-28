@@ -12,7 +12,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
 const PORT = Number(process.env.ZONE_PORT ?? 5198);
 mkdirSync(OUT, { recursive: true });
-const server = await serveZone(PORT, `debug&q=${process.env.ZONE_Q ?? '4'}`);
+const server = await serveZone(PORT, `demo&debug&q=${process.env.ZONE_Q ?? '4'}`);
 const { url } = server;
 const device = process.argv[2] ?? 'phone';
 const viewport = device === 'wide' ? { width: 1280, height: 800 } : { width: 393, height: 740 };

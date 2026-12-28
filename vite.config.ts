@@ -117,9 +117,9 @@ export default defineConfig({
    */
   worker: { format: 'es' },
   /*
-   * Три сторінки: портал, гра «Життя Лєни» (ADR-0239) — окремий вхід, бо
+   * Чотири сторінки: портал, гра «Життя Лєни» (ADR-0239) — окремий вхід, бо
    * живе в iframe на `/game` і не тягне портал за собою, — і «Зона»
-   * (ADR-0303), самостійна сторінка, на яку портал не посилається.
+   * (ADR-0303) зі своїм пультом: самостійні, портал на них не посилається.
    */
   build: {
     rollupOptions: {
@@ -127,6 +127,7 @@ export default defineConfig({
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         game: fileURLToPath(new URL('./game.html', import.meta.url)),
         zone: fileURLToPath(new URL('./zone.html', import.meta.url)),
+        'zone-pult': fileURLToPath(new URL('./zone-pult.html', import.meta.url)),
       },
     },
   },

@@ -1,0 +1,21 @@
+/* Кольори, шрифти й відступи «Зони»: спільні для гри й пульта. */
+:root {
+  --ink: #131b1d;
+  --case: #232e30;
+  --paper: #f5efe1;
+  --paper-ink: #2a2723;
+  --mist: #e6eceb;
+  --mist-dim: #b9c6c6;
+  --amber: #ffb84d;
+  --amber-hot: #ffd48a;
+  --radius-hair: 3px;
+  --radius-sm: 9px;
+  --radius-md: 14px;
+  --radius-lg: 23px;
+  --display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --text: 'Onest Variable', system-ui, sans-serif;
+  --hand: 'Caveat Variable', 'Bradley Hand', cursive;
+  --top: max(14px, env(safe-area-inset-top));
+  --bottom: max(18px, calc(env(safe-area-inset-bottom) + 6px));
+  --side: max(18px, env(safe-area-inset-left));
+}

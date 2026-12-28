@@ -27,7 +27,7 @@ for (const [place, target, fov, view = false] of [...FRAMES, ...VIEWS.map((shot)
   if (only.length > 0 && !only.includes(place)) continue;
   const page = await browser.newPage({ viewport: { width: 393, height: 740 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
   await page.addInitScript((id) => localStorage.setItem('zone:progress:v1', JSON.stringify({ version: 1, met: true, place: id, briefed: [id], point: null, memories: [], sound: false })), place);
-  await page.goto(`${url}?debug&q=0`);
+  await page.goto(`${url}?demo&debug&q=0`);
   await page.waitForFunction(() => window.__zone?.location, null, { timeout: 90000 });
   const photo = await page.evaluate(([id, degrees, wide]) => {
     const g = window.__zone, { targets, points } = g.location;

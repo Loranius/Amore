@@ -14,3 +14,7 @@ verify_jwt = false
 # Cron бази (токен зі сховища).
 [functions.event-reminders]
 verify_jwt = false
+
+# Сторінки «Зони» без входу в портал: перепустку з посилання функція звіряє сама (ADR-0303).
+[functions.zone]
+verify_jwt = false

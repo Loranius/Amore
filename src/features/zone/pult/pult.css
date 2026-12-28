@@ -1,0 +1,61 @@
+/* Пульт: робоча сторінка для телефона. Бурштин — головна дія рядка. */
+html { background: var(--ink); }
+body { font-family: var(--text); color: var(--mist); background: var(--ink); font-size: 16px; line-height: 1.45; -webkit-text-size-adjust: 100%; }
+#pult { max-width: 620px; margin: 0 auto; padding: calc(var(--top) + 10px) var(--side) calc(var(--bottom) + 40px); }
+#pult h1 { margin: 0 0 18px; font-family: var(--display); font-weight: 800; font-size: 64px; line-height: .9; color: var(--paper); }
+#pult h2 { margin: 0 0 10px; font-family: var(--display); font-weight: 700; font-size: 30px; line-height: 1; color: var(--paper); }
+#pult h3 { margin: 26px 0 4px; font-size: 16px; font-weight: 650; color: var(--mist-dim); }
+#pult p { margin: 0 0 10px; }
+#pult section { margin: 0 0 40px; }
+#pult small { display: block; font-size: 14px; color: var(--mist-dim); }
+#pult strong { font-weight: 650; color: var(--paper); }
+#pult [hidden] { display: none; }
+
+.pult-ready { padding: 18px; border-radius: var(--radius-md); background: var(--case); }
+.pult-ready h2:last-child { margin: 0 !important; }
+.pult-ready ul { margin: 0; padding-left: 20px; }
+.pult-ready li { margin: 4px 0; }
+.pult-note, .pult-status { font-size: 14px; color: var(--mist-dim); }
+#pult .pult-bad { color: #ffb3a1; }
+.pult-door { padding: 34vh 0 20px; text-align: center; font-size: 18px; }
+
+#pult button, .pult-link {
+  box-sizing: border-box; display: inline-grid; place-items: center; min-height: 46px; padding: 0 18px; border: 0; border-radius: var(--radius-sm);
+  font: inherit; font-weight: 600; color: var(--mist); background: #34443f; text-decoration: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color .16s;
+}
+#pult button:active, .pult-link:active { background: #425650; }
+#pult button.is-main { background: var(--amber); color: #2b1c05; }
+#pult button.is-danger { background: none; color: #ffb3a1; }
+#pult button:disabled { background: none; color: var(--mist-dim); cursor: default; }
+#pult :is(button, a, textarea, input):focus-visible, .pult-photo label:focus-within { outline: 3px solid var(--amber); outline-offset: 2px; }
+.pult-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.pult-stage { display: grid; grid-template-columns: 1fr auto 122px; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #2f3c3e; }
+.pult-stage + button { margin-top: 14px; }
+.pult-stage + .pult-note, .pult-stage ~ .pult-note { margin-top: 14px !important; }
+
+.pult-slot { display: grid; grid-template-columns: 108px 1fr; gap: 14px; padding: 16px 0; border-bottom: 1px solid #2f3c3e; }
+.pult-slot > :only-child { grid-column: 1 / -1; }
+.pult-photo { display: grid; align-content: start; gap: 6px; }
+.pult-photo label { position: relative; display: grid; align-items: end; aspect-ratio: 4 / 5; border-radius: var(--radius-sm); overflow: hidden; background: var(--case) center / cover; cursor: pointer; }
+.pult-photo input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.pult-photo span { padding: 7px 4px; text-align: center; font-size: 14px; font-weight: 600; color: var(--paper); background: rgb(19 27 29 / .78); }
+.pult-photo[inert] { opacity: .5; }
+#pult .pult-photo button { min-height: 44px; padding: 0; font-size: 14px; background: none; color: var(--mist-dim); }
+#pult textarea {
+  box-sizing: border-box; width: 100%; margin: 8px 0 4px; padding: 11px 12px; border: 1px solid #46575a; border-radius: var(--radius-sm); resize: vertical;
+  font: inherit; font-size: 16px; color: var(--paper); background: #1a2427; field-sizing: content;
+}
+#pult textarea::placeholder { color: var(--mist-dim); }
+#pult .pult-status { margin: 0; min-height: 21px; }
+#pult .pult-status button { min-height: 44px; margin-left: 8px; padding: 0 12px; font-size: 14px; }
+.pult-letter label { display: block; margin-bottom: 10px; }
+.pult-letter label + h2 { margin-top: 26px !important; }
+
+.pult-qr { box-sizing: border-box; width: min(420px, calc(100vw - 24px)); padding: 20px; border: 0; border-radius: var(--radius-md); background: var(--paper); color: var(--paper-ink); }
+.pult-qr[open] { display: grid; gap: 10px; }
+.pult-qr::backdrop { background: rgb(0 0 0 / .8); }
+#pult .pult-qr h2 { color: var(--paper-ink); margin: 0; }
+.pult-qr canvas { width: 100%; height: auto; image-rendering: pixelated; }
+#pult .pult-qr button, .pult-qr .pult-link { background: #dfd6c2; color: var(--paper-ink); }
+#pult .pult-qr .pult-link { background: var(--amber); color: #2b1c05; }

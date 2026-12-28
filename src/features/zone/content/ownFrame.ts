@@ -1,70 +1,15 @@
-// Її власний кадр. Живе лише на її телефоні, у IndexedDB: фото завелике для
-// localStorage. Байти, а не Blob: приватні вкладки Safari блобів у базі не
-// тримали. Не дали писати на диск — кадр лишається в пам'яті до перезавантаження.
+// Її власний кадр. Живе лише на її телефоні. Не дали писати на диск — кадр
+// лишається в пам'яті до перезавантаження.
 import { encode, normalize } from '@/lib/images';
+import { forget, keepBlob, readBlob } from './disk';
 
-const DATABASE = 'zone';
-const STORE = 'frames';
 const KEY = 'own';
 const MAX_SIDE = 1400;
 
-interface Saved {
-  readonly bytes: ArrayBuffer;
-  readonly type: string;
-}
-
-const settled = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => reject(request.error ?? new Error('zone: indexedDB'));
-});
-
-async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const open = indexedDB.open(DATABASE, 1);
-  open.onupgradeneeded = () => open.result.createObjectStore(STORE);
-  const database = await settled(open);
-  try {
-    const transaction = database.transaction(STORE, mode);
-    const finished = new Promise<void>((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(transaction.error ?? new Error('zone: indexedDB'));
-    });
-    const value = await settled(work(transaction.objectStore(STORE)));
-    await finished;
-    return value;
-  } finally {
-    database.close();
-  }
-}
-
 /** Чи ліг кадр на диск: як ні, гра про це каже. */
-export async function saveOwnFrame(frame: Blob): Promise<boolean> {
-  try {
-    const saved: Saved = { bytes: await frame.arrayBuffer(), type: frame.type };
-    await withStore('readwrite', (store) => store.put(saved, KEY));
-    return true;
-  } catch (error) {
-    console.info('[zone] кадр лишився в пам’яті', error);
-    return false;
-  }
-}
-
-export async function loadOwnFrame(): Promise<Blob | null> {
-  try {
-    const saved = await withStore<Saved | undefined>('readonly', (store) => store.get(KEY) as IDBRequest<Saved | undefined>);
-    return saved ? new Blob([saved.bytes], { type: saved.type }) : null;
-  } catch (error) {
-    console.info('[zone] кадру не прочитати', error);
-    return null;
-  }
-}
-
-export async function clearOwnFrame(): Promise<void> {
-  try {
-    await withStore('readwrite', (store) => store.delete(KEY));
-  } catch (error) {
-    console.info('[zone] кадру не прибрати', error);
-  }
-}
+export const saveOwnFrame = (frame: Blob): Promise<boolean> => keepBlob(KEY, frame);
+export const loadOwnFrame = (): Promise<Blob | null> => readBlob(KEY);
+export const clearOwnFrame = (): Promise<void> => forget([KEY]);
 
 /** Адреса живе, доки кадр не перемальовано: раніше її забирати не можна. */
 async function redraw(file: Blob): Promise<Blob> {

@@ -1,10 +1,10 @@
 // Хід гри: хто зараз діє і що з цього видно. Рушій малює, HUD показує, а
 // правила — чисті функції в `core/`.
 import { Sound } from './audio/sound';
-import type { Memory, ZoneContent } from './content/source';
+import type { ContentSource, Memory, ZoneContent } from './content/source';
 import { CASES, type Finding } from './content/cases';
 import { clearOwnFrame, loadOwnFrame, prepareOwnFrame, saveOwnFrame } from './content/ownFrame';
-import { CASE, DARKROOM, EMPTY_SHOT, FINALE as FINALE_WORDS, HINTS, INTRO, UI, withGuide } from './content/texts';
+import { CASE, DARKROOM, EMPTY_SHOT, FINALE as FINALE_WORDS, HINTS, INTRO, UI, WAITING, withGuide } from './content/texts';
 import { frameStep } from './core/clock';
 import { createFps, rewarmFps, sampleFps, type FpsState } from './core/fps';
 import { darkroomStep, OWN_FRAME, type DarkroomStep } from './core/darkroom';
@@ -14,10 +14,11 @@ import { isClosed, isReachable, nextOpen } from './core/journey';
 import { aim, aimAhead, coast, createLook, glance, drag, shortestAngle, stop, type LookState, type Spot } from './core/look';
 import { createRng } from './core/rng';
 import { guideSpot, routeTo, strideAt, strideOf, type Route, type Stride } from './core/route';
-import { EMPTY_PROGRESS, loadProgress, saveProgress, type KeyValueStore, type Progress } from './core/save';
-import { DARKROOM_PLACE, FINALE, PLACES, type Place } from './locations';
+import { EMPTY_PROGRESS, loadProgress, savedText, saveProgress, type KeyValueStore, type Progress } from './core/save';
+import { DARKROOM_PLACE, FINALE, PLACES, SUPPER, type Place } from './locations';
 import type { LocationFactory, PhotoTarget, Viewpoint, ZoneLocation } from './locations/types';
 import { Engine, type Rect } from './render/engine';
+import type { Stage } from './content/vault';
 import { Hud, type HudMode } from './ui/hud';
 import { showFatal, showLoading } from './ui/loading';
 
@@ -28,6 +29,8 @@ const AWAKEN_SECONDS = { clue: 2.6, artefact: 8 } as const;
 /** Метрів за секунду. */
 const WALK_SPEED = 4.4;
 const EYE_STEP = 0.034;
+/** Як часто, чекаючи на наступний етап, гра сама питає, чи його відкрили. */
+const NEWS_EVERY = 25000;
 
 interface Walk {
   readonly from: Spot;
@@ -43,7 +46,10 @@ interface Walk {
 
 export interface GameOptions {
   readonly host: HTMLElement;
+  readonly source: ContentSource;
   readonly content: ZoneContent;
+  /** До якого етапу дня відкрито. */
+  readonly opened: Stage;
   readonly place: Place;
   readonly createLocation: LocationFactory;
   readonly store: KeyValueStore | null;
@@ -55,7 +61,14 @@ export class Game {
   readonly engine: Engine;
   readonly hud: Hud;
   private readonly host: HTMLElement;
-  private readonly content: ZoneContent;
+  private readonly source: ContentSource;
+  /** Обидва ростуть, коли відкривається наступний етап. */
+  private content: ZoneContent;
+  private opened: Stage;
+  private asking = false;
+  private newsTimer = 0;
+  /** Наш останній запис: інший на його місці — грали в новішій вкладці. */
+  private written: string | null;
   private readonly store: KeyValueStore | null;
   private place: Place;
   /** null — у дорозі: стара вже звільнила пам'ять, нова ще їде. */
@@ -100,7 +113,10 @@ export class Game {
 
   constructor(options: GameOptions) {
     this.host = options.host;
+    this.source = options.source;
     this.content = options.content;
+    this.opened = options.opened;
+    this.written = savedText(options.store);
     this.store = options.store;
     this.progress = loadProgress(options.store);
     this.canvas.className = 'zone-canvas';
@@ -149,6 +165,9 @@ export class Game {
     this.listen();
     this.resize();
     void this.recallOwn();
+    this.newsTimer = window.setInterval(() => {
+      if (this.waiting && !document.hidden) void this.askNews(false);
+    }, NEWS_EVERY);
   }
 
   run(): void {
@@ -265,11 +284,20 @@ export class Game {
       if (document.hidden) {
         cancelAnimationFrame(this.raf);
         this.sound.suspend();
-      } else {
-        this.sound.unlock();
-        this.run();
+        void this.source.flush();
+        return;
       }
+      // Код відкриває нову вкладку, а ця лишається зі старим прогресом: писати
+      // його поверх нового не можна.
+      if (savedText(this.store) !== this.written) {
+        window.location.reload();
+        return;
+      }
+      this.sound.unlock();
+      this.run();
+      void this.askNews(false);
     }, { signal });
+    window.addEventListener('pagehide', () => void this.source.flush(), { signal });
 
     // iOS може забрати графіку в тла вкладки. Прогрес збережено, тож чисте
     // перезавантаження надійніше за спробу воскресити половину сцени.
@@ -318,6 +346,10 @@ export class Game {
     // Старий запис місця не називає: без цього рядка закрита справа після
     // перезавантаження відправила б до іншої локації.
     if (this.progress.place !== this.place.id) this.save({ place: this.place.id });
+    // Лише тепер код довів куди слід: перезавантаження на титулі поведе туди ще раз.
+    this.source.landed();
+    // Минулого разу копія могла не доїхати: зв'язок зник, а вкладку закрили.
+    this.source.keep(this.progress);
     const { met, briefed, memories } = this.progress;
     const known = briefed.includes(this.place.id) || this.place.targets.some((id) => memories.includes(id));
     if (met && known) {
@@ -486,11 +518,39 @@ export class Game {
   // ── Темна кімната ───────────────────────────────────────
 
   private get darkroom(): DarkroomStep | null {
-    return darkroomStep(PLACES, this.content.roll.map(({ id }) => id), this.progress);
+    return darkroomStep(SUPPER, this.content.roll.map(({ id }) => id), this.progress);
   }
 
   private reachable(place: Place): boolean {
-    return place === FINALE ? this.darkroom?.kind === 'finale' : isReachable(place, PLACES, this.progress);
+    return place === FINALE ? this.darkroom?.kind === 'finale' : isReachable(place, PLACES, this.progress, this.opened);
+  }
+
+  // ── Етапи дня ───────────────────────────────────────────
+
+  /** Усе відкрите закрито, а день ще не скінчився. */
+  private get waiting(): boolean {
+    return this.opened < 3 && nextOpen(PLACES, this.progress, this.opened) === null;
+  }
+
+  /** Чи відкрили наступний етап — з пульта або кодом в іншій вкладці. */
+  private async askNews(aloud: boolean): Promise<void> {
+    if (this.opened === 3 || this.asking) return;
+    this.asking = true;
+    const say = (words: string) => { if (this.mode === 'explore') this.hud.hint(words, 7); };
+    try {
+      if (await this.source.stage() > this.opened) {
+        const { stage } = await this.source.open();
+        this.content = await this.source.content();
+        this.opened = stage;
+        if (this.stage) this.refreshCase();
+        say(WAITING.opened);
+      } else if (aloud) say(WAITING.notYet);
+    } catch (error) {
+      console.info('[zone] новин не дізнатись', error);
+      if (aloud) say(WAITING.offline);
+    } finally {
+      this.asking = false;
+    }
   }
 
   /** Кадр за кадром, тоді її власний; далі — площа. */
@@ -634,6 +694,7 @@ export class Game {
     this.setMode('talk');
     await this.hud.talk(this.finding(target.id).after);
     this.setMode('explore');
+    if (this.waiting) this.hud.hint(WAITING.ended, 9);
   }
 
   private openCase(): void {
@@ -669,7 +730,10 @@ export class Game {
 
   private save(change: Partial<Progress>): void {
     this.progress = { ...this.progress, ...change };
-    if (saveProgress(this.store, this.progress) || this.warnedSave) return;
+    this.source.keep(this.progress);
+    const saved = saveProgress(this.store, this.progress);
+    this.written = savedText(this.store);
+    if (saved || this.warnedSave) return;
     this.warnedSave = true;
     this.hud.warn(UI.noSave);
   }
@@ -758,9 +822,11 @@ export class Game {
     }
     if (!isClosed(this.place, this.progress)) return null;
     const travel = (place: Place, small: string, strong: string) => ({ small, strong, go: () => void this.travel(place.id) });
-    const next = nextOpen(PLACES, this.progress);
-    if (next) return travel(next, CASE.next, CASES[next.id].place);
     const step = this.darkroom;
+    const next = nextOpen(PLACES, this.progress, this.opened, this.place);
+    // Вечір закрито — ведемо до фіналу, хоч би що лишилось позаду.
+    if (next && !step) return travel(next, CASE.next, CASES[next.id].place);
+    if (this.waiting) return { small: WAITING.small, strong: WAITING.strong, go: () => void this.askNews(true) };
     if (step?.kind === 'finale') return travel(FINALE, DARKROOM.squareSmall, DARKROOM.square);
     if (this.place.id !== DARKROOM_PLACE) return travel(PLACES.find(({ id }) => id === DARKROOM_PLACE)!, DARKROOM.roomSmall, DARKROOM.room);
     const left = this.content.roll.filter(({ id }) => !this.progress.developed.includes(id)).length;
@@ -910,6 +976,7 @@ export class Game {
   }
 
   dispose(): void {
+    window.clearInterval(this.newsTimer);
     cancelAnimationFrame(this.raf);
     this.listeners.abort();
     this.observer.disconnect();

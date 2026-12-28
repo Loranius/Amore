@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CASES } from '../content/cases';
-import { placeholderContent } from '../content/source';
+import { placeholders } from '../content/source';
 import { DARKROOM_PLACE, FINALE, PLACES } from './index';
 
 describe('усі справи разом', () => {
@@ -11,7 +11,7 @@ describe('усі справи разом', () => {
   });
 
   it('у кожної знахідки є слова, а в кожної справи — рівно один спогад', async () => {
-    const { memories } = await placeholderContent.load();
+    const { memories } = placeholders();
     for (const { id, targets } of PLACES) {
       const { findings, brief, credits } = CASES[id];
       expect(Object.keys(findings).sort(), id).toEqual([...targets].sort());

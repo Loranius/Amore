@@ -33,6 +33,7 @@
 | Піктограми | власні, `ui/icons.ts` | власне |
 | Фото-заглушка | власна, `content/source.ts` | власне |
 | Розбір HEIC (`heic-to`, той самий, що в порталу; лише коли браузер не вміє сам) | https://github.com/hoppergee/heic-to | LGPL-3.0 |
+| Малюнок QR-коду (`uqr`, лише в пульті, на пристрої) | https://github.com/unjs/uqr | MIT |
 | Three.js | https://github.com/mrdoob/three.js | MIT |
 | Шрифт Onest | https://fontsource.org/fonts/onest | OFL-1.1 |
 | Шрифт Sofia Sans Extra Condensed | https://fontsource.org/fonts/sofia-sans-extra-condensed | OFL-1.1 |

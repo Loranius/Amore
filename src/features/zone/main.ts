@@ -2,12 +2,14 @@
 import '@fontsource-variable/onest';
 import '@fontsource-variable/sofia-sans-extra-condensed';
 import '@fontsource-variable/caveat';
+import './ui/tokens.css';
 import './ui/zone.css';
-import { placeholderContent, type ZoneContent } from './content/source';
+import { NoPass, remoteSource } from './content/remote';
+import { demoSource, type Opened, type ZoneContent } from './content/source';
 import { UI } from './content/texts';
 import { CASES } from './content/cases';
 import { placeOf } from './core/journey';
-import { browserStore, loadProgress } from './core/save';
+import { browserStore, loadProgress, recallProgress } from './core/save';
 import { Game } from './game';
 import { FINALE, PLACES } from './locations';
 import type { LocationFactory } from './locations/types';
@@ -41,12 +43,27 @@ async function boot(): Promise<void> {
   const query = new URLSearchParams(window.location.search);
   const level = query.get('q');
   const store = browserStore();
-  const place = placeOf([...PLACES, FINALE], loadProgress(store));
+  const source = query.has('demo') ? demoSource : remoteSource({ store, hash: window.location.hash });
+  // Новий код у тій самій вкладці міняє лише кінець адреси: сторінка сама не перезавантажиться.
+  window.addEventListener('hashchange', () => window.location.reload());
+  const door = showLoading(host, UI.checking);
+  let opened: Opened;
+  try {
+    opened = await source.open();
+  } catch (error) {
+    console.info('[zone] не пустили', error);
+    const refused = error instanceof NoPass;
+    showFatal(host, refused ? UI.noPass : UI.loadFailed, !refused);
+    return;
+  }
+  door.remove();
+  recallProgress(store, opened.progress);
+  const place = placeOf([...PLACES, FINALE], loadProgress(store), opened.stage, opened.arrived);
   const loading = showLoading(host, CASES[place.id].loading);
   let content: ZoneContent;
   let createLocation: LocationFactory;
   try {
-    [content, createLocation] = await Promise.all([placeholderContent.load(), place.load(loading.set)]);
+    [content, createLocation] = await Promise.all([source.content(), place.load(loading.set)]);
   } catch (error) {
     console.error('[zone] не довантажилась', error);
     showFatal(host, UI.loadFailed, true);
@@ -55,7 +72,9 @@ async function boot(): Promise<void> {
   try {
     const game = new Game({
       host,
+      source,
       content,
+      opened: opened.stage,
       place,
       createLocation,
       store,

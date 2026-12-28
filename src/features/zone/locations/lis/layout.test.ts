@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { placeholderContent } from '../../content/source';
+import { placeholders } from '../../content/source';
 import { guideSpot, routeTo } from '../../core/route';
 import { readPack } from '../../render/assets';
 import { buildFoliage, LOW } from '../../render/foliage';
@@ -76,7 +76,7 @@ describe('Рудий ліс проходиться', () => {
 
 describe('справа про засмагу', () => {
   it('спогад відкриває лише артефакт', async () => {
-    const { memories } = await placeholderContent.load();
+    const { memories } = placeholders();
     for (const target of TARGETS) expect(memories.has(target.id), target.id).toBe(target.kind === 'artefact');
   });
 
