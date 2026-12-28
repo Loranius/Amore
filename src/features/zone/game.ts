@@ -9,7 +9,7 @@ import { createFps, rewarmFps, sampleFps, type FpsState } from './core/fps';
 import { frameTarget, readDosimeter, SILENT, type Framing } from './core/dosimeter';
 import { IDLE_SECONDS, nextHint } from './core/hints';
 import { isClosed, isReachable, nextOpen } from './core/journey';
-import { aim, coast, createLook, glance, drag, shortestAngle, stop, type LookState, type Spot } from './core/look';
+import { aim, aimAhead, coast, createLook, glance, drag, shortestAngle, stop, type LookState, type Spot } from './core/look';
 import { createRng } from './core/rng';
 import { guideSpot, routeTo, strideAt, strideOf, type Route, type Stride } from './core/route';
 import { EMPTY_PROGRESS, loadProgress, saveProgress, type KeyValueStore, type Progress } from './core/save';
@@ -272,6 +272,7 @@ export class Game {
     this.width = this.host.clientWidth;
     this.height = this.host.clientHeight;
     this.engine.resize(this.width, this.height);
+    this.hud.measure();
     // Видошукач 4:5 — як і відбиток, що з нього вийде.
     const top = 74, bottom = 178;
     const width = Math.min(this.width * 0.86, (this.height - top - bottom) * 0.8, 520);
@@ -477,7 +478,7 @@ export class Game {
     const framing = target ? this.framing(target) : 'off';
     const id = nextHint({
       done: target === null,
-      inReach: target !== null && Math.hypot(target.at.x - this.eye.x, target.at.z - this.eye.z) <= target.reach,
+      inReach: target !== null && Math.hypot(target.at.x - this.eye.x, target.at.z - this.eye.z) <= this.reachOf(target),
       cameraUp: this.mode === 'camera',
       framing,
       facing: target !== null && Math.abs(shortestAngle(this.look.yaw, aim(this.eye, this.route(this.point.id)?.next?.at ?? target.at).yaw)) < 0.6,
@@ -508,13 +509,13 @@ export class Game {
   /** Дорога до наступної знахідки; null — усе знайдено. */
   private route(from: string): Route<Viewpoint> | null {
     const target = this.target();
-    return target && routeTo(this.location.points, from, target.at, target.reach);
+    return target && routeTo(this.location.points, from, target.at, target.reach, target.sees);
   }
 
   /** Щойно дійшли: погляд уже там, куди йти далі або що знімати. */
   private lookFrom(point: Viewpoint): LookState {
     const next = this.route(point.id)?.next;
-    const facing = aim(point.at, next ? { ...next.at, y: next.at.y + 1.2 } : point.facing);
+    const facing = next ? aimAhead(point.at, next.at) : aim(point.at, point.facing);
     return createLook(facing.yaw, facing.pitch);
   }
 
@@ -526,6 +527,7 @@ export class Game {
   }
 
   private guideAt(point: Viewpoint): { readonly x: number; readonly z: number } {
+    if (point.post) return point.post;
     const next = this.route(point.id)?.next;
     return next ? guideSpot(point.at, next.at) : guideSpot(point.at, this.target()?.at ?? point.facing, 3.4, 1.5);
   }
@@ -538,10 +540,15 @@ export class Game {
     return this.location.targets.find((t) => !this.progress.memories.includes(t.id)) ?? null;
   }
 
+  /** Крізь стіну фотоапарат не дістає, хоч би як близько було. */
+  private reachOf({ reach, sees }: PhotoTarget): number {
+    return sees && !sees.includes(this.point.id) ? 0 : reach;
+  }
+
   private framing(target: PhotoTarget): Framing {
     const half = this.engine.lensHalfAngles(this.lens);
     const through = { ...this.look, pitch: this.look.pitch + half.lift };
-    return frameTarget(through, this.eye, target.at, target.reach, half.horizontal, half.vertical);
+    return frameTarget(through, this.eye, target.at, this.reachOf(target), half.horizontal, half.vertical);
   }
 
   private refreshCase(): void {
@@ -641,7 +648,9 @@ export class Game {
         this.awakening.set(target.id, life);
         if (life === 1) void this.awakened(target);
       }
-      zone.set(target.origin.x, target.origin.y, target.origin.z, life === 0 ? 0 : 8 + (target.spread - 8) * life ** (target.kind === 'clue' ? 1.2 : 2.6));
+      // Хвиля починається з цятки: у кімнаті вісім метрів накрили б одразу все.
+      const from = Math.min(8, target.spread - 3);
+      zone.set(target.origin.x, target.origin.y, target.origin.z, life === 0 ? 0 : from + (target.spread - from) * life ** (target.kind === 'clue' ? 1.2 : 2.6));
       uStir.value[i] = Math.min(1, (1 - life) * 8);
       if (target.kind === 'artefact') sky = Math.max(sky, Math.min(1, Math.max(0, (life - 0.12) / 0.6)));
       if (life > 0 && life < 1) glow = Math.max(glow, Math.min(1, life * 12) * (1 - life));

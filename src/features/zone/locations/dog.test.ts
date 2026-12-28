@@ -64,3 +64,23 @@ it('і сидячи, і на бігу стоїть на землі, а не в �
   expect(bounds(dog).min.y).toBeGreaterThan(-0.05);
   expect(bounds(dog).min.y).toBeLessThan(0.05);
 });
+
+it('у квартирі біжить крізь двері, а не навпростець крізь стіну', () => {
+  const dog = new Dog(pack, new THREE.MeshBasicMaterial());
+  dog.goTo(0, 0, true);
+  dog.goTo(4, 4, false, [{ x: 0, z: 4 }]);
+  let corner = Infinity;
+  for (let i = 0; i < 900; i += 1) {
+    dog.update(frame(i / 60) as never);
+    corner = Math.min(corner, Math.hypot(dog.position.x, dog.position.z - 4));
+    // Навпростець було б через середину квадрата.
+    expect(Math.hypot(dog.position.x - 2, dog.position.z - 2)).toBeGreaterThan(1.5);
+  }
+  expect(corner).toBeLessThan(0.05);
+  expect([dog.position.x, dog.position.z]).toEqual([4, 4]);
+  // Нова дорога скасовує недобігану.
+  dog.goTo(0, 0, false, [{ x: 0, z: 4 }]);
+  dog.goTo(1, 1, true);
+  for (let i = 0; i < 60; i += 1) dog.update(frame(20 + i / 60) as never);
+  expect([dog.position.x, dog.position.z]).toEqual([1, 1]);
+});

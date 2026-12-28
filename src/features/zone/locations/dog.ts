@@ -26,6 +26,11 @@ const SITTING = 0.5;
 
 export const loadDog = (): Promise<Pack> => loadPack(dogUrl);
 
+interface Flat {
+  readonly x: number;
+  readonly z: number;
+}
+
 export class Dog {
   readonly root = new THREE.Group();
 
@@ -44,6 +49,8 @@ export class Dog {
   private stride = 0;
   private headYaw = 0;
   private headPitch = 0;
+  /** Решта дороги після `destination`: двері за дверима. */
+  private ahead: Flat[] = [];
   private destination: { x: number; z: number } | null = null;
   /** Радість: хвіст пришвидшується, коли щось ожило. */
   joy = 0;
@@ -105,14 +112,18 @@ export class Dog {
     return this.root.position;
   }
 
-  goTo(x: number, z: number, instant: boolean): void {
+  /** `via` — куди завернути дорогою: у квартирі йдуть крізь двері, а не навпростець. */
+  goTo(x: number, z: number, instant: boolean, via: readonly Flat[] = []): void {
+    this.ahead = [];
     if (instant) {
       this.root.position.set(x, 0, z);
       this.destination = null;
       this.sit = 1;
       return;
     }
-    this.destination = { x, z };
+    const [first, ...rest] = [...via, { x, z }];
+    this.destination = first!;
+    this.ahead = rest;
   }
 
   update(frame: FrameState): void {
@@ -126,7 +137,9 @@ export class Dog {
       const step = TROT_SPEED * dt;
       if (left <= step) {
         this.root.position.set(this.destination.x, 0, this.destination.z);
-        this.destination = null;
+        this.destination = this.ahead.shift() ?? null;
+        moving = this.destination !== null;
+        if (moving) facing = this.root.rotation.y;
       } else if (this.sit < 0.35) {
         moving = true;
         facing = Math.atan2(dx, dz);

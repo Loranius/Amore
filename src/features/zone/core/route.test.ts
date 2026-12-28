@@ -21,6 +21,11 @@ describe('дорога до кадру', () => {
     expect(routeTo(stops, 'd', at(23, 0), 5)).toEqual({ next: null, distance: 3 });
   });
 
+  it('крізь стіну не знімають: ближча точка не рахується, якщо кадру з неї не видно', () => {
+    expect(routeTo(stops, 'b', at(23, 0), 15).next).toBeNull();
+    expect(routeTo(stops, 'b', at(23, 0), 15, ['d']).next?.id).toBe('d');
+  });
+
   it('недосяжна ціль — помилка, а не тиша', () => {
     expect(() => routeTo(stops, 'a', at(500, 0), 5)).toThrow(/no way/);
   });

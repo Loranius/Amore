@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { frameTarget, readDosimeter } from './dosimeter';
 import { nextHint } from './hints';
-import { aim, coast, createLook, drag, glance, PITCH_MAX, PITCH_MIN, shortestAngle } from './look';
+import { aim, aimAhead, coast, createLook, drag, glance, PITCH_MAX, PITCH_MIN, shortestAngle } from './look';
 import { createQuality, LEVELS, sampleFrame, type QualityState } from './quality';
 import { createRng } from './rng';
 import { EMPTY_PROGRESS, loadProgress, parseProgress, saveProgress, type Progress } from './save';
@@ -46,6 +46,14 @@ describe('погляд', () => {
     expect(aim(eye, { x: 0, y: 1.65, z: -10 }).yaw).toBeCloseTo(0);
     expect(aim(eye, { x: -10, y: 1.65, z: 0 }).yaw).toBeCloseTo(Math.PI / 2);
     expect(aim(eye, { x: 0, y: 11.65, z: -10 }).pitch).toBeCloseTo(Math.PI / 4);
+  });
+
+  it('погляд на дорогу: далеко — трохи вгору, за три метри — так, щоб кільце було вище за кнопки', () => {
+    expect(aimAhead(eye, { x: 0, y: 1.65, z: -20 }).pitch).toBeCloseTo(Math.atan2(1.2, 20));
+    for (const z of [-2, -3, -5, -8, -20]) {
+      const { pitch } = aimAhead(eye, { x: 0, y: 1.65, z });
+      expect(pitch - aim(eye, { x: 0, y: 0, z }).pitch, `${z}`).toBeLessThan(0.36);
+    }
   });
 });
 

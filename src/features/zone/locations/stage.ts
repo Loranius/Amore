@@ -95,20 +95,31 @@ export class Stage {
     parent.add(points);
   }
 
-  /** Небо, порошинки у світлі, прошарки туману й пташина зграя. */
-  air(clouds: THREE.Texture, viewpoints: readonly Viewpoint[], lamps: readonly Halo[] = []): void {
+  /** Небо, порошинки у світлі, прошарки туману й пташина зграя. У кімнаті (`indoors`) порох дрібний і поруч, а туман лишається надворі. */
+  air(clouds: THREE.Texture, viewpoints: readonly Viewpoint[], lamps: readonly Halo[] = [], indoors = false): void {
     this.add(new THREE.SphereGeometry(1, 24, 16), this.materials.sky(clouds), 3).name = 'sky';
     const rng = createRng(404);
     const halos: Halo[] = [...lamps];
     for (const { at } of viewpoints) {
       for (let i = 0; i < 14; i += 1) {
         halos.push({
-          at: [at.x + between(rng, -14, 14), between(rng, 0.6, 5), at.z + between(rng, -14, 14)],
-          color: 0xffd9a0, size: 0.1, power: 0.9, phase: rng() * 6, drifting: true,
+          at: indoors
+            ? [at.x + between(rng, -1.8, 1.8), between(rng, 0.4, 2.3), at.z + between(rng, -1.8, 1.8)]
+            : [at.x + between(rng, -14, 14), between(rng, 0.6, 5), at.z + between(rng, -14, 14)],
+          color: 0xffd9a0, size: indoors ? 0.018 : 0.1, power: 0.9, phase: rng() * 6, drifting: true,
         });
       }
     }
     this.points(haloGeometry(halos));
+    if (!indoors) this.fog(viewpoints, rng);
+    const birds = new THREE.BufferGeometry();
+    const flock = birdShapes();
+    birds.setAttribute('position', new THREE.Float32BufferAttribute(flock.position, 3));
+    birds.setAttribute('aOrbit', new THREE.Float32BufferAttribute(flock.orbit, 4));
+    this.add(birds, this.materials.birds(), 4);
+  }
+
+  private fog(viewpoints: readonly Viewpoint[], rng: () => number): void {
     const cards = Array.from({ length: 22 }, (_, i) => {
       const { at } = viewpoints[i % viewpoints.length]!;
       return {
@@ -117,11 +128,6 @@ export class Stage {
       };
     });
     this.mist = { geometry: this.add(cardGeometry(cards), this.materials.mist(), 6).geometry, count: cards.length };
-    const birds = new THREE.BufferGeometry();
-    const flock = birdShapes();
-    birds.setAttribute('position', new THREE.Float32BufferAttribute(flock.position, 3));
-    birds.setAttribute('aOrbit', new THREE.Float32BufferAttribute(flock.orbit, 4));
-    this.add(birds, this.materials.birds(), 4);
   }
 
   /**

@@ -65,6 +65,8 @@ function gaugeSegments(): string {
 }
 
 /** Відступ підпису від краю екрана, пікселі. */
+/** Від середини кільця до низу його кнопки (`.zone-hotspot` у zone.css). */
+const RING_HALF = 32;
 const LABEL_MARGIN = 10;
 
 export class Hud {
@@ -88,6 +90,8 @@ export class Hud {
   private readonly speechText = element('p', 'zone-speech-text');
   private readonly speechNext: HTMLButtonElement;
   private readonly hotspots = element('div', 'zone-hotspots');
+  private readonly bar = element('div', 'zone-bar');
+  private floor = Infinity;
   private readonly spots = new Map<string, HTMLButtonElement>();
   private readonly flash = element('div', 'zone-flash');
   private readonly veil = element('div', 'zone-veil');
@@ -187,10 +191,9 @@ export class Hud {
     this.nextButton.hidden = true;
 
     this.notice.setAttribute('role', 'status');
-    const bar = element('div', 'zone-bar');
-    bar.append(this.dosimeter, this.cameraButton, this.lowerButton, this.printButton);
+    this.bar.append(this.dosimeter, this.cameraButton, this.lowerButton, this.printButton);
     this.root.append(
-      this.hotspots, this.guideButton, this.lens, this.edges.left, this.edges.right, bar, this.nextButton, this.speech,
+      this.hotspots, this.guideButton, this.lens, this.edges.left, this.edges.right, this.bar, this.nextButton, this.speech,
       this.caseButton, this.title, this.case, this.print, this.soundButton, this.fps, this.notice, this.flash, this.veil,
       element('div', 'zone-rotate', `<p>${UI.rotate}</p>`),
     );
@@ -251,6 +254,11 @@ export class Hud {
     this.lensStatus.textContent = framing === 'locked' ? UI.locked : framing === 'far' ? UI.far : UI.seek;
   }
 
+  /** Нижче за це кільцям переходу не місце: там кнопки, і палець потрапив би в них. */
+  measure(): void {
+    this.floor = (this.nextButton.hidden ? this.bar : this.nextButton).offsetTop - RING_HALF;
+  }
+
   setHotspots(points: readonly { readonly id: string; readonly label: string; readonly x: number; readonly y: number; readonly scale: number }[], screenWidth: number): void {
     const seen = new Set<string>();
     for (const point of points) {
@@ -266,7 +274,7 @@ export class Hud {
       const half = this.labelHalf.get(point.id) ?? 0;
       const label = Math.min(Math.max(point.x, half), screenWidth - half);
       spot.style.setProperty('--label', `${(label - point.x).toFixed(1)}px`);
-      spot.style.transform = `translate(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px)`;
+      spot.style.transform = `translate(${point.x.toFixed(1)}px, ${Math.min(point.y, this.floor).toFixed(1)}px)`;
       spot.style.setProperty('--size', point.scale.toFixed(3));
     }
     for (const [id, spot] of this.spots) {
@@ -358,10 +366,12 @@ export class Hud {
   /** Справу закрито: дорога до наступної — на видноті, а не в глибині теки. */
   setNext(next: { readonly id: string; readonly name: string } | null): void {
     this.nextButton.hidden = next === null;
-    if (!next) return;
-    this.nextPlace = next.id;
-    this.nextButton.setAttribute('aria-label', `${CASE.next}: ${next.name}`);
-    this.nextButton.replaceChildren(element('small', '', CASE.next), element('strong', '', next.name));
+    if (next) {
+      this.nextPlace = next.id;
+      this.nextButton.setAttribute('aria-label', `${CASE.next}: ${next.name}`);
+      this.nextButton.replaceChildren(element('small', '', CASE.next), element('strong', '', next.name));
+    }
+    this.measure();
   }
 
   openCase(): void {

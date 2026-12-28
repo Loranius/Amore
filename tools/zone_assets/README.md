@@ -74,6 +74,24 @@ python $Z/kivsh.py $W pack $G
 План — `kivsh_plan.json` (OpenStreetMap: місце ківша, гаражі, дороги, просіки, межі лісу). Атлас рослин —
 Рудого лісу: спершу зберіть його (`foliage.py $W lis`), своєї копії тут нема.
 
+## Квартира
+
+```bash
+G=src/features/zone/locations/kvartyra/assets
+python $Z/textures_kvartyra.py $W/tex-kva && cp $W/tex-kva/*.webp $G/
+python $Z/cat.py $W                   # кіт на підвіконні
+for E in now then; do
+  python $Z/kvartyra.py $W build $E
+  python $Z/kvartyra.py $W bake 1024 32 $E   # карта світла кімнат: вікна, лампи, відбите
+done
+python $Z/kvartyra.py $W pack $G
+node scripts/live/zone-mirror.mjs $W/mirror  # відбитки в дзеркалах знімає сама гра, тож — останніми
+python $Z/mirror.py $W/mirror $G
+```
+
+Справжнього плану тут нема: планування типове, кімнати складено за фото різних квартир. Фасади, дерева й
+земля за вікнами — позичені в центру Прип'яті.
+
 ## Що пам'ятати
 
 Змінилась форма чи рослини — світло запекти знову. `places.json` кожного місця спільний із грою: точки огляду,

@@ -80,6 +80,19 @@ export interface Spot {
   readonly z: number;
 }
 
+/** Далі вниз від середини екрана вже кнопки: тангенс цього кута — 0,36 проти 0,65 на самому краю. */
+const RING_BELOW = 0.35;
+
+/**
+ * Погляд на наступну точку: трохи вище за очі, щоб було видно, куди веде дорога.
+ * За кілька метрів, у кімнаті, так лишилось би під ногами саме кільце переходу —
+ * тоді погляд опускається за ним.
+ */
+export function aimAhead(from: Spot, next: Spot): { readonly yaw: number; readonly pitch: number } {
+  const { yaw, pitch } = aim(from, { ...next, y: next.y + 1.2 });
+  return { yaw, pitch: Math.min(pitch, aim(from, { ...next, y: 0 }).pitch + RING_BELOW) };
+}
+
 /** Куди дивитись із `from`, щоб побачити `to`. */
 export function aim(from: Spot, to: Spot): { readonly yaw: number; readonly pitch: number } {
   const dx = to.x - from.x;

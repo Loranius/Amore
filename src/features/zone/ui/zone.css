@@ -32,6 +32,8 @@ html, body {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* hidden усе ще гортається, коли браузер показує кнопку з фокусом; clip — ні. */
+  overflow: clip;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;

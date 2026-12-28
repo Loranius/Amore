@@ -7,7 +7,7 @@ import {
   MAX_ZONES, MIST_FRAGMENT, MIST_VERTEX, SHAFT_FRAGMENT, SHAFT_VERTEX, SKY_FRAGMENT, SKY_VERTEX,
 } from './shaders';
 import {
-  FOLIAGE_FRAGMENT, FOLIAGE_VERTEX, GLASS_FRAGMENT, TERRAIN_FRAGMENT, TERRAIN_VERTEX, TEXTURED_FRAGMENT, TEXTURED_VERTEX,
+  FOLIAGE_FRAGMENT, FOLIAGE_VERTEX, GLASS_FRAGMENT, MIRROR_FRAGMENT, TERRAIN_FRAGMENT, TERRAIN_VERTEX, TEXTURED_FRAGMENT, TEXTURED_VERTEX,
 } from './textured';
 
 /** Чим обклеєно й чим освітлено поверхню з фактурою. */
@@ -58,6 +58,8 @@ export interface WorldUniforms {
   readonly uDim: Uniform<number>;
   readonly uWaveGlow: Uniform<number>;
   readonly uSkyLife: Uniform<number>;
+  /** У скільки разів вужче сяє межа острівця: надворі метр світла гарний, у кімнаті це вже вся стіна. */
+  readonly uSeam: Uniform<number>;
   readonly uZones: Uniform<THREE.Vector4[]>;
   readonly uStir: Uniform<number[]>;
   readonly uSunDir: Uniform<THREE.Vector3>;
@@ -75,6 +77,7 @@ export class WorldMaterials {
     uDim: { value: 1 },
     uWaveGlow: { value: 0 },
     uSkyLife: { value: 0 },
+    uSeam: { value: 1 },
     uZones: { value: Array.from({ length: MAX_ZONES }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uStir: { value: Array.from({ length: MAX_ZONES }, () => 0) },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -131,6 +134,11 @@ export class WorldMaterials {
     return this.make(TEXTURED_VERTEX, GLASS_FRAGMENT, {
       defines: seasons('then', cut), transparent: true, depthWrite: false, side: THREE.DoubleSide,
     });
+  }
+
+  /** `map` — готовий кадр, а не фактура: вантажити його треба як числа (`data`). */
+  mirror(epoch: Epoch, map: THREE.Texture, cut = false): THREE.ShaderMaterial {
+    return this.make(TEXTURED_VERTEX, MIRROR_FRAGMENT, { defines: seasons(epoch, cut), uniforms: { uMap: { value: map } } });
   }
 
   terrain(epoch: Epoch, textures: { readonly asphalt: THREE.Texture; readonly soil: THREE.Texture; readonly mask: THREE.Texture; readonly light: THREE.Texture }, area: THREE.Vector3, cut = false, wild = false): THREE.ShaderMaterial {

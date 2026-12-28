@@ -55,6 +55,7 @@ const OWN_LIFE = /* glsl */ `
 #ifdef ROOTED
 varying float vRooted;
 #endif
+uniform float uSeam;
 float seam = 0.0;
 float ownLife(vec3 p) {
 #ifdef CUT
@@ -70,7 +71,7 @@ float ownLife(vec3 p) {
   #else
     if (whole > 0.0) discard;
   #endif
-    seam = exp(-abs(whole) * 2.6) * 0.42;
+    seam = exp(-abs(whole) * 2.6 * uSeam) * 0.42;
   }
 #endif
 #if defined(THEN)
@@ -222,6 +223,24 @@ void main() {
   c = haze(c, view, dist, vWorld.y, life);
   c += seamGlow(vWorld);
   gl_FragColor = vec4(finish(c, life), 1.0);
+}
+`;
+
+/**
+ * Дзеркало: відбиток знято заздалегідь самою ж грою з точки перед ним
+ * (`scripts/live/zone-mirror.mjs`), тож світло й плівка в ньому вже є.
+ */
+export const MIRROR_FRAGMENT = /* glsl */ `
+uniform sampler2D uMap;
+varying vec2 vUv;
+varying vec3 vWorld;
+${COMMON}
+${EPOCH}
+${OWN_LIFE}
+void main() {
+  float life = ownLife(vWorld);
+  vec3 c = texture2D(uMap, vUv).rgb * mix(1.0, uDim, 1.0 - uLens);
+  gl_FragColor = vec4(c + seamGlow(vWorld), 1.0);
 }
 `;
 

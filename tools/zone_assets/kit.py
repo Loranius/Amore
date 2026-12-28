@@ -159,7 +159,7 @@ class Kit:
         for i, p in enumerate(path):
             t = path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]; t = t / np.linalg.norm(t)
             if ref is None: ref = np.array([1.0, 0, 0]) if abs(t[2]) > .7 else np.array([0, 0, 1.0])
-            x = np.cross(ref, t); x /= np.linalg.norm(x); y = np.cross(t, x); ref = np.cross(t, x) if abs(t[2]) <= .7 else ref
+            x = np.cross(ref, t); x = x if np.linalg.norm(x) > 1e-6 else np.cross((0, 1.0, 0), t); x /= np.linalg.norm(x); y = np.cross(t, x); ref = np.cross(t, x) if abs(t[2]) <= .7 else ref
             rings.append([p + (x * math.cos(k / sides * math.tau + .39) + y * math.sin(k / sides * math.tau + .39)) * radii[i] for k in range(sides)])
         for a, b in zip(rings, rings[1:]):
             for k in range(sides):

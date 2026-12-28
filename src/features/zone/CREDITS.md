@@ -12,6 +12,8 @@
 | Навіс, будка, шлагбаум, хати, автобус, зупинка, набір слідчої, папери й таблички КПП | власні, `tools/zone_assets/dytiatky.py`, `locations/dytiatky/papers.ts` | власне |
 | Місце ківша, двір, дороги й межі лісу (`tools/zone_assets/kivsh_plan.json`, `kiv.bin`) | © учасники [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL 1.0 |
 | Ківш, кран, вантажівки, вагончик, маніпула, папери справи ківша | власні, `tools/zone_assets/kivsh.py`, `locations/kivsh/papers.ts` | власне |
+| Кімнати, меблі, трюмо, косметика, кіт, папери справи квартири | власні, `tools/zone_assets/kvartyra.py`, `cat.py`, `locations/kvartyra/papers.ts` | власне |
+| Відбитки в дзеркалах трюмо | власні: кадри самої гри, `scripts/live/zone-mirror.mjs`, `tools/zone_assets/mirror.py` | власне |
 | Таблички, поїзд, туба крему, папери справи Рудого лісу | власні, `tools/zone_assets/lis.py`, `locations/lis/papers.ts` | власне |
 | Будівлі, парк, букет, папери справи | власні, `tools/zone_assets/`, `locations/pripyat/papers.ts` | власне |
 | Фактури, рослини, хмари, запечене світло | власні, створені кодом у `tools/zone_assets/` | власне |

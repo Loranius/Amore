@@ -12,6 +12,8 @@ export interface Viewpoint {
   readonly facing: Spot;
   /** Сусідні точки, до яких можна перейти. */
   readonly links: readonly string[];
+  /** Де сидить провідниця, поки ми тут. Без цього вона чекає на дорозі попереду — у кімнаті там стіна. */
+  readonly post?: Spot;
 }
 
 export interface PhotoTarget {
@@ -22,6 +24,8 @@ export interface PhotoTarget {
   readonly at: Spot;
   /** Звідки дістає фотоапарат, метри. */
   readonly reach: number;
+  /** Точки, з яких його видно; без цього — з усіх, звідки дістає. */
+  readonly sees?: readonly string[];
   /** Звідки котиться хвиля життя. */
   readonly origin: Spot;
   /** Докуди докочується, метри. */

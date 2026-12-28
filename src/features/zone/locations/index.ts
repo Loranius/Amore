@@ -4,6 +4,7 @@ import type { PlaceId } from '../content/cases';
 import type { Stop } from '../core/journey';
 import * as dytiatky from './dytiatky/layout';
 import * as kivsh from './kivsh/layout';
+import * as kvartyra from './kvartyra/layout';
 import * as lis from './lis/layout';
 import * as pripyat from './pripyat/layout';
 import type { LocationLoader, PhotoTarget, Viewpoint } from './types';
@@ -31,5 +32,9 @@ export const PLACES: readonly Place[] = [
   {
     id: 'pripyat', targets: ids(pripyat.TARGETS), points: ids(pripyat.POINTS),
     load: async (onProgress) => (await import('./pripyat')).loadPripyat(onProgress),
+  },
+  {
+    id: 'kvartyra', targets: ids(kvartyra.TARGETS), points: ids(kvartyra.POINTS),
+    load: async (onProgress) => (await import('./kvartyra')).loadKvartyra(onProgress),
   },
 ];

@@ -9,6 +9,8 @@
 //   node scripts/live/zone-play.mjs claw      ківш: картка складу, маніпула, хвиля, переїзд до Прип'яті
 //   node scripts/live/zone-play.mjs walk      Прип'ять: площа, афіша, перезавантаження, дорога до парку
 //   node scripts/live/zone-play.mjs photo     Прип'ять: квитанція, букет, хвиля, перезавантаження
+//   node scripts/live/zone-play.mjs flat      квартира: переїзд із Прип'яті, оголошення, перезавантаження, рецепт на кухні
+//   node scripts/live/zone-play.mjs dresser   квартира: вітальня, спальня, трюмо, хвиля
 // Кадри — .live/zone/play-*.png
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
@@ -18,13 +20,14 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 /** Закрита перша справа: без неї далі не пускають. */
 const GATE = ['dyt-permit', 'dyt-report', 'dyt-kit'];
 const FOREST = [...GATE, 'lis-leaflet', 'lis-waybill', 'lis-cream'];
 const GRAB = [...FOREST, 'kiv-notice', 'kiv-card', 'kiv-laser'];
+const CITY = [...GRAB, 'pripyat-poster', 'pripyat-receipt', 'pripyat-bouquet'];
 mkdirSync(OUT, { recursive: true });
 const server = await serveZone(5197);
 const { url } = server;
@@ -41,7 +44,13 @@ async function play(part) {
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 
   const mode = (name) => page.waitForFunction((m) => document.querySelector('.zone-hud')?.dataset.mode === m, name, { timeout: 45000 });
-  const shot = async (name) => { await page.screenshot({ path: `${OUT}/play-${name}.png` }); console.log('✓', name); };
+  const shot = async (name) => {
+    await page.screenshot({ path: `${OUT}/play-${name}.png` });
+    // Playwright гортає все, що гортається, аби дістати накриту кнопку; людина так не вміє.
+    const moved = await page.evaluate(() => document.querySelector('.zone-hud').getBoundingClientRect().top);
+    if (moved !== 0) throw new Error(`${name}: екран з'їхав на ${moved}`);
+    console.log('✓', name);
+  };
   // Перший дотик після завантаження чекає, доки програмний рендер намалює першу сцену:
   // наодинці це 5 с, удвох бувало понад 15. Терпіння те саме, що й у `mode`.
   const tap = (selector) => page.locator(selector).tap({ timeout: 45000 });
@@ -420,8 +429,61 @@ async function play(part) {
     await shot('14-alive');
   }
 
+  async function flat() {
+    await seed({ place: 'pripyat', briefed: ['pripyat'], point: 'wheel', memories: CITY });
+    await begin();
+    await mode('explore');
+    await tap('.zone-next-case');
+    await mode('talk');
+    await page.waitForTimeout(700);
+    await shot('q1-dog');
+    await talkThrough();
+    await mode('explore');
+    await standsAt('entry');
+    await collect('q2-notice');
+    await caseSays('1/3');
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await standsAt('entry');
+    await go('Кухня');
+    await page.waitForTimeout(600);
+    await shot('q3-kitchen');
+    await collect('q4-recipe');
+    await caseSays('2/3');
+    await go('Передпокій');
+  }
+
+  async function dresser() {
+    await seed({ place: 'kvartyra', briefed: ['kvartyra'], point: 'entry', memories: [...CITY, 'kva-notice', 'kva-recipe'] });
+    await begin();
+    await mode('explore');
+    await go('Вітальня');
+    await page.waitForTimeout(600);
+    await shot('q5-living');
+    await go('Спальня');
+    await page.waitForTimeout(600);
+    await shot('q6-bedroom');
+    await photograph('q7-dresser');
+    await page.waitForTimeout(5500);
+    await shot('q8-memory');
+    await tap('.zone-print-done');
+    await mode('walk');
+    await waveReaches('kva-dresser', 0.35);
+    await shot('q9-wave');
+    await waveReaches('kva-dresser', 1);
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await caseSays('3/3');
+    await go('Вітальня');
+    await page.waitForTimeout(600);
+    await shot('q10-alive');
+  }
+
   try {
-    await { gate, kit, forest, cream, yard, claw, walk, photo }[part]();
+    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());

@@ -17,8 +17,8 @@ export interface Route<T extends Stop> {
   readonly distance: number;
 }
 
-/** Найкоротша дорога (Дейкстра) до точки, з якої дістає фотоапарат. */
-export function routeTo<T extends Stop>(stops: readonly T[], from: string, target: Spot, reach: number): Route<T> {
+/** Найкоротша дорога (Дейкстра) до точки, з якої дістає фотоапарат. `sees` — єдині точки, звідки кадр не затуляє стіна. */
+export function routeTo<T extends Stop>(stops: readonly T[], from: string, target: Spot, reach: number, sees?: readonly string[]): Route<T> {
   const byId = new Map(stops.map((stop) => [stop.id, stop]));
   const start = byId.get(from);
   if (!start) throw new Error(`zone: no point ${from}`);
@@ -30,7 +30,7 @@ export function routeTo<T extends Stop>(stops: readonly T[], from: string, targe
     const here = byId.get(id)!;
     const { length, next } = best.get(id)!;
     const left = apart(here.at, target);
-    if (left <= reach) return { next, distance: length + left };
+    if (left <= reach && (!sees || sees.includes(id))) return { next, distance: length + left };
     for (const link of here.links) {
       const to = byId.get(link);
       if (!to) continue;
