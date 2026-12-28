@@ -7,6 +7,8 @@
 |---|---|---|
 | Колесо огляду | [«Pripyat ferris wheel»](https://sketchfab.com/3d-models/pripyat-ferris-wheel-8e2be4f8958246aea77c868b42bdde6b), автор Ya (Yarik16), Sketchfab. Змінено: спрощено сітку, колір перенесено у вершини, лишено одну кабіну з двадцяти | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Контури будинків і доріг (`tools/zone_assets/pripyat_*.json`, `city.bin`) | © учасники [OpenStreetMap](https://www.openstreetmap.org/copyright), частково через Overture Maps Foundation | ODbL 1.0 |
+| Дорога, колія, опори ЛЕП і межі лісу (`tools/zone_assets/lis_plan.json`, `lis.bin`) | © учасники [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL 1.0 |
+| Таблички, поїзд, туба крему, папери справи Рудого лісу | власні, `tools/zone_assets/lis.py`, `locations/lis/papers.ts` | власне |
 | Будівлі, парк, букет, папери справи | власні, `tools/zone_assets/`, `locations/pripyat/papers.ts` | власне |
 | Фактури, рослини, хмари, запечене світло | власні, створені кодом у `tools/zone_assets/` | власне |
 | Провідниця-коргі | власна, виліплена кодом у `tools/zone_assets/dog.py` | власне |

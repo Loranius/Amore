@@ -1,48 +1,7 @@
 // Папери справи: афіша й квитанція. Малюються кодом — у репозиторії немає
 // жодного чужого зображення, а слова лишаються словами, які легко змінити.
-import * as THREE from 'three';
-
-const DISPLAY = '"Sofia Sans Extra Condensed Variable"';
-const HAND = '"Caveat Variable"';
-
-function sheet(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('zone: no 2d context for a paper');
-  draw(context);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
-
-/** Старий папір: плями, згини, вицвілі краї. Без випадковості — завжди той самий. */
-function age(c: CanvasRenderingContext2D, w: number, h: number, stains: readonly (readonly [number, number, number])[]): void {
-  for (const [x, y, r] of stains) {
-    const g = c.createRadialGradient(x * w, y * h, r * w * 0.2, x * w, y * h, r * w);
-    g.addColorStop(0, 'rgb(110 72 30 / .20)');
-    g.addColorStop(0.86, 'rgb(110 72 30 / .10)');
-    g.addColorStop(1, 'rgb(110 72 30 / 0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
-  }
-  for (const [x, y, dx, dy] of [[0, h * 0.5, w, 0], [w * 0.5, 0, 0, h]] as const) {
-    c.strokeStyle = 'rgb(60 44 24 / .26)';
-    c.lineWidth = 3;
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(x + dx, y + dy);
-    c.stroke();
-    c.strokeStyle = 'rgb(255 250 230 / .4)';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(x + 3, y + 3);
-    c.lineTo(x + dx + 3, y + dy + 3);
-    c.stroke();
-  }
-}
+import type * as THREE from 'three';
+import { age, DISPLAY, HAND, sheet } from '../papers';
 
 function peony(c: CanvasRenderingContext2D, x: number, y: number, r: number, colors: readonly string[]): void {
   for (let ring = 4; ring >= 0; ring -= 1) {
@@ -128,12 +87,4 @@ export function receiptTexture(): THREE.CanvasTexture {
     c.restore();
     age(c, 640, 860, [[0.12, 0.84, 0.3], [0.8, 0.3, 0.24]]);
   });
-}
-
-/** Без цього папери встигли б намалюватись запасним шрифтом. */
-export async function paperFonts(): Promise<void> {
-  await Promise.all([
-    document.fonts.load(`800 100px ${DISPLAY}`, 'БУКЕТ'),
-    document.fonts.load(`600 76px ${HAND}`, 'Півонії'),
-  ]);
 }

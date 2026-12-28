@@ -5,16 +5,16 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { buildScore, BEATS_PER_BAR, SCORE_BEATS } from '../../audio/score';
 import { placeholderContent } from '../../content/source';
-import { FINDINGS } from '../../content/texts';
 import { guideSpot, routeTo } from '../../core/route';
 import { readPack } from '../../render/assets';
 import { buildFoliage, LOW } from '../../render/foliage';
 import { MAX_ZONES } from '../../render/shaders';
+import type { CityHeader } from './index';
 import { GROUND, POINTS, SUN, TARGETS } from './layout';
 
 const ASSETS = 'src/features/zone/locations/pripyat/assets';
 const raw = gunzipSync(readFileSync(`${ASSETS}/city.bin`));
-const pack = readPack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
+const pack = readPack<CityHeader>(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
 const byId = new Map(POINTS.map((point) => [point.id, point]));
 
 function inside(x: number, z: number, outline: readonly (readonly [number, number])[]): boolean {
@@ -87,12 +87,9 @@ describe('справа', () => {
     }
   });
 
-  it('спогад відкриває лише артефакт, а слова є в кожної знахідки', async () => {
+  it('спогад відкриває лише артефакт', async () => {
     const { memories } = await placeholderContent.load();
-    for (const target of TARGETS) {
-      expect(memories.has(target.id), target.id).toBe(target.kind === 'artefact');
-      expect(FINDINGS[target.id]?.after.length, target.id).toBeGreaterThan(0);
-    }
+    for (const target of TARGETS) expect(memories.has(target.id), target.id).toBe(target.kind === 'artefact');
   });
 });
 

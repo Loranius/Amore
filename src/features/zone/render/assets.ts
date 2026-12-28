@@ -1,6 +1,6 @@
 // Завантаження зібраних ресурсів локації. Формат — власний і простий: стиснутий
 // gzip файл, у ньому заголовок JSON і одразу за ним сирі масиви вершин. Збирає
-// його `tools/zone_assets/scene.py pack`.
+// його `tools/zone_assets`: `scene.py` — місто, `lis.py` — ліс.
 import * as THREE from 'three';
 
 interface PackedMesh {
@@ -26,20 +26,17 @@ export interface PackHeader {
   readonly meshes: readonly PackedMesh[];
   readonly plants: Readonly<Record<'now' | 'then', readonly Plant[]>>;
   readonly kinds: Readonly<Record<string, Cell>>;
-  readonly lamps: readonly (readonly [number, number, number])[];
-  /** Контури будинків: x на схід, y на північ. */
-  readonly obstacles: readonly (readonly (readonly [number, number])[])[];
-  readonly wheel: { readonly hub: number; readonly radius: number; readonly yaw: number };
 }
 
-export interface Pack {
-  readonly header: PackHeader;
+/** `Own` — те, що кладе в заголовок лише ця локація. */
+export interface Pack<Own = unknown> {
+  readonly header: PackHeader & Own;
   geometry(name: string): THREE.BufferGeometry;
 }
 
-export function readPack(buffer: ArrayBuffer): Pack {
+export function readPack<Own = unknown>(buffer: ArrayBuffer): Pack<Own> {
   const size = new DataView(buffer).getUint32(0, true);
-  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))) as PackHeader;
+  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))) as PackHeader & Own;
   const start = 4 + size;
   const byName = new Map(header.meshes.map((mesh) => [mesh.name, mesh]));
   return {
@@ -82,11 +79,11 @@ async function patiently<T>(load: () => Promise<T>): Promise<T> {
   }
 }
 
-export function loadPack(url: string): Promise<Pack> {
+export function loadPack<Own = unknown>(url: string): Promise<Pack<Own>> {
   return patiently(async () => {
     const response = await fetch(url);
     if (!response.ok || !response.body) throw new Error(`zone: ${url} → ${response.status}`);
-    return readPack(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    return readPack<Own>(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   });
 }
 

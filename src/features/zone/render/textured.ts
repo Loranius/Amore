@@ -140,6 +140,9 @@ void main() {
   vec3 l = texture2D(uLight, vLight).rgb;
   l *= l;
   l.b *= 0.5;
+#elif defined(LIT_VERTICES)
+  // Відбите вже додано до неба; тут воно лише трохи зігріває тінь.
+  vec3 l = vec3(vLight, 0.12 * vLight.x);
 #else
   vec3 n = normalize(vNormalW);
   if (!gl_FrontFacing) n = -n;
@@ -243,7 +246,17 @@ void main() {
   float inside = 1.0 - smoothstep(0.46, 0.5, max(abs(plan.x), abs(plan.y)));
   vec2 at = plan + 0.5;
   at.y = 1.0 - at.y;
-#ifdef THEN
+#if defined(THEN) && defined(WILD)
+  // Лісова підстилка: глиця й мох; дорога рівна, узбіччя — утоптаний пісок.
+  vec3 floor_ = texture2D(uSoil, vWorld.xz / 5.0).rgb;
+  floor_ *= mix(1.0, texture2D(uSoil, vWorld.zx / 37.0).g / max(textureLod(uSoil, vec2(0.5), 12.0).g, 0.02), 0.6);
+  vec3 road = texture2D(uAsphalt, vWorld.xz / 6.0).rgb;
+  float mask = texture2D(uMask, at).r * inside;
+  float soft = max(fwidth(mask), 0.02);
+  float paved = smoothstep(0.5 - soft, 0.5 + soft, mask);
+  float verge = smoothstep(0.04, 0.4, mask + (floor_.r - 0.1) * 1.2) * (1.0 - paved);
+  vec3 base = mix(mix(floor_, vec3(0.30, 0.235, 0.155), verge * 0.7), road, paved);
+#elif defined(THEN)
   // Плити з рівними швами, стрижений газон, між ними бордюр.
   vec3 slabs = texture2D(uAsphalt, vWorld.xz / 6.0).rgb;
   slabs *= mix(1.0, texture2D(uAsphalt, vWorld.zx / 47.0 + 0.2).g / max(textureLod(uAsphalt, vec2(0.5), 12.0).g, 0.02), 0.22);
@@ -379,7 +392,12 @@ void main() {
   vec3 l = vec3(vShade.x * 0.92, vShade.y * through, 0.05);
   // Низьке сонце жовтить листя до лимонного: у живому світі відтягуємо його в зелене.
   float grey = dot(base, vec3(0.30, 0.59, 0.11));
+  #ifdef WILD
+  // Хвоя й сама темно-зелена, а руді стовбури хай лишаються рудими.
+  base = mix(base, vec3(grey) * vec3(0.86, 1.08, 0.56), 0.22 * life * (1.0 - vShade.z));
+#else
   base = mix(base, vec3(grey) * vec3(0.80, 1.06, 0.50), 0.62 * life * (1.0 - vShade.z));
+#endif
   l.g *= mix(1.0, 0.72, life);
   vec3 c = litBy(base, l, life);
   c = haze(c, view, dist, vWorld.y, life);

@@ -128,7 +128,7 @@ describe('збереження', () => {
 
   it('переживає перезавантаження', () => {
     const store = memory();
-    const progress: Progress = { version: 1, met: true, point: 'near', memories: ['square-1'], sound: false };
+    const progress: Progress = { version: 1, met: true, place: 'lis', briefed: ['lis'], point: 'near', memories: ['square-1'], sound: false };
     expect(saveProgress(store, progress)).toBe(true);
     expect(loadProgress(store)).toEqual(progress);
   });

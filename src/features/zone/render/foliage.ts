@@ -1,12 +1,15 @@
-// Рослини: картки з листям, схрещені навколо стовбура. Дві тисячі рослин — одна
-// сітка: телефонові дешевше намалювати її за раз, ніж дві тисячі разів спитати.
+// Рослини: картки з листям, схрещені навколо стовбура. Тисячі рослин — одна
+// сітка: телефонові дешевше намалювати її за раз, ніж тисячі разів спитати.
 import * as THREE from 'three';
 import type { Cell, Plant } from './assets';
 
 /** Зелень під ногами: дві картки замість трьох. */
-export const LOW: ReadonlySet<string> = new Set(['grass', 'weeds', 'dry', 'flowers', 'roses', 'tulips']);
+export const LOW: ReadonlySet<string> = new Set([
+  'grass', 'weeds', 'dry', 'flowers', 'roses', 'tulips',
+  'straw', 'straw2', 'sedge', 'fern', 'berry', 'heather', 'chanterelle', 'dock',
+]);
 /** Цвіт: його колір шейдер не чіпає, а в тихому місті він стулений. */
-const BLOOM = new Set(['flowers', 'roses', 'tulips']);
+const BLOOM = new Set(['flowers', 'roses', 'tulips', 'heather', 'chanterelle']);
 
 export interface Foliage {
   readonly geometry: THREE.BufferGeometry;

@@ -15,6 +15,8 @@ export interface Textured {
   readonly map: THREE.Texture;
   /** Карта запеченого світла; без неї світло рахується з нормалі. */
   readonly light?: THREE.Texture;
+  /** Світло запечено у вершини: у лісі предмети дрібні, карта їм зайва. */
+  readonly lit?: boolean;
   /** Фактура без малюнка: повторів не видно, тож і ховати нічого. */
   readonly flat?: boolean;
   /** Вікна позначено прозорістю, у живому світі вони світяться. */
@@ -105,11 +107,11 @@ export class WorldMaterials {
   }
 
   textured(options: Textured, cut = false): THREE.ShaderMaterial {
-    const { map, light, flat, facade, cabin, double, treasure, epoch, paint, fresh } = options;
+    const { map, light, lit, flat, facade, cabin, double, treasure, epoch, paint, fresh } = options;
     return this.make(TEXTURED_VERTEX, TEXTURED_FRAGMENT, {
       uniforms: { uMap: { value: map }, uLight: { value: light ?? null }, uPaint: { value: new THREE.Vector3(...(paint ?? [1, 1, 1])) } },
       defines: {
-        ...(light ? { BAKED: '' } : {}), ...(flat ? { FLAT: '' } : {}), ...(facade ? { FACADE: '' } : {}),
+        ...(light ? { BAKED: '' } : {}), ...(lit ? { LIT_VERTICES: '' } : {}), ...(flat ? { FLAT: '' } : {}), ...(facade ? { FACADE: '' } : {}),
         ...(cabin ? { CABIN: '' } : {}), ...(treasure ? { TREASURE: '' } : {}), ...(fresh ? { FRESH: '' } : {}), ...seasons(epoch, cut),
       },
       side: treasure || double ? THREE.DoubleSide : THREE.FrontSide,
@@ -127,9 +129,9 @@ export class WorldMaterials {
     });
   }
 
-  terrain(epoch: Epoch, textures: { readonly asphalt: THREE.Texture; readonly soil: THREE.Texture; readonly mask: THREE.Texture; readonly light: THREE.Texture }, area: THREE.Vector3, cut = false): THREE.ShaderMaterial {
+  terrain(epoch: Epoch, textures: { readonly asphalt: THREE.Texture; readonly soil: THREE.Texture; readonly mask: THREE.Texture; readonly light: THREE.Texture }, area: THREE.Vector3, cut = false, wild = false): THREE.ShaderMaterial {
     return this.make(TERRAIN_VERTEX, TERRAIN_FRAGMENT, {
-      defines: seasons(epoch, cut),
+      defines: { ...seasons(epoch, cut), ...(wild ? { WILD: '' } : {}) },
       uniforms: {
         uAsphalt: { value: textures.asphalt }, uSoil: { value: textures.soil }, uMask: { value: textures.mask },
         uLight: { value: textures.light }, uArea: { value: area },
@@ -137,9 +139,9 @@ export class WorldMaterials {
     });
   }
 
-  foliage(epoch: Epoch, map: THREE.Texture, cut = false): THREE.ShaderMaterial {
+  foliage(epoch: Epoch, map: THREE.Texture, cut = false, wild = false): THREE.ShaderMaterial {
     return this.make(FOLIAGE_VERTEX, FOLIAGE_FRAGMENT, {
-      defines: seasons(epoch, cut),
+      defines: { ...seasons(epoch, cut), ...(wild ? { WILD: '' } : {}) },
       uniforms: { uMap: { value: map } }, side: THREE.DoubleSide, alphaToCoverage: true,
     });
   }

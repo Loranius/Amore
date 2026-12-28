@@ -5,51 +5,19 @@ import '@fontsource-variable/caveat';
 import './ui/zone.css';
 import { placeholderContent, type ZoneContent } from './content/source';
 import { UI } from './content/texts';
-import { browserStore } from './core/save';
+import { CASES } from './content/cases';
+import { placeOf } from './core/journey';
+import { browserStore, loadProgress } from './core/save';
 import { Game } from './game';
+import { PLACES } from './locations';
 import type { LocationFactory } from './locations/types';
+import { showFatal, showLoading } from './ui/loading';
 
 declare global {
   interface Window {
     /** Лише з `?debug`: гачок для живої перевірки. */
     __zone?: Game;
   }
-}
-
-function fatal(host: HTMLElement, text: string, retry: boolean): void {
-  const box = document.createElement('div');
-  box.className = 'zone-fatal';
-  const message = document.createElement('p');
-  message.textContent = text;
-  box.append(message);
-  if (retry) {
-    const again = document.createElement('button');
-    again.type = 'button';
-    again.textContent = UI.retry;
-    again.addEventListener('click', () => window.location.reload());
-    box.append(again);
-  }
-  host.replaceChildren(box);
-}
-
-/** Смуга завантаження: на слабкому інтернеті видно, що гра їде, а не зависла. */
-function loadingScreen(host: HTMLElement): { set(share: number): void; remove(): void } {
-  const box = document.createElement('div');
-  box.className = 'zone-loading';
-  box.setAttribute('role', 'progressbar');
-  box.setAttribute('aria-label', UI.loading);
-  const label = document.createElement('p');
-  label.textContent = UI.loading;
-  const bar = document.createElement('i');
-  box.append(label, bar);
-  host.append(box);
-  return {
-    set: (share) => {
-      bar.style.setProperty('--share', share.toFixed(3));
-      box.setAttribute('aria-valuenow', String(Math.round(share * 100)));
-    },
-    remove: () => box.remove(),
-  };
 }
 
 function showDebug(host: HTMLElement, game: Game): void {
@@ -72,25 +40,25 @@ async function boot(): Promise<void> {
   if (!host) throw new Error('zone: #zone is missing');
   const query = new URLSearchParams(window.location.search);
   const level = query.get('q');
-  const loading = loadingScreen(host);
+  const store = browserStore();
+  const place = placeOf(PLACES, loadProgress(store));
+  const loading = showLoading(host, CASES[place.id].loading);
   let content: ZoneContent;
   let createLocation: LocationFactory;
   try {
-    // Локація — окремий модуль зі своїми файлами: вантажиться, коли до неї дійшли.
-    const [loaded, { loadPripyat }] = await Promise.all([placeholderContent.load(), import('./locations/pripyat')]);
-    content = loaded;
-    createLocation = await loadPripyat(loading.set);
+    [content, createLocation] = await Promise.all([placeholderContent.load(), place.load(loading.set)]);
   } catch (error) {
     console.error('[zone] не довантажилась', error);
-    fatal(host, UI.loadFailed, true);
+    showFatal(host, UI.loadFailed, true);
     return;
   }
   try {
     const game = new Game({
       host,
       content,
+      place,
       createLocation,
-      store: browserStore(),
+      store,
       ...(level === null ? {} : { level: Number(level) || 0, lockLevel: true }),
     });
     loading.remove();
@@ -98,7 +66,7 @@ async function boot(): Promise<void> {
     game.run();
   } catch (error) {
     console.error('[zone] не запустилась', error);
-    fatal(host, UI.noWebgl, false);
+    showFatal(host, UI.noWebgl, false);
   }
 }
 

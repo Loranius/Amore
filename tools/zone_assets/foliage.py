@@ -1,7 +1,9 @@
 """Рослини «Зони»: ростимо дерево листок за листком і знімаємо його з прозорим
 тлом. У грі лишається картинка на схрещених картках, а не сто тисяч листків.
 
-    python tools/zone_assets/foliage.py <робоча тека>   →  leaves.webp, leaves.json
+    python tools/zone_assets/foliage.py <робоча тека> <види…>       зняти рослини по одній
+    python tools/zone_assets/foliage.py <робоча тека>               скласти leaves.webp, leaves.json
+    python tools/zone_assets/foliage.py <робоча тека> lis [види…]   те саме для Рудого лісу → leaves-lis.*
 """
 import json
 import math
@@ -13,7 +15,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 
-OUT = Path(sys.argv[1]); SIZE = 2048
+OUT = Path(sys.argv[1]); SIZE = 2048; ATLAS = 'lis' if sys.argv[2:3] == ['lis'] else 'city'; NAMES = sys.argv[3 if ATLAS == 'lis' else 2:]
 # Клітинка атласу: x, y, ширина, висота в пікселях; розмір рослини в метрах.
 CELLS = dict(
     poplar=(0, 0, 512, 1024, 8, 16), birch=(512, 0, 512, 1024, 7, 14), maple=(1024, 0, 768, 1024, 9.75, 13), pine=(1792, 0, 256, 768, 4, 12),
@@ -22,6 +24,14 @@ CELLS = dict(
     # Доглянуте місто: клумби, живопліт, молоді тополі й підстрижений кущ.
     roses=(1024, 1792, 512, 256, 1.6, .8), tulips=(1536, 1536, 512, 256, 1.6, .8), hedge=(1536, 1792, 512, 256, 2.4, 1.2), spire=(1792, 1024, 256, 512, 2, 4), ball=(1792, 768, 256, 256, 2.4, 2.4),
 )
+if ATLAS == 'lis':
+    CELLS = dict(
+        # Крони на справжніх стовбурах, ціла сосна для далини, осінні берези.
+        crown=(0, 0, 512, 512, 9, 9), crown2=(0, 512, 512, 512, 9, 9), tallpine=(512, 0, 512, 1024, 9.5, 19), birchbare=(1024, 0, 512, 1024, 7, 14), birchgold=(1536, 0, 512, 1024, 7, 14),
+        poplargold=(0, 1024, 256, 1024, 4.5, 18), youngpine=(256, 1024, 512, 768, 5, 7.5), brush=(768, 1024, 512, 512, 4, 4), rowan=(1280, 1024, 512, 512, 4, 4), dock=(1792, 1024, 256, 512, .8, 1.6),
+        straw=(768, 1536, 512, 256, 1.9, .95), straw2=(1280, 1536, 512, 256, 1.9, .95), fern=(768, 1792, 512, 256, 1.6, .8), berry=(1280, 1792, 512, 256, 1.0, .5), sedge=(256, 1792, 512, 256, 1.6, .8),
+        heather=(1792, 1536, 256, 256, .8, .8), chanterelle=(1792, 1792, 256, 256, .4, .4),
+    )
 SUMMER = [(.12, .22, .05), (.16, .28, .07), (.1, .18, .05), (.21, .33, .09)]
 
 
@@ -58,7 +68,125 @@ class Plant:
 
 
 UP = np.array([0, 0, 1.0]); GREEN = [(.16, .2, .06), (.2, .23, .07), (.13, .17, .06), (.3, .27, .07), (.38, .3, .08)]; BARK = (.13, .11, .09)
+NEEDLES = [(.045, .085, .04), (.06, .105, .045), (.04, .07, .035), (.075, .12, .05)]; GOLD = [(.62, .29, .03), (.7, .38, .05), (.5, .2, .025), (.42, .27, .05)]; SEEDS = dict(crown=21, crown2=22, tallpine=23, birchbare=24, birchgold=25, poplargold=26, youngpine=27, brush=28, rowan=29, dock=30, straw=31, straw2=32, fern=33, berry=34, sedge=35, heather=36, chanterelle=37)
+
+
+def pine_top(p, z0, z1, reach, count):
+    """Стара сосна тримає хвою лише вгорі: криві гілки, на кінцях — подушки голок."""
+    r = p.r
+    for i in range(count):
+        k = i / count; z = z0 + (z1 - z0) * k ** .85; L = reach * (.55 + .6 * math.sin(min(1, k * 1.25 + .2) * 2.6)) * r.uniform(.6, 1.1); a = i * 2.4 + r.normal(0, .4); t = np.array([math.cos(a), math.sin(a), .1 + .5 * k]); q = np.array([0, 0, z]); n = 6
+        for j in range(n):
+            t = t + r.normal(0, .16, 3) + np.array([0, 0, .06]); t /= np.linalg.norm(t); m = q + t * L / n; p.limb(q, m, .055 * (1 - j / 7), .055 * (1 - (j + 1) / 7), (.2, .11, .06)); q = m
+            if j < 1: continue
+            for _ in range(6):
+                c = q + r.normal(0, .42, 3) * np.array([1, 1, .45]); tone = r.uniform(.6, 1.25)
+                for _ in range(46): d = r.normal(size=3) * np.array([1, 1, .7]); d /= np.linalg.norm(d); e = c + d * r.uniform(.14, .36); w = np.cross(d, r.normal(size=3)); w *= .014 / (np.linalg.norm(w) + 1e-9); p.quad([c + d * .04 - w, c + d * .04 + w, e + w * .4, e - w * .4], np.array(NEEDLES[r.integers(4)]) * tone * r.uniform(.8, 1.2) * (.75 + .5 * max(0, d[2])))
+
+
+def wild(p, kind, w, h):
+    """Рослини Рудого лісу: осінь тепер, сосновий бір тоді."""
+    r = p.r
+    if kind in ('crown', 'crown2'):
+        p.limb(np.zeros(3), UP * h * .93, .13, .02, (.3, .15, .07), 7); pine_top(p, h * .06, h * .92, 3.5, 30)
+    elif kind == 'tallpine':
+        q = np.zeros(3)
+        for i in range(14): n = q + np.array([*r.normal(0, .03, 2), h * .068]); c = np.array((.13, .1, .08)) * (1 - i / 14) + np.array((.34, .16, .07)) * i / 14; p.limb(q, n, .19 * (1 - i / 16), .19 * (1 - (i + 1) / 16), c, 7); q = n
+        for _ in range(9): a = r.uniform(0, 6.28); b = UP * h * r.uniform(.25, .52); p.limb(b, b + np.array([math.cos(a), math.sin(a), r.uniform(-.3, .2)]) * r.uniform(.4, 1.3), .02, .006, (.13, .1, .08))
+        pine_top(p, h * .55, h * .95, 3.3, 28)
+    elif kind in ('birchbare', 'birchgold'):
+        gold = kind == 'birchgold'
+        for x0, share in ((-.45, .95), (.5, .8), (.05, .62)) if not gold else ((-.2, .94), (.55, .74)):
+            q = np.array([x0, r.normal(0, .1), 0]); H = h * share; n = 15
+            for i in range(n):
+                m = q + np.array([x0 * .07 + r.normal(0, .045), r.normal(0, .045), H / n]); R = lambda j: .1 * (1 - j / (n + 1)); p.limb(q, m, R(i), R(i + 1), (.62, .6, .55) if i < 11 else (.3, .24, .2), 7)
+                # Риска обходить лише частину стовбура; унизу кора темна й потріскана.
+                for _ in range(26 if i == 0 else 9 if i == 1 else 5):
+                    c = q + (m - q) * r.random() * (.75 if i == 0 else 1); x = r.uniform(-.8, .8) * R(i); L = R(i) * r.uniform(.2, .62); H2 = r.uniform(.006, .022) * (2.6 if i == 0 else 1); y = -R(i) * 1.04; tone = r.uniform(.8, 1.9)
+                    p.quad([c + np.array([x - L, y, 0]), c + np.array([x, y, -H2]), c + np.array([min(x + L, R(i) * 1.02), y, 0]), c + np.array([x, y, H2])], np.array((.07, .06, .055)) * tone)
+                q = m
+                if i > 2:
+                    for _ in range(5 if not gold else 4):
+                        a = r.uniform(0, 6.28); L = 2.5 * math.sin(min(1, (16 - i) / 9) * 1.57) * r.uniform(.6, 1.1)
+                        p.grow(q, np.array([math.cos(a) * .8, math.sin(a) * .8, .85]), L, .02, 1, dict(wander=.13, lift=-.04, bark=(.2, .14, .11) if not gold else (.12, .09, .07), split=3, angle=.5, leaves=0 if not gold else 9, spread=.22, droop=.3, leaf=.05, palette=GOLD))
+    elif kind == 'poplargold':
+        q = np.zeros(3)
+        for i in range(17):
+            n = q + np.array([*r.normal(0, .03, 2), h * .055]); p.limb(q, n, .2 * (1 - i / 18), .2 * (1 - (i + 1) / 18), BARK, 7); q = n
+            if i > 1:
+                for _ in range(5): a = r.uniform(0, 6.28); p.grow(q, np.array([math.cos(a) * .3, math.sin(a) * .3, 1]), 2.3 * math.sin(min(1, (18 - i) / 11) * 1.57) * r.uniform(.8, 1.15), .035, 1, dict(wander=.08, lift=.06, bark=BARK, split=2, angle=.34, leaves=11, spread=.17, leaf=.065, palette=GOLD + [(.66, .42, .06)]))
+    elif kind == 'youngpine':
+        p.limb(np.zeros(3), UP * h * .97, .09, .015, (.16, .11, .07), 7)
+        # Гілки сидять ярусами, по ярусу на рік: між ними просвіти, а кінчики дивляться вгору.
+        def brush(q, m, count, size, tone):
+            for _ in range(count):
+                c = q + (m - q) * r.random(); t = (m - q) / (np.linalg.norm(m - q) + 1e-9); d = t * .7 + r.normal(0, .62, 3); d /= np.linalg.norm(d); e = c + d * size * r.uniform(.6, 1.15); s = np.cross(d, r.normal(size=3)); s *= .0115 / (np.linalg.norm(s) + 1e-9)
+                p.quad([c - s, c + s, e + s * .4, e - s * .4], np.array(NEEDLES[r.integers(4)]) * tone * r.uniform(.7, 1.25))
+        tiers = 12
+        for i in range(tiers * 2):
+            k = i / (tiers * 2); main = i % 2 == 0; z = h * (.05 + .88 * k ** .92); reach = (2.45 * (1 - k) ** .8 + .2) * (1 if main else .5)
+            for b in range(7 if main else 4):
+                a = b * 6.283 / 7 + i * .7 + r.normal(0, .2); LL = reach * r.uniform(.72, 1.1); n = max(4, int(LL / .2)); t = np.array([math.cos(a), math.sin(a), .12 + .5 * k]); q = UP * z
+                for j in range(n):
+                    t = t + UP * .55 * (j / n) ** 2 / n * 3; t /= np.linalg.norm(t); m = q + t * LL / n; p.limb(q, m, .016 * (1 - j / n) + .004, .016 * (1 - (j + 1) / n) + .004, (.17, .1, .055), 4); u = (j + 1) / n; tone = .5 + .75 * u
+                    if u > .12: brush(q, m, 30, .15, tone)
+                    if u > .3 and j < n - 1:
+                        for sg in (-1, 1):
+                            side = np.cross(t, UP) * sg * .75 + t * .7 + UP * .28; side /= np.linalg.norm(side); e = m + side * (.16 + .42 * (1 - u) * LL * .45) * r.uniform(.7, 1.15); p.limb(m, e, .006, .003, (.17, .1, .055), 3); brush(m, e, 34, .13, tone * 1.05)
+                    q = m
+        brush(UP * h * .9, UP * h * .99, 70, .13, 1.2)
+    elif kind in ('brush', 'rowan'):
+        o = dict(leaves=0, spread=.1, leaf=.04, palette=GOLD) if kind == 'brush' else dict(leaves=7, spread=.17, leaf=.055, palette=GOLD + [(.34, .3, .06), (.45, .1, .03)])
+        for _ in range(17 if kind == 'brush' else 10): a = r.uniform(0, 6.28); s = r.uniform(.1, .7); p.grow(np.array([r.normal(0, w * .06), r.normal(0, .2), 0]), np.array([math.cos(a) * s, math.sin(a) * s, 1]), h * r.uniform(.42, .72), .024, 2, dict(wander=.12, lift=.02, bark=(.2, .13, .1) if kind == 'brush' else BARK, split=1 if kind == 'rowan' else 2, angle=.45, **o))
+    elif kind == 'dock':
+        # Торішній щавель і полин: темні стебла з насінням, найвиразніша риса цієї галявини.
+        for _ in range(6):
+            q = np.array([r.normal(0, w * .16), r.normal(0, .06), 0]); H = h * r.uniform(.5, .97); t = np.array([r.normal(0, .08), r.normal(0, .08), 1.0]); c = np.array([(.1, .045, .025), (.16, .09, .05), (.2, .13, .07)][r.integers(3)])
+            for i in range(9):
+                m = q + t * H / 9 + r.normal(0, .008, 3); p.limb(q, m, .006, .005, c, 4); q = m
+                if i > 3:
+                    for _ in range(16): p.leaf(q + r.normal(0, .03, 3) * np.array([1, 1, 1.8]), .013, c * r.uniform(.7, 1.5))
+                    if r.random() < .6: a = r.uniform(0, 6.28); e = q + np.array([math.cos(a) * .12, math.sin(a) * .12, .16]); p.limb(q, e, .004, .003, c, 4); [p.leaf(q + (e - q) * r.random() + r.normal(0, .016, 3), .012, c * r.uniform(.7, 1.5)) for _ in range(22)]
+    elif kind in ('straw', 'straw2', 'sedge'):
+        # Торішня трава не стоїть, а лежить хвилями: стебло здіймається й падає набік.
+        pal = [(.4, .29, .14), (.5, .38, .2), (.3, .21, .1), (.56, .45, .27), (.36, .22, .1)] if kind != 'sedge' else [(.1, .15, .035), (.14, .2, .05), (.08, .12, .03), (.2, .22, .07)]
+        lean = dict(straw=.32, straw2=-.26, sedge=0)[kind]
+        for _ in range(760 if kind != 'sedge' else 420):
+            q = np.array([r.uniform(-.42, .42) * w, r.normal(0, .14), 0]); edge = 1 - (abs(q[0]) / w * 2.0) ** 2; L = r.uniform(.3, 1.0) * h * 1.15 * max(.25, edge); t = np.array([r.normal(lean, .34), r.normal(0, .3), 1.0]); g = np.array([t[0] * .42 + r.normal(0, .07), r.normal(0, .06), -r.uniform(.12, .5)]); c = np.array(pal[r.integers(len(pal))]) * r.uniform(.6, 1.15); wd = r.uniform(.003, .0065)
+            for i in range(6):
+                m = q + t / np.linalg.norm(t) * L / 6; m[2] = max(m[2], .012); t = t + g; s = np.array([0, 0, wd]) if abs(t[0]) > abs(t[2]) else np.array([wd, 0, 0]); p.quad([q - s, q + s, m + s * .8, m - s * .8], c * (.55 + .5 * min(1, m[2] / h * 1.6))); q = m
+    elif kind == 'fern':
+        # Віяло з кореня: кожен листок — довге перо, дрібні пір'їни по обидва боки.
+        for i in range(17):
+            u = i / 16 * 2 - 1; t = np.array([u * 1.25 + r.normal(0, .06), r.normal(0, .3), 1.15 - abs(u) * .5]); q = np.array([u * .05, 0, 0]); L = r.uniform(.8, 1.05) * h * 1.2; tone = r.uniform(.75, 1.2); n = 26
+            for j in range(n):
+                m = q + t / np.linalg.norm(t) * L / n; t = t + np.array([u * .035, 0, -.062]); along = (m - q) / np.linalg.norm(m - q); side = np.array([-along[2], 0, along[0]]); k = j / n; W = .15 * math.sin(min(1, k * 2.6 + .1) * 1.57) * (1 - k) ** .7
+                p.quad([q - side * .003, q + side * .003, m + side * .003, m - side * .003], (.12, .16, .04))
+                if j > 2:
+                    for sg in (-1, 1): e = q + side * sg * W + along * W * .45; p.quad([q, q + along * L / n * .8, e + along * .006, e], np.array(SUMMER[r.integers(4)]) * tone * (.65 + .5 * k) * r.uniform(.85, 1.15))
+                q = m
+    elif kind in ('berry', 'heather'):
+        for _ in range(110 if kind == 'berry' else 95):
+            q = np.array([r.uniform(-.42, .42) * w, r.normal(0, .08), 0]); H = h * r.uniform(.45, .95) * (1 - (abs(q[0]) / w * 1.7) ** 2); t = np.array([r.normal(0, .3), r.normal(0, .3), 1.0])
+            for i in range(7):
+                m = q + t / np.linalg.norm(t) * H / 7; t = t + r.normal(0, .16, 3) * np.array([1, 1, 0]); p.limb(q, m, .0025, .002, (.12, .1, .05), 4); q = m
+                if kind == 'berry':
+                    if i > 0:
+                        for _ in range(5): p.leaf(q + r.normal(0, .018, 3), .014 * r.uniform(.8, 1.2), np.array([(.09, .19, .05), (.13, .25, .06), (.07, .14, .04)][r.integers(3)]) * r.uniform(.7, 1.2))
+                        if r.random() < .16: c = q + r.normal(0, .01, 3); [p.leaf(c + r.normal(0, .003, 3), .009, (.03, .04, .11)) for _ in range(7)]
+                else:
+                    for _ in range(9): p.leaf(q + r.normal(0, .012, 3), .011, np.array((.1, .16, .05) if i < 3 else [(.5, .16, .38), (.62, .26, .48), (.4, .1, .3)][r.integers(3)]) * r.uniform(.7, 1.15))
+    elif kind == 'chanterelle':
+        for x0, H, R in ((-.09, .16, .062), (.02, .22, .08), (.11, .13, .055), (-.02, .09, .04), (-.14, .08, .035)):
+            c = np.array([x0, r.normal(0, .03), 0]); N = 18; prof = [(.16, 0), (.17, .3), (.24, .55), (.6, .8), (1, .97), (.86, 1.0), (.3, .9)]
+            for (ra, za), (rb, zb) in zip(prof, prof[1:]):
+                for k in range(N):
+                    f = lambda j, rr, zz: c + np.array([math.cos(j / N * math.tau), math.sin(j / N * math.tau), 0]) * rr * R * (1 + (.12 * math.sin(j / N * math.tau * 3 + x0 * 40) if rr > .5 else 0)) + UP * (zz + (.09 * math.sin(j / N * math.tau * 4 + x0 * 60) if rr > .5 else 0)) * H
+                    p.quad([f(k, ra, za), f(k + 1, ra, za), f(k + 1, rb, zb), f(k, rb, zb)], np.array((.85, .38, .03)) * r.uniform(.85, 1.1) * (.8 if .3 < zb < .97 else 1))
+
+
 def tree(kind):
+    if ATLAS == 'lis': p = Plant(SEEDS[kind]); wild(p, kind, *CELLS[kind][4:]); return fit(p, *CELLS[kind][4:])
     p = Plant(dict(poplar=5, birch=8, maple=2, pine=4, bush=9, shrub=12, bare=3, sapling=7, grass=1, weeds=2, dry=3, flowers=4, roses=15, tulips=16, hedge=17, spire=18, ball=19)[kind]); r = p.r; w, h = CELLS[kind][4:]
     if kind == 'poplar':
         q = np.zeros(3)
@@ -124,7 +252,11 @@ def tree(kind):
             if kind == 'flowers' and r.random() < .42:
                 c = np.array([(.8, .3, .42), (.86, .72, .8), (.85, .62, .1), (.7, .7, .75)][r.integers(4)])
                 for _ in range(9): p.leaf(q + r.normal(0, .012, 3), .02, c * r.uniform(.8, 1.1))
-    # Уся рослина мусить уміститись у клітинку: зрізана крона одразу видає картку.
+    return fit(p, w, h)
+
+
+def fit(p, w, h):
+    """Уся рослина мусить уміститись у клітинку: зрізана крона одразу видає картку."""
     v = np.array(p.v); k = min(1, w * .49 / np.percentile(abs(v[:, 0]), 99.95), h * .985 / np.percentile(v[:, 2], 99.95)); p.v = [tuple(q) for q in v * k]
     return p
 
@@ -141,13 +273,14 @@ def shoot(kind):
     s.render.filepath = str(OUT / f'plant-{kind}.png'); s.render.image_settings.color_mode = 'RGBA'; bpy.ops.render.render(write_still=True); print('@@', kind, len(p.f), 'граней')
 
 
-if len(sys.argv) > 2:
-    for kind in sys.argv[2:]: shoot(kind)
+SHEET = 'leaves' if ATLAS == 'city' else 'leaves-lis'
+if NAMES:
+    for kind in NAMES: shoot(kind)
 else:
     atlas = np.zeros((SIZE, SIZE, 4))
     for kind, (x, y, w, h, *_) in CELLS.items():
         a = np.asarray(Image.open(OUT / f'plant-{kind}.png').convert('RGBA'), float); a[:, [0, -1], 3] = 0; a[0, :, 3] = 0; atlas[y:y + h, x:x + w] = a
         # Колір під прозорим беремо з найближчого листка, інакше по краях темна облямівка.
         solid = a[..., 3] > 90; i = nd.distance_transform_edt(~solid, return_distances=False, return_indices=True); atlas[y:y + h, x:x + w, :3] = a[..., :3][i[0], i[1]]
-    Image.fromarray(atlas.astype('uint8')).save(OUT / 'leaves.webp', quality=74, method=6, exact=True, alpha_quality=70); json.dump({k: [v / SIZE for v in c[:4]] + list(c[4:]) for k, c in CELLS.items()}, open(OUT / 'leaves.json', 'w'))
-    print((OUT / 'leaves.webp').stat().st_size >> 10, 'KB')
+    Image.fromarray(atlas.astype('uint8')).save(OUT / f'{SHEET}.webp', quality=74, method=6, exact=True, alpha_quality=70); json.dump({k: [v / SIZE for v in c[:4]] + list(c[4:]) for k, c in CELLS.items()}, open(OUT / f'{SHEET}.json', 'w'))
+    print((OUT / f'{SHEET}.webp').stat().st_size >> 10, 'KB')

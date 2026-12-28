@@ -11,55 +11,16 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
-from scipy.spatial import cKDTree
+
+sys.path.insert(0, str(Path(__file__).parent))
+import fabric  # noqa: E402
+from fabric import N, R, flat, grain, mix, noise, plates, smooth, x, y  # noqa: E402
 
 OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
-N = 1024
-R = np.random.default_rng(7)
 
 
-def noise(power=2.0, ax=1.0, ay=1.0, n=N):
-    f = np.fft.fftfreq(n) * n
-    x, y = np.meshgrid(f * ax, f * ay)
-    r = np.hypot(x, y); r[0, 0] = 1
-    a = np.fft.ifft2(np.fft.fft2(R.normal(size=(n, n))) * r ** (-power / 2)).real
-    a -= a.mean()
-    return a / a.std()
+def save(c, name, size=N, quality=80): fabric.save(c, OUT / f'{name}.webp', size, quality)
 
-
-def smooth(a, low, high):
-    t = np.clip((a - low) / (high - low), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
-def flat(c, n=N):
-    return np.ones((n, n, 3)) * np.array(c, float)
-
-
-def mix(c, color, mask):
-    return c * (1 - mask[..., None]) + np.array(color, float) * mask[..., None]
-
-
-def plates(count, width, warp):
-    """Тріщини між шматками, на які розламалась поверхня."""
-    p = R.random((count, 2)) * N
-    tiled = np.concatenate([p + [i * N, j * N] for i in (-1, 0, 1) for j in (-1, 0, 1)])
-    yy, xx = np.mgrid[0:N, 0:N]
-    q = np.stack([xx + noise(2.4) * warp, yy + noise(2.4) * warp], -1).reshape(-1, 2)
-    d, _ = cKDTree(tiled).query(q, k=2)
-    return 1 - smooth((d[:, 1] - d[:, 0]).reshape(N, N), width * .3, width)
-
-
-def save(c, name, size=N, quality=80):
-    im = Image.fromarray(np.clip(c, 0, 255).astype('uint8'))
-    if im.width != size: im = im.resize((size, size), Image.LANCZOS)
-    im.save(OUT / f'{name}.webp', quality=quality, method=6)
-
-
-def grain(c, amount): return c + R.normal(size=(N, N, 1)) * amount
-
-
-y, x = np.mgrid[0:N, 0:N] / N
 
 # panel — 4 м: світлі плити облицювання зі швами щометра й патьоками
 c = flat((181, 178, 167)) + noise(1.6)[..., None] * 6 + noise(.6)[..., None] * 3

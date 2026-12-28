@@ -8,6 +8,10 @@ export interface Progress {
   readonly version: 1;
   /** Знайомство з провідником уже було. */
   readonly met: boolean;
+  /** Яка локація; null — запис із часів, коли вона була одна. */
+  readonly place: string | null;
+  /** Де про справу вже розказано. */
+  readonly briefed: readonly string[];
   /** Де стоїть гравчиня. */
   readonly point: string | null;
   /** Відкриті спогади, у порядку знімання. */
@@ -15,9 +19,12 @@ export interface Progress {
   readonly sound: boolean;
 }
 
-export const EMPTY_PROGRESS: Progress = { version: 1, met: false, point: null, memories: [], sound: true };
+export const EMPTY_PROGRESS: Progress = { version: 1, met: false, place: null, briefed: [], point: null, memories: [], sound: true };
 
 export type KeyValueStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+const names = (value: unknown): readonly string[] =>
+  Array.isArray(value) ? [...new Set(value.filter((id): id is string => typeof id === 'string'))] : [];
 
 export function parseProgress(raw: string | null): Progress {
   if (raw === null) return EMPTY_PROGRESS;
@@ -30,14 +37,13 @@ export function parseProgress(raw: string | null): Progress {
   if (typeof value !== 'object' || value === null) return EMPTY_PROGRESS;
   const record = value as Record<string, unknown>;
   if (record.version !== 1) return EMPTY_PROGRESS;
-  const memories = Array.isArray(record.memories)
-    ? [...new Set(record.memories.filter((id): id is string => typeof id === 'string'))]
-    : [];
   return {
     version: 1,
     met: record.met === true,
+    place: typeof record.place === 'string' ? record.place : null,
+    briefed: names(record.briefed),
     point: typeof record.point === 'string' ? record.point : null,
-    memories,
+    memories: names(record.memories),
     sound: record.sound !== false,
   };
 }

@@ -3,7 +3,8 @@
 import type { Reading } from '../core/dosimeter';
 import type { Framing } from '../core/dosimeter';
 import type { Rect } from '../render/engine';
-import { CASE, CREDITS, GUIDE_ROLE, UI } from '../content/texts';
+import { CASES } from '../content/cases';
+import { CASE, GUIDE_ROLE, UI } from '../content/texts';
 import { ICONS } from './icons';
 
 export interface HudHandlers {
@@ -19,14 +20,22 @@ export interface HudHandlers {
   onAgain(): void;
   onCase(): void;
   onCaseClosed(): void;
+  onTravel(place: string): void;
 }
 
-export type HudMode = 'title' | 'talk' | 'explore' | 'camera' | 'walk' | 'print' | 'case';
+export type HudMode = 'title' | 'talk' | 'explore' | 'camera' | 'walk' | 'print' | 'case' | 'travel';
 
 export interface CaseEntry {
   readonly kind: 'clue' | 'artefact';
   /** null — ще не знайдено. */
   readonly found: { readonly title: string; readonly note: string } | null;
+}
+
+export interface PlaceEntry {
+  readonly id: string;
+  readonly name: string;
+  /** Стоїмо тут; можна їхати; справу закрито, але повернутись можна; ще рано. */
+  readonly state: 'here' | 'open' | 'closed' | 'sealed';
 }
 
 const SEGMENTS = 11;
@@ -94,6 +103,9 @@ export class Hud {
   private readonly caseTitle = element('h2', '');
   private readonly caseList = element('ol', '');
   private readonly caseBack: HTMLButtonElement;
+  private readonly casePlaces = element('ul', 'zone-case-places');
+  private readonly nextButton: HTMLButtonElement;
+  private nextPlace = '';
   private advance: (() => void) | null = null;
   private hintTimer = 0;
   private litSegments = -1;
@@ -162,15 +174,18 @@ export class Hud {
     this.caseBack = button('zone-case-back', CASE.back, CASE.back, handlers.onCaseClosed);
     const folder = element('div', 'zone-case-folder');
     const credits = element('details', 'zone-case-credits');
-    credits.append(element('summary', '', CASE.credits), ...CREDITS.map((line) => element('p', '', line)));
-    folder.append(this.caseTitle, this.caseList, this.caseBack, this.againButton, credits);
+    credits.append(element('summary', '', CASE.credits), ...Object.values(CASES).flatMap(({ credits: lines }) => lines).map((line) => element('p', '', line)));
+    folder.append(this.caseTitle, this.caseList, this.caseBack, element('h3', '', CASE.places), this.casePlaces, this.againButton, credits);
     this.case.append(folder);
+
+    this.nextButton = button('zone-next-case', CASE.next, '', () => handlers.onTravel(this.nextPlace));
+    this.nextButton.hidden = true;
 
     this.notice.setAttribute('role', 'status');
     const bar = element('div', 'zone-bar');
     bar.append(this.dosimeter, this.cameraButton, this.lowerButton, this.printButton);
     this.root.append(
-      this.hotspots, this.guideButton, this.lens, this.edges.left, this.edges.right, bar, this.speech,
+      this.hotspots, this.guideButton, this.lens, this.edges.left, this.edges.right, bar, this.nextButton, this.speech,
       this.caseButton, this.title, this.case, this.print, this.soundButton, this.notice, this.flash, this.veil,
       element('div', 'zone-rotate', `<p>${UI.rotate}</p>`),
     );
@@ -300,7 +315,10 @@ export class Hud {
   }
 
   async fade(toDark: boolean, ms: number): Promise<void> {
-    await this.veil.animate([{ opacity: toDark ? 0 : 1 }, { opacity: toDark ? 1 : 0 }], { duration: ms, fill: 'forwards', easing: 'ease-in-out' }).finished;
+    const from = toDark ? 0 : 1;
+    // Стан лишаємо у стилі, а не в анімації: інакше вона перекривала б `setVeil` далі.
+    this.setVeil(1 - from);
+    await this.veil.animate([{ opacity: from }, { opacity: 1 - from }], { duration: ms, easing: 'ease-in-out' }).finished;
   }
 
   /** Темрява посеред довгого переходу. */
@@ -318,6 +336,27 @@ export class Hud {
       if (found) item.append(element('p', '', found.note));
       return item;
     }));
+  }
+
+  setPlaces(places: readonly PlaceEntry[]): void {
+    const words = { here: CASE.here, open: CASE.go, closed: CASE.closed, sealed: CASE.sealed } as const;
+    this.casePlaces.replaceChildren(...places.map(({ id, name, state }) => {
+      const item = element('li', `is-${state}`);
+      const open = state === 'open' || state === 'closed';
+      const row = open ? button('', `${CASE.go}: ${name}`, '', () => this.handlers.onTravel(id)) : element('div', '');
+      row.append(element('strong', '', name), element('span', '', words[state]));
+      item.append(row);
+      return item;
+    }));
+  }
+
+  /** Справу закрито: дорога до наступної — на видноті, а не в глибині теки. */
+  setNext(next: { readonly id: string; readonly name: string } | null): void {
+    this.nextButton.hidden = next === null;
+    if (!next) return;
+    this.nextPlace = next.id;
+    this.nextButton.setAttribute('aria-label', `${CASE.next}: ${next.name}`);
+    this.nextButton.replaceChildren(element('small', '', CASE.next), element('strong', '', next.name));
   }
 
   openCase(): void {

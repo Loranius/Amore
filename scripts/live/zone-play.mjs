@@ -1,8 +1,10 @@
 // Проходження «Зони» самими дотиками (ADR-0303). Падає, якщо якийсь крок не настав.
-// Дві незалежні половини; без аргументу йдуть водночас, на одному сервері — двох vite
-// на один проєкт замок збірника не пускає.
-//   node scripts/live/zone-play.mjs walk    від титулу до першого доказу, перезавантаження в дорозі
-//   node scripts/live/zone-play.mjs photo   від парку: другий доказ, букет, хвиля, перезавантаження
+// Незалежні частини; без аргументів ідуть по дві водночас, на одному сервері — двох
+// vite на один проєкт замок збірника не пускає.
+//   node scripts/live/zone-play.mjs forest    титул, знайомство, листівка, перезавантаження в дорозі
+//   node scripts/live/zone-play.mjs cream     накладна, крем, хвиля, переїзд до Прип'яті й назад
+//   node scripts/live/zone-play.mjs walk      Прип'ять: площа, афіша, перезавантаження, дорога до парку
+//   node scripts/live/zone-play.mjs photo     Прип'ять: квитанція, букет, хвиля, перезавантаження
 // Кадри — .live/zone/play-*.png
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
@@ -12,8 +14,9 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const PARTS = process.argv[2] ? [process.argv[2]] : ['walk', 'photo'];
-if (PARTS.some((part) => part !== 'walk' && part !== 'photo')) throw new Error('zone-play: walk, photo або нічого');
+const ALL = ['forest', 'walk', 'cream', 'photo'];
+const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
+if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 mkdirSync(OUT, { recursive: true });
 const server = await serveZone(5197);
 const { url } = server;
@@ -86,19 +89,33 @@ async function play(part) {
     if (count !== expected) throw new Error(`у справі ${count}, а мало бути ${expected}`);
   };
 
-  async function walk() {
+  /** Починає не з початку: прогрес, з яким сюди справді приходять. */
+  const seed = (progress) => page.addInitScript((saved) => {
+    localStorage.getItem('zone:progress:v1') ?? localStorage.setItem('zone:progress:v1', saved);
+  }, JSON.stringify({ version: 1, met: true, sound: true, ...progress }));
+  const begin = async () => {
+    await page.goto(url);
+    await mode('title');
+    await tap('.zone-start');
+  };
+  const standsAt = async (expected) => {
+    const point = await page.evaluate(() => window.__zone.point.id);
+    if (point !== expected) throw new Error(`стоїмо в ${point}, а мали б у ${expected}`);
+  };
+
+  async function forest() {
     await page.goto(url);
     await mode('title');
     await page.waitForTimeout(900);
-    await shot('1-title');
+    await shot('f1-title');
     await tap('.zone-start');
     await mode('talk');
     await page.waitForTimeout(800);
-    await shot('2-dog');
+    await shot('f2-dog');
     await talkThrough();
     await mode('explore');
     await page.waitForTimeout(400);
-    await shot('3-explore');
+    await shot('f3-explore');
 
     // Кадр навмання — не поразка.
     await tap('.zone-camera');
@@ -106,11 +123,89 @@ async function play(part) {
     await dragBy(-120, 60);
     await tap('.zone-camera');
     await page.waitForTimeout(800);
-    await shot('4-empty-shot');
+    await shot('f4-empty-shot');
     await tap('.zone-lower');
     await mode('explore');
     await dragBy(160, -60);
 
+    await go('Біля таблички');
+    await photograph('f5-leaflet');
+    await page.waitForTimeout(1200);
+    await shot('f6-leaflet-print');
+    await tap('.zone-print-done');
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await caseSays('1/3');
+
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await standsAt('board');
+    await caseSays('1/3');
+    await go('Галявина');
+    await page.waitForTimeout(600);
+    await shot('f7-glade');
+    await go('Біля колії');
+  }
+
+  async function cream() {
+    await seed({ place: 'lis', briefed: ['lis'], point: 'glade', memories: ['lis-leaflet'] });
+    await begin();
+    await mode('explore');
+    await go('Біля колії');
+    await photograph('f8-waybill');
+    await tap('.zone-print-done');
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await go('Березовий гай');
+    await go('Галявинка з пеньком');
+    await photograph('f9-cream');
+    await page.waitForTimeout(5500);
+    await shot('f10-memory');
+    await tap('.zone-print-done');
+    await mode('walk');
+    await page.waitForFunction(() => (window.__zone.awakening.get('lis-cream') ?? 0) > 0.35, null, { timeout: 45000 });
+    await shot('f11-wave');
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await caseSays('3/3');
+    await page.waitForTimeout(500);
+    await shot('f12-next');
+
+    // Переїзд: нова локація, нова справа, і назад — уже без повторної розмови.
+    await tap('.zone-next-case');
+    await mode('talk');
+    await page.waitForTimeout(900);
+    await shot('f13-arrival');
+    await talkThrough();
+    await mode('explore');
+    await standsAt('square');
+    await caseSays('0/3');
+    await tap('.zone-case-open');
+    await mode('case');
+    await page.waitForTimeout(500);
+    await shot('f14-places');
+    await tap('.zone-case-places button');
+    await mode('explore');
+    await standsAt('shoulder');
+    await caseSays('3/3');
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await caseSays('3/3');
+    await page.waitForTimeout(700);
+    await shot('f15-alive');
+  }
+
+  async function walk() {
+    await seed({ place: 'pripyat', briefed: ['pripyat'], point: 'square', memories: ['lis-leaflet', 'lis-waybill', 'lis-cream'] });
+    await begin();
+    await mode('explore');
     await go('Сходи «Енергетика»');
     await photograph('5-poster');
     await page.waitForTimeout(1200);
@@ -125,8 +220,7 @@ async function play(part) {
     await mode('title');
     await tap('.zone-start');
     await mode('explore');
-    const point = await page.evaluate(() => window.__zone.point.id);
-    if (point !== 'terrace') throw new Error(`після перезавантаження стоїмо в ${point}, а не на сходах`);
+    await standsAt('terrace');
     await caseSays('1/3');
     // Погляд уже повернуто на дорогу до парку.
     await go('Під колонадою');
@@ -139,12 +233,9 @@ async function play(part) {
   }
 
   async function photo() {
-    await page.addInitScript(() => {
-      localStorage.getItem('zone:progress:v1') ?? localStorage.setItem('zone:progress:v1', JSON.stringify({ version: 1, met: true, point: 'gate', memories: ['pripyat-poster'], sound: true }));
-    });
-    await page.goto(url);
-    await mode('title');
-    await tap('.zone-start');
+    // Запис із часів, коли локація була одна: місця він не називає.
+    await seed({ point: 'gate', memories: ['pripyat-poster'] });
+    await begin();
     await mode('explore');
     await go('Автодром');
     await photograph('9-receipt');
@@ -181,8 +272,8 @@ async function play(part) {
   }
 
   try {
-    await (part === 'walk' ? walk() : photo());
-    if (errors.length === 0) console.log(`Половину «${part}» пройдено.`);
+    await { forest, cream, walk, photo }[part]();
+    if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());
     await page.screenshot({ path: `${OUT}/play-failed-${part}.png` });
@@ -190,7 +281,9 @@ async function play(part) {
   return errors;
 }
 
-const errors = (await Promise.all(PARTS.map(play))).flat();
+// По дві: чотири програмні рендери водночас самі себе душать.
+const errors = [];
+for (let i = 0; i < PARTS.length; i += 2) errors.push(...(await Promise.all(PARTS.slice(i, i + 2).map(play))).flat());
 await browser.close();
 if (errors.length > 0) {
   console.error('✗ проходження зламалось:\n' + errors.join('\n'));

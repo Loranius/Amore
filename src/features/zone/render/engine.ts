@@ -89,9 +89,7 @@ export class Engine {
    * пам'яті телефона — саме той пік, через який Safari вбиває вкладку.
    */
   enter(factory: LocationFactory): ZoneLocation {
-    this.location?.dispose();
-    this.location = null;
-    this.materials.dispose();
+    this.leave();
     const location = factory(this.materials);
     this.location = location;
     this.scene.add(location.root);
@@ -101,6 +99,17 @@ export class Engine {
     // Шейдери теж: інакше перша ж хвиля завмерла б, поки телефон їх збирає.
     location.rehearse(() => this.renderer.compile(this.scene, this.camera));
     return location;
+  }
+
+  /** Від'їзд: нічого старого не лишаємо, поки їде нове, і починаємо з тиші. */
+  leave(): void {
+    this.location?.dispose();
+    this.location = null;
+    this.materials.dispose();
+    const { uZones, uSkyLife, uWaveGlow } = this.materials.uniforms;
+    for (const zone of uZones.value) zone.set(0, 0, 0, 0);
+    uSkyLife.value = 0;
+    uWaveGlow.value = 0;
   }
 
   /** Скільки геометрій і програм тримає відеопам'ять. */
@@ -209,9 +218,7 @@ export class Engine {
   }
 
   dispose(): void {
-    this.location?.dispose();
-    this.location = null;
-    this.materials.dispose();
+    this.leave();
     this.renderer.dispose();
   }
 }

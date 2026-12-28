@@ -1,0 +1,249 @@
+// Сцена локації: те, що однакове скрізь. Два світи на одному плані (`now` і
+// `then`), перехід між ними, туман, порошинки, птахи й провідниця. Самі
+// будівлі, дерева й речі кожна локація приносить свої.
+import * as THREE from 'three';
+import type { Spot } from '../core/look';
+import { between, createRng } from '../core/rng';
+import { loadTexture, type Pack, type TextureOptions } from '../render/assets';
+import { cardGeometry, haloGeometry, type Halo } from '../render/builder';
+import type { Foliage } from '../render/foliage';
+import { createSplit, resplit, type Island, type Split } from '../render/islands';
+import type { Cloth, Epoch, Textured, WorldMaterials } from '../render/world';
+import { Dog } from './dog';
+import type { FrameState, PhotoTarget, Viewpoint } from './types';
+
+export const EPOCHS: readonly Epoch[] = ['now', 'then'];
+/** Маска, карта світла: числа, а не малюнок. */
+export const FLAT = { data: true, repeat: false, mipmaps: false } as const;
+
+/** Котрий світ одягнено: один цілий, обидва з межею або тихий із живими латками. */
+type Worn = Epoch | 'border' | 'islands';
+
+interface Layer {
+  readonly mesh: THREE.Mesh;
+  readonly cloth: Cloth;
+  readonly source: THREE.BufferGeometry;
+  /** Рухоме ділити нема як; острівці доказів до нього й не сягають. */
+  readonly solid: boolean;
+  split?: Split;
+}
+
+export class Stage {
+  readonly root = new THREE.Group();
+  readonly dog: Dog;
+  private readonly geometries = new Set<THREE.BufferGeometry>();
+  private readonly layers: Record<Epoch, Layer[]> = { now: [], then: [] };
+  private readonly greenery: Foliage[] = [];
+  private readonly dogShadow: THREE.Mesh;
+  private mist: { readonly geometry: THREE.BufferGeometry; readonly count: number } | null = null;
+  private outside: Worn = 'now';
+  private worn: Worn | null = null;
+  private islanded = '';
+
+  constructor(
+    private readonly materials: WorldMaterials,
+    private readonly targets: readonly PhotoTarget[],
+    guide: Pack,
+    readonly textures: readonly THREE.Texture[],
+  ) {
+    this.dog = new Dog(guide, materials.fur());
+    this.root.add(this.dog.root);
+    this.dogShadow = this.add(contactDisc(), materials.contact(), 5);
+  }
+
+  /** Спільне для обох світів. */
+  add(geometry: THREE.BufferGeometry, material: THREE.Material, order = 0, parent: THREE.Object3D = this.root): THREE.Mesh {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.renderOrder = order;
+    // Сітки накривають усю локацію: відсікати їх цілком нема коли.
+    mesh.frustumCulled = false;
+    this.geometries.add(geometry);
+    parent.add(mesh);
+    return mesh;
+  }
+
+  /** Річ одного зі світів. `parent` — рухома група, якої межа не ріже. */
+  raise(epoch: Epoch, source: THREE.BufferGeometry, make: (cut: boolean) => THREE.Material, order = 0, parent?: THREE.Object3D): void {
+    const cloth = this.materials.cloth(make);
+    this.layers[epoch].push({ mesh: this.add(source, cloth.whole, order, parent), cloth, source, solid: parent !== undefined });
+  }
+
+  dressed(geometry: THREE.BufferGeometry, options: Textured & { readonly epoch: Epoch }, parent?: THREE.Object3D): void {
+    this.raise(options.epoch, geometry, (cut) => this.materials.textured(options, cut), 0, parent);
+  }
+
+  greens(epoch: Epoch, foliage: Foliage, leaves: THREE.Texture, wild = false): void {
+    this.greenery.push(foliage);
+    this.raise(epoch, foliage.geometry, (cut) => this.materials.foliage(epoch, leaves, cut, wild), 2);
+  }
+
+  points(geometry: THREE.BufferGeometry, parent: THREE.Object3D = this.root): void {
+    const points = new THREE.Points(geometry, this.materials.halo());
+    points.frustumCulled = false;
+    points.renderOrder = 8;
+    this.geometries.add(geometry);
+    parent.add(points);
+  }
+
+  /** Небо, порошинки у світлі, прошарки туману й пташина зграя. */
+  air(clouds: THREE.Texture, viewpoints: readonly Viewpoint[], lamps: readonly Halo[] = []): void {
+    this.add(new THREE.SphereGeometry(1, 24, 16), this.materials.sky(clouds), 3).name = 'sky';
+    const rng = createRng(404);
+    const halos: Halo[] = [...lamps];
+    for (const { at } of viewpoints) {
+      for (let i = 0; i < 14; i += 1) {
+        halos.push({
+          at: [at.x + between(rng, -14, 14), between(rng, 0.6, 5), at.z + between(rng, -14, 14)],
+          color: 0xffd9a0, size: 0.1, power: 0.9, phase: rng() * 6, drifting: true,
+        });
+      }
+    }
+    this.points(haloGeometry(halos));
+    const cards = Array.from({ length: 22 }, (_, i) => {
+      const { at } = viewpoints[i % viewpoints.length]!;
+      return {
+        at: [at.x + between(rng, -45, 45), between(rng, 1.4, 5), at.z + between(rng, -45, 45)] as const,
+        w: between(rng, 26, 44), h: between(rng, 5, 10), seed: rng(),
+      };
+    });
+    this.mist = { geometry: this.add(cardGeometry(cards), this.materials.mist(), 6).geometry, count: cards.length };
+    const birds = new THREE.BufferGeometry();
+    const flock = birdShapes();
+    birds.setAttribute('position', new THREE.Float32BufferAttribute(flock.position, 3));
+    birds.setAttribute('aOrbit', new THREE.Float32BufferAttribute(flock.orbit, 4));
+    this.add(birds, this.materials.birds(), 4);
+  }
+
+  /**
+   * Який світ малювати: один цілий; обидва, поки між ними біжить хвиля; або
+   * тихий і латки живого довкола знайдених доказів.
+   */
+  private show(state: Worn): void {
+    if (state === this.worn) return;
+    this.worn = state;
+    for (const epoch of EPOCHS) {
+      for (const { mesh, cloth, source, split } of this.layers[epoch]) {
+        const near = state === 'islands' ? split?.near ?? 0 : 0;
+        mesh.geometry = near > 0 ? split!.geometry : source;
+        if (near > 0) split!.geometry.setDrawRange(source.drawRange.start, source.drawRange.count);
+        mesh.visible = state === 'border' || state === epoch || (state === 'islands' && (epoch === 'now' || near > 0));
+        if (near > 0) mesh.material = epoch === 'now' ? [cloth.cut, cloth.whole] : [cloth.cut];
+        else mesh.material = state === 'border' ? cloth.cut : cloth.whole;
+      }
+    }
+  }
+
+  private settleIslands(alive: readonly PhotoTarget[]): void {
+    const key = alive.map(({ id }) => id).join();
+    if (key === this.islanded) return;
+    this.islanded = key;
+    this.worn = null;
+    const islands: Island[] = alive.map(({ origin, spread }) => ({ ...origin, radius: spread + 0.5 }));
+    for (const layer of [...this.layers.now, ...this.layers.then]) {
+      if (layer.solid) continue;
+      layer.split ??= createSplit(layer.source);
+      this.geometries.add(layer.split.geometry);
+      resplit(layer.split, layer.source, islands);
+    }
+  }
+
+  update(frame: FrameState): void {
+    const life = (target: PhotoTarget) => frame.life.get(target.id) ?? 0;
+    const wave = Math.max(0, ...this.targets.filter(({ kind }) => kind === 'artefact').map(life));
+    const alive = this.targets.filter((target) => life(target) > 0);
+    this.outside = wave === 1 ? 'then' : wave > 0 ? 'border' : alive.length > 0 ? 'islands' : 'now';
+    if (this.outside === 'islands') this.settleIslands(alive);
+    this.dog.update(frame);
+    this.dogShadow.position.set(this.dog.position.x, 0, this.dog.position.z);
+    this.dogShadow.rotation.y = this.dog.root.rotation.y;
+  }
+
+  pose(lens: boolean): void {
+    this.show(lens ? 'then' : this.outside);
+  }
+
+  rehearse(compile: () => void): void {
+    for (const state of ['border', 'then', 'now'] as const) {
+      this.show(state);
+      compile();
+    }
+  }
+
+  /** Слабшому телефону — менше туману й трави; дерева лишаються всі. */
+  setMist(share: number): void {
+    this.mist?.geometry.setDrawRange(0, Math.round(this.mist.count * share) * 6);
+    for (const { geometry, woody } of this.greenery) {
+      const whole = geometry.index!.count;
+      geometry.setDrawRange(0, Math.round((woody + (whole - woody) * share) / 6) * 6);
+    }
+    this.worn = null;
+  }
+
+  dispose(): void {
+    this.dog.dispose();
+    for (const geometry of this.geometries) geometry.dispose();
+    for (const texture of this.textures) texture.dispose();
+    this.root.removeFromParent();
+    this.root.clear();
+  }
+}
+
+export type TextureFiles = Readonly<Record<string, readonly [url: string, options?: TextureOptions]>>;
+
+/** Рахує, скільки файлів уже приїхало, і дає смузі завантаження частку. */
+export function tally(total: number, onProgress: (share: number) => void): <T>(work: Promise<T>) => Promise<T> {
+  let done = 0;
+  return async (work) => {
+    const value = await work;
+    done += 1;
+    onProgress(done / total);
+    return value;
+  };
+}
+
+export async function loadTextures<F extends TextureFiles>(files: F, counted: <T>(work: Promise<T>) => Promise<T>): Promise<Readonly<Record<keyof F, THREE.Texture>>> {
+  const entries = await Promise.all(Object.entries(files).map(async ([name, [url, options]]) => [name, await counted(loadTexture(url, options))] as const));
+  return Object.fromEntries(entries) as Record<keyof F, THREE.Texture>;
+}
+
+/** Аркуш лицем до +z, верх угорі; `place` ставить його у світ. */
+export function paper(width: number, height: number, at: Spot, turn: readonly [pitch: number, yaw: number, roll: number]): THREE.BufferGeometry {
+  const geometry = new THREE.PlaneGeometry(width, height);
+  const count = geometry.attributes.position!.count;
+  geometry.setAttribute('aTint', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [0.5, 0.5, 0.5, 0]).flat(), 4));
+  geometry.setAttribute('aLight', new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
+  const place = new THREE.Object3D();
+  place.position.set(at.x, at.y, at.z);
+  place.rotation.set(...turn, 'YXZ');
+  place.updateMatrix();
+  return geometry.applyMatrix4(place.matrix);
+}
+
+function birdShapes(): { readonly position: number[]; readonly orbit: number[] } {
+  const rng = createRng(77);
+  const position: number[] = [];
+  const orbit: number[] = [];
+  for (let i = 0; i < 18; i += 1) {
+    const data = [between(rng, 12, 34), between(rng, -6, 9), rng() * Math.PI * 2, between(rng, 0.16, 0.34)] as const;
+    for (const [x, y, z] of [
+      [0, 0, 0.16], [0, 0, -0.12], [0.55, 0.02, -0.16],
+      [0, 0, 0.16], [-0.55, 0.02, -0.16], [0, 0, -0.12],
+      [0, 0, 0.26], [0.05, 0, -0.3], [-0.05, 0, -0.3],
+    ] as const) {
+      position.push(x, y, z);
+      orbit.push(...data);
+    }
+  }
+  return { position, orbit };
+}
+
+function contactDisc(): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  // Вона довга й низька, тож і тінь під нею довгаста.
+  const x = 0.42, z = 0.74;
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+    -x, 0.014, -z, -x, 0.014, z, x, 0.014, z, -x, 0.014, -z, x, 0.014, z, x, 0.014, -z,
+  ], 3));
+  geometry.setAttribute('aDisc', new THREE.Float32BufferAttribute([-1, -1, -1, 1, 1, 1, -1, -1, 1, 1, 1, -1], 2));
+  return geometry;
+}

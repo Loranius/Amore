@@ -2,21 +2,25 @@
 // правила — чисті функції в `core/`.
 import { Sound } from './audio/sound';
 import type { Memory, ZoneContent } from './content/source';
-import { CASE_TITLE, EMPTY_SHOT, FINDINGS, HINTS, INTRO, UI, withGuide, type Finding } from './content/texts';
+import { CASES, type Finding } from './content/cases';
+import { EMPTY_SHOT, HINTS, INTRO, UI, withGuide } from './content/texts';
 import { frameStep } from './core/clock';
 import { frameTarget, readDosimeter, SILENT, type Framing } from './core/dosimeter';
 import { IDLE_SECONDS, nextHint } from './core/hints';
+import { isClosed, isReachable, nextOpen } from './core/journey';
 import { aim, coast, createLook, glance, drag, shortestAngle, stop, type LookState, type Spot } from './core/look';
 import { createRng } from './core/rng';
 import { guideSpot, routeTo, strideAt, strideOf, type Route, type Stride } from './core/route';
 import { EMPTY_PROGRESS, loadProgress, saveProgress, type KeyValueStore, type Progress } from './core/save';
+import { PLACES, type Place } from './locations';
 import type { LocationFactory, PhotoTarget, Viewpoint, ZoneLocation } from './locations/types';
 import { Engine, type Rect } from './render/engine';
 import { Hud, type HudMode } from './ui/hud';
+import { showFatal, showLoading } from './ui/loading';
 
 const TAP_SLOP = 9;
 const PHOTO_WIDTH = 720;
-/** Скільки котиться хвиля: доказ оживляє куточок, артефакт — усе місто. */
+/** Скільки котиться хвиля: доказ оживляє куточок, артефакт — усе довкола. */
 const AWAKEN_SECONDS = { clue: 2.6, artefact: 8 } as const;
 /** Метрів за секунду. */
 const WALK_SPEED = 4.4;
@@ -37,6 +41,7 @@ interface Walk {
 export interface GameOptions {
   readonly host: HTMLElement;
   readonly content: ZoneContent;
+  readonly place: Place;
   readonly createLocation: LocationFactory;
   readonly store: KeyValueStore | null;
   readonly level?: number;
@@ -49,7 +54,9 @@ export class Game {
   private readonly host: HTMLElement;
   private readonly content: ZoneContent;
   private readonly store: KeyValueStore | null;
-  private readonly location: ZoneLocation;
+  private place: Place;
+  /** null — у дорозі: стара вже звільнила пам'ять, нова ще їде. */
+  private stage: ZoneLocation | null = null;
   private readonly sound: Sound;
   private readonly canvas = document.createElement('canvas');
   private readonly rng = createRng(12);
@@ -59,9 +66,9 @@ export class Game {
 
   private progress: Progress;
   private mode: HudMode = 'title';
-  private point: Viewpoint;
-  private eye: Spot;
-  private look: LookState;
+  private point!: Viewpoint;
+  private eye!: Spot;
+  private look!: LookState;
   private lens: Rect = { x: 0, y: 0, width: 1, height: 1 };
   private raised = 0;
   private walk: Walk | null = null;
@@ -91,18 +98,9 @@ export class Game {
       ...(options.level === undefined ? {} : { level: options.level }),
       lockLevel: options.lockLevel ?? false,
     });
-    this.location = this.engine.enter(options.createLocation);
     this.sound = new Sound(this.progress.sound);
-
-    this.point = this.location.points.find((p) => p.id === this.progress.point) ?? this.location.points[0]!;
-    this.eye = this.point.at;
-    const facing = aim(this.eye, this.point.facing);
-    // Перший кадр гри — листівка з площею, а далі погляд одразу шукає дорогу.
-    this.look = this.progress.met ? this.lookFrom(this.point) : createLook(facing.yaw, facing.pitch);
-    this.sendGuide(this.point, true);
-    for (const target of this.location.targets) {
-      if (this.progress.memories.includes(target.id)) this.awakening.set(target.id, 1);
-    }
+    this.place = options.place;
+    this.settle(options.createLocation);
 
     this.hud = new Hud({
       onStart: () => void this.start(),
@@ -117,6 +115,7 @@ export class Game {
       onAgain: () => this.restart(),
       onCase: () => this.openCase(),
       onCaseClosed: () => this.leaveCase(),
+      onTravel: (id) => void this.travel(id),
     });
     this.hud.setGuide(this.content.guideName);
     this.hud.setSound(this.progress.sound);
@@ -137,10 +136,31 @@ export class Game {
       this.raf = requestAnimationFrame(loop);
       const { elapsed, dt } = frameStep(now, this.last);
       this.last = now;
-      this.engine.measure(elapsed);
+      if (this.stage) this.engine.measure(elapsed);
       this.step(dt);
     };
     this.raf = requestAnimationFrame(loop);
+  }
+
+  private get location(): ZoneLocation {
+    if (!this.stage) throw new Error('zone: між локаціями питати нема в кого');
+    return this.stage;
+  }
+
+  /** Стати в локації: на збережену точку, з усім, що тут уже оживлено. */
+  private settle(createLocation: LocationFactory): void {
+    const location = this.stage = this.engine.enter(createLocation);
+    this.point = location.points.find((p) => p.id === this.progress.point) ?? location.points[0]!;
+    this.eye = this.point.at;
+    const facing = aim(this.eye, this.point.facing);
+    // Перший кадр гри — листівка, а далі погляд одразу шукає дорогу.
+    this.look = this.progress.met ? this.lookFrom(this.point) : createLook(facing.yaw, facing.pitch);
+    this.gaze = null;
+    this.walk = null;
+    this.raised = 0;
+    this.sendGuide(this.point, true);
+    this.awakening.clear();
+    for (const { id } of location.targets) if (this.progress.memories.includes(id)) this.awakening.set(id, 1);
   }
 
   // ── Події ───────────────────────────────────────────────
@@ -252,17 +272,57 @@ export class Game {
   private async start(): Promise<void> {
     if (this.mode !== 'title') return;
     this.sound.unlock();
-    if (this.progress.met) {
+    await this.brief();
+  }
+
+  /** Перша розмова на місці: знайомство, якщо його ще не було, і сама справа. */
+  private async brief(): Promise<void> {
+    // Старий запис місця не називає: без цього рядка закрита справа після
+    // перезавантаження відправила б до іншої локації.
+    if (this.progress.place !== this.place.id) this.save({ place: this.place.id });
+    const { met, briefed, memories } = this.progress;
+    const known = briefed.includes(this.place.id) || this.place.targets.some((id) => memories.includes(id));
+    if (met && known) {
       this.setMode('explore');
       return;
     }
+    const lines = CASES[this.place.id].brief;
     this.gaze = this.lookAtGuide();
     this.setMode('talk');
-    await this.hud.talk(INTRO.map((line) => withGuide(line, this.content.guideName)));
+    await this.hud.talk((met ? lines : [...INTRO.greeting, ...lines, ...INTRO.rules]).map((line) => withGuide(line, this.content.guideName)));
     this.gaze = this.lookFrom(this.point);
-    this.save({ met: true, point: this.point.id });
+    this.save({ met: true, place: this.place.id, briefed: [...new Set([...briefed, this.place.id])], point: this.point.id });
     this.setMode('explore');
-    this.hud.hint(HINTS.look, 7);
+    if (!met) this.hud.hint(HINTS.look, 7);
+  }
+
+  /** До іншої справи. Старе місце звільняє пам'ять раніше, ніж нове її просить. */
+  private async travel(id: string): Promise<void> {
+    const to = PLACES.find((place) => place.id === id);
+    if ((this.mode !== 'explore' && this.mode !== 'case') || !to || to === this.place || !isReachable(to, PLACES, this.progress)) return;
+    this.hud.clearHint();
+    this.setMode('travel');
+    await this.hud.fade(true, 320);
+    this.place = to;
+    // Записано одразу: якщо зв'язок зникне, перезавантаження продовжить дорогу.
+    this.save({ place: to.id, point: null });
+    this.stage = null;
+    this.engine.leave();
+    const loading = showLoading(this.host, CASES[to.id].loading);
+    try {
+      this.settle(await to.load(loading.set));
+    } catch (error) {
+      console.error('[zone] не доїхала', error);
+      this.dispose();
+      showFatal(this.host, UI.loadFailed, true);
+      return;
+    }
+    this.refreshCase();
+    this.last = performance.now();
+    this.step(0);
+    loading.remove();
+    await this.hud.fade(false, 420);
+    await this.brief();
   }
 
   private toggleSound(): void {
@@ -417,7 +477,7 @@ export class Game {
   // ── Стан ────────────────────────────────────────────────
 
   private finding(id: string): Finding {
-    const finding = FINDINGS[id];
+    const finding = CASES[this.place.id].findings[id];
     if (!finding) throw new Error(`zone: no words for ${id}`);
     return finding;
   }
@@ -470,14 +530,22 @@ export class Game {
     const found = new Set(this.progress.memories);
     this.hud.setAlbum(this.lastMemory()?.photo ?? null);
     this.hud.setAgain(found.size > 0);
-    this.hud.setCase(CASE_TITLE, this.location.targets.map(({ id, kind }) => ({
+    this.hud.setCase(CASES[this.place.id].title, this.location.targets.map(({ id, kind }) => ({
       kind, found: found.has(id) ? this.finding(id) : null,
     })));
+    this.hud.setPlaces(PLACES.map((place) => ({
+      id: place.id,
+      name: CASES[place.id].place,
+      state: place === this.place ? 'here' : !isReachable(place, PLACES, this.progress) ? 'sealed' : isClosed(place, this.progress) ? 'closed' : 'open',
+    })));
+    const next = isClosed(this.place, this.progress) ? nextOpen(PLACES, this.progress) : null;
+    this.hud.setNext(next && { id: next.id, name: CASES[next.id].place });
   }
 
   // ── Кадр ────────────────────────────────────────────────
 
   private step(dt: number): void {
+    if (!this.stage) return;
     this.time += dt;
     if (this.walk) this.stepWalk(this.walk, dt);
     else if (this.pointers.size > 0) this.gaze = null;

@@ -54,13 +54,16 @@ const report = await page.evaluate(async () => {
   lines.push(await level('живе місто'));
   lines.push(await level('живе місто далі'));
 
-  const { loadPripyat } = await import('/src/features/zone/locations/pripyat/index.ts');
-  const before = g.engine.memory;
-  for (let i = 0; i < 4; i += 1) {
-    g.location = g.engine.enter(await loadPripyat(() => {}));
+  const { PLACES } = await import('/src/features/zone/locations/index.ts');
+  const seen = [];
+  for (let i = 0; i < 6; i += 1) {
+    const place = PLACES[i % PLACES.length];
+    g.engine.leave();
+    g.settle(await place.load(() => {}));
     g.step(0.02);
+    seen.push(`${place.id} ${JSON.stringify(g.engine.memory)}`);
   }
-  lines.push(`пам'ять до: ${JSON.stringify(before)}`, `після 4 змін локації: ${JSON.stringify(g.engine.memory)}`);
+  lines.push("пам'ять після кожного переїзду:", ...seen);
   return lines;
 });
 console.log(report.join('\n'));

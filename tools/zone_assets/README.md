@@ -1,8 +1,11 @@
 # Ресурси «Зони»
 
-Збирають центр Прип'яті для `zone.html` (ADR-0303, поправка 2). Гра бачить лише результат —
-`src/features/zone/locations/pripyat/assets/`. Місто будується двічі:
-`now` — занедбане, `then` — ціле. Потрібні `bpy`, `numpy`, `scipy`, `pillow`, `shapely`, `scikit-image`.
+Збирають локації для `zone.html` (ADR-0303). Гра бачить лише результат —
+`src/features/zone/locations/<місце>/assets/`. Кожне місце будується двічі:
+`now` — яким воно є, `then` — яким було. Спільне: `kit.py` (сітки), `fabric.py` (фактури),
+`light.py` (запікання), `packing.py` (файл для гри). Потрібні `bpy`, `numpy`, `scipy`, `pillow`, `shapely`, `scikit-image`.
+
+## Центр Прип'яті
 
 ```bash
 W=/tmp/zone   # робоча тека
@@ -22,5 +25,23 @@ cp $W/tex/*.webp $G/ && python $Z/scene.py $W pack $G
 python $Z/dog.py $W src/features/zone/locations/assets/dog.bin   # провідниця
 ```
 
-Змінилась форма чи рослини — світло запекти знову. `places.json` спільний із грою: точки огляду,
+## Рудий ліс
+
+```bash
+G=src/features/zone/locations/lis/assets
+python $Z/textures_lis.py $W/tex-lis && cp $W/tex-lis/*.webp $G/
+python $Z/foliage.py $W lis           # атлас рослин; `… lis youngpine` перемальовує один вид
+for E in now then; do
+  python $Z/lis.py $W build $E        # предмети, рослини, маска землі
+  python $Z/lis.py $W bake near 24 $E # предмети: світло у вершини
+  python $Z/lis.py $W bake ground 24 $E
+done
+python $Z/lis.py $W pack $G
+```
+
+План — `lis_plan.json` (OpenStreetMap: дорога, колія, опори, межі лісу).
+
+## Що пам'ятати
+
+Змінилась форма чи рослини — світло запекти знову. `places.json` кожного місця спільний із грою: точки огляду,
 лінії, які рослини не мають закривати, місця знахідок, напрямок сонця.

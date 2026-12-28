@@ -17,7 +17,7 @@ import math
 import sys
 from pathlib import Path
 
-import bpy
+import bpy  # noqa: F401  — з ним приходить mathutils
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -28,6 +28,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).parent))
+from light import begin, foliage, grey, mesh, sheet, shine  # noqa: E402
 from packing import Packer  # noqa: E402
 
 OUT = Path(sys.argv[1]); HERE = Path(__file__).parent
@@ -36,6 +37,7 @@ SUN = np.array(PLACES['sun'], float); SUN /= np.linalg.norm(SUN); GX, GY, GS = (
 CITY = json.loads((OUT / 'city.json').read_text()) if (OUT / 'city.json').exists() else None
 KINDS = list(json.loads((OUT / 'leaves.json').read_text()))
 CELL = json.loads((OUT / 'leaves.json').read_text())
+LOW = ('grass', 'weeds', 'dry', 'flowers', 'roses', 'tulips')
 
 
 EPOCH = sys.argv[-1] if sys.argv[-1] in ('now', 'then') else 'now'
@@ -197,32 +199,8 @@ def lighten(out):
     np.savez(OUT / f'plants-{EPOCH}.npz', plants=np.c_[a, np.array(up)]); print('рослин', len(a), dict(zip(KINDS, np.bincount(a[:, 0].astype(int), minlength=len(KINDS)))))
 
 
-def mesh(name, P, I, uv=None):
-    me = bpy.data.meshes.new(name); me.vertices.add(len(P)); me.vertices.foreach_set('co', P.astype('f').ravel()); n = len(I); me.loops.add(n * 3); me.loops.foreach_set('vertex_index', I.astype('i').ravel()); me.polygons.add(n); me.polygons.foreach_set('loop_start', np.arange(n, dtype='i') * 3); me.polygons.foreach_set('loop_total', np.full(n, 3, 'i')); me.update()
-    if uv is not None: me.uv_layers.new(name='lm').data.foreach_set('uv', uv[I.ravel()].astype('f').ravel())
-    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
-
-
-def grey(o, albedo, image=None):
-    m = bpy.data.materials.new(o.name); m.use_nodes = True; n = m.node_tree; n.nodes.clear(); d = n.nodes.new('ShaderNodeBsdfDiffuse'); d.inputs[0].default_value = (*albedo, 1); q = n.nodes.new('ShaderNodeOutputMaterial'); n.links.new(d.outputs[0], q.inputs[0])
-    if image: t = n.nodes.new('ShaderNodeTexImage'); t.image = image; n.nodes.active = t; t.select = True
-    o.data.materials.append(m); return m
-
-
-def cards():
-    a = np.load(OUT / f'plants-{EPOCH}.npz')['plants']; P, I, T = [], [], []
-    for q in a:
-        k = KINDS[int(q[0])]; x, y, w, h, mw, mh = CELL[k]
-        if k in ('grass', 'weeds', 'dry', 'flowers', 'roses', 'tulips'): continue
-        H = q[4]; W = H * mw / mh
-        for j in range(3):
-            t = q[5] + j * math.pi / 3; c, s = math.cos(t) * W / 2, math.sin(t) * W / 2; b = len(P); P += [(q[1] - c, q[2] - s, q[3]), (q[1] + c, q[2] + s, q[3]), (q[1] + c, q[2] + s, q[3] + H), (q[1] - c, q[2] - s, q[3] + H)]; T += [(x, 1 - y - h), (x + w, 1 - y - h), (x + w, 1 - y), (x, 1 - y)]; I += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
-    return np.array(P), np.array(I), np.array(T)
-
-
 def bake(target, samples):
-    bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = samples; s.cycles.max_bounces = 3; s.cycles.diffuse_bounces = 2; s.cycles.transparent_max_bounces = 12; s.render.threads_mode = 'FIXED'; s.render.threads = 2
-    d = city(); size = 2048; img = bpy.data.images.new('light', size, size, float_buffer=True, alpha=True)
+    begin(samples); d = city(); img, read = sheet(2048)
     P, I, U, b = [], [], [], 0
     for k in d.files:
         if k.startswith('near/') and k.endswith('/pos'): P.append(d[k]); I.append(d[k[:-3] + 'idx'] + b); U.append(d[k[:-3] + 'lm']); b += len(d[k])
@@ -230,16 +208,9 @@ def bake(target, samples):
     n = 60; g = np.linspace(-.5, .5, n + 1); xx, yy = np.meshgrid(g, g); gp = np.stack([GX + xx.ravel() * GS, GY + yy.ravel() * GS, np.zeros(xx.size)], 1); gi = [(r * (n + 1) + c, r * (n + 1) + c + 1, (r + 1) * (n + 1) + c + 1) for r in range(n) for c in range(n)] + [(r * (n + 1) + c, (r + 1) * (n + 1) + c + 1, (r + 1) * (n + 1) + c) for r in range(n) for c in range(n)]
     ground = mesh('ground', gp, np.array(gi), np.stack([xx.ravel() + .5, yy.ravel() + .5], 1)); grey(ground, (.3, .29, .25) if EPOCH == 'now' else (.4, .41, .33), img if target == 'ground' else None)
     P, I = soup(('far',)); grey(mesh('far', P, I), (.45, .43, .4)); w = wheel_soup(); grey(mesh('wheel', w, np.arange(len(w)).reshape(-1, 3)), (.4, .3, .15))
-    P, I, T = cards(); leaf = mesh('leaf', P, I, T); m = grey(leaf, (.2, .2, .1)); t = m.node_tree; tex = t.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load(str(OUT / 'leaves.webp')); tr = t.nodes.new('ShaderNodeBsdfTransparent'); mx = t.nodes.new('ShaderNodeMixShader'); dif = next(q for q in t.nodes if q.type == 'BSDF_DIFFUSE'); out = next(q for q in t.nodes if q.type == 'OUTPUT_MATERIAL')
-    t.links.new(tex.outputs['Alpha'], mx.inputs[0]); t.links.new(tr.outputs[0], mx.inputs[1]); t.links.new(dif.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], out.inputs[0])
-    obj = dict(near=near, ground=ground)[target]; world = bpy.data.worlds.new('w'); s.world = world; world.use_nodes = True; bg = world.node_tree.nodes['Background']
-    lamp = bpy.data.lights.new('sun', 'SUN'); lamp.angle = .02; lo = bpy.data.objects.new('sun', lamp); lo.rotation_euler = Vector(SUN).to_track_quat('Z', 'Y').to_euler(); s.collection.objects.link(lo)
-    for q in s.objects: q.select_set(q is obj)
-    bpy.context.view_layer.objects.active = obj; img.pixels.foreach_set(np.zeros(size * size * 4, 'f')); res = []
-    for sky, sun, passes in ((1, 0, {'DIRECT', 'INDIRECT'}), (0, math.pi, {'DIRECT'}), (0, math.pi, {'INDIRECT'}))[:1 if EPOCH == 'now' else 3]:
-        bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = sky; lamp.energy = sun
-        bpy.ops.object.bake(type='DIFFUSE', pass_filter=passes, margin=2, margin_type='EXTEND', use_clear=True); a = np.empty(size * size * 4, 'f'); img.pixels.foreach_get(a); res.append(a.reshape(size, size, 4)[::-1, :, :3].mean(2))
-    res += [np.zeros_like(res[0])] * (3 - len(res)); np.save(OUT / f'light-{target}-{EPOCH}.npy', np.stack(res, 2)); print('@@', target, [tuple(np.round((q.min(), q.mean(), q.max()), 2)) for q in res])
+    foliage(np.load(OUT / f'plants-{EPOCH}.npz')['plants'], KINDS, CELL, LOW, OUT / 'leaves.webp')
+    res = shine(dict(near=near, ground=ground)[target], SUN, EPOCH == 'now', read, margin=2, margin_type='EXTEND', use_clear=True)
+    np.save(OUT / f'light-{target}-{EPOCH}.npy', np.stack(res, 2)); print('@@', target, [tuple(np.round((q.min(), q.mean(), q.max()), 2)) for q in res])
 
 
 def finish(target, epoch):

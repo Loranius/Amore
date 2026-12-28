@@ -78,7 +78,7 @@ html, body {
 }
 .zone-case-open i { width: 23px; height: 23px; }
 .zone-case-open b { font-weight: 650; color: var(--amber-hot); }
-:is([data-mode='print'], [data-mode='case']) :is(.zone-sound, .zone-case-open), [data-mode='title'] .zone-case-open { visibility: hidden; }
+:is([data-mode='print'], [data-mode='case'], [data-mode='travel']) :is(.zone-sound, .zone-case-open), [data-mode='title'] .zone-case-open { visibility: hidden; }
 
 /* ── Справа ── */
 .zone-case {
@@ -103,9 +103,31 @@ html, body {
 .zone-case li.is-unknown strong { font-weight: 450; color: #5d553f; }
 .zone-hud .zone-case-back { width: 100%; min-height: 54px; border-radius: var(--radius-md); background: var(--case); color: var(--paper); font-weight: 650; font-size: 17px; }
 .zone-hud .zone-again { width: 100%; min-height: 46px; margin-top: 6px; font-size: 16px; font-weight: 550; color: #4c3b17; }
+/* Решта справ — рядки, а не картки: це зміст теки, а не знахідки. */
+.zone-case h3 { margin: 22px 0 4px; font-size: 16px; font-weight: 650; color: #5a4c2c; }
+.zone-case .zone-case-places { list-style: none; margin: 0; padding: 0; }
+.zone-case .zone-case-places li { padding: 0; background: none; box-shadow: none; border-radius: 0; border-bottom: 1px solid rgb(76 59 23 / .25); }
+.zone-case .zone-case-places :is(button, div) {
+  box-sizing: border-box; width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; color: inherit;
+}
+.zone-case .zone-case-places span { font-size: 15px; color: #5a4c2c; }
+.zone-case .zone-case-places .is-open span { font-weight: 650; color: #8a4f08; }
+.zone-case .zone-case-places .is-sealed { color: #6b5c39; }
+.zone-case .zone-case-places .is-sealed strong { font-weight: 450; }
 .zone-case-credits { margin-top: 8px; font-size: 14px; line-height: 1.45; color: #5a4c2c; }
 .zone-case-credits summary { min-height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .zone-case-credits p { margin: 0 0 6px; }
+
+/* ── Дорога до наступної справи ── */
+.zone-hud .zone-next-case {
+  position: absolute; left: 50%; bottom: calc(var(--bottom) + 108px); transform: translateX(-50%); min-height: 60px; padding: 9px 26px 11px; border-radius: var(--radius-md);
+  display: grid; justify-items: center; background: var(--amber); color: #2b1c05; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity .22s ease-out, visibility 0s .22s;
+}
+.zone-hud .zone-next-case[hidden] { display: none; }
+.zone-hud[data-mode='explore'] .zone-next-case { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.zone-hud .zone-next-case:active { background: var(--amber-hot); }
+.zone-next-case small { font-size: 14px; }
+.zone-next-case strong { font-size: 19px; font-weight: 650; line-height: 1.2; }
 
 /* ── Нижня панель ── */
 .zone-bar {
@@ -113,7 +135,7 @@ html, body {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   transition: transform .4s cubic-bezier(.2,.8,.2,1), opacity .3s;
 }
-[data-mode='title'] .zone-bar, [data-mode='print'] .zone-bar, [data-mode='case'] .zone-bar { transform: translateY(130%); opacity: 0; visibility: hidden; }
+[data-mode='title'] .zone-bar, [data-mode='print'] .zone-bar, [data-mode='case'] .zone-bar, [data-mode='travel'] .zone-bar { transform: translateY(130%); opacity: 0; visibility: hidden; }
 [data-mode='talk'] .zone-bar { opacity: 0; visibility: hidden; }
 .zone-dosimeter { width: 92px; height: 92px; justify-self: start; filter: drop-shadow(0 4px 10px rgb(0 0 0 / .35)); }
 .zone-dosimeter .case { fill: var(--case); }

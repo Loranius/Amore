@@ -1,0 +1,25 @@
+// Усі місця гри в порядку справ. Плани легкі й потрібні одразу; самі локації —
+// окремі модулі зі своїми файлами й вантажаться, коли до них доходять.
+import type { PlaceId } from '../content/cases';
+import type { Stop } from '../core/journey';
+import * as lis from './lis/layout';
+import * as pripyat from './pripyat/layout';
+import type { LocationLoader, PhotoTarget, Viewpoint } from './types';
+
+export interface Place extends Stop {
+  readonly id: PlaceId;
+  readonly load: LocationLoader;
+}
+
+const ids = (things: readonly (Viewpoint | PhotoTarget)[]): readonly string[] => things.map(({ id }) => id);
+
+export const PLACES: readonly Place[] = [
+  {
+    id: 'lis', targets: ids(lis.TARGETS), points: ids(lis.POINTS),
+    load: async (onProgress) => (await import('./lis')).loadLis(onProgress),
+  },
+  {
+    id: 'pripyat', targets: ids(pripyat.TARGETS), points: ids(pripyat.POINTS),
+    load: async (onProgress) => (await import('./pripyat')).loadPripyat(onProgress),
+  },
+];
