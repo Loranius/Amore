@@ -609,7 +609,7 @@ export class Game {
   }
 
   private stepAwakening(dt: number): void {
-    const { uZones, uWaveGlow, uSkyLife } = this.engine.materials.uniforms;
+    const { uZones, uStir, uWaveGlow, uSkyLife } = this.engine.materials.uniforms;
     let sky = 0;
     let glow = 0;
     this.location.targets.forEach((target, i) => {
@@ -624,6 +624,7 @@ export class Game {
         if (life === 1) void this.awakened(target);
       }
       zone.set(target.origin.x, target.origin.y, target.origin.z, life === 0 ? 0 : 8 + (target.spread - 8) * life ** (target.kind === 'clue' ? 1.2 : 2.6));
+      uStir.value[i] = Math.min(1, (1 - life) * 8);
       if (target.kind === 'artefact') sky = Math.max(sky, Math.min(1, Math.max(0, (life - 0.12) / 0.6)));
       if (life > 0 && life < 1) glow = Math.max(glow, Math.min(1, life * 12) * (1 - life));
     });

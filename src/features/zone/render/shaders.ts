@@ -20,6 +20,8 @@ uniform float uDim;
 uniform float uWaveGlow;
 uniform float uSkyLife;
 uniform vec4 uZones[${MAX_ZONES}];
+/** Скільки ще рухається межа кожної зони: 1 — біжить, 0 — стала. */
+uniform float uStir[${MAX_ZONES}];
 uniform vec3 uSunDir;
 uniform vec2 uResolution;
 

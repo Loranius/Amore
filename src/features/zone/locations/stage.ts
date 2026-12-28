@@ -206,12 +206,13 @@ export async function loadTextures<F extends TextureFiles>(files: F, counted: <T
   return Object.fromEntries(entries) as Record<keyof F, THREE.Texture>;
 }
 
-/** Аркуш лицем до +z, верх угорі; `place` ставить його у світ. */
-export function paper(width: number, height: number, at: Spot, turn: readonly [pitch: number, yaw: number, roll: number]): THREE.BufferGeometry {
+/** Аркуш лицем до +z, верх угорі. `root` — на чому він тримається: з тим і з'являється. */
+export function paper(width: number, height: number, at: Spot, turn: readonly [pitch: number, yaw: number, roll: number], root?: Spot): THREE.BufferGeometry {
   const geometry = new THREE.PlaneGeometry(width, height);
   const count = geometry.attributes.position!.count;
   geometry.setAttribute('aTint', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [0.5, 0.5, 0.5, 0]).flat(), 4));
   geometry.setAttribute('aLight', new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
+  if (root) geometry.setAttribute('aStand', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [root.x, root.z, 1]).flat(), 3));
   const place = new THREE.Object3D();
   place.position.set(at.x, at.y, at.z);
   place.rotation.set(...turn, 'YXZ');

@@ -17,7 +17,11 @@ export interface Foliage {
   readonly woody: number;
 }
 
-export function buildFoliage(plants: readonly Plant[], kinds: Readonly<Record<string, Cell>>): Foliage {
+/**
+ * `grounded` — корінь кожної рослини на землі, навіть якщо картка вища: крона
+ * сидить на справжньому стовбурі й мусить з'являтись разом із ним.
+ */
+export function buildFoliage(plants: readonly Plant[], kinds: Readonly<Record<string, Cell>>, grounded = false): Foliage {
   const names = Object.keys(kinds);
   const isLow = (plant: Plant) => LOW.has(names[plant[0]]!);
   const ordered = [...plants.filter((p) => !isLow(p)), ...plants.filter(isLow)];
@@ -39,7 +43,7 @@ export function buildFoliage(plants: readonly Plant[], kinds: Readonly<Record<st
         position.push(x + cos * side, y + height * up, z - sin * side);
         normal.push(Math.sin(angle), 0, Math.cos(angle));
         uv.push(u + ((side + 1) / 2) * w, 1 - v - h + up * h);
-        root.push(x, y, z);
+        root.push(x, grounded ? 0 : y, z);
         tint.push(r, g, b, yaw * 7);
         data.push(sky, sun, height * up, BLOOM.has(name) ? 1 : 0);
       }

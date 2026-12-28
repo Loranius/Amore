@@ -11,6 +11,7 @@
 import json
 import math
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import bpy
@@ -86,7 +87,7 @@ def autumn():
     """Осінь: торішня трава, голі й золоті берези, темні молоді сосни, за дорогою — посадки."""
     bed = Bed(); road = ROAD.buffer(3.4); bank = RAIL.buffer(3.3); clear = unary_union([WAYS.buffer(1.9), ROAD.buffer(6.2), RAIL.buffer(5.2), LineString([POINTS['glade'], PLAN['arch']]).buffer(7)])
     signs = unary_union([Point(PLACES[k][:2]).buffer(2.4) for k in ('board', 'warning', 'post', 'cream')]); wires = POWER.buffer(9)
-    for x, y, _ in PLACES['hands']: bed.free(x, y, .8); bed.put('birchgold' if R.random() < .55 else 'birchbare', x + .3, y + .2, R.uniform(10, 13))
+    for x, y, _ in PLACES['hands']: bed.free(x, y, .8); bed.put('birchgold' if R.random() < .55 else 'birchbare', x, y, R.uniform(10, 13))
     for kind, x, y, h in (('youngpine', -20.6, -16.2, 5.6), ('youngpine', -24.4, -13.8, 6.6), ('birchbare', -29, -30, 11), ('birchbare', -32, -26.5, 12), ('birchgold', -34, -33, 10.5), ('birchbare', -27.6, -34.5, 9.5), ('brush', -27, -26, 2.2)):
         if bed.free(x, y, 1.1): bed.put(kind, x, y, h)
     hard = unary_union([clear, signs, wires, road, bank]); strip = Polygon([(-44, -110), (-3, -110), (3, 150), (-38, 150)]); grove = Polygon([(-41, 40), (-8, 42), (-4, 104), (-39, 104)]); west = Polygon([(p[0] - 9, p[1]) for p in RAIL.coords] + [(-330, 330), (-330, -330)]).buffer(0)
@@ -141,21 +142,34 @@ def pinewood():
 
 
 # ── Предмети ──────────────────────────────────────────────
+class Things(Kit):
+    """Kit, який пам'ятає, чому належить грань. Річ із коренем межа двох часів не ріже: вона з'являється цілою."""
+
+    def __init__(self, seed): super().__init__(seed); self.stands, self.root = [], None
+
+    def face(self, *a, **kw):
+        n = len(self.faces); super().face(*a, **kw)
+        if len(self.faces) > n: self.stands.append((*self.root, 1) if self.root is not None else (0, 0, 0))
+
+    @contextmanager
+    def thing(self, x, y): self.root = (x, y); yield; self.root = None
+
+
 class Trunks:
     """Стовбури гладкі: спільні вершини, нормалі назовні, кора обгортає коло ціле число разів."""
 
-    def __init__(self): self.pos, self.nor, self.uv, self.idx, self.tint = [], [], [], [], []
+    def __init__(self): self.pos, self.nor, self.uv, self.idx, self.tint, self.stand = [], [], [], [], [], []
 
-    def add(self, x, y, height, radius, lean=0.0, sides=9, step=1.1, wrap=1, tall=1.2, root=1.5, tint=1.0, top=.62):
+    def add(self, x, y, height, radius, lean=0.0, sides=9, step=1.1, wrap=1, tall=1.2, root=1.5, tint=1.0, top=.62, stands=True):
         n = max(3, int(height / step)); b = len(self.pos); a = R.uniform(0, 6.28); u0 = R.random()
         for i in range(n + 1):
             k = i / n; z = height * k ** 1.25; r = radius * (1 - (1 - top) * z / height) * (1 + (root - 1) * math.exp(-z * 3.2)); c = np.array([x + math.cos(a) * lean * z * z / height, y + math.sin(a) * lean * z * z / height])
             for j in range(sides + 1):
-                t = j / sides * math.tau; w = r * (1 + .05 * math.sin(t * 3 + a)); self.pos.append((c[0] + math.cos(t) * w, c[1] + math.sin(t) * w, z)); self.nor.append((math.cos(t), math.sin(t), .05)); self.uv.append((u0 + j / sides * wrap, z / tall)); self.tint.append((*(np.ones(3) * tint * (.72 + .28 * min(1, z / .5))), 0))
+                self.stand.append((x, y, 1) if stands else (0, 0, 0)); t = j / sides * math.tau; w = r * (1 + .05 * math.sin(t * 3 + a)); self.pos.append((c[0] + math.cos(t) * w, c[1] + math.sin(t) * w, z)); self.nor.append((math.cos(t), math.sin(t), .05)); self.uv.append((u0 + j / sides * wrap, z / tall)); self.tint.append((*(np.ones(3) * tint * (.72 + .28 * min(1, z / .5))), 0))
         for i in range(n):
             for j in range(sides): p = b + i * (sides + 1) + j; q = p + sides + 1; self.idx += [(p, p + 1, q + 1), (p, q + 1, q)]
 
-    def arrays(self): return dict(pos=np.array(self.pos), nor=np.array(self.nor), uv=np.array(self.uv), tint=np.array(self.tint), idx=np.array(self.idx).reshape(-1, 3))
+    def arrays(self): return dict(pos=np.array(self.pos), nor=np.array(self.nor), uv=np.array(self.uv), tint=np.array(self.tint), stand=np.array(self.stand, float), idx=np.array(self.idx).reshape(-1, 3))
 
 
 def along(line, s0, s1, step):
@@ -190,11 +204,11 @@ def rebar(k, a, b, tint, r=.013): k.tube([a, b], r, 'metal', 5, tint)
 
 def triangle(k, foot, toward, height, size, tilt, paint, mark, rim):
     """Трикутна табличка на пруті; `tilt` — наскільки її за ці роки повело."""
-    n = np.array([*toward, 0.0]); n /= np.linalg.norm(n); right = np.cross([0, 0, 1.0], n); up = np.array([0, 0, 1.0]) * math.cos(tilt) + right * math.sin(tilt); right = np.cross(up, n); foot = np.array([*foot, 0.0]); top = foot + up * height
+    k.root = tuple(foot[:2]); n = np.array([*toward, 0.0]); n /= np.linalg.norm(n); right = np.cross([0, 0, 1.0], n); up = np.array([0, 0, 1.0]) * math.cos(tilt) + right * math.sin(tilt); right = np.cross(up, n); foot = np.array([*foot, 0.0]); top = foot + up * height
     rebar(k, foot, top + up * .05, paint, .014); low = top - up * size * .92
     corner = lambda s, d: [low - right * size * .54 * s + up * size * (.03 + .46 * (1 - s)) + n * d, low + right * size * .54 * s + up * size * (.03 + .46 * (1 - s)) + n * d, low + up * size * (.96 - .42 * (1 - s)) + n * d]
     k.face(corner(1, .02), 'metal', rim); k.face(corner(1, .012)[::-1], 'metal', np.array(paint) * .6); k.face(corner(.84, .024), 'metal', paint)
-    trefoil(k, low + up * size * .36 + n * .028, right, up, size * .215, mark)
+    trefoil(k, low + up * size * .36 + n * .028, right, up, size * .215, mark); k.root = None
 
 
 def board(k, at, toward, width, low, high, paint, bar):
@@ -266,36 +280,41 @@ def road(k):
 
 
 def objects():
-    k = Kit(9); new = EPOCH == 'then'; bark, birch = Trunks(), Trunks(); railway(k, new); power(k, new); road(k)
+    k = Things(9); new = EPOCH == 'then'; bark, birch = Trunks(), Trunks(); railway(k, new); power(k, new); road(k)
     # Кілометровий стовпчик біля колії і пень, на якому стоїть знахідка, — в обох часах ті самі.
     px, py = PLACES['post']; to = np.array(POINTS['rails']) - np.array([px, py]); f = Frame((px, py), (-to[1], to[0])); k.box(f, -.11, .11, 0, .16, 0, 1.25, 'concrete', (1.25, 1.24, 1.2) if new else (1, 1, .96)); k.box(f, -.115, .115, -.005, .165, .0, .3, 'paint', (.05, .05, .05))
-    cx, cy, cz = PLACES['cream']; bark.add(cx, cy, cz - .02, .37, sides=14, step=.14, wrap=3, root=1.35, top=.94); k.poly([(cx + math.cos(i / 14 * math.tau) * .35, cy + math.sin(i / 14 * math.tau) * .35, cz - .015) for i in range(14)], 'wood', tint=(1.15, .95, .7) if new else (.8, .72, .62))
+    cx, cy, cz = PLACES['cream']; bark.add(cx, cy, cz - .02, .37, sides=14, step=.14, wrap=3, root=1.35, top=.94, stands=False); k.poly([(cx + math.cos(i / 14 * math.tau) * .35, cy + math.sin(i / 14 * math.tau) * .35, cz - .015) for i in range(14)], 'wood', tint=(1.15, .95, .7) if new else (.8, .72, .62))
     for i, (r0, r1) in enumerate(((.33, .3), (.24, .225), (.15, .137))): k.ring(Frame((cx, cy), (1, 0)), (0, 0), r1, r0, cz - .015, cz - .012, 'wood', 14, (.6, .45, .32))
     if new:
-        for x, y, h, r in json.loads((OUT / 'lis-trunks.json').read_text()): close = Point(x, y).distance(WAYS) < 14; bark.add(x, y, h * .8, r, 0 if r < HAND else R.uniform(0, .03), sides=9 if close else 6, step=1.6 if close else 3.4, wrap=1 if r < .2 else 2)
-        shelter(k, -23.4, 7.4); g = np.array(POINTS['shoulder']) - np.array(PLACES['board']); f = board(k, PLACES['board'], g, 1.5, 1.0, 1.75, (.5, .3, .14), 0)
-        for a in (-.75, .75): k.box(f, a - .05, a + .05, -.02, .06, 0, 1.95, 'wood', (.9, .72, .5))
+        for x, y, h, r in json.loads((OUT / 'lis-trunks.json').read_text()): close = Point(x, y).distance(WAYS) < 14; bark.add(x, y, h * .8, r, 0 if r < HAND else R.uniform(0, .008), sides=9 if close else 6, step=1.6 if close else 3.4, wrap=1 if r < .2 else 2)
+        with k.thing(-23.4, 7.4): shelter(k, -23.4, 7.4)
+        with k.thing(*PLACES['board']):
+            g = np.array(POINTS['shoulder']) - np.array(PLACES['board']); f = board(k, PLACES['board'], g, 1.5, 1.0, 1.75, (.5, .3, .14), 0)
+            for a in (-.75, .75): k.box(f, a - .05, a + .05, -.02, .06, 0, 1.95, 'wood', (.9, .72, .5))
         s = ROAD.project(Point(POINTS['shoulder']))
         for q in along(ROAD, s - 90, s + 150, 9): k.poly([q(a, d, .012) for a, d in ((0, -.06), (3, -.06), (3, .06), (0, .06))], 'paint', tint=(.95, .95, .92))
         for q in along(ROAD, s - 80, s + 140, 20):
-            for side in (-1, 1): k.box(q, -.07, .07, side * 4.1 - .07, side * 4.1 + .07, 0, .75, 'concrete', (1.3, 1.3, 1.26)); k.box(q, -.075, .075, side * 4.1 - .075, side * 4.1 + .075, .5, .62, 'paint', (.03, .03, .03))
+            for side in (-1, 1):
+                with k.thing(*q(0, side * 4.1, 0)[:2]): k.box(q, -.07, .07, side * 4.1 - .07, side * 4.1 + .07, 0, .75, 'concrete', (1.3, 1.3, 1.26)); k.box(q, -.075, .075, side * 4.1 - .075, side * 4.1 + .075, .5, .62, 'paint', (.03, .03, .03))
     else:
         arch(k)
         for x, y, _ in PLACES['hands']: birch.add(x, y, 7.5, HAND, 0, sides=9, step=.8, wrap=1, tall=1.0, root=1.3, top=.5)
         near = [q for q in np.load(OUT / 'lis-plants-now.npy') if KINDS[int(q[0])].startswith('birch') and Point(q[1], q[2]).distance(WAYS) < 15][:46]
         for q in near[len(PLACES['hands']):]: birch.add(q[1], q[2], q[4] * .55, R.uniform(.08, .13), R.uniform(0, .05), sides=7, step=1.1, wrap=1, tall=1.0, root=1.3, top=.5)
         a, b = np.array(PLACES['board']), np.array(PLACES['warning']); t = np.array(POINTS['shoulder']) - a; u = np.array(POINTS['glade']) - b
-        board(k, a, t, 1.25, .84, 1.46, ORANGE, .24); board(k, b, u, 1.18, 1.38, 2.0, YELLOW, .3); t = t / np.linalg.norm(t); u = u / np.linalg.norm(u)
+        with k.thing(*a): board(k, a, t, 1.25, .84, 1.46, ORANGE, .24)
+        with k.thing(*b): board(k, b, u, 1.18, 1.38, 2.0, YELLOW, .3)
+        t = t / np.linalg.norm(t); u = u / np.linalg.norm(u)
         left = lambda p, d, s: p + np.array([-d[1], d[0]]) * s
         triangle(k, left(a, t, -1.5), t, 2.2, .62, -.3, ORANGE, BLACK, BLACK); triangle(k, left(b, u, 1.25), u, 2.05, .52, 0, YELLOW, RED, YELLOW)
         for q in ((-13, 44, .1), (1, -72, -.16), (-36, -48, .22)): triangle(k, q[:2], np.array(POINTS['glade']) - np.array(q[:2]), 1.5, .4, q[2], YELLOW, RED, YELLOW)
     groups = {}
-    for mat, p, n, uv, c, glow in k.faces: groups.setdefault(mat, []).append((p, n, uv, (*c, glow)))
+    for (mat, p, n, uv, c, glow), at in zip(k.faces, k.stands): groups.setdefault(mat, []).append((p, n, uv, (*c, glow), at))
     out = {}
     for mat, faces in groups.items():
-        P, N, U, T, I = [], [], [], [], []
-        for p, n, uv, c in faces: b = len(P); P += list(p); N += [n] * len(p); U += list(uv); T += [c] * len(p); I += [(b, b + j, b + j + 1) for j in range(1, len(p) - 1)]
-        out[mat] = dict(pos=np.array(P), nor=np.array(N), uv=np.array(U), tint=np.array(T), idx=np.array(I))
+        P, N, U, T, I, A = [], [], [], [], [], []
+        for p, n, uv, c, at in faces: A += [at] * len(p); b = len(P); P += list(p); N += [n] * len(p); U += list(uv); T += [c] * len(p); I += [(b, b + j, b + j + 1) for j in range(1, len(p) - 1)]
+        out[mat] = dict(pos=np.array(P), nor=np.array(N), uv=np.array(U), tint=np.array(T), idx=np.array(I), stand=np.array(A, float))
     out['bark'] = bark.arrays()
     if not new: out['birch'] = birch.arrays()
     np.savez(OUT / f'lis-{EPOCH}.npz', **{f'{m}/{q}': v for m, d in out.items() for q, v in d.items()}); print(EPOCH, 'трикутників', {m: len(d['idx']) for m, d in out.items()})
@@ -442,7 +461,7 @@ def pack(game):
     for epoch in ('now', 'then'):
         d = np.load(OUT / f'lis-{epoch}.npz'); light = np.load(OUT / f'lis-light-near-{epoch}.npy'); b = 0
         for m in [k[:-4] for k in d.files if k.endswith('/pos')]:
-            n = len(d[m + '/pos']); l = light[b:b + n]; b += n; uv = d[m + '/uv']; pk.mesh(f'{epoch}/{m}', turn(d[m + '/pos']), turn(d[m + '/nor']), uv - np.floor(uv.min(0)), np.stack([np.clip(l[:, 0] + (l[:, 2] * .5 if epoch == 'then' else 0), 0, 1), np.clip(l[:, 1], 0, 1)], 1), d[m + '/tint'], d[m + '/idx'])
+            n = len(d[m + '/pos']); l = light[b:b + n]; b += n; uv = d[m + '/uv']; pk.mesh(f'{epoch}/{m}', turn(d[m + '/pos']), turn(d[m + '/nor']), uv - np.floor(uv.min(0)), np.stack([np.clip(l[:, 0] + (l[:, 2] * .5 if epoch == 'then' else 0), 0, 1), np.clip(l[:, 1], 0, 1)], 1), d[m + '/tint'], d[m + '/idx'], d[m + '/stand'] * [1, -1, 1])
     for name, file in (('props', 'lis-props'), ('train', 'lis-train')):
         d = np.load(OUT / f'{file}.npz')
         for m in [k[:-4] for k in d.files if k.endswith('/pos')]: n = len(d[m + '/pos']); uv = d[m + '/uv']; pk.mesh(f'{name}/{m}', turn(d[m + '/pos']), turn(d[m + '/nor']), uv - np.floor(uv.min(0)), np.zeros((n, 2)), d[m + '/tint'], d[m + '/idx'] if m + '/idx' in d.files else np.arange(n))

@@ -116,6 +116,16 @@ describe('ресурси лісу', () => {
     }
   });
 
+  it('кожна крона біля стежок сидить на своєму стовбурі: корені збігаються до сантиметра', () => {
+    const stand = pack.geometry('then/bark').getAttribute('aStand');
+    const trunks = new Set<string>();
+    for (let i = 0; i < stand.count; i += 1) if (stand.getZ(i) > 0.5) trunks.add(`${stand.getX(i).toFixed(2)} ${stand.getY(i).toFixed(2)}`);
+    const crowns = pack.header.plants.then.filter(([kind]) => names[kind]!.startsWith('crown'));
+    expect(crowns.length).toBeGreaterThan(200);
+    expect(trunks.size).toBe(crowns.length);
+    for (const [, x, , z] of crowns) expect(trunks.has(`${x.toFixed(2)} ${z.toFixed(2)}`), `${x}, ${z}`).toBe(true);
+  });
+
   it.each(EPOCHS)('%s уміщається в бюджет проходу', (epoch) => {
     const size = (prefix: string) => pack.header.meshes.filter(({ name }) => name.startsWith(prefix)).reduce((sum, { indices }) => sum + indices / 3, 0);
     const { geometry } = buildFoliage(pack.header.plants[epoch], pack.header.kinds);

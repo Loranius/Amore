@@ -28,8 +28,18 @@ export function createSplit(source: THREE.BufferGeometry): Split {
   return { geometry, near: 0 };
 }
 
-/** Рослина цілком належить тому місту, де її корінь, тож міряємо від кореня. */
-const anchor = (geometry: THREE.BufferGeometry) => geometry.getAttribute('aRoot') ?? geometry.getAttribute('position');
+/** Річ із коренем цілком належить тому світові, де корінь, тож і міряємо від нього. */
+function anchor(geometry: THREE.BufferGeometry): THREE.BufferAttribute | THREE.InterleavedBufferAttribute {
+  const position = geometry.getAttribute('position');
+  const stand = geometry.getAttribute('aStand');
+  if (!stand) return geometry.getAttribute('aRoot') ?? position;
+  const at = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
+  for (let i = 0; i < position.count; i += 1) {
+    if (stand.getZ(i) > 0.5) at.setXYZ(i, stand.getX(i), 0, stand.getY(i));
+    else at.setXYZ(i, position.getX(i), position.getY(i), position.getZ(i));
+  }
+  return at;
+}
 
 export function resplit(split: Split, source: THREE.BufferGeometry, islands: readonly Island[]): void {
   const at = anchor(source);

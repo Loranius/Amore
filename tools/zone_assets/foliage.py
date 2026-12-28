@@ -79,16 +79,17 @@ def pine_top(p, z0, z1, reach, count):
         for j in range(n):
             t = t + r.normal(0, .16, 3) + np.array([0, 0, .06]); t /= np.linalg.norm(t); m = q + t * L / n; p.limb(q, m, .055 * (1 - j / 7), .055 * (1 - (j + 1) / 7), (.2, .11, .06)); q = m
             if j < 1: continue
-            for _ in range(6):
-                c = q + r.normal(0, .42, 3) * np.array([1, 1, .45]); tone = r.uniform(.6, 1.25)
-                for _ in range(46): d = r.normal(size=3) * np.array([1, 1, .7]); d /= np.linalg.norm(d); e = c + d * r.uniform(.14, .36); w = np.cross(d, r.normal(size=3)); w *= .014 / (np.linalg.norm(w) + 1e-9); p.quad([c + d * .04 - w, c + d * .04 + w, e + w * .4, e - w * .4], np.array(NEEDLES[r.integers(4)]) * tone * r.uniform(.8, 1.2) * (.75 + .5 * max(0, d[2])))
+            # Багато дрібних подушок замість кількох великих зірок: зблизька край крони голчастий, а не кленовий.
+            for _ in range(17):
+                c = q + r.normal(0, .36, 3) * np.array([1, 1, .42]); tone = r.uniform(.6, 1.25)
+                for _ in range(44): d = r.normal(size=3) * np.array([1, 1, .7]); d /= np.linalg.norm(d); e = c + d * r.uniform(.07, .2); w = np.cross(d, r.normal(size=3)); w *= .0095 / (np.linalg.norm(w) + 1e-9); p.quad([c + d * .04 - w, c + d * .04 + w, e + w * .4, e - w * .4], np.array(NEEDLES[r.integers(4)]) * tone * r.uniform(.8, 1.2) * (.75 + .5 * max(0, d[2])))
 
 
 def wild(p, kind, w, h):
     """Рослини Рудого лісу: осінь тепер, сосновий бір тоді."""
     r = p.r
     if kind in ('crown', 'crown2'):
-        p.limb(np.zeros(3), UP * h * .93, .13, .02, (.3, .15, .07), 7); pine_top(p, h * .06, h * .92, 3.5, 30)
+        p.limb(UP * h * .5, UP * h * .93, .085, .02, (.2, .1, .05), 7); pine_top(p, h * .06, h * .92, 3.5, 30)  # нижче стовбур — справжній, з сітки: намальований визирав би з-за нього
     elif kind == 'tallpine':
         q = np.zeros(3)
         for i in range(14): n = q + np.array([*r.normal(0, .03, 2), h * .068]); c = np.array((.13, .1, .08)) * (1 - i / 14) + np.array((.34, .16, .07)) * i / 14; p.limb(q, n, .19 * (1 - i / 16), .19 * (1 - (i + 1) / 16), c, 7); q = n

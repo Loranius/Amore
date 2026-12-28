@@ -2,6 +2,7 @@
 // колією, а у видошукачі — сосновий бір, який тут шумів, і дизель-поїзд до
 // Янова. Дорога, колія й опори — за планом OpenStreetMap.
 import * as THREE from 'three';
+import type { Spot } from '../../core/look';
 import { between, createRng } from '../../core/rng';
 import { loadPack, type Pack } from '../../render/assets';
 import { cardGeometry } from '../../render/builder';
@@ -88,11 +89,11 @@ function buildLis(materials: WorldMaterials, pack: Pack<ForestHeader>, guide: Pa
   };
   for (const epoch of EPOCHS) {
     for (const [name, map] of Object.entries(DRESS[epoch])) {
-      stage.dressed(pack.geometry(`${epoch}/${name}`), { epoch, map: textures[map], lit: true, double: name === 'metal' });
+      stage.dressed(pack.geometry(`${epoch}/${name}`), { epoch, map: textures[map], lit: true, rooted: true, double: name === 'metal' });
     }
-    stage.dressed(pack.geometry(`${epoch}/paint`), { epoch, map: white, lit: true, flat: true, double: true });
+    stage.dressed(pack.geometry(`${epoch}/paint`), { epoch, map: white, lit: true, rooted: true, flat: true, double: true });
     stage.raise(epoch, plain, (cut) => materials.terrain(epoch, ground[epoch], area, cut, true), 1);
-    stage.greens(epoch, buildFoliage(pack.header.plants[epoch], pack.header.kinds), textures.leaves, true);
+    stage.greens(epoch, buildFoliage(pack.header.plants[epoch], pack.header.kinds, true), textures.leaves, true);
   }
 
   // ── Таблички й папери ──
@@ -104,13 +105,17 @@ function buildLis(materials: WorldMaterials, pack: Pack<ForestHeader>, guide: Pa
     const { x, z } = spot(at, y);
     return { x: x + Math.sin(yaw) * step, y, z: z + Math.cos(yaw) * step };
   };
-  const sign = (epoch: Epoch, geometry: THREE.BufferGeometry, map: THREE.Texture) => stage.dressed(geometry, { epoch, map, flat: true });
-  sign('now', paper(1.25, 0.62, ahead(board, boardYaw, 1.15, 0.004), [0, boardYaw, 0]), words.orange);
-  sign('now', paper(1.18, 0.62, ahead(warning, warningYaw, 1.69, 0.004), [0, warningYaw, 0]), words.yellow);
-  sign('then', paper(1.4, 0.75, ahead(board, boardYaw, 1.375, 0.004), [0, boardYaw, 0]), words.placard);
-  const pinned = (geometry: THREE.BufferGeometry, map: THREE.Texture) => stage.add(geometry, materials.textured({ map, flat: true, double: true }));
-  pinned(paper(0.54, 0.71, ahead(board, boardYaw, 0.45, 0.05), [-0.05, boardYaw, 0.03]), words.leaflet);
-  pinned(paper(0.42, 0.56, ahead(post, postYaw, 0.88, 0.03), [-0.03, postYaw, -0.05]), words.waybill);
+  const sign = (epoch: Epoch, geometry: THREE.BufferGeometry, map: THREE.Texture) => stage.dressed(geometry, { epoch, map, flat: true, rooted: true });
+  sign('now', paper(1.25, 0.62, ahead(board, boardYaw, 1.15, 0.004), [0, boardYaw, 0], spot(board, 0)), words.orange);
+  sign('now', paper(1.18, 0.62, ahead(warning, warningYaw, 1.69, 0.004), [0, warningYaw, 0], spot(warning, 0)), words.yellow);
+  sign('then', paper(1.4, 0.75, ahead(board, boardYaw, 1.375, 0.004), [0, boardYaw, 0], spot(board, 0)), words.placard);
+  // Зі спини папір чистий: двобічна картинка просвічувала б дзеркальним написом.
+  const pinned = (width: number, height: number, at: Spot, [pitch, yaw, roll]: readonly [number, number, number], map: THREE.Texture) => {
+    stage.add(paper(width, height, at, [pitch, yaw, roll]), materials.textured({ map, flat: true }));
+    stage.add(paper(width, height, at, [-pitch, yaw + Math.PI, -roll]), materials.textured({ map: white, flat: true, paint: [0.62, 0.52, 0.34] }));
+  };
+  pinned(0.54, 0.71, ahead(board, boardYaw, 0.45, 0.05), [-0.05, boardYaw, 0.03], words.leaflet);
+  pinned(0.42, 0.56, ahead(post, postYaw, 0.88, 0.03), [-0.03, postYaw, -0.05], words.waybill);
 
   // ── Крем і його сліди ──
   stage.add(pack.geometry('props/cream'), materials.textured({ map: white, flat: true, treasure: true }));

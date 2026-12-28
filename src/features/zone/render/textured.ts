@@ -32,20 +32,46 @@ float wholeAt(vec3 p) {
   }
   return whole;
 }
+/**
+ * Річ із коренем не ріжеться: вона цілком там, де корінь. Поки межа біжить, річ
+ * виростає; коли межа стала — або стоїть уся, або її нема, без недорослих.
+ */
+float standsAt(vec3 root) {
+  float whole = -99.0;
+  float soft = 0.0;
+  float rough = (vnoise(root.xz * 0.9 + root.y * 0.7) - 0.5) * 3.0 + (vnoise(root.xz * 3.1 - root.y * 2.3) - 0.5) * 0.9;
+  for (int i = 0; i < ${MAX_ZONES}; i++) {
+    if (uZones[i].w <= 0.0) continue;
+    float here = uZones[i].w - 3.5 - distance(root, uZones[i].xyz) + rough;
+    if (here > whole) { whole = here; soft = uStir[i]; }
+  }
+  float edge = max(1.6 * soft, 0.001);
+  return smoothstep(-edge, edge, whole);
+}
 `;
 
 /** Лише для фрагментів: чуже місто відкидаємо, своє має сталу міру життя. */
 const OWN_LIFE = /* glsl */ `
+#ifdef ROOTED
+varying float vRooted;
+#endif
 float seam = 0.0;
 float ownLife(vec3 p) {
 #ifdef CUT
-  float whole = wholeAt(p);
-  #ifdef THEN
-  if (whole <= 0.0) discard;
+  #ifdef ROOTED
+  // Річ із коренем уже вирішила за себе у вершинах: різати її не можна.
+  if (vRooted < 0.5) {
   #else
-  if (whole > 0.0) discard;
+  {
   #endif
-  seam = exp(-abs(whole) * 2.6) * 0.42;
+    float whole = wholeAt(p);
+  #ifdef THEN
+    if (whole <= 0.0) discard;
+  #else
+    if (whole > 0.0) discard;
+  #endif
+    seam = exp(-abs(whole) * 2.6) * 0.42;
+  }
 #endif
 #if defined(THEN)
   return 1.0;
@@ -79,6 +105,12 @@ varying vec2 vLight;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 ${COMMON}
+#ifdef ROOTED
+/** xy — корінь на землі (x і z гри), z — чи є він у цієї вершини. */
+attribute vec3 aStand;
+varying float vRooted;
+${EPOCH}
+#endif
 #ifdef CABIN
 /** Кабіна висить рівно: обід несе її по колу, а не крутить. */
 attribute float aAngle;
@@ -90,6 +122,19 @@ void main() {
   vec3 n = normal;
 #ifdef CABIN
   p.xy += vec2(cos(aAngle + uWheel), sin(aAngle + uWheel)) * uRim;
+#endif
+#ifdef ROOTED
+  vRooted = aStand.z;
+  #ifdef CUT
+  if (aStand.z > 0.5) {
+    vec3 root = vec3(aStand.x, 0.0, aStand.y);
+    #ifdef THEN
+    p = root + (p - root) * standsAt(root);
+    #else
+    p = root + (p - root) * (1.0 - standsAt(root));
+    #endif
+  }
+  #endif
 #endif
   vec4 world = modelMatrix * vec4(p, 1.0);
   vTint = vec4(aTint.rgb * 2.0, aTint.a);
@@ -335,7 +380,7 @@ void main() {
 #endif
 #ifdef CUT
   // Рослина цілком належить тому місту, де її корінь: одне в'яне, друге росте.
-  float here = smoothstep(-1.6, 1.6, wholeAt(aRoot));
+  float here = standsAt(aRoot);
   #ifdef THEN
   grown *= here;
   #else

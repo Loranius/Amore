@@ -106,7 +106,8 @@ export class Engine {
     this.location?.dispose();
     this.location = null;
     this.materials.dispose();
-    const { uZones, uSkyLife, uWaveGlow } = this.materials.uniforms;
+    const { uZones, uStir, uSkyLife, uWaveGlow } = this.materials.uniforms;
+    uStir.value.fill(0);
     for (const zone of uZones.value) zone.set(0, 0, 0, 0);
     uSkyLife.value = 0;
     uWaveGlow.value = 0;

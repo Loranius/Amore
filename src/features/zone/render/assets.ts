@@ -15,6 +15,8 @@ interface PackedMesh {
   readonly light: number;
   readonly color: number;
   readonly index: number;
+  /** Є лише там, де в сітці стоять окремі речі: корінь (x, z) і ознака. */
+  readonly stand?: number;
 }
 
 export type Cell = readonly [x: number, y: number, w: number, h: number, metresWide: number, metresHigh: number];
@@ -60,6 +62,7 @@ export function readPack<Own = unknown>(buffer: ArrayBuffer): Pack<Own> {
       geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geometry.setAttribute('aLight', new THREE.BufferAttribute(new Uint16Array(buffer, start + mesh.light, n * 2), 2, true));
       geometry.setAttribute('aTint', new THREE.BufferAttribute(new Uint8Array(buffer, start + mesh.color, n * 4), 4, true));
+      if (mesh.stand !== undefined) geometry.setAttribute('aStand', new THREE.BufferAttribute(new Float32Array(buffer, start + mesh.stand, n * 3), 3));
       const Index = n > 65535 ? Uint32Array : Uint16Array;
       geometry.setIndex(new THREE.BufferAttribute(new Index(buffer, start + mesh.index, mesh.indices), 1));
       return geometry;
