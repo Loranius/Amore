@@ -23,10 +23,15 @@ vec3 haze(vec3 c, vec3 view, float dist, float height, float life) {
 `;
 
 const EPOCH = /* glsl */ `
+/** Наскільки край плями тут далі чи ближче за рівне коло, метрів. */
+float roughAt(vec3 p) {
+  p *= uSeam;
+  return ((vnoise(p.xz * 0.9 + p.y * 0.7) - 0.5) * 3.0 + (vnoise(p.xz * 3.1 - p.y * 2.3) - 0.5) * 0.9) / uSeam;
+}
 /** Більше нуля — тут уже стоїть місто, яким воно було. Край рваний, як у плями на папері. */
 float wholeAt(vec3 p) {
   float whole = -99.0;
-  float rough = (vnoise(p.xz * 0.9 + p.y * 0.7) - 0.5) * 3.0 + (vnoise(p.xz * 3.1 - p.y * 2.3) - 0.5) * 0.9;
+  float rough = roughAt(p);
   for (int i = 0; i < ${MAX_ZONES}; i++) {
     if (uZones[i].w > 0.0) whole = max(whole, uZones[i].w - 3.5 - distance(p, uZones[i].xyz) + rough);
   }
@@ -39,7 +44,7 @@ float wholeAt(vec3 p) {
 float standsAt(vec3 root) {
   float whole = -99.0;
   float soft = 0.0;
-  float rough = (vnoise(root.xz * 0.9 + root.y * 0.7) - 0.5) * 3.0 + (vnoise(root.xz * 3.1 - root.y * 2.3) - 0.5) * 0.9;
+  float rough = roughAt(root);
   for (int i = 0; i < ${MAX_ZONES}; i++) {
     if (uZones[i].w <= 0.0) continue;
     float here = uZones[i].w - 3.5 - distance(root, uZones[i].xyz) + rough;
@@ -55,7 +60,6 @@ const OWN_LIFE = /* glsl */ `
 #ifdef ROOTED
 varying float vRooted;
 #endif
-uniform float uSeam;
 float seam = 0.0;
 float ownLife(vec3 p) {
 #ifdef CUT

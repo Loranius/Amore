@@ -22,6 +22,8 @@ uniform float uSkyLife;
 uniform vec4 uZones[${MAX_ZONES}];
 /** Скільки ще рухається межа кожної зони: 1 — біжить, 0 — стала. */
 uniform float uStir[${MAX_ZONES}];
+/** У скільки разів межа тут дрібніша за вуличну: і край, і сяйво на ньому. */
+uniform float uSeam;
 uniform vec3 uSunDir;
 uniform vec2 uResolution;
 
@@ -30,11 +32,23 @@ float hash21(vec2 p) {
   p += dot(p, p + 45.32);
   return fract(p.x * p.y);
 }
+/**
+ * Випадкове число вузла сітки. Саме цілими: спільний кут двох клітинок кожна
+ * рахує по-своєму (i + 1 проти i), і дробовий хеш на частині телефонів давав їм
+ * різне — шум рвався рівними лініями. Цілі всюди однакові.
+ */
+float knot(vec2 cell) {
+  uvec2 q = uvec2(ivec2(cell)) * uvec2(1597334677u, 3812015801u);
+  uint n = q.x ^ q.y;
+  n = (n ^ (n >> 15)) * 2246822519u;
+  n = (n ^ (n >> 13)) * 3266489917u;
+  return float((n ^ (n >> 16)) >> 8) / 16777216.0;
+}
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x),
-             mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
+  return mix(mix(knot(i), knot(i + vec2(1, 0)), f.x),
+             mix(knot(i + vec2(0, 1)), knot(i + vec2(1, 1)), f.x), f.y);
 }
 
 /** 0 — тихо, 1 — живе. */

@@ -133,8 +133,8 @@ describe('справа про рецепт', () => {
   it('два докази ведуть до одного артефакта, і їхні острівці не чіпають ні одне одного, ні трюмо', () => {
     expect(TARGETS.map((t) => t.kind)).toEqual(['clue', 'clue', 'artefact']);
     expect(TARGETS.length).toBeLessThanOrEqual(MAX_ZONES);
-    // Межа острівця рвана: шейдер відступає 3,5 м і додає щонайбільше 1,95 м.
-    const edge = (spread: number) => spread - 3.5 + 1.95;
+    // Межа острівця рвана: шейдер відступає 3,5 м і додає щонайбільше 1,95 м, поділені на `uSeam` (тут 3,5).
+    const edge = (spread: number) => spread - 3.5 + 1.95 / 3.5;
     const [a, b, c] = TARGETS;
     const apart = (p: Flat, q: Flat) => Math.hypot(p.x - q.x, p.z - q.z);
     expect(apart(a!.origin, b!.origin)).toBeGreaterThan(edge(a!.spread) + edge(b!.spread));

@@ -20,8 +20,8 @@ export const POINTS: readonly Viewpoint[] = [
 ];
 
 export const TARGETS: readonly PhotoTarget[] = [
-  { id: NOTICE, kind: 'clue', at: spot(notice, 1.5), reach: 5, sees: ['entry'], origin: spot(notice, 1.2), spread: 5.6 },
-  { id: RECIPE, kind: 'clue', at: spot(recipe, 1.5), reach: 4, sees: ['kitchen'], origin: spot(recipe, 1.2), spread: 5.6 },
+  { id: NOTICE, kind: 'clue', at: spot(notice, 1.5), reach: 5, sees: ['entry'], origin: spot(notice, 1.2), spread: 6.6 },
+  { id: RECIPE, kind: 'clue', at: spot(recipe, 1.5), reach: 4, sees: ['kitchen'], origin: spot(recipe, 1.2), spread: 7.5 },
   { id: DRESSER, kind: 'artefact', at: spot(dresser, dresser[2]! + 0.14), reach: 4, sees: ['bedroom'], origin: spot(dresser, 0.8), spread: 440 },
 ];
 
