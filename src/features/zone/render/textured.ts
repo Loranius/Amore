@@ -256,7 +256,21 @@ void main() {
   c = mix(c, liveSky(vec3(mirrored.x, abs(mirrored.y), mirrored.z)), pane * 0.34);
 #endif
   float flicker = 0.92 + 0.08 * sin(uTime * 1.7 + vWorld.x * 3.1);
-#ifdef THEN
+#ifdef FACADE
+  // Світло кімнати проходить крізь штори з фактури: колір стіни до нього не домішується,
+  // інакше шибка вибілюється. Удень лампа за вікном ледь помітна.
+  #if defined(THEN) && !defined(DUSK)
+  const float LAMP = 0.42;
+  #else
+  const float LAMP = 1.0;
+  #endif
+  vec3 room = vec3(1.15, 0.62, 0.24) * (0.30 + 0.95 * map.rgb) * LAMP * glow * flicker;
+  #ifdef THEN
+  c += room;
+  #else
+  c += room * life;
+  #endif
+#elif defined(THEN)
   c += (vec3(1.25, 0.68, 0.24) * 0.34 + vTint.rgb * 0.95) * glow * flicker;
 #else
   c += (vec3(1.25, 0.68, 0.24) * 0.8 + vTint.rgb * 0.3) * glow * life * flicker;
