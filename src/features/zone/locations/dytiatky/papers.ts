@@ -2,18 +2,10 @@
 // й мозаїка зупинки, папери справи. Усе малюється кодом.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng';
-import { age, DISPLAY, fingerprint, HAND, sheet } from '../papers';
+import { age, fingerprint, HAND, lines, sheet } from '../papers';
 
 const INK = '#1d1a17';
 const SIGNAL = '#c8281b';
-
-function lines(c: CanvasRenderingContext2D, x: number, width: number, rows: readonly (readonly [text: string, size: number, y: number, ink?: string])[], weight = 800): void {
-  for (const [text, size, y, ink] of rows) {
-    if (ink) c.fillStyle = ink;
-    c.font = `${weight} ${size}px ${DISPLAY}`;
-    c.fillText(text, x, y, width);
-  }
-}
 
 /** Щит на стовпі: червоне «КПП», чорні «ДИТЯТКИ», темна рамка. */
 export function checkpointBoard(): THREE.CanvasTexture {
@@ -50,16 +42,6 @@ export function dangerDisc(): THREE.CanvasTexture {
     c.textAlign = 'center';
     lines(c, 192, 270, [['DANGER', 104, 160, INK], ['НЕБЕЗПЕКА', 100, 292, INK]]);
     c.fillRect(38, 188, 308, 16);
-  });
-}
-
-/** Вивіска: одне-два слова на тлі. */
-export function plate(text: string, ground: string, ink: string, width = 1024, height = 160): THREE.CanvasTexture {
-  return sheet(width, height, (c) => {
-    c.fillStyle = ground;
-    c.fillRect(0, 0, width, height);
-    c.textAlign = 'center';
-    lines(c, width / 2, width * 0.94, [[text, height * 0.86, height * 0.8, ink]]);
   });
 }
 

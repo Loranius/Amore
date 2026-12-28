@@ -46,11 +46,23 @@ def scatter(rng, count, bounds, test):
 
 # ── Предмети ──────────────────────────────────────────────
 class Things(Kit):
-    """Kit, який пам'ятає, чому належить грань. Річ із коренем межа двох часів не ріже: вона з'являється цілою."""
+    """Kit, який пам'ятає, чому належить грань. Річ із коренем межа двох часів не ріже: вона з'являється цілою.
+    `cell` ділить великі чотирикутники на клітинки не більші за стільки метрів: світло живе у вершинах,
+    і стіну без них видно такою темною, як її кути."""
 
-    def __init__(self, seed): super().__init__(seed); self.stands, self.root = [], None
+    def __init__(self, seed, cell=None): super().__init__(seed); self.stands, self.root, self.cell = [], None, cell
 
-    def face(self, *a, **kw):
+    def face(self, pts, *a, **kw):
+        if self.cell and len(pts) == 4 and not kw.get('uv'):
+            q = np.array(pts, float); n, m = (max(1, math.ceil(max(math.dist(q[i], q[j]), math.dist(q[k], q[l])) / self.cell)) for i, j, k, l in ((0, 1, 3, 2), (1, 2, 0, 3)))
+            if n * m > 1:
+                at = lambda u, v: (q[0] * (1 - u) + q[1] * u) * (1 - v) + (q[3] * (1 - u) + q[2] * u) * v
+                for i in range(n):
+                    for j in range(m): self.put([at(i / n, j / m), at((i + 1) / n, j / m), at((i + 1) / n, (j + 1) / m), at(i / n, (j + 1) / m)], *a, **kw)
+                return
+        self.put(pts, *a, **kw)
+
+    def put(self, *a, **kw):
         n = len(self.faces); super().face(*a, **kw)
         if len(self.faces) > n: self.stands.append((*self.root, 1) if self.root is not None else (0, 0, 0))
 
@@ -81,6 +93,24 @@ def along(line, s0, s1, step):
 
 
 def rebar(k, a, b, tint, r=.013): k.tube([a, b], r, 'metal', 5, tint)
+
+
+def trefoil(k, at, right, up, size, color):
+    """Трилисник: коло й три пелюстки на площині таблички."""
+    at, right, up = (np.array(v, float) for v in (at, right, up)); n = np.cross(right, up); P = lambda r, a: at + (right * math.cos(a) + up * math.sin(a)) * r * size
+    k.face([P(.17, i / 10 * math.tau) for i in range(10)], 'paint', color, normal=n)
+    for c in (math.pi / 2, math.pi * 7 / 6, math.pi * 11 / 6):
+        a = np.linspace(c + math.pi / 3 - .52, c + math.pi / 3 + .52, 7)
+        for u, v in zip(a, a[1:]): k.face([P(.27, u), P(1, u), P(1, v), P(.27, v)], 'paint', color, normal=n)
+
+
+def triangle(k, foot, toward, height, size, tilt, paint, mark, rim):
+    """Трикутна табличка на пруті; `tilt` — наскільки її за ці роки повело."""
+    k.root = tuple(foot[:2]); n = np.array([*toward, 0.0]); n /= np.linalg.norm(n); right = np.cross([0, 0, 1.0], n); up = np.array([0, 0, 1.0]) * math.cos(tilt) + right * math.sin(tilt); right = np.cross(up, n); foot = np.array([*foot, 0.0]); top = foot + up * height
+    rebar(k, foot, top + up * .05, paint, .014); low = top - up * size * .92
+    corner = lambda s, d: [low - right * size * .54 * s + up * size * (.03 + .46 * (1 - s)) + n * d, low + right * size * .54 * s + up * size * (.03 + .46 * (1 - s)) + n * d, low + up * size * (.96 - .42 * (1 - s)) + n * d]
+    k.face(corner(1, .02), 'metal', rim); k.face(corner(1, .012)[::-1], 'metal', np.array(paint) * .6); k.face(corner(.84, .024), 'metal', paint)
+    trefoil(k, low + up * size * .36 + n * .028, right, up, size * .215, mark); k.root = None
 
 
 def lattice(k, x, y, yaw, new):
@@ -118,7 +148,9 @@ def gather(k):
 class Place:
     """Ім'я локації, сонце, квадрат землі й атлас — усе, від чого залежать світло й пакунок."""
 
-    def __init__(self, name, out, places, cells, atlas, low):
+    def __init__(self, name, out, places, cells, atlas, low, borrowed=False, inset=False):
+        self.borrowed = borrowed  # атлас рослин — сусідньої локації: свою копію не кладемо
+        self.inset = inset  # світло міряємо трохи осторонь кута: у самому куті його заступає сусідня грань
         self.name, self.out, self.cells, self.kinds, self.atlas, self.low = name, Path(out), cells, list(cells), Path(atlas), low
         self.sun = np.array(places['sun'], float); self.sun /= np.linalg.norm(self.sun); self.gx, self.gy, self.gs = (places['ground'][k] for k in ('x', 'y', 'size'))
 
@@ -132,12 +164,23 @@ class Place:
         for m in mats: P.append(d[m + '/pos']); I.append(d[m + '/idx'] + b); b += len(P[-1])
         return np.concatenate(P), np.concatenate(I)
 
+    def probe(self, epoch):
+        """Ті самі грані, ледь стягнуті до своєї середини й підняті над поверхнею: там і міряємо світло."""
+        d = np.load(self.out / f'{self.name}-{epoch}.npz'); out = []
+        for m in [k[:-4] for k in d.files if k.endswith('/pos')]:
+            P, N, I = d[m + '/pos'], d[m + '/nor'], d[m + '/idx']; P = P + N * .012
+            if m != 'bark':  # стовбури мають спільні вершини, кутів у них нема
+                g = np.zeros(len(P), int); g[I] = I[:, :1]; n = np.maximum(np.bincount(g, minlength=len(P)), 1); C = np.stack([np.bincount(g, P[:, i], len(P)) / n for i in range(3)], 1)[g]; v = C - P; L = np.linalg.norm(v, axis=1, keepdims=True); P = P + v / np.maximum(L, 1e-6) * np.minimum(L * .35, .08)
+            out.append(P)
+        return np.concatenate(out)
+
     def bake(self, target, samples, epoch):
         begin(samples); P, I = self.merged(epoch); near = mesh('near', P, I); grey(near, (.4, .36, .3)); size = 2048 if epoch == 'then' and samples > 7 else 1024; img, read = sheet(size)
         n = 60; g = np.linspace(-.5, .5, n + 1); xx, yy = np.meshgrid(g, g); gp = np.stack([self.gx + xx.ravel() * self.gs, self.gy + yy.ravel() * self.gs, np.zeros(xx.size)], 1); gi = np.array([t for r in range(n) for c in range(n) for t in ((r * (n + 1) + c, r * (n + 1) + c + 1, (r + 1) * (n + 1) + c + 1), (r * (n + 1) + c, (r + 1) * (n + 1) + c + 1, (r + 1) * (n + 1) + c))])
         ground = mesh('ground', gp, gi, np.stack([xx.ravel() + .5, yy.ravel() + .5], 1)); grey(ground, (.36, .3, .2) if epoch == 'now' else (.2, .2, .1), img if target == 'ground' else None); foliage(np.load(self.out / f'{self.name}-plants-{epoch}.npy'), self.kinds, self.cells, self.low, self.atlas)
         if target == 'ground': res = shine(ground, self.sun, epoch == 'now', read, margin=2, margin_type='EXTEND', use_clear=True); np.save(self.out / f'{self.name}-light-ground-{epoch}.npy', np.stack(res, 2).astype('f4'))
         else:
+            if self.inset: near = mesh('probe', self.probe(epoch), I); grey(near, (.4, .36, .3))
             tone = near.data.color_attributes.new('light', 'FLOAT_COLOR', 'POINT'); near.data.color_attributes.active_color = tone
             def read(): a = np.empty(len(P) * 4, 'f'); tone.data.foreach_get('color', a); return a.reshape(-1, 4)[:, :3].mean(1)
             res = shine(near, self.sun, epoch == 'now', read, target='VERTEX_COLORS'); np.save(self.out / f'{self.name}-light-near-{epoch}.npy', np.stack(res, 1))
@@ -183,4 +226,5 @@ class Place:
             d = {q: extra[f'{m}/{q}'] for q in ('pos', 'nor', 'uv', 'tint')}; n = len(d['pos']); uv = d['uv']; pk.mesh(m, turn(d['pos']), turn(d['nor']), uv - np.floor(uv.min(0)), np.zeros((n, 2)), d['tint'], extra.get(f'{m}/idx', np.arange(n)))
         plants = {}
         for e in ('now', 'then'): a = np.load(self.out / f'{self.name}-plants-{e}.npy'); plants[e] = [[int(q[0]), *(round(float(v), 2) for v in (q[1], q[3], -q[2], *q[4:]))] for q in np.c_[a, self.lighten(a, e)]]; self.finish(e); (game / f'light-{e}.webp').write_bytes((self.out / f'{self.name}-light-{e}.webp').read_bytes()); (game / f'mask-{e}.webp').write_bytes((self.out / f'{self.name}-mask-{e}.webp').read_bytes())
-        (game / 'leaves.webp').write_bytes((self.atlas).read_bytes()); size = pk.write(game / f'{self.name}.bin', dict(plants=plants, kinds=self.cells, **meta)); print(f'{self.name}.bin', size >> 10, 'KB', 'усе', sum(f.stat().st_size for f in game.iterdir()) >> 10, 'KB')
+        if not self.borrowed: (game / 'leaves.webp').write_bytes((self.atlas).read_bytes())
+        size = pk.write(game / f'{self.name}.bin', dict(plants=plants, kinds=self.cells, **meta)); print(f'{self.name}.bin', size >> 10, 'KB', 'усе', sum(f.stat().st_size for f in game.iterdir()) >> 10, 'KB')

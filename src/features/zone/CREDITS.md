@@ -10,6 +10,8 @@
 | Дорога, колія, опори ЛЕП і межі лісу (`tools/zone_assets/lis_plan.json`, `lis.bin`) | © учасники [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL 1.0 |
 | Дорога, будівлі, щогли, ЛЕП і межі лісу КПП «Дитятки» (`tools/zone_assets/dytiatky_plan.json`, `dyt.bin`) | © учасники [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL 1.0 |
 | Навіс, будка, шлагбаум, хати, автобус, зупинка, набір слідчої, папери й таблички КПП | власні, `tools/zone_assets/dytiatky.py`, `locations/dytiatky/papers.ts` | власне |
+| Місце ківша, двір, дороги й межі лісу (`tools/zone_assets/kivsh_plan.json`, `kiv.bin`) | © учасники [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL 1.0 |
+| Ківш, кран, вантажівки, вагончик, маніпула, папери справи ківша | власні, `tools/zone_assets/kivsh.py`, `locations/kivsh/papers.ts` | власне |
 | Таблички, поїзд, туба крему, папери справи Рудого лісу | власні, `tools/zone_assets/lis.py`, `locations/lis/papers.ts` | власне |
 | Будівлі, парк, букет, папери справи | власні, `tools/zone_assets/`, `locations/pripyat/papers.ts` | власне |
 | Фактури, рослини, хмари, запечене світло | власні, створені кодом у `tools/zone_assets/` | власне |

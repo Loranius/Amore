@@ -41,6 +41,11 @@ export const placeholderContent: ContentSource = {
         photo: placeholderPhoto('Тут буде наше фото'),
         caption: 'Тут буде підпис до цього спогаду.',
       }],
+      ['kiv-laser', {
+        id: 'kiv-laser',
+        photo: placeholderPhoto('Тут буде наше фото'),
+        caption: 'Тут буде підпис до цього спогаду.',
+      }],
       ['pripyat-bouquet', {
         id: 'pripyat-bouquet',
         photo: placeholderPhoto('Тут буде наше фото'),

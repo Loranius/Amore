@@ -58,6 +58,22 @@ python $Z/dytiatky.py $W pack $G
 План — `dytiatky_plan.json` (OpenStreetMap: дорога, будівлі, щогли, лінія 110 кВ, межі лісу).
 Фактури — ті, що вже є в міста й лісу.
 
+## Ківш
+
+```bash
+G=src/features/zone/locations/kivsh/assets
+python $Z/textures_kivsh.py $W/tex-kiv && cp $W/tex-kiv/*.webp $G/
+for E in now then; do
+  python $Z/kivsh.py $W build $E
+  python $Z/kivsh.py $W bake near 16 $E
+  python $Z/kivsh.py $W bake ground 16 $E
+done
+python $Z/kivsh.py $W pack $G
+```
+
+План — `kivsh_plan.json` (OpenStreetMap: місце ківша, гаражі, дороги, просіки, межі лісу). Атлас рослин —
+Рудого лісу: спершу зберіть його (`foliage.py $W lis`), своєї копії тут нема.
+
 ## Що пам'ятати
 
 Змінилась форма чи рослини — світло запекти знову. `places.json` кожного місця спільний із грою: точки огляду,

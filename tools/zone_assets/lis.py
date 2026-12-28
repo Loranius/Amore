@@ -23,7 +23,7 @@ from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).parent))
 from kit import SIZES, Frame, Kit  # noqa: E402
-from outdoors import Bed, Place, Things, Trunks, along, gather, lattice, rebar, scatter, wires  # noqa: E402
+from outdoors import Bed, Place, Things, Trunks, along, gather, lattice, rebar, scatter, triangle, wires  # noqa: E402
 
 OUT = Path(sys.argv[1]); HERE = Path(__file__).parent; EPOCH = sys.argv[-1] if sys.argv[-1] in ('now', 'then') else 'now'
 PLACES = json.loads((HERE / '../../src/features/zone/locations/lis/places.json').read_text()); PLAN = json.loads((HERE / 'lis_plan.json').read_text())
@@ -122,24 +122,6 @@ def railway(k, new):
     for q in along(RAIL, max(0, s - 62), min(L - 1, s + 66), .62):
         if not new and R.random() < .04: continue
         t = (.62, .56, .5) if not new else (.6, .46, .36); w = R.normal(0, .03 if not new else 0); k.box(q, -.12, .12, -1.3 + w, 1.3 + w, .58, .74, 'wood', np.array(t) * R.uniform(.8, 1.15), skip='b')
-
-
-def trefoil(k, at, right, up, size, color):
-    """Трилисник: коло й три пелюстки на площині таблички."""
-    at, right, up = (np.array(v, float) for v in (at, right, up)); n = np.cross(right, up); P = lambda r, a: at + (right * math.cos(a) + up * math.sin(a)) * r * size
-    k.face([P(.17, i / 10 * math.tau) for i in range(10)], 'paint', color, normal=n)
-    for c in (math.pi / 2, math.pi * 7 / 6, math.pi * 11 / 6):
-        a = np.linspace(c + math.pi / 3 - .52, c + math.pi / 3 + .52, 7)
-        for u, v in zip(a, a[1:]): k.face([P(.27, u), P(1, u), P(1, v), P(.27, v)], 'paint', color, normal=n)
-
-
-def triangle(k, foot, toward, height, size, tilt, paint, mark, rim):
-    """Трикутна табличка на пруті; `tilt` — наскільки її за ці роки повело."""
-    k.root = tuple(foot[:2]); n = np.array([*toward, 0.0]); n /= np.linalg.norm(n); right = np.cross([0, 0, 1.0], n); up = np.array([0, 0, 1.0]) * math.cos(tilt) + right * math.sin(tilt); right = np.cross(up, n); foot = np.array([*foot, 0.0]); top = foot + up * height
-    rebar(k, foot, top + up * .05, paint, .014); low = top - up * size * .92
-    corner = lambda s, d: [low - right * size * .54 * s + up * size * (.03 + .46 * (1 - s)) + n * d, low + right * size * .54 * s + up * size * (.03 + .46 * (1 - s)) + n * d, low + up * size * (.96 - .42 * (1 - s)) + n * d]
-    k.face(corner(1, .02), 'metal', rim); k.face(corner(1, .012)[::-1], 'metal', np.array(paint) * .6); k.face(corner(.84, .024), 'metal', paint)
-    trefoil(k, low + up * size * .36 + n * .028, right, up, size * .215, mark); k.root = None
 
 
 def board(k, at, toward, width, low, high, paint, bar):

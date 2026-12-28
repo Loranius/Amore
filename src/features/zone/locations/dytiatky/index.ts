@@ -10,7 +10,7 @@ import { loadDog } from '../dog';
 import roadThenUrl from '../lis/assets/road2.webp?url';
 import strawUrl from '../lis/assets/straw.webp?url';
 import woodUrl from '../lis/assets/wood.webp?url';
-import { paperFonts } from '../papers';
+import { paperFonts, plate } from '../papers';
 import { ahead, facing, spot } from '../plan';
 import roadUrl from '../lis/assets/road.webp?url';
 import concreteUrl from '../pripyat/assets/concrete.webp?url';
@@ -30,7 +30,7 @@ import maskNowUrl from './assets/mask-now.webp?url';
 import maskThenUrl from './assets/mask-then.webp?url';
 import { GROUND, POINTS, SUN, TARGETS } from './layout';
 import {
-  checkpointBoard, dangerDisc, lidTexture, mosaic, permitTexture, plate, powderTexture, reportTexture, rulesBoard, villageBoard, villageSign,
+  checkpointBoard, dangerDisc, lidTexture, mosaic, permitTexture, powderTexture, reportTexture, rulesBoard, villageBoard, villageSign,
 } from './papers';
 import places from './places.json';
 

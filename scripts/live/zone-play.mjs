@@ -4,7 +4,9 @@
 //   node scripts/live/zone-play.mjs gate      КПП: титул, знайомство, кадр навмання, аркуш на стенді, перезавантаження в дорозі
 //   node scripts/live/zone-play.mjs kit       КПП: аркуш контролю, пудра, хвиля, переїзд до лісу
 //   node scripts/live/zone-play.mjs forest    ліс: нова справа, листівка, перезавантаження, галявина
-//   node scripts/live/zone-play.mjs cream     накладна, крем, хвиля, переїзд до Прип'яті й назад
+//   node scripts/live/zone-play.mjs cream     накладна, крем, хвиля, переїзд до ківша й назад
+//   node scripts/live/zone-play.mjs yard      ківш: нова справа, оголошення, перезавантаження, двір
+//   node scripts/live/zone-play.mjs claw      ківш: картка складу, маніпула, хвиля, переїзд до Прип'яті
 //   node scripts/live/zone-play.mjs walk      Прип'ять: площа, афіша, перезавантаження, дорога до парку
 //   node scripts/live/zone-play.mjs photo     Прип'ять: квитанція, букет, хвиля, перезавантаження
 // Кадри — .live/zone/play-*.png
@@ -16,11 +18,13 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'photo'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 /** Закрита перша справа: без неї далі не пускають. */
 const GATE = ['dyt-permit', 'dyt-report', 'dyt-kit'];
+const FOREST = [...GATE, 'lis-leaflet', 'lis-waybill', 'lis-cream'];
+const GRAB = [...FOREST, 'kiv-notice', 'kiv-card', 'kiv-laser'];
 mkdirSync(OUT, { recursive: true });
 const server = await serveZone(5197);
 const { url } = server;
@@ -268,7 +272,7 @@ async function play(part) {
     await shot('f13-arrival');
     await talkThrough();
     await mode('explore');
-    await standsAt('square');
+    await standsAt('lane');
     await caseSays('0/3');
     await tap('.zone-case-open');
     await mode('case');
@@ -287,8 +291,67 @@ async function play(part) {
     await shot('f15-alive');
   }
 
+  async function yard() {
+    await seed({ place: 'kivsh', briefed: ['lis'], point: 'lane', memories: FOREST });
+    await begin();
+    await mode('talk');
+    await page.waitForTimeout(700);
+    await shot('k1-dog');
+    await talkThrough();
+    await mode('explore');
+    await collect('k2-notice');
+    await caseSays('1/3');
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await standsAt('lane');
+    await caseSays('1/3');
+    await go('Колишній двір');
+    await page.waitForTimeout(600);
+    await shot('k3-yard');
+    await go('Біля гаражів');
+    await page.waitForTimeout(600);
+    await shot('k4-garages');
+    await go('Біля ківша');
+    await page.waitForTimeout(600);
+    await shot('k5-grab');
+  }
+
+  async function claw() {
+    await seed({ place: 'kivsh', briefed: ['kivsh'], point: 'claw', memories: [...FOREST, 'kiv-notice'] });
+    await begin();
+    await mode('explore');
+    await go('Біля вагончика');
+    await collect('k6-card');
+    await caseSays('2/3');
+    await go('Біля ківша');
+    await photograph('k7-laser');
+    await page.waitForTimeout(5500);
+    await shot('k8-memory');
+    await tap('.zone-print-done');
+    await mode('walk');
+    await waveReaches('kiv-laser', 0.35);
+    await shot('k9-wave');
+    await waveReaches('kiv-laser', 1);
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+    await caseSays('3/3');
+    await page.waitForTimeout(500);
+    await shot('k10-next');
+    await tap('.zone-next-case');
+    await mode('talk');
+    await page.waitForTimeout(900);
+    await shot('k11-arrival');
+    await talkThrough();
+    await mode('explore');
+    await standsAt('square');
+    await caseSays('0/3');
+  }
+
   async function walk() {
-    await seed({ place: 'pripyat', briefed: ['pripyat'], point: 'square', memories: [...GATE, 'lis-leaflet', 'lis-waybill', 'lis-cream'] });
+    await seed({ place: 'pripyat', briefed: ['pripyat'], point: 'square', memories: GRAB });
     await begin();
     await mode('explore');
     await go('Сходи «Енергетика»');
@@ -358,7 +421,7 @@ async function play(part) {
   }
 
   try {
-    await { gate, kit, forest, cream, walk, photo }[part]();
+    await { gate, kit, forest, cream, yard, claw, walk, photo }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());

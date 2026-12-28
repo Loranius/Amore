@@ -18,6 +18,25 @@ export function sheet(width: number, height: number, draw: (c: CanvasRenderingCo
   return texture;
 }
 
+/** Рядки набірним шрифтом, кожен зі своїм кеглем; задовгий стискається до `width`. */
+export function lines(c: CanvasRenderingContext2D, x: number, width: number, rows: readonly (readonly [text: string, size: number, y: number, ink?: string])[], weight = 800): void {
+  for (const [text, size, y, ink] of rows) {
+    if (ink) c.fillStyle = ink;
+    c.font = `${weight} ${size}px ${DISPLAY}`;
+    c.fillText(text, x, y, width);
+  }
+}
+
+/** Вивіска: одне-два слова на тлі. */
+export function plate(text: string, ground: string, ink: string, width = 1024, height = 160): THREE.CanvasTexture {
+  return sheet(width, height, (c) => {
+    c.fillStyle = ground;
+    c.fillRect(0, 0, width, height);
+    c.textAlign = 'center';
+    lines(c, width / 2, width * 0.94, [[text, height * 0.86, height * 0.8, ink]]);
+  });
+}
+
 /** Старий папір: плями, згини, вицвілі краї. Без випадковості — завжди той самий. */
 export function age(c: CanvasRenderingContext2D, w: number, h: number, stains: readonly (readonly [number, number, number])[]): void {
   for (const [x, y, r] of stains) {
