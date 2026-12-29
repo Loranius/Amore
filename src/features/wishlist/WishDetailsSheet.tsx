@@ -4,7 +4,7 @@ import { ExternalLinkIcon, PencilIcon, SwapIcon, TrashIcon } from '@/components/
 import { HeartIcon } from '@/components/icons/NavIcon';
 import { DotsIcon } from '@/components/icons/PlanIcon';
 import { wishCardStatusLabel, type WishCardContext } from './wishCardPresentation';
-import { resolveWishDetailsContext, wishlistProductHost } from './wishDetailsPresentation';
+import { canReceive, resolveWishDetailsContext, wishlistProductHost } from './wishDetailsPresentation';
 import { partnerGenitive } from './partnerLabel';
 import { wishPriorityLabel } from './wishPriority';
 import { WishlistProductVisual } from './WishlistProductVisual';
@@ -25,6 +25,8 @@ export interface WishDetailsSheetProps {
   onPurchased: (item: WishlistItemV3) => void;
   onFulfill: (item: WishlistItemV3) => void;
   onMove: (item: WishlistItemV3) => void;
+  /** Нема, коли в пари ще нема партнера. */
+  onReceived?: ((item: WishlistItemV3) => void) | undefined;
 }
 
 export function WishDetailsSheet({
@@ -41,6 +43,7 @@ export function WishDetailsSheet({
   onPurchased,
   onFulfill,
   onMove,
+  onReceived,
 }: WishDetailsSheetProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -87,7 +90,8 @@ export function WishDetailsSheet({
 
   const primaryAction = primary();
   const canEditFromMenu = item.can_edit && !editIsPrimary;
-  const hasMenu = canEditFromMenu || item.can_move || item.can_delete;
+  const receivable = canReceive(item, isOwn, Boolean(onReceived));
+  const hasMenu = canEditFromMenu || item.can_move || item.can_delete || receivable;
   // Бажання, яке вже хтось готує, — новина, а не дія.
   const beingPrepared = item.reserved && !isShared && !canManageReservation;
 
@@ -147,6 +151,11 @@ export function WishDetailsSheet({
           {primaryAction}
           {menuOpen && (
             <div className="wish-sheet__menu" role="menu" aria-label="Інші дії з мрією">
+              {receivable && (
+                <button type="button" role="menuitem" disabled={busy} onClick={() => closeAndRun(() => onReceived?.(item))}>
+                  <HeartIcon size={18} /> Мені вже подарували
+                </button>
+              )}
               {canEditFromMenu && (
                 <button type="button" role="menuitem" disabled={busy} onClick={() => closeAndRun(() => onEdit(item))}>
                   <PencilIcon size={18} /> Змінити
