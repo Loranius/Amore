@@ -1,8 +1,9 @@
 // Аркуші сюжету: що саме висить у минулому й на візитках агента. Малюється кодом.
 import type * as THREE from 'three';
 import { age, fingerprint, HAND, lines, sheet } from '../locations/papers';
+import { drawBouquet, drawShot, type Shot } from './comic';
 import { drawPortrait, HAIRS } from './portraits';
-import { COURSEWORK, CREAM_NOTE, DRAWER_NOTE, EXAMS, PATH, ROUTE, ROUTE_NOTES, TICKET, WALL_LOOKS, WALL_NOTE, withPraise } from './words';
+import { COMIC, COMIC_NOTES, COURSEWORK, CREAM_NOTE, DRAWER_NOTE, EXAMS, PATH, TICKET, WALL_LOOKS, WALL_NOTE, withPraise } from './words';
 
 const INK = '#26221d', PEN = '#1d3f8c', RED = '#a8323a';
 
@@ -167,41 +168,43 @@ function folder(): THREE.CanvasTexture {
   });
 }
 
-/** Половинка розкладу: дві пересадки, починаючи з `from`; край, де розірвано, — зубцями. */
-function half(from: 0 | 2): THREE.CanvasTexture {
+/** Обкладинка коміксу, який Д. малював у дорозі. */
+function cover(): THREE.CanvasTexture {
   return sheet(720, 900, (c) => {
-    c.fillStyle = '#efe6cc';
+    c.fillStyle = '#e9b95c';
     c.fillRect(0, 0, 720, 900);
-    c.fillStyle = '#33506e';
-    c.fillRect(0, from ? 60 : 0, 720, 122);
+    c.fillStyle = '#f4ead0';
+    c.fillRect(34, 34, 652, 832);
     c.textAlign = 'center';
-    lines(c, 360, 660, [[from ? 'РОЗКЛАД. ДАЛІ' : 'РОЗКЛАД. ДОРОГА ДО Б.', 84, from ? 148 : 90, '#f3ecd8']]);
+    lines(c, 360, 600, [['ЯК Я ЇХАВ ДО Б.', 104, 160, RED], ['Комікс. Усе насправді', 52, 226, INK]]);
+    drawBouquet(c, 360, 540, 6);
     c.textAlign = 'left';
-    ROUTE.legs.slice(from, from + 2).forEach(({ name, minutes, times }, i) => {
-      const y = (from ? 252 : 200) + i * 204;
-      lines(c, 48, 440, [[name, 58, y, INK]], 700);
-      c.textAlign = 'right';
-      lines(c, 672, 170, [[minutes === 120 ? '2 год' : `${minutes} хв`, 54, y, '#5b6673']]);
-      c.textAlign = 'left';
-      times.forEach((time, at) => lines(c, 48 + at * 160, 150, [[time, 60, y + 76, INK]]));
-      c.fillStyle = 'rgb(60 44 24 / .3)';
-      c.fillRect(48, y + 104, 624, 2);
-    });
-    written(c, ROUTE_NOTES[from ? 1 : 0], 48, from ? 690 : 650, 624, from ? 56 : 62);
-    // Рваний край: на другій половинці зверху, на першій знизу.
-    c.fillStyle = '#8f7a52';
-    c.beginPath();
-    const edge = from ? 0 : 900, deep = from ? 1 : -1;
-    c.moveTo(0, edge);
-    for (let i = 0; i <= 18; i += 1) c.lineTo(i * 40, edge + deep * (i % 2 ? 40 : 12 + (i % 3) * 8));
-    c.lineTo(720, edge);
-    c.closePath();
-    c.fill();
-    age(c, 720, 900, [[0.9, 0.5, 0.22]]);
+    written(c, COMIC_NOTES[0], 80, 716, 590, 56);
+    age(c, 720, 900, [[0.88, 0.16, 0.2]]);
   });
 }
 
-/** Стіна в ательє: три в ряд, як і в загадці. */
+/** Його кадри, що розсипались: лежать абияк, як і в загадці. */
+function frames(): THREE.CanvasTexture {
+  return sheet(720, 900, (c) => {
+    c.fillStyle = '#d8c79c';
+    c.fillRect(0, 0, 720, 900);
+    const spots = [[30, 34, -0.04], [372, 26, 0.05], [24, 296, 0.05], [380, 306, -0.05], [196, 548, 0.03]] as const;
+    COMIC.shown.forEach((shot, i) => {
+      const [x, y, turn] = spots[i]!;
+      c.save();
+      c.translate(x, y);
+      c.rotate(turn);
+      c.fillStyle = '#fbf5e6';
+      c.fillRect(0, 0, 318, 258);
+      drawShot(c, shot as Shot, 10, 10, 298);
+      c.restore();
+    });
+    written(c, COMIC_NOTES[1], 60, 862, 620, 54);
+    age(c, 720, 900, [[0.1, 0.72, 0.18]]);
+  });
+}
+
 function wall(): THREE.CanvasTexture {
   return sheet(880, 1100, (c) => {
     c.fillStyle = '#e6d9b8';
@@ -313,8 +316,8 @@ export function drawFind(id: string, praise: string): THREE.CanvasTexture {
     case 'laz-ticket': return ticket();
     case 'kiv-exams': return exams();
     case 'shc-folder': return folder();
-    case 'noh-half': return half(0);
-    case 'rea-half': return half(2);
+    case 'noh-half': return cover();
+    case 'rea-half': return frames();
     case 'lab-wall': return wall();
     case 'fin-ticket': return wheelTicket();
     case 'agent-badge': return badge();

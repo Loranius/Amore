@@ -13,8 +13,9 @@ import * as lazurnyi from '../locations/lazurnyi/layout';
 import * as lis from '../locations/lis/layout';
 import * as pripyat from '../locations/pripyat/layout';
 import { FINDS_AT } from './finds';
-import { answerOf, blankOf, faultIn, isSolved, isWhole, later, leftOn, marked, onward, openBoard, rightIn, roomFor, sniff, stepAt, stepTo, swapped, wayOut, weakThesis, type Attempt } from './rules';
-import { BOARDS, CARDS, DARE, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, HOUR, KIN, KIN_PER_ROW, PASSWORD, PATH, PLOTS, RECIPE, RIDDLES, ROUTE, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
+import { answerOf, blankOf, cameBack, isSolved, isWhole, later, leftOn, lined, marked, onward, openBoard, rightIn, roomFor, sniff, stepAt, stepTo, swapped, wayOut, weakThesis, type Attempt } from './rules';
+import { BOUQUETS, SHOTS, type Bouquet, type Shot } from './comic';
+import { BOARDS, CARDS, COMIC, DARE, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, HOUR, KIN, KIN_PER_ROW, PASSWORD, PATH, PLOTS, RECIPE, RIDDLES, STOLEN, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
 
 interface Seat { readonly row: number; readonly column: number }
 
@@ -130,14 +131,23 @@ describe('загадки', () => {
     expect(new Set(numbers).size).toBe(numbers.length);
   });
 
-  it('дорога: з усіх 256 способів без вади рівно один', () => {
-    const [a, b, c, d] = ROUTE.legs.map(({ times }) => times) as [readonly string[], readonly string[], readonly string[], readonly string[]];
-    const ways = a.flatMap((one) => b.flatMap((two) => c.flatMap((three) => d.map((four) => [one, two, three, four]))));
-    expect(ways).toHaveLength(256);
-    expect(ways.filter((way) => faultIn(ROUTE, way) === null)).toEqual([ROUTE.answer]);
-    expect(faultIn(ROUTE, ['12:15', '12:50', '15:00', '16:20'])).toEqual({ kind: 'missed', leg: 1 });
-    expect(faultIn(ROUTE, ['12:15', '13:05', '16:05', '16:50'])).toEqual({ kind: 'late' });
-    expect(faultIn(ROUTE, ['11:00', '11:50', '14:05', '15:15'])).toEqual({ kind: 'early' });
+  it('комікс: кожен кадр бідніший за попередній, тож порядок рівно один', () => {
+    const worth = ({ blooms, paper, bow }: Bouquet) => blooms * 2 + Number(paper) + Number(bow);
+    const road = COMIC.answer.map((shot) => worth(BOUQUETS[shot as Shot]));
+    road.slice(1).forEach((value, i) => expect(value).toBeLessThan(road[i]!));
+    expect([...COMIC.shown].sort()).toEqual([...COMIC.answer].sort());
+    expect([...COMIC.answer, 'home']).toEqual(SHOTS);
+    // Про кожну крадіжку є слово: без нього відповідь на помилку була б порожня.
+    expect(Object.keys(STOLEN)).toEqual(COMIC.answer.slice(1));
+  });
+
+  it('комікс: помилка називає вкрадене, що повернулось', () => {
+    let attempt = blankOf(COMIC);
+    for (const shot of ['coach', 'tram', 'van', 'stop', 'bus']) attempt = lined(attempt, shot);
+    expect([cameBack(COMIC, attempt), isSolved(COMIC, attempt)]).toEqual(['coach', false]);
+    expect(lined(attempt, 'coach')).toEqual(['tram', 'van', 'stop', 'bus']);
+    expect(isSolved(COMIC, ['tram', 'coach'])).toBe(false);
+    expect([cameBack(COMIC, COMIC.answer), isSolved(COMIC, COMIC.answer)]).toEqual([null, true]);
   });
 
   it('Б. — рівно ті, хто крутить пасмо, і щоразу з іншою зачіскою', () => {

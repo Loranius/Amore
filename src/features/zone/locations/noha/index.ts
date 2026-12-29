@@ -66,6 +66,8 @@ function buildNoha(materials: WorldMaterials, pack: Pack<FootHeader>, guide: Pac
   // Сонця тут нема: напрямок лише освітлює провідницю, як стельові лампи.
   uniforms.uSunDir.value.set(0.2, 0.96, 0.2).normalize();
   uniforms.uSeam.value = 3;
+  // Пляма заввишки зі стелю лише чиркала б по ній і дерла її на клапті.
+  uniforms.uLid.value = 3;
 
   const light = { now: textures.lightNow, then: textures.lightThen };
   for (const epoch of EPOCHS) {

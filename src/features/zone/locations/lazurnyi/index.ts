@@ -87,6 +87,8 @@ function buildLazurnyi(materials: WorldMaterials, pack: Pack<PoolHeader>, guide:
   uniforms.uSunDir.value.set(SUN.x, SUN.y, SUN.z).normalize();
   // Зала більша за кімнату, та менша за двір.
   uniforms.uSeam.value = 2.2;
+  // Дзиґарі ще в плямі, а ферми під дахом уже ні.
+  uniforms.uLid.value = 4.4;
   uniforms.uFlock.value.set(10, 26, -80);
 
   // ── Зала ──

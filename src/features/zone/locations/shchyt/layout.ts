@@ -38,7 +38,8 @@ export const POINTS: readonly Viewpoint[] = [
 ];
 
 export const TARGETS: readonly PhotoTarget[] = [
+  // Середина плями — між пультом і щитом: від журналу вона щита лише торкалась, і край рвався на клапті.
   { id: ORDER, kind: 'clue', at: spot(notice, 1.55), reach: 5, sees: ['door'], origin: spot(notice, 1.2), spread: 6.6 },
-  { id: JOURNAL, kind: 'clue', at: journal.at, reach: 4.4, sees: ['middle'], origin: journal.at, spread: 6.6 },
+  { id: JOURNAL, kind: 'clue', at: journal.at, reach: 4.4, sees: ['middle'], origin: onArc(places.journal, 12.5, 1.7), spread: 6.6 },
   { id: REMOTE, kind: 'artefact', at: remote, reach: 4, sees: ['third'], origin: remote, spread: 60 },
 ];

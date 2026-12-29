@@ -84,6 +84,7 @@ export interface WorldUniforms {
   readonly uSkyLife: Uniform<number>;
   /** У скільки разів вужче сяє межа острівця: надворі метр світла гарний, у кімнаті це вже вся стіна. */
   readonly uSeam: Uniform<number>;
+  readonly uLid: Uniform<number>;
   readonly uZones: Uniform<THREE.Vector4[]>;
   readonly uStir: Uniform<number[]>;
   readonly uSunDir: Uniform<THREE.Vector3>;
@@ -102,6 +103,7 @@ export class WorldMaterials {
     uWaveGlow: { value: 0 },
     uSkyLife: { value: 0 },
     uSeam: { value: 1 },
+    uLid: { value: 99 },
     uZones: { value: Array.from({ length: MAX_ZONES }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uStir: { value: Array.from({ length: MAX_ZONES }, () => 0) },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },

@@ -22,7 +22,7 @@ export const POINTS: readonly Viewpoint[] = [
 
 export const TARGETS: readonly PhotoTarget[] = [
   { id: ORDER, kind: 'clue', at: spot(order, 1.5), reach: 5, sees: ['salon', 'studio'], origin: spot(order, 1.2), spread: 6.4 },
-  { id: SHEET, kind: 'clue', at: spot(sheet, 1.45), reach: 4, sees: ['enlarger', 'trays'], origin: spot(sheet, 1.2), spread: 4.9 },
+  { id: SHEET, kind: 'clue', at: spot(sheet, 1.45), reach: 4, sees: ['enlarger', 'trays'], origin: spot(sheet, 0.95), spread: 4.9 },
   { id: DEVELOPER, kind: 'artefact', at: spot(developer, developer[2]! + 0.16), reach: 4, sees: ['enlarger', 'trays'], origin: spot(developer, 0.9), spread: 360 },
 ];
 

@@ -18,7 +18,7 @@
 //   node scripts/live/zone-play.mjs corridor  нога: переїзд зі щита, картка, остання візитка й бейдж, перезавантаження, труби, рецепт
 //   node scripts/live/zone-play.mjs jar       нога: слід, баночка крему, хвиля, цілий коридор
 //   node scripts/live/zone-play.mjs arch      реактор: переїзд від ноги, журнал проб, перезавантаження, паспорт аромату
-//   node scripts/live/zone-play.mjs perfume   реактор: слід і пересадки, парфум, хвиля, цілий блок просто неба
+//   node scripts/live/zone-play.mjs perfume   реактор: слід і комікс, парфум, хвиля, цілий блок просто неба
 //   node scripts/live/zone-play.mjs studio    лабораторія: переїзд від реактора, бланк, перезавантаження, контактний аркуш
 //   node scripts/live/zone-play.mjs trays     лабораторія: слід і портрети, проявник, кадр під пальцем, хвиля, дошка
 //   node scripts/live/zone-play.mjs rub       темна кімната: три кадри плівки, свій кадр з файлу, перезавантаження, інший кадр
@@ -924,16 +924,16 @@ async function play(part) {
     await go('Стенд біля машзалу');
     await uncover('rea-half', 'r4-half');
     await mode('riddle');
-    const ride = async (times) => { for (const [i, time] of times.entries()) await tap(`.zone-leg >> nth=${i} >> button:has-text("${time}")`); };
-    await ride(['12:15', '12:50', '15:00', '16:20']);
-    await press('Поїхали');
-    await replied('Не встиг: великий автобус');
-    await ride(['11:40']);
-    await press('Поїхали');
-    await replied('вийти й пізніше');
-    await ride(['12:05']);
-    await shot('r4-route');
-    await press('Поїхали');
+    const line = async (names) => { for (const name of names) await press(name); };
+    await line(['Великий автобус', 'Трамвай', 'Маршрутка', 'Зупинка', 'Бабусі']);
+    await press('Так і було');
+    await replied('папір з букета');
+    await press('Великий автобус, кадр 1');
+    await press('Так і було');
+    await replied('порожні місця');
+    await line(['Маршрутка, кадр 2', 'Зупинка, кадр 2', 'Бабусі, кадр 2', 'Великий автобус', 'Маршрутка', 'Зупинка', 'Бабусі']);
+    await shot('r4-comic');
+    await press('Так і було');
     await accepted();
     // Дорога до стіни одна, через пост.
     await go('Пост проб повітря');
@@ -1041,14 +1041,14 @@ async function play(part) {
     // Вечірні справи закрито: третя дошка, а вже за нею плівка.
     await mode('riddle');
     await choose(0, 0, 'Склав на права');
-    await choose(0, 1, 'Розклад, перша половинка');
+    await choose(0, 1, 'Комікс, обкладинка');
     await choose(1, 0, 'Вивчила сама за кілька ночей');
     await choose(1, 1, 'Курсова з шафи');
     await choose(2, 0, 'Разом, своєю машиною');
     await choose(2, 1, 'Стіна портретів');
     await press('Висунути версію');
     await replied('Не тримається');
-    await choose(0, 1, 'Розклад, друга половинка');
+    await choose(0, 1, 'Комікс, розсипані кадри');
     await shot('p9-board');
     await press('Висунути версію');
     await accepted();
