@@ -454,7 +454,7 @@ async function play(part) {
     await tap('.zone-case-open');
     await mode('case');
     const bet = await page.locator('.zone-case-bet').textContent();
-    if (!bet.includes('1 з 3')) throw new Error(`парі: ${bet}`);
+    if (!bet.includes('1 з 10')) throw new Error(`парі: ${bet}`);
     await page.waitForTimeout(400);
     await shot('k6-case');
     await tap('.zone-case-back');
