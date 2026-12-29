@@ -36,6 +36,8 @@ import { labelTexture, leafletTexture, orangeBoard, placard, waybillTexture, yel
 import places from './places.json';
 import { SECRETS_AT } from '../../story/secrets';
 import { duel, swampHut } from '../secrets/forest';
+import type { Sculpted } from '../secrets/model';
+import eggsUrl from '../secrets/assets/forest.bin?url';
 import { alongTrack, measureTrack } from './track';
 
 const FILES = {
@@ -66,14 +68,14 @@ const CARS = [{ mesh: 'head', flip: false }, { mesh: 'mid', flip: false }, { mes
 const TRAIN_GAP = 170;
 
 export const loadLis: LocationLoader = async (onProgress) => {
-  const counted = tally(Object.keys(FILES).length + 3, onProgress);
-  const [pack, guide, , textures] = await Promise.all([
-    counted(loadPack<ForestHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
+  const counted = tally(Object.keys(FILES).length + 4, onProgress);
+  const [pack, sculpted, guide, , textures] = await Promise.all([
+    counted(loadPack<ForestHeader>(packUrl)), counted(loadPack<Sculpted['header']>(eggsUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
   ]);
-  return (materials) => buildLis(materials, pack, guide, textures);
+  return (materials) => buildLis(materials, pack, sculpted, guide, textures);
 };
 
-function buildLis(materials: WorldMaterials, pack: Pack<ForestHeader>, guide: Pack, textures: Textures): ZoneLocation {
+function buildLis(materials: WorldMaterials, pack: Pack<ForestHeader>, sculpted: Sculpted, guide: Pack, textures: Textures): ZoneLocation {
   const words = { orange: orangeBoard(), yellow: yellowBoard(), placard: placard(), leaflet: leafletTexture(), waybill: waybillTexture(), label: labelTexture() };
   const stage = new Stage(materials, TARGETS, guide, [...Object.values(textures), ...Object.values(words)]);
   const { white } = stage;
@@ -136,8 +138,8 @@ function buildLis(materials: WorldMaterials, pack: Pack<ForestHeader>, guide: Pa
   })), () => materials.shaft(), 7, stage.root);
 
   stage.hide(SECRETS_AT.lis!, {
-    'lis-hut': (at, yaw) => swampHut(stage, textures.bark, textures.wood, at, yaw),
-    'lis-duel': (at, yaw) => duel(stage, at, yaw),
+    'lis-hut': (at, yaw) => swampHut(stage, sculpted, textures.bark, textures.wood, at, yaw),
+    'lis-duel': (at, yaw) => duel(stage, sculpted, at, yaw),
   });
 
   return {
@@ -164,7 +166,7 @@ function buildLis(materials: WorldMaterials, pack: Pack<ForestHeader>, guide: Pa
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant),
     setMist: (share) => stage.setMist(share),
     leave: (sheets) => stage.leave(sheets),
-    keep: (secret) => stage.keep(secret),
+    keep: (secret, thunder) => stage.keep(secret, thunder),
     dispose: () => stage.dispose(),
   };
 }

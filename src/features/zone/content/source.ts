@@ -91,7 +91,7 @@ export const placeholders = (): ZoneContent => ({
   praise: 'Гарна картка!',
   date: '0101',
   atoms: ['Ni', 'Ca'],
-  kin: ['Мама', 'Тато', 'Бабуся', 'Дідусь', 'Тітка', 'Дядько'].map((name, i) => ({ id: `kin-${i + 1}`, name, photo: null })),
+  kin: ['Мама', 'Брат', 'Бабуся', 'Дідусь', 'Сестра', 'Другий брат'].map((name, i) => ({ id: `kin-${i + 1}`, name, photo: null })),
   letter: {
     greeting: 'Тут буде звертання.',
     lines: [

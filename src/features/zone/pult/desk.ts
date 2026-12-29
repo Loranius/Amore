@@ -29,7 +29,7 @@ export const SLOTS: readonly Slot[] = Object.entries(FRAME_STAGE).map(([id, stag
   if (id === 'own-frame') return { id, stage, title: 'Її власний кадр', where: 'Фото додається в грі, тут лише підпис' };
   if (id === 'word-praise') return { id, stage, title: 'Фраза під портретами', where: 'Вона під кожним портретом місяця на КПП. Коротко, без імені' };
   if (id === 'word-date') return { id, stage, title: 'Дата двох', where: 'Код шухляди у квартирі. Чотири цифри: день і місяць, з якого ви разом' };
-  if (id.startsWith('kin-')) return { id, stage, title: `Рідні ${id.replace('kin-', '')}`, where: 'Стенд на КПП: її рідні, краще на давніх фото. У підписі лише хто це, наприклад «Мама»' };
+  if (id.startsWith('kin-')) return { id, stage, title: `Рідні ${id.replace('kin-', '')}`, where: 'Стенд на КПП: її рідні, краще на давніх фото. У підписі лише хто це: мама, брати, сестра, дідусь чи бабуся. Хто саме на цьому місці, вже вписано' };
   return { id, stage, title: `Кадр із кювети ${id.replace('roll-', '')}`, where: 'Проявляється тертям у темній кімнаті' };
 });
 

@@ -291,8 +291,8 @@ async function play(part) {
     await caseSays('3/4');
     await tap('.zone-next-case');
     await mode('riddle');
-    // Було: бабуся, дядько, дідусь / мама, тато, тітка. Має бути: дідусь, мама, дядько / тато, тітка, бабуся.
-    for (const [from, to] of [['1. Бабуся', '3. Дідусь'], ['2. Дядько', '4. Мама'], ['3. Бабуся', '4. Дядько'], ['4. Бабуся', '5. Тато'], ['5. Бабуся', '6. Тітка']]) {
+    // Було: бабуся, другий брат, дідусь / мама, брат, сестра. Має бути: дідусь, мама, другий брат / брат, сестра, бабуся.
+    for (const [from, to] of [['1. Бабуся', '3. Дідусь'], ['2. Другий брат', '4. Мама'], ['3. Бабуся', '4. Другий брат'], ['4. Бабуся', '5. Брат'], ['5. Бабуся', '6. Сестра']]) {
       await press(from);
       await press(to);
     }
@@ -471,6 +471,13 @@ async function play(part) {
     await tap('.zone-start');
     await mode('explore');
     await film(2, 's2-film');
+    await tap('.zone-case-places button:has-text("Ківш")');
+    await mode('explore');
+    // Дійство після знімка довге: дивимось на нього з місця, поки провідниця вже договорила.
+    await go('Колишній двір');
+    await go('Біля гаражів');
+    await snap('kiv-car');
+    await film(3, 's3-film');
   }
 
   async function yard() {

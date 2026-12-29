@@ -556,7 +556,7 @@ export class Game {
     this.onPaper = {
       developed: () => undefined,
       closed: () => {
-        this.location.keep?.(id);
+        this.location.keep?.(id, () => this.sound.thunder());
         // Погляд не відводимо: щойно знята річ саме тепер і ворухнеться.
         this.setMode('talk');
         void this.hud.talk(said).then(() => this.setMode('explore'));

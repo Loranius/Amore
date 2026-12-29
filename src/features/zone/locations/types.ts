@@ -88,7 +88,7 @@ export interface ZoneLocation {
   /** Розкласти сліди минулого й візитки: слова на них особисті, тож малює їх гра. */
   leave?(sheets: readonly LeftSheet[]): void;
   /** Секрет знято: відтепер він тут завжди. */
-  keep?(secret: string): void;
+  keep?(secret: string, thunder?: () => void): void;
   /** Усе, що треба завезти у відеопам'ять до першого кадру. */
   readonly textures: readonly THREE.Texture[];
   dispose(): void;
