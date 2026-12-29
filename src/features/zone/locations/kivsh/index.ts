@@ -33,6 +33,8 @@ import { cardTexture, noticeTexture } from './papers';
 import places from './places.json';
 import { SECRETS_AT } from '../../story/secrets';
 import { hammer, testDrive } from '../secrets/yard';
+import type { Sculpted } from '../secrets/model';
+import eggsUrl from '../secrets/assets/yard.bin?url';
 
 const FILES = {
   grab: [grabUrl], bark: [barkUrl], wood: [woodUrl], concrete: [concreteUrl], concreteThen: [concreteThenUrl], metal: [metalUrl], clean: [cleanUrl],
@@ -58,14 +60,14 @@ export interface GrabHeader {
 const SWAY = 0.012;
 
 export const loadKivsh: LocationLoader = async (onProgress) => {
-  const counted = tally(Object.keys(FILES).length + 3, onProgress);
-  const [pack, guide, , textures] = await Promise.all([
-    counted(loadPack<GrabHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
+  const counted = tally(Object.keys(FILES).length + 4, onProgress);
+  const [pack, sculpted, guide, , textures] = await Promise.all([
+    counted(loadPack<GrabHeader>(packUrl)), counted(loadPack<Sculpted['header']>(eggsUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
   ]);
-  return (materials) => buildKivsh(materials, pack, guide, textures);
+  return (materials) => buildKivsh(materials, pack, sculpted, guide, textures);
 };
 
-function buildKivsh(materials: WorldMaterials, pack: Pack<GrabHeader>, guide: Pack, textures: Textures): ZoneLocation {
+function buildKivsh(materials: WorldMaterials, pack: Pack<GrabHeader>, sculpted: Sculpted, guide: Pack, textures: Textures): ZoneLocation {
   const words = { notice: noticeTexture(), card: cardTexture(), store: plate('СКЛАД', '#d8d2bd', '#26221d', 640, 170) };
   const stage = new Stage(materials, TARGETS, guide, [...Object.values(textures), ...Object.values(words)]);
   const { white } = stage;
@@ -110,8 +112,8 @@ function buildKivsh(materials: WorldMaterials, pack: Pack<GrabHeader>, guide: Pa
   stage.air(textures.sky, POINTS);
 
   stage.hide(SECRETS_AT.kivsh!, {
-    'kiv-hammer': (at, yaw) => hammer(stage, textures.concreteThen, at, yaw),
-    'kiv-car': (at, yaw) => testDrive(stage, at, yaw),
+    'kiv-hammer': (at, yaw) => hammer(stage, sculpted, textures.concreteThen, at, yaw),
+    'kiv-car': (at, yaw) => testDrive(stage, sculpted, at, yaw),
   });
 
   return {
@@ -134,7 +136,7 @@ function buildKivsh(materials: WorldMaterials, pack: Pack<GrabHeader>, guide: Pa
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant),
     setMist: (share) => stage.setMist(share),
     leave: (sheets) => stage.leave(sheets),
-    keep: (secret) => stage.keep(secret),
+    keep: (secret, thunder) => stage.keep(secret, thunder),
     dispose: () => stage.dispose(),
   };
 }

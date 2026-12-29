@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Spot } from '../../core/look';
+import type { Pack } from '../../render/assets';
 import type { FrameState } from '../types';
 import type { Stage } from '../stage';
 
@@ -19,11 +20,53 @@ export interface Placed {
   readonly tile?: readonly [number, number];
 }
 
-/** Секрет на місці. `found` — його вже знято, тепер він може поводитись інакше. */
+/** Гуркіт грози — єдиний звук, про який секрет просить гру. */
+export type Thunder = () => void;
+
+/**
+ * Секрет на місці. `since` — скільки секунд тому його знято: від'ємне — ще ні,
+ * нескінченність — раніше, ніж відкрили гру, тож сценка вже скінчилась.
+ */
 export interface Egg {
   readonly id: string;
-  update?(frame: FrameState, found: boolean): void;
+  update?(frame: FrameState, since: number, thunder: Thunder): void;
 }
+
+/** Виліплене в `tools/zone_assets/eggs.py`: у заголовку — суглоби рухомих частин. */
+export type Sculpted = Pack<{ readonly joints: Readonly<Record<string, readonly [number, number, number]>> }>;
+
+/** Частина тіла на своєму суглобі: обертай групу — вона зігнеться там, де треба. */
+export function part(stage: Stage, pack: Sculpted, name: string, parent: THREE.Object3D): THREE.Group {
+  const group = new THREE.Group();
+  group.position.set(...(pack.header.joints[name] ?? [0, 0, 0] as const));
+  parent.add(group);
+  stage.dressed(pack.geometry(name), { epoch: 'then', map: stage.grain, flat: true }, group);
+  return group;
+}
+
+export interface Person {
+  readonly root: THREE.Group;
+  readonly armR: THREE.Group;
+  readonly armL: THREE.Group;
+  readonly legR: THREE.Group;
+  readonly legL: THREE.Group;
+}
+
+/** Людина з п'яти частин, лицем до +z. */
+export function person(stage: Stage, pack: Sculpted, name: string, parent: THREE.Object3D, [x, z, turn, size]: readonly [x: number, z: number, turn: number, size: number]): Person {
+  const root = new THREE.Group();
+  root.position.set(x, 0, z);
+  root.rotation.y = turn;
+  root.scale.setScalar(size);
+  parent.add(root);
+  part(stage, pack, `${name}/body`, root);
+  const [armR, armL, legR, legL] = (['arm-r', 'arm-l', 'leg-r', 'leg-l'] as const).map((limb) => part(stage, pack, `${name}/${limb}`, root));
+  shadow(stage, root, 1, 0.9);
+  return { root, armR: armR!, armL: armL!, legR: legR!, legL: legL! };
+}
+
+/** Плавно від 0 до 1, поки `t` іде від `from` до `to`. */
+export const ease = (t: number, from: number, to: number): number => THREE.MathUtils.smoothstep(t, from, to);
 
 export class Model {
   private readonly parts: THREE.BufferGeometry[] = [];
@@ -73,21 +116,6 @@ export class Model {
 
   ring(color: number, radius: number, tube: number, placed?: Placed): this {
     return this.put(new THREE.TorusGeometry(radius, tube, 8, 20), color, placed);
-  }
-
-  /** Хутро: пасма від центра `at`, усі злегка вниз. */
-  fur(colors: readonly number[], at: Vec, radii: Vec, count: number, length: number, rng: () => number): this {
-    const up = new THREE.Vector3(0, 1, 0), way = new THREE.Vector3(), turn = new THREE.Quaternion(), euler = new THREE.Euler();
-    for (let i = 0; i < count; i += 1) {
-      const y = 1 - (2 * (i + 0.5)) / count, flat = Math.sqrt(1 - y * y), a = i * 2.39996;
-      way.set(Math.cos(a) * flat, y, Math.sin(a) * flat);
-      const root: Vec = [at[0] + way.x * radii[0], at[1] + way.y * radii[1], at[2] + way.z * radii[2]];
-      way.y -= 0.9 + rng() * 0.5;
-      euler.setFromQuaternion(turn.setFromUnitVectors(up, way.normalize()), 'YXZ');
-      const size = length * (0.75 + rng() * 0.5);
-      this.put(new THREE.ConeGeometry(size * 0.3, size, 4, 1, true), colors[i % colors.length]!, { at: root, turn: [euler.x, euler.y, euler.z] });
-    }
-    return this;
   }
 
   /** `grounded` — біля землі темніше: сонця під річчю нема, а карти світла в неї теж. */

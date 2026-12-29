@@ -11,7 +11,7 @@ import { createSplit, resplit, type Island, type Split } from '../render/islands
 import type { Cloth, Epoch, Textured, WorldMaterials } from '../render/world';
 import { Dog } from './dog';
 import type { Secret } from '../story/secrets';
-import type { Egg } from './secrets/model';
+import type { Egg, Thunder } from './secrets/model';
 import type { FrameState, LeftSheet, PhotoTarget, Viewpoint } from './types';
 
 export const EPOCHS: readonly Epoch[] = ['now', 'then'];
@@ -41,12 +41,16 @@ export class Stage {
   private readonly dogShadow: THREE.Mesh;
   private mist: { readonly geometry: THREE.BufferGeometry; readonly count: number } | null = null;
   private readonly eggs: Egg[] = [];
-  private readonly kept = new Set<string>();
+  /** Знятий секрет → скільки секунд тому. */
+  private readonly kept = new Map<string, number>();
+  private thunder: Thunder = () => undefined;
   private hiding: string | null = null;
   private outside: Worn = 'now';
   private worn: Worn | null = null;
   /** Біле полотно: колір самого предмета вже у вершинах. */
   readonly white = blank();
+  /** Дрібне зерно на виліпленому: тканина й шкіра без нього блищать пластмасою. */
+  readonly grain = grainy();
   readonly textures: THREE.Texture[];
   private islanded = '';
 
@@ -56,7 +60,7 @@ export class Stage {
     guide: Pack,
     textures: readonly THREE.Texture[],
   ) {
-    this.textures = [...textures, this.white];
+    this.textures = [...textures, this.white, this.grain];
     this.dog = new Dog(guide, materials.fur());
     this.root.add(this.dog.root);
     this.dogShadow = this.add(contactDisc(), materials.contact(), 5);
@@ -76,7 +80,10 @@ export class Stage {
   /** Річ одного зі світів. `parent` — рухома група, якої межа не ріже. */
   raise(epoch: Epoch, source: THREE.BufferGeometry, make: (cut: boolean) => THREE.Material, order = 0, parent?: THREE.Object3D): void {
     const cloth = this.materials.cloth(make);
-    this.layers[epoch].push({ mesh: this.add(source, cloth.whole, order, parent), cloth, source, solid: parent !== undefined, secret: this.hiding });
+    const mesh = this.add(source, cloth.whole, order, parent);
+    // Секрет малий і стоїть осторонь: поза кадром його не малюємо.
+    if (this.hiding) mesh.frustumCulled = parent !== undefined && parent !== this.root;
+    this.layers[epoch].push({ mesh, cloth, source, solid: parent !== undefined, secret: this.hiding });
   }
 
   dressed(geometry: THREE.BufferGeometry, options: Textured & { readonly epoch: Epoch }, parent?: THREE.Object3D): void {
@@ -95,8 +102,10 @@ export class Stage {
   }
 
   /** Секрет знято: він лишається тут у кольорі, хоч би яке тихе місце довкола. */
-  keep(id: string): void {
-    this.kept.add(id);
+  keep(id: string, thunder?: Thunder): void {
+    // Без грому — це старий знімок: сценка давно скінчилась, лишився її слід.
+    this.kept.set(id, thunder ? 0 : Infinity);
+    if (thunder) this.thunder = thunder;
     this.worn = null;
   }
 
@@ -223,7 +232,11 @@ export class Stage {
     // Без знахідок місце живе від початку.
     this.outside = wave === 1 || this.targets.length === 0 ? 'then' : wave > 0 ? 'border' : alive.length > 0 ? 'islands' : 'now';
     if (this.outside === 'islands') this.settleIslands(alive);
-    for (const egg of this.eggs) egg.update?.(frame, this.kept.has(egg.id));
+    for (const egg of this.eggs) {
+      const since = this.kept.get(egg.id);
+      if (since !== undefined) this.kept.set(egg.id, since + frame.dt);
+      egg.update?.(frame, since ?? -1, this.thunder);
+    }
     this.dog.update(frame);
     this.dogShadow.position.set(this.dog.position.x, 0, this.dog.position.z);
     this.dogShadow.rotation.y = this.dog.root.rotation.y;
@@ -296,6 +309,22 @@ export function mounted(geometry: THREE.BufferGeometry, at: Spot, turn: readonly
 
 function blank(): THREE.DataTexture {
   const texture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function grainy(): THREE.DataTexture {
+  const rng = createRng(19), size = 64, data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i += 1) {
+    const weave = ((i % size) + Math.floor(i / size)) % 2 ? 0 : 12;
+    data.fill(255 - weave - Math.floor(rng() * 34), i * 4, i * 4 + 3);
+    data[i * 4 + 3] = 255;
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;
 }

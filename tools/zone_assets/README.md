@@ -71,6 +71,16 @@ done
 python $Z/kivsh.py $W pack $G
 ```
 
+## Секрети ранку
+
+```bash
+python $Z/eggs.py src/features/zone/locations/secrets/assets          # фургон, ліс, двір: три набори
+python $Z/eggs.py src/features/zone/locations/secrets/assets forest   # або лише один (van | forest | yard)
+```
+
+Людей і тварин ліпить `folk.py`: тіло — об'єднані капсули, з яких знімається одна поверхня, далі одяг, волосся
+й шерсть. Частини, що рухаються, лежать окремими сітками, їхні суглоби — в заголовку файла (`joints`).
+
 План — `kivsh_plan.json` (OpenStreetMap: місце ківша, гаражі, дороги, просіки, межі лісу). Атлас рослин —
 Рудого лісу: спершу зберіть його (`foliage.py $W lis`), своєї копії тут нема.
 

@@ -193,6 +193,14 @@ export class Sound {
     this.click(between(this.rng, 620, 980), 0.13, 0.05);
   }
 
+  /** Близька гроза: сухий тріск, а за ним довгий низький гуркіт. */
+  thunder(): void {
+    this.click(1500, 0.14, 0.2);
+    this.click(620, 0.4, 0.3, 0.05);
+    this.click(110, 2.6, 0.95, 0.12);
+    this.click(62, 3.4, 1.5, 0.35);
+  }
+
   step(): void {
     this.click(210, 0.09, 0.22);
   }

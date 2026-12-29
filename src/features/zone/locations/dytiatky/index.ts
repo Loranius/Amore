@@ -35,6 +35,8 @@ import {
 import places from './places.json';
 import { SECRETS_AT } from '../../story/secrets';
 import { creamVan } from '../secrets/van';
+import type { Sculpted } from '../secrets/model';
+import eggsUrl from '../secrets/assets/van.bin?url';
 
 const FILES = {
   wood: [woodUrl], straw: [strawUrl], concrete: [concreteUrl], concreteThen: [concreteThenUrl], metal: [metalUrl], clean: [cleanUrl],
@@ -52,14 +54,14 @@ const DRESS: Readonly<Record<Epoch, Readonly<Record<string, keyof typeof FILES>>
 };
 
 export const loadDytiatky: LocationLoader = async (onProgress) => {
-  const counted = tally(Object.keys(FILES).length + 3, onProgress);
-  const [pack, guide, , textures] = await Promise.all([
-    counted(loadPack(packUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
+  const counted = tally(Object.keys(FILES).length + 4, onProgress);
+  const [pack, sculpted, guide, , textures] = await Promise.all([
+    counted(loadPack(packUrl)), counted(loadPack<Sculpted['header']>(eggsUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
   ]);
-  return (materials) => buildDytiatky(materials, pack, guide, textures);
+  return (materials) => buildDytiatky(materials, pack, sculpted, guide, textures);
 };
 
-function buildDytiatky(materials: WorldMaterials, pack: Pack, guide: Pack, textures: Textures): ZoneLocation {
+function buildDytiatky(materials: WorldMaterials, pack: Pack, sculpted: Sculpted, guide: Pack, textures: Textures): ZoneLocation {
   const words = {
     board: checkpointBoard(), danger: dangerDisc(), rules: rulesBoard(), notices: villageBoard(), village: villageSign(), mosaic: mosaic(),
     info: plate('ІНФОЦЕНТР', '#eceae4', '#2a2a2c', 768), dose: plate('ДОЗИМЕТРИЧНИЙ КОНТРОЛЬ', '#2a2b2e', '#f1a024'), stop: plate('ДИТЯТКИ', '#2c5f9e', '#f6f1e2', 768),
@@ -114,7 +116,7 @@ function buildDytiatky(materials: WorldMaterials, pack: Pack, guide: Pack, textu
 
   stage.air(textures.sky, POINTS);
 
-  stage.hide(SECRETS_AT.dytiatky!, { 'dyt-van': (at, yaw) => creamVan(stage, at, yaw) });
+  stage.hide(SECRETS_AT.dytiatky!, { 'dyt-van': (at, yaw) => creamVan(stage, sculpted, at, yaw) });
 
   return {
     id: 'dytiatky',
@@ -131,7 +133,7 @@ function buildDytiatky(materials: WorldMaterials, pack: Pack, guide: Pack, textu
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant),
     setMist: (share) => stage.setMist(share),
     leave: (sheets) => stage.leave(sheets),
-    keep: (secret) => stage.keep(secret),
+    keep: (secret, thunder) => stage.keep(secret, thunder),
     dispose: () => stage.dispose(),
   };
 }
