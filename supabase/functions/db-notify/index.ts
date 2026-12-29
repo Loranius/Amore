@@ -345,9 +345,10 @@ async function telegramEnabled(coupleId: number): Promise<boolean> {
   return !data || data.value === "true" || data.value === true;
 }
 
-// ── Фільм чи серіал із пошуку → партнеру ────────────────────
+// ── Фільм чи серіал із пошуку → обом ────────────────────────
 // Пару, автора й назву функція читає з бази сама. Опис у базі не живе, тож
-// приходить з порталу: його бачить лише партнер того, хто кличе.
+// приходить з порталу: його бачить лише пара того, хто кличе. Отримують
+// обоє, як і в інших сповіщеннях порталу: автор бачить, що додалось.
 async function handleMediaAdded(mediaId: unknown, overview: unknown, callerId: number, coupleId: number) {
   const { data: row, error } = await sb
     .from("media_items").select("type,status,title,created_by")
@@ -359,7 +360,7 @@ async function handleMediaAdded(mediaId: unknown, overview: unknown, callerId: n
   const text = mediaAddedText(row, users.find((u: any) => u.id === callerId) ?? {}, overview);
   if (!text) return "media_ignored";
   if (!await telegramEnabled(coupleId)) return "notifications_disabled";
-  const recipients = users.filter((u: any) => u.chat_id && u.id !== callerId);
+  const recipients = users.filter((u: any) => u.chat_id);
   for (const r of recipients) await sendTelegram(r.chat_id, text);
   return `media_added_sent_${recipients.length}`;
 }
