@@ -280,9 +280,9 @@ async function handleWishlist(type: string, record: any, oldRecord: any) {
 
 // ── Виконання бажання: надсилаємо різні тексти власнику і покупцю ──
 // Викликається ПРЯМО з клієнта (не через DB Webhook).
-// payload: { type: 'wish_fulfilled', itemTitle, ownerId, buyerId }
+// payload: { type: 'wish_fulfilled', itemTitle, ownerId, buyerId, confirmedByOwner? }
 async function handleWishFulfilled(payload: any) {
-  const { itemTitle, ownerId, buyerId } = payload;
+  const { itemTitle, ownerId, buyerId, confirmedByOwner } = payload;
   const users = await coupleUsers(await coupleOfUser(ownerId));
 
   const owner = users.find((u: any) => u.id === ownerId) || null;
@@ -307,6 +307,16 @@ async function handleWishFulfilled(payload: any) {
     `🌟 <b>Молодець, ${buyerName}!</b> Ти ${byGender(buyer, "виконав", "виконала", "виконав(ла)")} бажання\n` +
     `<b>«${title}»</b>!\n` +
     `${ownerName} точно ${byGender(owner, "буде щасливим", "буде щасливою", "буде щасливий(а)")} 💕`;
+
+  // «Мені вже подарували»: отримувач відмітив сам, тож новина — лише
+  // дарувальникові, і він нічого в порталі не натискав.
+  if (confirmedByOwner === true) {
+    const receivedMsg =
+      `🎁 <b>${ownerName}</b> ${byGender(owner, "відмітив", "відмітила", "відмітив(ла)")}, що подарунок ` +
+      `<b>«${title}»</b> вже у ${byGender(owner, "нього", "неї", "отримувача")} 💕`;
+    if (buyer.chat_id && buyer.id !== owner.id) await sendTelegram(buyer.chat_id, receivedMsg);
+    return "wish_received_sent";
+  }
 
   await Promise.all([
     owner.chat_id ? sendTelegram(owner.chat_id, ownerMsg) : Promise.resolve(),

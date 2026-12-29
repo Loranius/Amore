@@ -27,6 +27,7 @@ import { effectiveWishMode, wishModes, type WishlistTab, type WishMode } from '.
 import { partnerGenitive } from './partnerLabel';
 import { useCreateManualArchiveGift } from './useWishlistArchive';
 import { useQuickWishlistCompletion } from './useQuickWishlistCompletion';
+import { useReceiveWish } from './useReceiveWish';
 import { useWishlistViewPreference } from './useWishlistViewPreference';
 import {
   useWishlistItems,
@@ -143,6 +144,7 @@ export function WishlistPage() {
     changeScope,
   } = useWishlistMutations(ownerId, isSecretMode);
   const quickFulfill = useQuickWishlistCompletion();
+  const receive = useReceiveWish(partner?.id ?? null);
   const createManualGift = useCreateManualArchiveGift();
   const confirmDialog = useConfirm();
 
@@ -160,6 +162,7 @@ export function WishlistPage() {
     || setReserved.isPending
     || markPurchased.isPending
     || quickFulfill.isPending
+    || receive.isPending
     || fulfill.isPending
     || changeScope.isPending;
 
@@ -237,6 +240,18 @@ export function WishlistPage() {
 
     await runAction(async () => {
       await quickFulfill.mutateAsync(item);
+    });
+  };
+
+  const onReceived = async (item: WishlistItemV3) => {
+    await runAction(async () => {
+      if (
+        await confirmDialog(
+          `«${item.title}» вже подарували?\n\nБажання перейде у «Виконані» як подарунок партнера. Скасувати це не можна.`,
+        )
+      ) {
+        await receive.mutateAsync(item);
+      }
     });
   };
 
@@ -409,6 +424,7 @@ export function WishlistPage() {
           onPurchased={(wish) => void onPurchased(wish)}
           onFulfill={(wish) => void onFulfill(wish)}
           onMove={setMoving}
+          onReceived={partner ? (wish) => void onReceived(wish) : undefined}
         />
       )}
 

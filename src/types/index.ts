@@ -742,6 +742,8 @@ export type DbNotifyRequest = {
   itemTitle: string;
   ownerId: number | undefined;
   buyerId: number;
+  /** Отримувач сам відмітив подарунок («Мені вже подарували»). */
+  confirmedByOwner?: boolean;
 };
 
 export type DbNotifyResponse = { ok: boolean };

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   resolveWishDetailsContext,
   wishlistProductHost,
+  canReceive,
 } from './wishDetailsPresentation';
 import type { WishlistItemV3 } from './wishlistRpc';
 
@@ -76,5 +77,23 @@ describe('аркуш мрії: одна головна дія, решта — у
     expect(source.match(/Перенести/g)).toHaveLength(1);
     expect(source.match(/Видалити/g)).toHaveLength(1);
     expect(source).toContain('aria-haspopup="menu"');
+  });
+});
+
+describe('«Мені вже подарували»', () => {
+  const own = (overrides: Partial<WishlistItemV3> = {}) =>
+    testItem({ status: 'visible', is_shared: false, is_secret: false, ...overrides });
+
+  it('своє невиконане бажання, навіть якщо його вже готують', () => {
+    expect(canReceive(own(), true, true)).toBe(true);
+    expect(canReceive(own({ status: 'reserved', reserved: true }), true, true)).toBe(true);
+  });
+
+  it('не для чужого, спільного, таємного, виконаного і не без партнера', () => {
+    expect(canReceive(own(), false, true)).toBe(false);
+    expect(canReceive(own({ is_shared: true, completion_mode: 'shared' }), true, true)).toBe(false);
+    expect(canReceive(own({ is_secret: true }), true, true)).toBe(false);
+    expect(canReceive(own({ status: 'archived' }), true, true)).toBe(false);
+    expect(canReceive(own(), true, false)).toBe(false);
   });
 });

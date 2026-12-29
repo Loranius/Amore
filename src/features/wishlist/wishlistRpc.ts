@@ -447,3 +447,21 @@ export async function completeWishlistGiftWithoutMemory(wishId: number): Promise
     throw error;
   }
 }
+
+/** Отримувач підтверджує подарунок партнера (receive_wishlist_gift). */
+export async function receiveWishlistGift(wishId: number): Promise<void> {
+  const idempotencyKey = quickCompletionTracker.acquire(wishId);
+
+  try {
+    await callVoid('receive_wishlist_gift', {
+      p_wish_id: wishId,
+      p_idempotency_key: idempotencyKey,
+    });
+    quickCompletionTracker.release(wishId);
+  } catch (error) {
+    if (!isAmbiguousWishlistTransportError(error)) {
+      quickCompletionTracker.release(wishId);
+    }
+    throw error;
+  }
+}
