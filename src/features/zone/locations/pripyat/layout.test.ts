@@ -94,6 +94,15 @@ describe('справа', () => {
 });
 
 describe('ресурси', () => {
+  it('кабіна колеса ціла: жодна її частина не відлітає від підвісу', () => {
+    const cabin = pack.geometry('wheel/cabin');
+    cabin.computeBoundingBox();
+    const { min, max } = cabin.boundingBox!;
+    // Сусідня кабіна за три з половиною метри: чужа деталь одразу розтягла б межі.
+    expect([max.x - min.x, max.y - min.y, max.z - min.z].every((size) => size < 2.2)).toBe(true);
+    expect(Math.abs(max.x + min.x)).toBeLessThan(0.1);
+  });
+
   it('локація важить менше за 10 МБ', () => {
     const total = readdirSync(ASSETS).reduce((sum, name) => sum + statSync(`${ASSETS}/${name}`).size, 0);
     expect(total).toBeLessThan(10 * 1024 * 1024);

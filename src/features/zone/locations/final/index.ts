@@ -111,7 +111,7 @@ function buildFinal(materials: WorldMaterials, pack: Pack<CityHeader>, guide: Pa
   const cabins = new THREE.InstancedBufferGeometry();
   cabins.setIndex(cabin.index);
   for (const [name, attribute] of Object.entries(cabin.attributes)) cabins.setAttribute(name, attribute);
-  cabins.setAttribute('aAngle', new THREE.InstancedBufferAttribute(Float32Array.from({ length: CABINS }, (_, i) => (i / CABINS) * Math.PI * 2), 1));
+  cabins.setAttribute('aAngle', new THREE.InstancedBufferAttribute(Float32Array.from({ length: CABINS }, (_, i) => (i / CABINS) * Math.PI * 2 + header.wheel.phase), 1));
   cabins.instanceCount = CABINS;
   const metal = { ...EVENING, map: textures.metal, double: true, fresh: true } as const;
   stage.dressed(pack.geometry('wheel/frame'), { ...metal, paint: IRON }, wheel);
@@ -125,7 +125,7 @@ function buildFinal(materials: WorldMaterials, pack: Pack<CityHeader>, guide: Pa
       return { at: [Math.cos(angle) * (rim - 0.35), Math.sin(angle) * (rim - 0.35), i % 2 === 0 ? 0.95 : -0.95], color: [0xffc271, 0xff8f6b, 0xffe2a6, 0xff7d8f][i % 4]!, size: 1.9, power: 1.7, phase: i * 0.7 };
     }),
     ...Array.from({ length: CABINS / 2 * 7 }, (_, i): Halo => {
-      const angle = (Math.floor(i / 7) / (CABINS / 2)) * Math.PI * 2, radius = 1.6 + (i % 7) * (rim - 2.6) / 7;
+      const angle = (Math.floor(i / 7) / (CABINS / 2)) * Math.PI * 2 + header.wheel.phase, radius = 1.6 + (i % 7) * (rim - 2.6) / 7;
       return { at: [Math.cos(angle) * radius, Math.sin(angle) * radius, 0.7], color: 0xffd79a, size: 1.1, power: 1.3, phase: (i % 7) * 0.9 };
     }),
   ]), rotor);

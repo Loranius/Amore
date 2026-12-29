@@ -161,10 +161,18 @@ async function play(part) {
     const said = await page.locator('.zone-riddle-reply').textContent();
     if (!said.includes(words)) throw new Error(`загадка каже «${said}», а мало бути «${words}»`);
   };
-  const choose = async (thesis, field, value) => {
-    const card = page.locator('.zone-thesis').nth(thesis);
-    await card.locator('.zone-pick').nth(field).tap();
-    await card.locator(`.zone-options button[aria-label="${value}"]`).tap();
+  /** Дошка: хибний висновок, правильний, чужий папір, свій. Приймає сама, щойно торкнулась. */
+  const settle = async (name, { wrong, reply, right, other, proof }) => {
+    const paper = (title) => page.locator(`.zone-papers button[aria-label^="${title}"]`).tap();
+    await press(wrong);
+    await replied(reply);
+    await shot(name);
+    await press(right);
+    await paper(other);
+    await replied('він про інше');
+    await page.waitForTimeout(300);
+    await shot(`${name}-proof`);
+    await paper(proof);
   };
   /** Відгадку прийнято: провідниця радіє, і прилад знову веде. */
   const accepted = async () => {
@@ -498,23 +506,7 @@ async function play(part) {
     await talkThrough();
     // Ранок закрито: дошка відкривається сама.
     await mode('riddle');
-    await press('Висунути версію');
-    await replied('порожні місця');
-    await choose(0, 0, 'Косметологиня');
-    await choose(0, 1, 'Записка про крем');
-    await choose(1, 0, 'Два роки складає на права');
-    await choose(1, 1, 'Картка зі складу');
-    await choose(2, 0, 'Він закоханий і думає, що цього не видно');
-    await choose(2, 1, 'Портрети місяця');
-    await press('Висунути версію');
-    await replied('Не тримається купи');
-    await press('Спитати провідницю');
-    await press('Спитати провідницю');
-    await replied('він, той');
-    await choose(1, 1, 'Список з автошколи');
-    await page.waitForTimeout(300);
-    await shot('k9-board');
-    await press('Висунути версію');
+    await settle('k9-board', { wrong: 'Вони ледь знайомі', reply: 'не замішують', right: 'Він закоханий і думає, що цього не видно', other: 'Список з автошколи', proof: 'Портрети місяця' });
     await accepted();
     await caseSays('4/4');
     await page.waitForTimeout(500);
@@ -751,20 +743,7 @@ async function play(part) {
     await talkThrough();
     // Фотосесію закрито: друга дошка.
     await mode('riddle');
-    await choose(0, 0, 'Проспав автобус');
-    await choose(0, 1, 'Квиток на автобус');
-    await choose(1, 0, 'Проніс через увесь парк');
-    await choose(1, 1, 'План парку від Д.');
-    await choose(2, 0, 'Пішла й не озирнулась');
-    await choose(2, 1, 'Записка на шафі');
-    await press('Висунути версію');
-    await press('Спитати провідницю');
-    await press('Спитати провідницю');
-    await replied('а вона тим часом');
-    await choose(2, 0, 'Дочекалась');
-    await page.waitForTimeout(300);
-    await shot('l8-board');
-    await press('Висунути версію');
+    await settle('l8-board', { wrong: 'Передумав', reply: 'півоній', right: 'Проспав автобус', other: 'План парку від Д.', proof: 'Квиток на автобус' });
     await accepted();
     await mode('explore');
     await caseSays('4/4');
@@ -1048,17 +1027,7 @@ async function play(part) {
     await talkThrough();
     // Вечірні справи закрито: третя дошка, а вже за нею плівка.
     await mode('riddle');
-    await choose(0, 0, 'Склав на права');
-    await choose(0, 1, 'Комікс, обкладинка');
-    await choose(1, 0, 'Вивчила сама за кілька ночей');
-    await choose(1, 1, 'Курсова з шафи');
-    await choose(2, 0, 'Разом, своєю машиною');
-    await choose(2, 1, 'Стіна портретів');
-    await press('Висунути версію');
-    await replied('Не тримається');
-    await choose(0, 1, 'Комікс, розсипані кадри');
-    await shot('p9-board');
-    await press('Висунути версію');
+    await settle('p9-board', { wrong: 'Переїхали жити в кабінку колеса', reply: 'мити лапи', right: 'Поїхали вдвох, своєю машиною', other: 'Курсова з шафи', proof: 'Стіна портретів' });
     await accepted();
     await caseSays('4/4');
     await page.waitForTimeout(500);

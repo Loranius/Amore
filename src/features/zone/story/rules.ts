@@ -78,16 +78,18 @@ export interface Pick {
   readonly answer: readonly number[];
 }
 
-/** Версія: на кожне питання — висновок і папір, який його доводить. */
+/** Дошка: що сталося і папір, з якого це видно. */
 export interface Board {
   readonly kind: 'board';
-  readonly theses: readonly { readonly options: readonly string[]; readonly answer: string; readonly proof: string }[];
+  readonly options: readonly string[];
+  readonly answer: string;
   readonly proofs: readonly string[];
+  readonly proof: string;
 }
 
 export type Riddle = Order | Recipe | Park | Trail | Likeness | Lock | Atoms | Journey | Pick | Board;
 
-/** Що викладено на стіл: порядок, баночки, де стоять авто, пройдені клітинки, частини фоторобота, цифри, символи, кадри, номери портретів або пари «висновок, доказ». */
+/** Що викладено на стіл: порядок, баночки, де стоять авто, пройдені клітинки, частини фоторобота, цифри, символи, кадри, номери портретів або висновок і доказ. */
 export type Attempt = readonly string[];
 
 export const NOTHING = '';
@@ -103,7 +105,7 @@ export function blankOf(riddle: Riddle): Attempt {
     case 'park': return riddle.cars.map(({ from }) => String(from));
     case 'trail': return [String(riddle.from)];
     case 'lock': return [...riddle.answer].map(() => '0');
-    case 'board': return riddle.theses.flatMap(() => [NOTHING, NOTHING]);
+    case 'board': return [NOTHING, NOTHING];
   }
 }
 
@@ -117,7 +119,7 @@ export function answerOf(riddle: Exclude<Riddle, Park | Trail>): Attempt {
     case 'likeness': return riddle.answer;
     case 'pick': return riddle.answer.map(String);
     case 'lock': return [...riddle.answer];
-    case 'board': return riddle.theses.flatMap(({ answer, proof }) => [answer, proof]);
+    case 'board': return [riddle.answer, riddle.proof];
   }
 }
 
@@ -127,12 +129,8 @@ export const isSolved = (riddle: Riddle, attempt: Attempt): boolean =>
     : riddle.kind === 'pick' && attempt.length !== riddle.answer.length ? false
     : answerOf(riddle).every((value, i) => value === attempt[i]);
 
-/** Чи є що перевіряти: версію з порожніми місцями висувати рано. */
+/** Чи є що перевіряти. */
 export const isWhole = (attempt: Attempt): boolean => attempt.every((value) => value !== NOTHING);
-
-/** Перше питання дошки, де щось не тримається; −1 — усе сходиться. */
-export const weakThesis = (board: Board, attempt: Attempt): number =>
-  board.theses.findIndex(({ answer, proof }, i) => attempt[i * 2] !== answer || attempt[i * 2 + 1] !== proof);
 
 export function swapped(attempt: Attempt, a: number, b: number): Attempt {
   const next = [...attempt];

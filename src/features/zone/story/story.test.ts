@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { CASES } from '../content/cases';
 import { EMPTY_PROGRESS, type Progress } from '../core/save';
 import { PLACES } from '../locations';
 import * as dytiatky from '../locations/dytiatky/layout';
@@ -13,7 +12,7 @@ import * as lazurnyi from '../locations/lazurnyi/layout';
 import * as lis from '../locations/lis/layout';
 import * as pripyat from '../locations/pripyat/layout';
 import { FINDS_AT } from './finds';
-import { amiss, answerOf, blankOf, cameBack, isSolved, isWhole, leafed, leftOn, lined, marked, onward, openBoard, rightIn, roomFor, sniff, stepAt, stepTo, swapped, wayOut, weakThesis, type Attempt } from './rules';
+import { amiss, answerOf, blankOf, cameBack, isSolved, leafed, leftOn, lined, marked, onward, openBoard, rightIn, roomFor, sniff, stepAt, stepTo, swapped, wayOut } from './rules';
 import { BOUQUETS, SHOTS, type Bouquet, type Shot } from './comic';
 import { PARTS } from './likeness';
 import { BOARDS, CARDS, COMIC, DARE, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, KIN, KIN_PER_ROW, LIKENESS, PASSWORD, PATH, PLOTS, RECIPE, RIDDLES, STOLEN, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
@@ -184,24 +183,20 @@ describe('загадки', () => {
 });
 
 describe('дошка', () => {
-  it('приймає версію лише цілою й показує перше слабке місце', () => {
-    const right = answerOf(WHO);
-    expect(weakThesis(WHO, right)).toBe(-1);
-    const wrong: Attempt = right.map((value, i) => (i === 3 ? 'kiv-card' : value));
-    expect([isSolved(WHO, wrong), weakThesis(WHO, wrong)]).toEqual([false, 1]);
-    expect(isWhole(blankOf(WHO))).toBe(false);
+  it('приймає висновок лише разом із папером', () => {
+    expect(isSolved(WHO, answerOf(WHO))).toBe(true);
+    expect(isSolved(WHO, [WHO.answer, ''])).toBe(false);
+    expect(isSolved(WHO, [WHO.answer, 'kiv-exams'])).toBe(false);
   });
 
-  it('правильні висновки й докази справді є на столі, і кожен доказ один раз', () => {
-    for (const board of BOARDS) {
-      for (const { options, answer, proof } of board.theses) {
-        expect(options).toContain(answer);
-        expect(board.proofs).toContain(proof);
-        expect(options[0], 'перший варіант не відповідь').not.toBe(answer);
-      }
-      expect(new Set(board.theses.map(({ proof }) => proof)).size).toBe(board.theses.length);
-      expect(board.questions).toHaveLength(board.theses.length);
-      for (const id of board.proofs) expect(FINDS[id] ?? Object.values(CASES).some(({ findings }) => findings[id]), id).toBeTruthy();
+  it('два короткі кроки: три версії, два папери з цього ж етапу, і на кожну хибну версію є відповідь', () => {
+    for (const { options, answer, nope, proofs, proof, traces } of BOARDS) {
+      expect(options).toHaveLength(3);
+      expect(options).toContain(answer);
+      options.forEach((one, i) => expect(nope[i] === '', one).toBe(one === answer));
+      expect(proofs).toHaveLength(2);
+      expect(proofs).toContain(proof);
+      for (const id of proofs) expect(traces, id).toContain(id);
     }
   });
 

@@ -62,7 +62,7 @@ def wheel_soup():
     w = np.load(OUT / 'wheel.npz'); t = math.radians(32.3); c, s = math.cos(t), math.sin(t); hub, r = float(w['hub']), float(w['radius'])
     turn = lambda p: np.stack([p[:, 0] * c - p[:, 1] * s, p[:, 0] * s + p[:, 1] * c, p[:, 2] + hub], 1)
     out = [turn(w['frame/pos']), turn(w['rotor/pos'])]
-    for i in range(20): a = i / 20 * math.tau; out.append(turn(w['cabin/pos'] + np.array([math.cos(a) * r, 0, math.sin(a) * r])))
+    for i in range(20): a = i / 20 * math.tau + float(w['phase']); out.append(turn(w['cabin/pos'] + np.array([math.cos(a) * r, 0, math.sin(a) * r])))
     return np.concatenate(out)
 
 
@@ -241,7 +241,7 @@ def pack(game):
     q = np.load(OUT / 'props.npz')
     for part in ('treasure', 'stand'): n = len(q[part + '/pos']); one('props/' + part, q[part + '/pos'], q[part + '/nor'], q[part + '/uv'] if part + '/uv' in q else np.zeros((n, 2)), np.zeros((n, 2)), q[part + '/tint'], np.arange(n))
     plants = lambda epoch: [[int(q[0]), *(round(float(v), 2) for v in (q[1], q[3], -q[2], *q[4:]))] for q in np.load(OUT / f'plants-{epoch}.npz')['plants']]
-    pk.write(game / 'city.bin', dict(plants={e: plants(e) for e in ('now', 'then')}, kinds={k: CELL[k] for k in KINDS}, lamps=CITY['lamps'], obstacles=[[[round(v, 1) for v in p] for p in o] for o in CITY['obstacles']], wheel=dict(hub=float(w['hub']), radius=float(w['radius']), yaw=32.3)))
+    pk.write(game / 'city.bin', dict(plants={e: plants(e) for e in ('now', 'then')}, kinds={k: CELL[k] for k in KINDS}, lamps=CITY['lamps'], obstacles=[[[round(v, 1) for v in p] for p in o] for o in CITY['obstacles']], wheel=dict(hub=float(w['hub']), radius=float(w['radius']), phase=float(w['phase']), yaw=32.3)))
     names = [f'light-{t}-{e}' for t in ('near', 'ground') for e in ('now', 'then')]
     for n in names: finish(*n.split('-')[1:])
     for n in ('leaves', 'mask-now', 'mask-then', *names): (game / f'{n}.webp').write_bytes((OUT / f'{n}.webp').read_bytes())

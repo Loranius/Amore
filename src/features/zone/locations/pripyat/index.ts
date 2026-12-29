@@ -67,7 +67,7 @@ export interface CityHeader {
   readonly lamps: readonly (readonly [number, number, number])[];
   /** Контури будинків: x на схід, y на північ. */
   readonly obstacles: readonly (readonly (readonly [number, number])[])[];
-  readonly wheel: { readonly hub: number; readonly radius: number; readonly yaw: number };
+  readonly wheel: { readonly hub: number; readonly radius: number; /** Кут першої кабіни: спиці не дивляться рівно на схід. */ readonly phase: number; readonly yaw: number };
 }
 
 /** Чим укрито ближні будівлі в кожній епосі; назви — ті, що й у `tools/zone_assets`. */
@@ -132,7 +132,7 @@ function buildPripyat(materials: WorldMaterials, pack: Pack<CityHeader>, guide: 
   cabins.setIndex(cabin.index);
   for (const [name, attribute] of Object.entries(cabin.attributes)) cabins.setAttribute(name, attribute);
   cabins.setAttribute('aAngle', new THREE.InstancedBufferAttribute(
-    Float32Array.from({ length: CABINS }, (_, i) => (i / CABINS) * Math.PI * 2), 1));
+    Float32Array.from({ length: CABINS }, (_, i) => (i / CABINS) * Math.PI * 2 + header.wheel.phase), 1));
   cabins.instanceCount = CABINS;
   const frame = pack.geometry('wheel/frame'), spokes = pack.geometry('wheel/rotor');
   for (const epoch of EPOCHS) {
