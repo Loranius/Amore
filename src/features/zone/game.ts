@@ -544,13 +544,16 @@ export class Game {
 
   private async cardKept(id: string): Promise<void> {
     const all = Object.keys(CARDS).every((card) => this.progress.finds.includes(card));
-    await this.say([...CARDS[id]!, ...(all ? [STORY.allCards] : [])]);
+    await this.say([...CARDS[id]!, ...(all ? STORY.allCards : [])]);
+    if (all) this.showPaper('agent-badge', STORY.badge, () => this.setMode('explore'));
   }
 
   private async traceKept(): Promise<void> {
     await this.say(this.plot!.found);
     // Слід можна знайти й раніше за докази: тоді загадка почекає своєї черги.
-    if (this.now.kind === 'riddle') this.openRiddle(this.plot!.riddle);
+    if (this.now.kind === 'riddle') this.openRiddle(this.riddleHere);
+    // Слід без загадки сам відмикає прилад: погляд пливе туди, куди той веде.
+    else if (this.plot!.riddle === null) this.gaze = this.lookFrom(this.point);
   }
 
   /** Провідниця розповідає, стоячи поруч, і гра йде далі. */
@@ -561,12 +564,25 @@ export class Game {
     this.setMode('explore');
   }
 
+  /** Намальований папір на весь екран: бейдж, квиток. */
+  private showPaper(id: string, caption: string, closed: () => void): void {
+    this.hud.card.memory(closeUp(id, this.content.praise), caption, null);
+    this.onPaper = { developed: () => undefined, closed };
+    this.setMode('print');
+  }
+
+  private get riddleHere(): string {
+    const { riddle } = this.plot!;
+    if (riddle === null) throw new Error(`zone: у «${this.place.id}» загадки нема`);
+    return riddle;
+  }
+
   private openRiddle(id: string): void {
     if (this.mode !== 'explore') return;
     this.hud.clearHint();
     this.setMode('riddle');
     const riddle = RIDDLES[id]!;
-    this.hud.riddle.open(id, riddle.kind === 'lock' ? { ...riddle, answer: this.content.date } : riddle, this.content);
+    this.hud.riddle.open(id, riddle.kind === 'lock' ? { ...riddle, answer: this.content.date } : riddle.kind === 'atoms' ? { ...riddle, answer: this.content.atoms } : riddle, this.content);
   }
 
   private postponeRiddle(): void {
@@ -710,10 +726,16 @@ export class Game {
       },
       closed: () => {
         this.setMode('explore');
-        if (!inFinale) void this.travel(FINALE.id);
+        if (!inFinale) void this.ownKept();
       },
     };
     this.hud.card.rubbing(this.ownUrl!, this.content.ownCaption, inFinale ? UI.closePrint : DARKROOM.square, true);
+  }
+
+  /** Останній доказ: портрет місяця, на якому обличчя нарешті видно. Хто портретів не бачив, їде на площу одразу. */
+  private async ownKept(): Promise<void> {
+    if (this.progress.finds.includes('dyt-portraits')) await this.say(DARKROOM.portrait);
+    await this.travel(FINALE.id);
   }
 
   private setOwn(frame: Blob): void {
@@ -766,6 +788,12 @@ export class Game {
     this.hud.clearHint();
     this.gaze = this.lookAtGuide();
     this.setMode('talk');
+    await this.hud.talk(FINALE_WORDS.debt);
+    this.showPaper('fin-ticket', FINALE_WORDS.ticket, () => void this.readLetter());
+  }
+
+  private async readLetter(): Promise<void> {
+    this.setMode('talk');
     await this.hud.talk(FINALE_WORDS.before);
     this.openLetter();
   }
@@ -796,7 +824,7 @@ export class Game {
     await this.hud.talk([...this.finding(target.id).after, ...(kind === 'trace' ? this.plot!.quest : []), ...(board ? [board.bare] : [])]);
     this.setMode('explore');
     if (board) this.openRiddle(board.id);
-    else if (kind === 'riddle') this.openRiddle(this.plot!.riddle);
+    else if (kind === 'riddle') this.openRiddle(this.riddleHere);
     else if (this.waiting) this.hud.hint(WAITING.ended, 9);
   }
 
@@ -822,7 +850,7 @@ export class Game {
     this.idle = 0;
     const step = this.now;
     if (step.kind === 'riddle') {
-      if (asked) this.openRiddle(this.plot!.riddle);
+      if (asked) this.openRiddle(this.riddleHere);
       return;
     }
     if (step.kind === 'trace' && this.asked < 3) {
@@ -929,7 +957,8 @@ export class Game {
       entries.splice(-1, 0, { kind: 'trace', found: traced ? { title, note: withPraise(note, this.content.praise) } : null });
     }
     const cards = Object.keys(CARDS);
-    this.hud.setCase(CASES[this.place.id].title, entries, plot && STORY.bet(cards.filter((id) => this.progress.finds.includes(id)).length, cards.length));
+    const here = this.finds.some(({ id, kind }) => kind === 'card' && this.progress.finds.includes(id));
+    this.hud.setCase(CASES[this.place.id].title, entries, plot && STORY.bet(cards.filter((id) => this.progress.finds.includes(id)).length, cards.length, here));
     const places = this.reachable(FINALE) || this.place === FINALE ? [...PLACES, FINALE] : PLACES;
     this.hud.setPlaces(places.map((place) => ({
       id: place.id,
@@ -951,7 +980,7 @@ export class Game {
       return this.progress.letter ? { small: FINALE_WORDS.againSmall, strong: FINALE_WORDS.again, go: () => { if (this.mode === 'explore') this.openLetter(); } } : null;
     }
     if (this.now.kind === 'riddle') {
-      const id = this.plot!.riddle;
+      const id = this.riddleHere;
       return { small: STORY.riddle, strong: RIDDLES[id]!.title, go: () => this.openRiddle(id) };
     }
     if (!isClosed(this.place, this.progress)) return null;

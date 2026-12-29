@@ -10,7 +10,7 @@ describe('місця для фото', () => {
   it('ті самі, що чекає гра, і відкриваються разом зі своєю справою', () => {
     const { memories, roll } = placeholders();
     expect(Object.keys(FRAME_STAGE).filter((id) => !id.startsWith('word-') && !id.startsWith('kin-'))).toEqual([...memories.keys(), ...roll.map(({ id }) => id), OWN_FRAME]);
-    expect(CAPTION_ONLY).toEqual(['word-praise', 'word-date', OWN_FRAME]);
+    expect(CAPTION_ONLY).toEqual(['word-praise', 'word-date', 'word-pet', OWN_FRAME]);
     for (const { stage, targets } of PLACES) for (const id of targets.filter((target) => memories.has(target))) expect(FRAME_STAGE[id], id).toBe(stage);
     for (const { id } of [...roll, { id: OWN_FRAME }]) expect(FRAME_STAGE[id], id).toBe(FINALE.stage);
   });
@@ -19,7 +19,7 @@ describe('місця для фото', () => {
     const rows = [{ id: 'rea-perfume', photo_path: 'x', caption: 'вечір' }, { id: 'lis-cream', photo_path: 'y', caption: 'ранок' }];
     expect(framesFor(0, rows)).toEqual([]);
     expect(framesFor(1, rows)).toEqual([{ id: 'dyt-kit', photo_path: null, caption: '' }, rows[1], { id: 'kiv-laser', photo_path: null, caption: '' }, { id: 'word-praise', photo_path: null, caption: '' }, ...[1, 2, 3, 4, 5, 6].map((n) => ({ id: `kin-${n}`, photo_path: null, caption: '' }))]);
-    expect(framesFor(3, rows)).toHaveLength(22);
+    expect(framesFor(3, rows)).toHaveLength(23);
   });
 });
 

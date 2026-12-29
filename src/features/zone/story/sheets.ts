@@ -2,7 +2,7 @@
 import type * as THREE from 'three';
 import { age, fingerprint, HAND, lines, sheet } from '../locations/papers';
 import { drawPortrait, HAIRS } from './portraits';
-import { CREAM_NOTE, DRAWER_NOTE, EXAMS, PATH, TICKET, withPraise } from './words';
+import { COURSEWORK, CREAM_NOTE, DRAWER_NOTE, EXAMS, PATH, ROUTE, ROUTE_NOTES, TICKET, WALL_LOOKS, WALL_NOTE, withPraise } from './words';
 
 const INK = '#26221d', PEN = '#1d3f8c', RED = '#a8323a';
 
@@ -150,6 +150,140 @@ function ticket(): THREE.CanvasTexture {
   });
 }
 
+function folder(): THREE.CanvasTexture {
+  return sheet(720, 900, (c) => {
+    c.fillStyle = '#c9a875';
+    c.fillRect(0, 0, 720, 900);
+    c.fillStyle = 'rgb(70 40 10 / .16)';
+    c.fillRect(0, 0, 40, 900);
+    c.fillStyle = '#f2ead2';
+    c.fillRect(84, 54, 592, 214);
+    c.textAlign = 'center';
+    lines(c, 380, 560, [[COURSEWORK.title, 74, 134, INK], [COURSEWORK.subject, 66, 216, INK]]);
+    c.textAlign = 'left';
+    const below = written(c, COURSEWORK.hers, 84, 344, 592, 58, RED);
+    written(c, COURSEWORK.his, 84, below + 20, 592, 58);
+    age(c, 720, 900, [[0.86, 0.9, 0.24], [0.2, 0.7, 0.14]]);
+  });
+}
+
+/** Половинка розкладу: дві пересадки, починаючи з `from`; край, де розірвано, — зубцями. */
+function half(from: 0 | 2): THREE.CanvasTexture {
+  return sheet(720, 900, (c) => {
+    c.fillStyle = '#efe6cc';
+    c.fillRect(0, 0, 720, 900);
+    c.fillStyle = '#33506e';
+    c.fillRect(0, from ? 60 : 0, 720, 122);
+    c.textAlign = 'center';
+    lines(c, 360, 660, [[from ? 'РОЗКЛАД. ДАЛІ' : 'РОЗКЛАД. ДОРОГА ДО Б.', 84, from ? 148 : 90, '#f3ecd8']]);
+    c.textAlign = 'left';
+    ROUTE.legs.slice(from, from + 2).forEach(({ name, minutes, times }, i) => {
+      const y = (from ? 252 : 200) + i * 204;
+      lines(c, 48, 440, [[name, 58, y, INK]], 700);
+      c.textAlign = 'right';
+      lines(c, 672, 170, [[minutes === 120 ? '2 год' : `${minutes} хв`, 54, y, '#5b6673']]);
+      c.textAlign = 'left';
+      times.forEach((time, at) => lines(c, 48 + at * 160, 150, [[time, 60, y + 76, INK]]));
+      c.fillStyle = 'rgb(60 44 24 / .3)';
+      c.fillRect(48, y + 104, 624, 2);
+    });
+    written(c, ROUTE_NOTES[from ? 1 : 0], 48, from ? 690 : 650, 624, from ? 56 : 62);
+    // Рваний край: на другій половинці зверху, на першій знизу.
+    c.fillStyle = '#8f7a52';
+    c.beginPath();
+    const edge = from ? 0 : 900, deep = from ? 1 : -1;
+    c.moveTo(0, edge);
+    for (let i = 0; i <= 18; i += 1) c.lineTo(i * 40, edge + deep * (i % 2 ? 40 : 12 + (i % 3) * 8));
+    c.lineTo(720, edge);
+    c.closePath();
+    c.fill();
+    age(c, 720, 900, [[0.9, 0.5, 0.22]]);
+  });
+}
+
+/** Стіна в ательє: три в ряд, як і в загадці. */
+function wall(): THREE.CanvasTexture {
+  return sheet(880, 1100, (c) => {
+    c.fillStyle = '#e6d9b8';
+    c.fillRect(0, 0, 880, 1100);
+    WALL_LOOKS.forEach((look, i) => {
+      const x = 74 + (i % 3) * 262, y = 34 + Math.floor(i / 3) * 228;
+      c.fillStyle = '#fbf6ea';
+      c.fillRect(x, y, 208, 216);
+      c.save();
+      c.beginPath();
+      c.rect(x + 8, y + 8, 192, 200);
+      c.clip();
+      drawPortrait(c, look.hair, x + 8, y + 4, 192, look);
+      c.restore();
+    });
+    written(c, WALL_NOTE, 74, 984, 740, 48);
+    age(c, 880, 1100, [[0.92, 0.06, 0.2], [0.06, 0.94, 0.18]]);
+  });
+}
+
+/** Квиток, якого вони так і не купили. */
+function wheelTicket(): THREE.CanvasTexture {
+  return sheet(720, 900, (c) => {
+    c.fillStyle = '#f3e3b8';
+    c.fillRect(0, 0, 720, 900);
+    c.strokeStyle = RED;
+    c.lineWidth = 8;
+    c.strokeRect(34, 34, 652, 832);
+    c.textAlign = 'center';
+    lines(c, 360, 580, [['КОЛЕСО ОГЛЯДУ', 104, 146, RED]]);
+    const x = 360, y = 390, r = 180;
+    c.lineWidth = 7;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.moveTo(x - 110, y + 250); c.lineTo(x, y); c.lineTo(x + 110, y + 250);
+    for (let i = 0; i < 6; i += 1) {
+      const turn = (i * Math.PI) / 6;
+      c.moveTo(x - Math.cos(turn) * r, y - Math.sin(turn) * r);
+      c.lineTo(x + Math.cos(turn) * r, y + Math.sin(turn) * r);
+    }
+    c.stroke();
+    for (let i = 0; i < 12; i += 1) {
+      const turn = (i * Math.PI) / 6;
+      c.fillStyle = i === 9 ? RED : '#d9a53c';
+      c.beginPath();
+      c.arc(x + Math.cos(turn) * r, y + Math.sin(turn) * r, i === 9 ? 30 : 20, 0, Math.PI * 2);
+      c.fill();
+    }
+    lines(c, 360, 580, [['На двох', 96, 736, INK], ['Дійсний завжди', 72, 820, PEN]]);
+    age(c, 720, 900, [[0.9, 0.92, 0.18]]);
+  });
+}
+
+/** Бейдж за всі візитки: підпис агента, лапа провідниці й молот, який таки зрушив. */
+function badge(): THREE.CanvasTexture {
+  return sheet(720, 900, (c) => {
+    c.fillStyle = '#fbfaf4';
+    c.fillRect(0, 0, 720, 900);
+    c.fillStyle = '#1b2430';
+    c.fillRect(0, 0, 720, 250);
+    c.fillStyle = '#d8d2c2';
+    c.beginPath(); c.roundRect(290, 34, 140, 26, 13); c.fill();
+    c.textAlign = 'center';
+    lines(c, 360, 640, [['СЛІДЧА ЗОНИ', 132, 196, '#f0b454'], ['Допуск: усюди', 84, 356, INK], ['Візиток знайдено: усі', 56, 432, '#5b6673']]);
+    // Молот: важкий прямокутник і коротке руків'я.
+    c.save();
+    c.translate(200, 560);
+    c.rotate(-0.42);
+    c.fillStyle = '#7b5a36'; c.fillRect(-13, 20, 26, 150);
+    c.fillStyle = '#7d8790'; c.fillRect(-88, -62, 176, 92);
+    c.fillStyle = '#aab3ba'; c.fillRect(-88, -62, 176, 22);
+    c.fillStyle = '#4f585f'; c.fillRect(-88, -62, 14, 92); c.fillRect(74, -62, 14, 92);
+    c.restore();
+    c.fillStyle = '#c27737';
+    c.beginPath(); c.ellipse(520, 628, 54, 44, 0, 0, Math.PI * 2); c.fill();
+    for (const [dx, dy] of [[-62, -46], [-24, -82], [24, -82], [62, -46]] as const) { c.beginPath(); c.ellipse(520 + dx, 628 + dy, 18, 25, dx / 160, 0, Math.PI * 2); c.fill(); }
+    c.textAlign = 'left';
+    written(c, 'Молот підняла. Засвідчую. Агент К.', 60, 806, 620, 62);
+    age(c, 720, 900, [[0.94, 0.94, 0.1]]);
+  });
+}
+
 /** Візитка: темний костюм, краватка й більше нічого. */
 function agentCard(): THREE.CanvasTexture {
   return sheet(480, 304, (c) => {
@@ -178,6 +312,12 @@ export function drawFind(id: string, praise: string): THREE.CanvasTexture {
     case 'kva-note': return lined(DRAWER_NOTE, false);
     case 'laz-ticket': return ticket();
     case 'kiv-exams': return exams();
+    case 'shc-folder': return folder();
+    case 'noh-half': return half(0);
+    case 'rea-half': return half(2);
+    case 'lab-wall': return wall();
+    case 'fin-ticket': return wheelTicket();
+    case 'agent-badge': return badge();
     default: return agentCard();
   }
 }

@@ -153,6 +153,7 @@ function buildLabor(materials: WorldMaterials, pack: Pack<LaborHeader>, guide: P
       const { x: dx, z: dz } = stage.dog.position;
       stage.dog.goTo(place.x, place.z, instant, instant ? [] : doorways({ x: dx, z: dz }, place));
     },
+    leave: (sheets) => stage.leave(sheets),
     setMist: (share) => stage.setMist(share),
     dispose: () => stage.dispose(),
   };

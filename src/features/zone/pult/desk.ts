@@ -22,6 +22,8 @@ export interface Slot {
 }
 
 export const SLOTS: readonly Slot[] = Object.entries(FRAME_STAGE).map(([id, stage]) => {
+  if (id === 'lab-developer') return { id, stage, title: 'Плівка з конверта: ви двоє', where: 'Фотоательє. З плівки, де двоє без облич, проступає ваше фото' };
+  if (id === 'word-pet') return { id, stage, title: 'Пароль з елементів', where: 'Щит керування. Як ти її звеш, хімічними символами через пропуск, наприклад Ni Ca' };
   const place = PLACES.find(({ targets }) => targets.includes(id));
   if (place) return { id, stage, title: CASES[place.id].findings[id]!.title, where: CASES[place.id].place };
   if (id === 'own-frame') return { id, stage, title: 'Її власний кадр', where: 'Фото додається в грі, тут лише підпис' };

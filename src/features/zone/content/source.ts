@@ -38,6 +38,8 @@ export interface ZoneContent {
   readonly kin: readonly Kin[];
   /** Чотири цифри: день і місяць, з якого вони разом. */
   readonly date: string;
+  /** Як він її зве, хімічними символами; завжди складається з полиці. */
+  readonly atoms: readonly string[];
 }
 
 export interface Opened {
@@ -88,6 +90,7 @@ export const placeholders = (): ZoneContent => ({
   ownCaption: 'Тут буде підпис до останнього кадру.',
   praise: 'Гарна картка!',
   date: '0101',
+  atoms: ['Ni', 'Ca'],
   kin: ['Мама', 'Тато', 'Бабуся', 'Дідусь', 'Тітка', 'Дядько'].map((name, i) => ({ id: `kin-${i + 1}`, name, photo: null })),
   letter: {
     greeting: 'Тут буде звертання.',

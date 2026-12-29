@@ -3,19 +3,23 @@ import { CASES } from '../content/cases';
 import { EMPTY_PROGRESS, type Progress } from '../core/save';
 import { PLACES } from '../locations';
 import * as dytiatky from '../locations/dytiatky/layout';
+import * as shchyt from '../locations/shchyt/layout';
+import * as noha from '../locations/noha/layout';
+import * as reaktor from '../locations/reaktor/layout';
+import * as labor from '../locations/labor/layout';
 import * as kivsh from '../locations/kivsh/layout';
 import * as kvartyra from '../locations/kvartyra/layout';
 import * as lazurnyi from '../locations/lazurnyi/layout';
 import * as lis from '../locations/lis/layout';
 import * as pripyat from '../locations/pripyat/layout';
 import { FINDS_AT } from './finds';
-import { answerOf, blankOf, isSolved, isWhole, later, leftOn, onward, openBoard, roomFor, sniff, stepAt, stepTo, swapped, wayOut, weakThesis, type Attempt } from './rules';
-import { BOARDS, CARDS, DARE, DRAWER, EXAMS, FINDS, HOUR, KIN, KIN_PER_ROW, PATH, PLOTS, RECIPE, RIDDLES, WHO, YARD } from './words';
+import { answerOf, blankOf, faultIn, isSolved, isWhole, later, leftOn, marked, onward, openBoard, rightIn, roomFor, sniff, stepAt, stepTo, swapped, wayOut, weakThesis, type Attempt } from './rules';
+import { BOARDS, CARDS, DARE, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, HOUR, KIN, KIN_PER_ROW, PASSWORD, PATH, PLOTS, RECIPE, RIDDLES, ROUTE, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
 
 interface Seat { readonly row: number; readonly column: number }
 
 const at = (change: Partial<Progress>): Progress => ({ ...EMPTY_PROGRESS, ...change });
-const LAYOUTS = { dytiatky, lis, kivsh, pripyat, kvartyra, lazurnyi } as const;
+const LAYOUTS = { dytiatky, lis, kivsh, pripyat, kvartyra, lazurnyi, shchyt, noha, reaktor, labor } as const;
 
 /** Усі перестановки: щоб довести, що відповідь одна. */
 const orders = (ids: readonly string[]): string[][] =>
@@ -23,7 +27,7 @@ const orders = (ids: readonly string[]): string[][] =>
 
 describe('загадки', () => {
   it('жодна не розгадана від початку, а відповідь підходить', () => {
-    for (const riddle of Object.values(RIDDLES).map((one) => (one.kind === 'lock' ? { ...one, answer: '0101' } : one))) {
+    for (const riddle of Object.values(RIDDLES).map((one) => (one.kind === 'lock' ? { ...one, answer: '0101' } : one.kind === 'atoms' ? { ...one, answer: ['Ni', 'Ca'] } : one))) {
       expect(isSolved(riddle, blankOf(riddle)), riddle.title).toBe(false);
       if (riddle.kind !== 'park' && riddle.kind !== 'trail') expect(isSolved(riddle, answerOf(riddle)), riddle.title).toBe(true);
       expect(new Set(riddle.hints).size).toBe(3);
@@ -117,6 +121,37 @@ describe('загадки', () => {
     expect(DRAWER.hints[2]).toContain('{date}');
   });
 
+  it('пароля в коді нема, а зі сховища береться лише те, що складається з полиці', () => {
+    expect(PASSWORD.answer).toEqual([]);
+    expect(PASSWORD.hints[2]).toContain('{atoms}');
+    expect(symbolsOf(' Ni  Ca ')).toEqual(['Ni', 'Ca']);
+    for (const wrong of ['', 'Ni', 'ni ca', 'Ni Ni', 'Ni Xx', 'toString Ni', 'Ni Ca K O S La']) expect(symbolsOf(wrong), wrong).toEqual([]);
+    const numbers = Object.values(ELEMENTS).map(({ number }) => number);
+    expect(new Set(numbers).size).toBe(numbers.length);
+  });
+
+  it('дорога: з усіх 256 способів без вади рівно один', () => {
+    const [a, b, c, d] = ROUTE.legs.map(({ times }) => times) as [readonly string[], readonly string[], readonly string[], readonly string[]];
+    const ways = a.flatMap((one) => b.flatMap((two) => c.flatMap((three) => d.map((four) => [one, two, three, four]))));
+    expect(ways).toHaveLength(256);
+    expect(ways.filter((way) => faultIn(ROUTE, way) === null)).toEqual([ROUTE.answer]);
+    expect(faultIn(ROUTE, ['12:15', '12:50', '15:00', '16:20'])).toEqual({ kind: 'missed', leg: 1 });
+    expect(faultIn(ROUTE, ['12:15', '13:05', '16:05', '16:50'])).toEqual({ kind: 'late' });
+    expect(faultIn(ROUTE, ['11:00', '11:50', '14:05', '15:15'])).toEqual({ kind: 'early' });
+  });
+
+  it('Б. — рівно ті, хто крутить пасмо, і щоразу з іншою зачіскою', () => {
+    const hers = WALL_LOOKS.flatMap(({ pose }, i) => (pose === 'twist' ? [i] : []));
+    expect(hers).toEqual(FACES.answer);
+    expect(new Set(hers.map((i) => WALL_LOOKS[i]!.hair)).size).toBe(4);
+    let attempt = blankOf(FACES);
+    for (const item of [10, 0, 1, 6]) attempt = marked(attempt, item);
+    expect(attempt).toEqual(['0', '1', '6', '10']);
+    expect([rightIn(FACES, attempt), isSolved(FACES, attempt)]).toEqual([3, false]);
+    expect(isSolved(FACES, marked(marked(attempt, 0), 8))).toBe(true);
+    expect(isSolved(FACES, WALL_LOOKS.map((_, i) => String(i)))).toBe(false);
+  });
+
   it('два фото міняються місцями', () => {
     expect(swapped(['а', 'б', 'в'], 0, 2)).toEqual(['в', 'б', 'а']);
   });
@@ -153,6 +188,13 @@ describe('дошка', () => {
     expect(openBoard(BOARDS, PLACES, { ...all, solved: ['who'] })).toBeNull();
   });
 
+  it('остання чекає всіх чотирьох вечірніх слідів', () => {
+    const evening = PLACES.filter(({ stage }) => stage === 3).flatMap(({ targets }) => targets);
+    const all = at({ memories: evening, finds: WHERE.traces });
+    expect(openBoard(BOARDS, PLACES, all)).toBe(WHERE);
+    expect(openBoard(BOARDS, PLACES, { ...all, finds: WHERE.traces.slice(1) })).toBeNull();
+  });
+
   it('старому прогресу без слідів її не показують', () => {
     expect(openBoard(BOARDS, PLACES, at({ memories: morning }))).toBeNull();
   });
@@ -167,8 +209,14 @@ describe('хід справи', () => {
     expect(step({})).toEqual({ kind: 'target', id: 'dyt-permit' });
     expect(step({ memories: clues })).toEqual({ kind: 'trace' });
     expect(step({ memories: clues, finds: [plot.trace] })).toEqual({ kind: 'riddle' });
-    expect(step({ memories: clues, finds: [plot.trace], solved: [plot.riddle] })).toEqual({ kind: 'target', id: 'dyt-kit' });
+    expect(step({ memories: clues, finds: [plot.trace], solved: [plot.riddle!] })).toEqual({ kind: 'target', id: 'dyt-kit' });
     expect(step({ memories: [...clues, 'dyt-kit'] })).toEqual({ kind: 'done' });
+  });
+
+  it('слід без загадки сам відмикає артефакт', () => {
+    const step = (finds: readonly string[]) => stepAt(noha.TARGETS, PLOTS.noha!, at({ memories: ['noh-card', 'noh-recipe'], finds }));
+    expect(step([])).toEqual({ kind: 'trace' });
+    expect(step(['noh-half'])).toEqual({ kind: 'target', id: 'noh-cream' });
   });
 
   it('слід, знятий завчасно, черги не ламає, а місце без сюжету йде як раніше', () => {
@@ -195,6 +243,13 @@ describe('сліди й візитки', () => {
           expect((dx * Math.sin(turn[1]) + dz * Math.cos(turn[1])) / far, id).toBeGreaterThan(0.6);
         }
       }
+    }
+  });
+
+  it('кожна загадка місця існує', () => {
+    for (const { riddle, solved } of Object.values(PLOTS)) {
+      if (riddle === null) expect(solved).toEqual([]);
+      else expect(RIDDLES[riddle], riddle).toBeDefined();
     }
   });
 

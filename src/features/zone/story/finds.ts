@@ -5,6 +5,7 @@ import type { Spot } from '../core/look';
 import dytiatky from '../locations/dytiatky/places.json';
 import kivsh from '../locations/kivsh/places.json';
 import lis from '../locations/lis/places.json';
+import reaktor from '../locations/reaktor/places.json';
 import { ahead, facing } from '../locations/plan';
 
 export interface Find {
@@ -34,6 +35,8 @@ const GATE_YAW = Math.atan2(0.84, 0.54), WAGON_YAW = facing(kivsh.door, kivsh.po
 /** Каса біля колеса: глуха стіна поруч із віконцем. */
 const KIOSK_YAW = Math.atan2(-0.84, 0.54);
 const EAST = Math.PI / 2;
+/** Червоний автомат біля машзалу: бік, повернутий до стенда. */
+const SODA_YAW = Math.atan2(-0.97, -0.24);
 
 export const FINDS_AT: Readonly<Partial<Record<PlaceId, readonly Find[]>>> = {
   dytiatky: [
@@ -59,5 +62,21 @@ export const FINDS_AT: Readonly<Partial<Record<PlaceId, readonly Find[]>>> = {
   lazurnyi: [
     { id: 'laz-ticket', kind: 'trace', at: { x: 17, y: 1.52, z: 0.325 }, size: [0.36, 0.45], turn: [0, 0, 0.04], reach: 3, sees: ['windows'] },
     { id: 'laz-agent', kind: 'card', at: { x: 33.98, y: 1.52, z: 13.5 }, size: [0.3, 0.19], turn: [0, -EAST, -0.06], reach: 3.4, sees: ['tower'] },
+  ],
+  shchyt: [
+    { id: 'shc-folder', kind: 'trace', at: { x: 7.8, y: 1.74, z: -3.43 }, size: [0.48, 0.6], turn: [0, Math.PI, -0.03], reach: 3, sees: ['end'] },
+    { id: 'shc-agent', kind: 'card', at: { x: 0.02, y: 1.5, z: -4.23 }, size: [0.26, 0.165], turn: [0, Math.PI, 0.05], reach: 4, sees: ['middle'] },
+  ],
+  noha: [
+    { id: 'noh-half', kind: 'trace', at: { x: 5.97, y: 1.62, z: -16.3 }, size: [0.56, 0.7], turn: [0, -EAST, 0.03], reach: 5, sees: ['pipes'] },
+    { id: 'noh-agent', kind: 'card', at: { x: 2.7, y: 1.5, z: -23.97 }, size: [0.3, 0.19], turn: [0, 0, -0.05], reach: 3, sees: ['mouth'] },
+  ],
+  reaktor: [
+    { id: 'rea-half', kind: 'trace', at: { x: -10.47, y: 1.3, z: -35.42 }, size: [0.52, 0.65], turn: [0, SODA_YAW, 0.02], reach: 10, sees: ['annex'] },
+    { id: 'rea-agent', kind: 'card', at: { x: -12.12, y: 0.42, z: -36.67 }, size: [0.4, 0.253], turn: [0, facing([-12.2, 36.6], reaktor.points.south), 0.06], reach: 8, sees: ['annex'] },
+  ],
+  labor: [
+    { id: 'lab-wall', kind: 'trace', at: { x: 1.36, y: 1.62, z: -4.375 }, size: [0.88, 1.1], turn: [0, 0, 0.01], reach: 3.2, sees: ['salon', 'studio'] },
+    { id: 'lab-agent', kind: 'card', at: { x: 4.24, y: 1.5, z: -4.725 }, size: [0.26, 0.165], turn: [0, Math.PI, -0.07], reach: 2.4, sees: ['enlarger'] },
   ],
 };

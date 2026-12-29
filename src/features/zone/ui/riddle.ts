@@ -1,9 +1,10 @@
 // Аркуш загадки: стенд рідних, баночки, майданчик автошколи, доріжка парком,
-// стрілки, замок і дошка розслідування. Спроба живе, доки жива сторінка: відклала — повернулась до того ж.
+// стрілки, замок, елементи, пересадки, портрети й дошка розслідування. Спроба живе, доки жива сторінка: відклала — повернулась до того ж.
 import { CASES } from '../content/cases';
 import type { ZoneContent } from '../content/source';
-import { blankOf, isSolved, isWhole, later, leftOn, NOTHING, onward, roomFor, sniff, stepTo, swapped, wayOut, weakThesis, type Attempt, type Drive, type Park, type Trail } from '../story/rules';
-import { BOARDS, FINDS, HOUR, JARS, KIN, STORY, withNames, type AnyRiddle } from '../story/words';
+import { drawPortrait } from '../story/portraits';
+import { blankOf, faultIn, isSolved, isWhole, later, leftOn, marked, NOTHING, onward, rightIn, roomFor, sniff, stepTo, swapped, wayOut, weakThesis, type Attempt, type Drive, type Park, type Trail } from '../story/rules';
+import { BOARDS, ELEMENTS, FINDS, HOUR, JARS, KIN, STORY, WALL_LOOKS, withNames, type AnyRiddle } from '../story/words';
 import { button, element } from './dom';
 
 export interface RiddleHandlers {
@@ -11,6 +12,8 @@ export interface RiddleHandlers {
   onSolved(id: string, aside: string | null): void;
   onRiddleLater(): void;
 }
+
+type Words = Pick<ZoneContent, 'kin' | 'date' | 'atoms'>;
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -33,7 +36,7 @@ export class RiddleSheet {
   /** Майданчик: скільки ходів зроблено. */
   private readonly moves = new Map<string, number>();
   private shown: Drive | null = null;
-  private words: Pick<ZoneContent, 'kin' | 'date'> = { kin: [], date: '' };
+  private words: Words = { kin: [], date: '', atoms: [] };
   private id = '';
   private riddle!: AnyRiddle;
   private attempt: Attempt = [];
@@ -51,7 +54,7 @@ export class RiddleSheet {
     this.root.append(this.sheet);
   }
 
-  open(id: string, riddle: AnyRiddle, words: Pick<ZoneContent, 'kin' | 'date'>): void {
+  open(id: string, riddle: AnyRiddle, words: Words): void {
     this.words = words;
     this.shown = null;
     this.id = id;
@@ -110,7 +113,13 @@ export class RiddleSheet {
       const { placed, astray } = sniff(riddle, attempt);
       this.say(STORY.sniffed(placed, astray));
     } else if (riddle.kind === 'recipe') this.say(STORY.jarsLeft, true);
-    else if (riddle.kind !== 'park' && riddle.kind !== 'trail') this.say(isWhole(attempt) ? STORY.wrong[riddle.kind] : STORY.notWhole, true);
+    else if (riddle.kind === 'pick') this.say(attempt.length === riddle.answer.length ? STORY.recognised(rightIn(riddle, attempt)) : STORY.markFour, true);
+    else if (!isWhole(attempt)) this.say(STORY.notWhole, true);
+    else if (riddle.kind === 'atoms') this.say(STORY.noAnswer, true);
+    else if (riddle.kind === 'timetable') {
+      const fault = faultIn(riddle, attempt);
+      if (fault) this.say(fault.kind === 'missed' ? STORY.missed(riddle.legs[fault.leg]!.name) : STORY[fault.kind], true);
+    } else if (riddle.kind !== 'park' && riddle.kind !== 'trail') this.say(STORY.wrong[riddle.kind], true);
   }
 
   /** Те, що пересувають руками, звіряє себе саме: головна кнопка там лише починає спочатку. */
@@ -157,13 +166,13 @@ export class RiddleSheet {
     this.table.dataset.kind = riddle.kind;
     // Перемальовуємо цілком: фокус повертаємо на ту саму кнопку.
     const focused = [...this.table.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
-    this.table.replaceChildren(...{ order: () => this.order(), recipe: () => this.recipe(), park: () => this.park(), trail: () => this.trail(), clock: () => this.clock(), lock: () => this.lock(), board: () => this.board() }[riddle.kind]());
+    this.table.replaceChildren(...{ order: () => this.order(), recipe: () => this.recipe(), park: () => this.park(), trail: () => this.trail(), clock: () => this.clock(), lock: () => this.lock(), atoms: () => this.atoms(), timetable: () => this.timetable(), pick: () => this.faces(), board: () => this.board() }[riddle.kind]());
     if (focused >= 0) this.table.querySelectorAll('button')[focused]?.focus({ preventScroll: true });
   }
 
   private names(): ReadonlyMap<string, string> {
-    const { kin, date } = this.words;
-    return new Map([...kin.map(({ id, name }) => [id, name] as const), ['date', date]]);
+    const { kin, date, atoms } = this.words;
+    return new Map([...kin.map(({ id, name }) => [id, name] as const), ['date', date], ['atoms', atoms.join(', ')]]);
   }
 
   private order(): HTMLElement[] {
@@ -391,6 +400,63 @@ export class RiddleSheet {
     return [dials];
   }
 
+  private atoms(): HTMLElement[] {
+    const { riddle, attempt } = this;
+    if (riddle.kind !== 'atoms') return [];
+    const row = element('div', 'zone-recipe');
+    row.style.setProperty('--slots', String(attempt.length));
+    attempt.forEach((symbol, i) => {
+      const slot = button(symbol === NOTHING ? '' : 'is-set', symbol === NOTHING ? `Місце ${i + 1}, порожнє` : `Прибрати: ${symbol}, ${ELEMENTS[symbol]!.name}`, '', () => this.put(i, NOTHING));
+      slot.disabled = symbol === NOTHING;
+      slot.append(symbol === NOTHING ? element('span', '', `${i + 1}`) : atom(symbol));
+      row.append(slot);
+    });
+    const shelf = element('div', 'zone-elements');
+    shelf.append(...riddle.shelf.map((symbol) => {
+      const pick = button('', `${symbol}, ${ELEMENTS[symbol]!.name}`, '', () => this.put(attempt.indexOf(NOTHING), symbol));
+      pick.disabled = attempt.includes(symbol) || isWhole(attempt);
+      pick.append(atom(symbol));
+      return pick;
+    }));
+    return [row, shelf];
+  }
+
+  private timetable(): HTMLElement[] {
+    const { riddle, attempt } = this;
+    if (riddle.kind !== 'timetable') return [];
+    return riddle.legs.map(({ name, minutes, times }, i) => {
+      const leg = element('section', 'zone-leg');
+      const chosen = attempt[i]!;
+      const head = element('p', '');
+      head.append(element('strong', '', name), element('span', '', chosen === NOTHING ? `${minutes === 120 ? '2 год' : `${minutes} хв`} у дорозі` : STORY.arrives(later(chosen, minutes))));
+      const row = element('div', '');
+      row.append(...times.map((time) => {
+        const pick = button(time === chosen ? 'is-on' : '', `${name}, ${STORY.leaves.toLowerCase()} ${time}`, time, () => this.put(i, time));
+        pick.setAttribute('aria-pressed', String(time === chosen));
+        return pick;
+      }));
+      leg.append(head, row);
+      return leg;
+    });
+  }
+
+  private faces(): HTMLElement[] {
+    const { attempt } = this;
+    const wall = element('div', 'zone-kin zone-faces');
+    wall.append(...WALL_LOOKS.map((look, i) => {
+      const on = attempt.includes(String(i));
+      const card = button(on ? 'is-held' : '', STORY.portrait(i + 1), '', () => this.change(marked(attempt, i)));
+      card.setAttribute('aria-pressed', String(on));
+      const canvas = element('canvas', '');
+      canvas.width = 240;
+      canvas.height = 300;
+      drawPortrait(canvas.getContext('2d')!, look.hair, 0, 0, 240, look);
+      card.append(canvas);
+      return card;
+    }));
+    return [wall];
+  }
+
   private get questions(): readonly string[] {
     return BOARDS.find(({ id }) => id === this.id)?.questions ?? [];
   }
@@ -424,6 +490,14 @@ export class RiddleSheet {
       return card;
     });
   }
+}
+
+/** Клітинка таблиці елементів. */
+function atom(symbol: string): HTMLElement {
+  const { number, name } = ELEMENTS[symbol]!;
+  const box = element('span', 'zone-atom');
+  box.append(element('small', '', String(number)), element('b', '', symbol), element('i', '', name));
+  return box;
 }
 
 /** Баночка: колір і назва — кольору самого не досить. */

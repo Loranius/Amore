@@ -2,6 +2,7 @@
 // хвилин; фото одразу лягають на диск телефона, тож далі адреси не потрібні, а
 // без зв'язку гра бере те, що вже привезла.
 import type { KeyValueStore, Progress } from '../core/save';
+import { symbolsOf } from '../story/words';
 import * as deviceDisk from './disk';
 import { loadPass, savePass, withLink, type Pass } from './pass';
 import { Refused, send as sendToServer } from './server';
@@ -53,6 +54,7 @@ export function contentOf(opening: Opening, photos: ReadonlyMap<string, string>)
     praise: words('word-praise') || blank.praise,
     // Щось інше за чотири цифри замок не відімкне нічим, тож лишається заглушка.
     date: /^\d{4}$/.test(words('word-date')) ? words('word-date') : blank.date,
+    atoms: symbolsOf(words('word-pet')).length > 0 ? symbolsOf(words('word-pet')) : blank.atoms,
     // Фото без імені на стенд не повісиш: на нього нема записки.
     kin: blank.kin.map((one) => {
       const name = words(one.id);

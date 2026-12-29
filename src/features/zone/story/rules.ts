@@ -56,6 +56,34 @@ export interface Lock {
   readonly answer: string;
 }
 
+/** Пароль з хімічних елементів: кожен один раз. */
+export interface Atoms {
+  readonly kind: 'atoms';
+  readonly shelf: readonly string[];
+  readonly answer: readonly string[];
+}
+
+export interface Leg {
+  readonly name: string;
+  readonly minutes: number;
+  readonly times: readonly string[];
+}
+
+/** Дорога з пересадками: устигнути на кожну, бути до `by`, а виїхати якнайпізніше. */
+export interface Timetable {
+  readonly kind: 'timetable';
+  readonly legs: readonly Leg[];
+  readonly by: string;
+  readonly answer: readonly string[];
+}
+
+/** Позначити серед `count` портретів усі потрібні. */
+export interface Pick {
+  readonly kind: 'pick';
+  readonly count: number;
+  readonly answer: readonly number[];
+}
+
 /** Версія: на кожне питання — висновок і папір, який його доводить. */
 export interface Board {
   readonly kind: 'board';
@@ -63,9 +91,9 @@ export interface Board {
   readonly proofs: readonly string[];
 }
 
-export type Riddle = Order | Recipe | Park | Trail | Clock | Lock | Board;
+export type Riddle = Order | Recipe | Park | Trail | Clock | Lock | Atoms | Timetable | Pick | Board;
 
-/** Що викладено на стіл: порядок, баночки, де стоять авто, пройдені клітинки, час, цифри або пари «висновок, доказ». */
+/** Що викладено на стіл: порядок, баночки, де стоять авто, пройдені клітинки, час, цифри, символи, відправлення, номери портретів або пари «висновок, доказ». */
 export type Attempt = readonly string[];
 
 export const NOTHING = '';
@@ -73,7 +101,10 @@ export const NOTHING = '';
 export function blankOf(riddle: Riddle): Attempt {
   switch (riddle.kind) {
     case 'order': return riddle.start;
-    case 'recipe': return riddle.answer.map(() => NOTHING);
+    case 'recipe':
+    case 'atoms':
+    case 'timetable': return riddle.answer.map(() => NOTHING);
+    case 'pick': return [];
     case 'park': return riddle.cars.map(({ from }) => String(from));
     case 'trail': return [String(riddle.from)];
     case 'clock': return [riddle.start];
@@ -86,7 +117,10 @@ export function blankOf(riddle: Riddle): Attempt {
 export function answerOf(riddle: Exclude<Riddle, Park | Trail>): Attempt {
   switch (riddle.kind) {
     case 'order':
-    case 'recipe': return riddle.answer;
+    case 'recipe':
+    case 'atoms':
+    case 'timetable': return riddle.answer;
+    case 'pick': return riddle.answer.map(String);
     case 'clock': return [riddle.answer];
     case 'lock': return [...riddle.answer];
     case 'board': return riddle.theses.flatMap(({ answer, proof }) => [answer, proof]);
@@ -96,6 +130,7 @@ export function answerOf(riddle: Exclude<Riddle, Park | Trail>): Attempt {
 export const isSolved = (riddle: Riddle, attempt: Attempt): boolean =>
   riddle.kind === 'park' ? isOut(riddle, attempt)
     : riddle.kind === 'trail' ? isWalked(riddle, attempt)
+    : riddle.kind === 'pick' && attempt.length !== riddle.answer.length ? false
     : answerOf(riddle).every((value, i) => value === attempt[i]);
 
 /** Чи є що перевіряти: версію з порожніми місцями висувати рано. */
@@ -251,10 +286,37 @@ export function later(time: string, minutes: number): string {
   return `${String(Math.floor(all / 60)).padStart(2, '0')}:${String(all % 60).padStart(2, '0')}`;
 }
 
+// ── Дорога з пересадками ──────────────────────────────────
+
+const minutesOf = (time: string): number => { const [h, m] = time.split(':').map(Number) as [number, number]; return h * 60 + m; };
+
+/** Що не так із дорогою: на котру пересадку не встиг, приїхав запізно, чи дарма рано встав. null — краще не буває. */
+export type Fault = { readonly kind: 'missed'; readonly leg: number } | { readonly kind: 'late' | 'early' };
+
+export function faultIn({ legs, by, answer }: Timetable, attempt: Attempt): Fault | null {
+  let ready = 0;
+  for (const [leg, { minutes }] of legs.entries()) {
+    const leaves = minutesOf(attempt[leg]!);
+    if (leaves < ready) return { kind: 'missed', leg };
+    ready = leaves + minutes;
+  }
+  if (ready > minutesOf(by)) return { kind: 'late' };
+  return minutesOf(attempt[0]!) < minutesOf(answer[0]!) ? { kind: 'early' } : null;
+}
+
+// ── Портрети ──────────────────────────────────────────────
+
+/** Торкнутий портрет позначено або знято; номери завжди за порядком. */
+export const marked = (attempt: Attempt, item: number): Attempt =>
+  (attempt.includes(String(item)) ? attempt.filter((one) => one !== String(item)) : [...attempt, String(item)]).sort((a, b) => Number(a) - Number(b));
+
+export const rightIn = ({ answer }: Pick, attempt: Attempt): number => answer.filter((one) => attempt.includes(String(one))).length;
+
 /** Сюжет місця: слід, якого тепер нема, і загадка, що з нього виростає. */
 export interface Plot {
   readonly trace: string;
-  readonly riddle: string;
+  /** null — слід говорить сам за себе. */
+  readonly riddle: string | null;
 }
 
 export type Step =
@@ -266,8 +328,9 @@ export type Step =
 export function stepAt(targets: readonly { readonly id: string; readonly kind: 'clue' | 'artefact' }[], plot: Plot | null, progress: Progress): Step {
   const next = targets.find(({ id }) => !progress.memories.includes(id));
   if (!next) return { kind: 'done' };
-  if (next.kind === 'clue' || !plot || progress.solved.includes(plot.riddle)) return { kind: 'target', id: next.id };
-  return { kind: progress.finds.includes(plot.trace) ? 'riddle' : 'trace' };
+  if (next.kind === 'clue' || !plot || (plot.riddle !== null && progress.solved.includes(plot.riddle))) return { kind: 'target', id: next.id };
+  if (!progress.finds.includes(plot.trace)) return { kind: 'trace' };
+  return plot.riddle === null ? { kind: 'target', id: next.id } : { kind: 'riddle' };
 }
 
 export interface BoardAt {

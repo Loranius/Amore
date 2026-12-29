@@ -14,16 +14,17 @@
 //   node scripts/live/zone-play.mjs pool      басейн: переїзд із квартири, правила, перезавантаження, вікна, картка косметолога
 //   node scripts/live/zone-play.mjs mask      басейн: вишка, маска, хвиля, вода
 //   node scripts/live/zone-play.mjs board     щит: переїзд із басейну, заявка, перезавантаження, мнемотабло, журнал зміни
-//   node scripts/live/zone-play.mjs remote    щит: третій пульт, пульт до лазера, хвиля, увімкнений щит
-//   node scripts/live/zone-play.mjs corridor  нога: переїзд зі щита, картка, перезавантаження, труби, рецепт
-//   node scripts/live/zone-play.mjs jar       нога: баночка крему, хвиля, цілий коридор
+//   node scripts/live/zone-play.mjs remote    щит: слід і пароль, третій пульт, пульт до лазера, хвиля, увімкнений щит
+//   node scripts/live/zone-play.mjs corridor  нога: переїзд зі щита, картка, остання візитка й бейдж, перезавантаження, труби, рецепт
+//   node scripts/live/zone-play.mjs jar       нога: слід, баночка крему, хвиля, цілий коридор
 //   node scripts/live/zone-play.mjs arch      реактор: переїзд від ноги, журнал проб, перезавантаження, паспорт аромату
-//   node scripts/live/zone-play.mjs perfume   реактор: парфум, хвиля, цілий блок просто неба
+//   node scripts/live/zone-play.mjs perfume   реактор: слід і пересадки, парфум, хвиля, цілий блок просто неба
 //   node scripts/live/zone-play.mjs studio    лабораторія: переїзд від реактора, бланк, перезавантаження, контактний аркуш
-//   node scripts/live/zone-play.mjs trays     лабораторія: проявник, кадр під пальцем, хвиля
+//   node scripts/live/zone-play.mjs trays     лабораторія: слід і портрети, проявник, кадр під пальцем, хвиля, дошка
 //   node scripts/live/zone-play.mjs rub       темна кімната: три кадри плівки, свій кадр з файлу, перезавантаження, інший кадр
+//   node scripts/live/zone-play.mjs own       темна кімната: її кадр замість портрета, переїзд на площу
 //   node scripts/live/zone-play.mjs evening   площа: чистий папір, кадри на мотузках, свій кадр уже тут
-//   node scripts/live/zone-play.mjs letter    площа: колесо, лист, головна думка, перезавантаження, перечитати
+//   node scripts/live/zone-play.mjs letter    площа: колесо, квиток, лист, головна думка, перезавантаження, перечитати
 //   node scripts/live/zone-play.mjs door      перепустка: без неї, чужа, ранкова; фото зі сховища, копія прогресу, другий телефон
 //   node scripts/live/zone-play.mjs news      етапи: ранок закрито, новини, наступний етап; без зв'язку; новий код у тій самій вкладці
 //   node scripts/live/zone-play.mjs phone     перевірка телефона: два місця, таблиця, пам'ять звільнено, прогресу гри не чіпає
@@ -37,7 +38,7 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'rub', 'evening', 'letter', 'door', 'news', 'phone'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'rub', 'own', 'evening', 'letter', 'door', 'news', 'phone'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 /** Закрита перша справа: без неї далі не пускають. */
@@ -51,6 +52,7 @@ const BOARD = [...POOL, 'shc-order', 'shc-journal', 'shc-remote'];
 const FOOT = [...BOARD, 'noh-card', 'noh-recipe', 'noh-cream'];
 const VAULT = [...FOOT, 'rea-log', 'rea-passport', 'rea-perfume'];
 const LAB = [...VAULT, 'lab-order', 'lab-sheet', 'lab-developer'];
+const CARDS = ['dyt', 'lis', 'kiv', 'pri', 'kva', 'laz', 'shc', 'noh', 'rea', 'lab'].map((place) => `${place}-agent`);
 const ROLL = ['roll-1', 'roll-2', 'roll-3'];
 /** Кадр «із телефона»: фото, що вже лежить у репозиторії, або ZONE_OWN=<файл>, наприклад справжній .heic. */
 const OWN = process.env.ZONE_OWN ?? `${ROOT}src/features/zone/locations/labor/assets/backdrop.webp`;
@@ -775,7 +777,7 @@ async function play(part) {
     await mode('explore');
     await standsAt('door');
     await collect('s2-order');
-    await caseSays('1/3');
+    await caseSays('1/4');
     await page.reload();
     await mode('title');
     await tap('.zone-start');
@@ -786,13 +788,28 @@ async function play(part) {
     await shot('s3-map');
     await go('Другий пульт');
     await collect('s4-journal');
-    await caseSays('2/3');
+    await caseSays('2/4');
   }
 
   async function remote() {
     await seed({ place: 'shchyt', briefed: ['shchyt'], point: 'middle', memories: [...POOL, 'shc-order', 'shc-journal'] });
     await begin();
     await mode('explore');
+    await go('Третій пульт');
+    await go('Дальній край щита');
+    await uncover('shc-folder', 's5-folder');
+    await mode('riddle');
+    await press('Ввести пароль');
+    await replied('порожні місця');
+    const password = await page.evaluate(() => window.__zone.content.atoms);
+    for (const symbol of ['K', 'S', ...password].slice(0, password.length)) await tap(`.zone-elements button[aria-label^="${symbol},"]`);
+    await press('Ввести пароль');
+    await replied('Не те слово');
+    for (let i = 0; i < password.length; i += 1) await tap('.zone-recipe .is-set >> nth=0');
+    for (const symbol of password) await tap(`.zone-elements button[aria-label^="${symbol},"]`);
+    await shot('s5-password');
+    await press('Ввести пароль');
+    await accepted();
     await go('Третій пульт');
     await page.waitForTimeout(600);
     await shot('s5-third');
@@ -807,14 +824,14 @@ async function play(part) {
     await mode('talk');
     await talkThrough();
     await mode('explore');
-    await caseSays('3/3');
+    await caseSays('4/4');
     await go('Дальній край щита');
     await page.waitForTimeout(600);
     await shot('s9-alive');
   }
 
   async function corridor() {
-    await seed({ place: 'shchyt', briefed: ['shchyt'], point: 'third', memories: BOARD });
+    await seed({ place: 'shchyt', briefed: ['shchyt'], point: 'third', memories: BOARD, finds: CARDS.filter((id) => id !== 'noh-agent') });
     await begin();
     await mode('explore');
     await tap('.zone-next-case');
@@ -825,7 +842,14 @@ async function play(part) {
     await mode('explore');
     await standsAt('mouth');
     await collect('n2-card');
-    await caseSays('1/3');
+    await caseSays('1/4');
+    // Остання з десяти візиток: парі виграно, і бейдж приносять одразу.
+    await uncover('noh-agent', 'n2-agent');
+    await mode('print');
+    await page.waitForTimeout(900);
+    await shot('n2-badge');
+    await tap('.zone-print .zone-print-done');
+    await mode('explore');
     await page.reload();
     await mode('title');
     await tap('.zone-start');
@@ -836,13 +860,18 @@ async function play(part) {
     await shot('n3-pipes');
     await go('Друга колона');
     await collect('n4-recipe');
-    await caseSays('2/3');
+    await caseSays('2/4');
   }
 
   async function jar() {
     await seed({ place: 'noha', briefed: ['noha'], point: 'stairs', memories: [...BOARD, 'noh-card', 'noh-recipe'] });
     await begin();
     await mode('explore');
+    await go('Під трубами');
+    await uncover('noh-half', 'n4-half');
+    await mode('explore');
+    if (await page.evaluate(() => window.__zone.target()?.id) !== 'noh-cream') throw new Error('слід без загадки мав сам відімкнути прилад');
+    await go('Друга колона');
     await go('Перед «ногою»');
     await page.waitForTimeout(600);
     await shot('n5-foot');
@@ -857,7 +886,7 @@ async function play(part) {
     await mode('talk');
     await talkThrough();
     await mode('explore');
-    await caseSays('3/3');
+    await caseSays('4/4');
     await go('Збоку від «ноги»');
     await page.waitForTimeout(600);
     await shot('n9-alive');
@@ -877,7 +906,7 @@ async function play(part) {
     await shot('r2-vault');
     await go('Пост проб повітря');
     await collect('r3-log');
-    await caseSays('1/3');
+    await caseSays('1/4');
     await page.reload();
     await mode('title');
     await tap('.zone-start');
@@ -885,13 +914,29 @@ async function play(part) {
     await standsAt('plaza');
     await go('Стенд біля машзалу');
     await collect('r4-passport');
-    await caseSays('2/3');
+    await caseSays('2/4');
   }
 
   async function perfume() {
     await seed({ place: 'reaktor', briefed: ['reaktor'], point: 'plaza', memories: [...FOOT, 'rea-log', 'rea-passport'] });
     await begin();
     await mode('explore');
+    await go('Стенд біля машзалу');
+    await uncover('rea-half', 'r4-half');
+    await mode('riddle');
+    const ride = async (times) => { for (const [i, time] of times.entries()) await tap(`.zone-leg >> nth=${i} >> button:has-text("${time}")`); };
+    await ride(['12:15', '12:50', '15:00', '16:20']);
+    await press('Поїхали');
+    await replied('Не встиг: великий автобус');
+    await ride(['11:40']);
+    await press('Поїхали');
+    await replied('вийти й пізніше');
+    await ride(['12:05']);
+    await shot('r4-route');
+    await press('Поїхали');
+    await accepted();
+    // Дорога до стіни одна, через пост.
+    await go('Пост проб повітря');
     await go('Перед західною стіною');
     await page.waitForTimeout(600);
     await shot('r5-wall');
@@ -906,7 +951,7 @@ async function play(part) {
     await mode('talk');
     await talkThrough();
     await mode('explore');
-    await caseSays('3/3');
+    await caseSays('4/4');
     await go('Північний ріг');
     await page.waitForTimeout(600);
     await shot('r9-alive');
@@ -949,7 +994,7 @@ async function play(part) {
     await mode('explore');
     await standsAt('salon');
     await collect('p2-order');
-    await caseSays('1/3');
+    await caseSays('1/4');
     await page.reload();
     await mode('title');
     await tap('.zone-start');
@@ -960,13 +1005,27 @@ async function play(part) {
     await shot('p3-studio');
     await go('Темна кімната');
     await collect('p4-sheet');
-    await caseSays('2/3');
+    await caseSays('2/4');
   }
 
   async function trays() {
-    await seed({ place: 'labor', briefed: ['labor'], point: 'enlarger', memories: [...VAULT, 'lab-order', 'lab-sheet'] });
+    await seed({ place: 'labor', briefed: ['labor'], point: 'enlarger', memories: [...VAULT, 'lab-order', 'lab-sheet'], finds: ['shc-folder', 'noh-half', 'rea-half'] });
     await begin();
     await mode('explore');
+    await go('Знімальний куток');
+    await uncover('lab-wall', 'p5-wall');
+    await mode('riddle');
+    for (const number of [2, 7, 9, 12]) await press(`Портрет ${number}`);
+    await press('Це вона');
+    await replied('Угадано: 3 з 4');
+    await press('Портрет 12');
+    await press('Це вона');
+    await replied('рівно чотири');
+    await press('Портрет 11');
+    await shot('p5-faces');
+    await press('Це вона');
+    await accepted();
+    await go('Темна кімната');
     await go('Мокрий стіл');
     await page.waitForTimeout(600);
     await shot('p5-trays');
@@ -979,8 +1038,21 @@ async function play(part) {
     await waveReaches('lab-developer', 1);
     await mode('talk');
     await talkThrough();
-    await mode('explore');
-    await caseSays('3/3');
+    // Вечірні справи закрито: третя дошка, а вже за нею плівка.
+    await mode('riddle');
+    await choose(0, 0, 'Склав на права');
+    await choose(0, 1, 'Розклад, перша половинка');
+    await choose(1, 0, 'Вивчила сама за кілька ночей');
+    await choose(1, 1, 'Курсова з шафи');
+    await choose(2, 0, 'Разом, своєю машиною');
+    await choose(2, 1, 'Стіна портретів');
+    await press('Висунути версію');
+    await replied('Не тримається');
+    await choose(0, 1, 'Розклад, друга половинка');
+    await shot('p9-board');
+    await press('Висунути версію');
+    await accepted();
+    await caseSays('4/4');
     await page.waitForTimeout(500);
     await shot('p9-next');
   }
@@ -1030,6 +1102,23 @@ async function play(part) {
     await shot('p14-evening');
   }
 
+  /** Її кадр замість вицвілого портрета, і лише тоді площа. */
+  async function own() {
+    await seed({ place: 'labor', briefed: ['labor'], point: 'trays', memories: LAB, developed: ROLL, finds: ['dyt-portraits'] });
+    await begin();
+    await mode('explore');
+    await tap('.zone-next-case');
+    await mode('print');
+    await pick('З галереї');
+    await rubPaper();
+    await tap('.zone-print .zone-print-done');
+    await says('Портрет місяця');
+    await page.waitForTimeout(500);
+    await shot('p15-portrait');
+    await talkThrough();
+    await page.waitForFunction(() => window.__zone?.place.id === 'final', null, { timeout: 45000 });
+  }
+
   async function evening() {
     // Свій кадр вона відклала: на площі для нього висить чистий папір.
     await seed({ place: 'final', briefed: ['final'], point: 'evening', memories: LAB, developed: ROLL, later: true });
@@ -1073,6 +1162,12 @@ async function play(part) {
     // Бася чекає, доки колесо розгориться; час гри тут іде повільніше за справжній.
     await mode('talk', 150000);
     await shot('v8-before');
+    await talkThrough();
+    await mode('print');
+    await page.waitForTimeout(700);
+    await shot('v8-ticket');
+    await tap('.zone-print .zone-print-done');
+    await mode('talk');
     await talkThrough();
     await mode('letter');
     await page.waitForTimeout(700);
@@ -1240,7 +1335,7 @@ async function play(part) {
   }
 
   try {
-    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, rub, evening, letter, door, news, phone }[part]();
+    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, rub, own, evening, letter, door, news, phone }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());
