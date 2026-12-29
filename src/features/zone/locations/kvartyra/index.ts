@@ -98,6 +98,8 @@ export const loadKvartyra: LocationLoader = async (onProgress) => {
 };
 
 function buildKvartyra(materials: WorldMaterials, pack: Pack<FlatHeader>, guide: Pack, textures: Textures, sculpted: Sculpted): ZoneLocation {
+  // Надворі день, а за цими вікнами завжди ніч: інакше гостеві на кухні нічого не можна.
+  materials.night = true;
   const words = {
     notice: noticeTexture(), recipe: recipeTexture(),
     dzintars: label('ДЗІНТАРС', '#7c1414', '#f0c860'), spray: label('ХМАРИНКА', '#e8f2ee', '#2c6a72'), cream: label('ЛАГІДНА', '#f3ead2', '#2f6a4c'),
@@ -155,6 +157,7 @@ function buildKvartyra(materials: WorldMaterials, pack: Pack<FlatHeader>, guide:
 
   return {
     id: 'kvartyra',
+    night: true,
     root: stage.root,
     points: POINTS,
     targets: TARGETS,

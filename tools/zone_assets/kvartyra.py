@@ -222,7 +222,7 @@ def sofa(k):
 
 
 def kitchen(k):
-    f, _ = ROOM['kitchen'].side('east')
+    f, _ = ROOM['kitchen'].side('east'); lamp(k, 3.5, 1.9, 'globe')
     if NEW:
         c = (.90, .86, .74); at = lambda y0, y1: ROOM['kitchen'].along('east', y0, y1)
         for y0, y1, kind in ((1.22, 1.82, 'sink'), (1.82, 2.42, 'top')):
@@ -447,15 +447,15 @@ def bake(size, samples):
     for d in far.values(): P.append(d['pos']); I.append(d['idx'] + b); b += len(d['pos'])
     s = 400.0; plane = np.array([(-s, -s, GROUND), (s, -s, GROUND), (s, 40, GROUND), (-s, 40, GROUND)]); windows = []
     for n, w in WINDOWS.items(): f, _ = ROOM[n].side('south'); windows.append((f, *ROOM[n].along('south', w[0], w[1]), w[2], w[3]))
-    hx, hy = 1.6, 5.8; fills = [(hx, hy, 2.0, 9.0 if NEW else 2.2)] + ([(-3.5, 2.4, 1.9, 5.0), (0, 2.5, 1.9, 5.0)] if NEW else [(2.5, 4.3, 1.9, .7), (3.9, 5.8, 1.6, .5)])
-    res = shone(list(parts.values()), dict(far=(np.concatenate(P), np.concatenate(I), (.34, .33, .30)), yard=(plane, np.array([(0, 1, 2), (0, 2, 3)]), (.16, .16, .09))), windows, SUN, not NEW, samples, size, fills)
+    hx, hy = 1.6, 5.8; fills = [(hx, hy, 2.0, 9.0 if NEW else 2.2)] + ([(-3.5, 2.4, 1.9, 5.0), (0, 2.5, 1.9, 5.0), (3.5, 1.9, 1.9, 5.0)] if NEW else [(2.5, 4.3, 1.9, .7), (3.9, 5.8, 1.6, .5)])
+    res = shone(list(parts.values()), dict(far=(np.concatenate(P), np.concatenate(I), (.34, .33, .30)), yard=(plane, np.array([(0, 1, 2), (0, 2, 3)]), (.16, .16, .09))), windows, SUN, False, samples, size, fills, apart=True)
     np.save(OUT / f'kva-light-{EPOCH}.npy', np.stack(res, 2).astype('f4')); print('@@', EPOCH, [tuple(np.round((q[q > 0].min() if q.any() else 0, np.median(q[q > 0]) if q.any() else 0, q.max()), 3)) for q in res])
 
 
 def finish(epoch):
-    """Очі в кімнаті звикають до напівтемряви, фотоплівка теж: небо й відбите піднімаємо, тіні лишаємо тінями."""
+    """Ніч: небо — у червоному, місяць — у зеленому, лампи — у синьому. Очі в кімнаті звикають до напівтемряви, фотоплівка теж: небо й лампи піднімаємо, тіні лишаємо тінями."""
     a = np.load(OUT / f'kva-light-{epoch}.npy'); r, g, b = (np.maximum(a[..., i], 0) for i in range(3))
-    a = np.stack([1.45 * r ** .5, 0 * r, 0 * r] if epoch == 'now' else [.9 * r ** .5, g, 1.8 * b ** .55], 2)
+    a = np.stack([1.45 * r ** .5, g, (.9 if epoch == 'now' else 1.8) * b ** .55], 2)
     im = Image.fromarray((np.sqrt(np.clip(a, 0, 1)) * 255).astype('uint8')); im = im.resize((2048, 2048), Image.BILINEAR) if im.width != 2048 else im; im.save(OUT / f'kva-light-{epoch}.webp', quality=84, method=6)
 
 

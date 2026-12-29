@@ -2,6 +2,7 @@
 import '@fontsource-variable/onest';
 import '@fontsource-variable/sofia-sans-extra-condensed';
 import '@fontsource-variable/caveat';
+import '@fontsource/michroma/latin-400.css';
 import './ui/tokens.css';
 import './ui/zone.css';
 import { NoPass, remoteSource } from './content/remote';

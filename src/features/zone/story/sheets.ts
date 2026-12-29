@@ -1,9 +1,9 @@
 // Аркуші сюжету: що саме висить у минулому й на візитках агента. Малюється кодом.
 import type * as THREE from 'three';
-import { age, fingerprint, HAND, lines, sheet } from '../locations/papers';
+import { age, BUREAU, fingerprint, HAND, lines, sheet } from '../locations/papers';
 import { drawBouquet, drawShot, type Shot } from './comic';
 import { drawPortrait, HAIRS } from './portraits';
-import { COMIC, COMIC_NOTES, COURSEWORK, CREAM_NOTE, DRAWER_NOTE, EXAMS, FINDS, PATH, TICKET, WALL_LOOKS, WALL_NOTE, withPraise } from './words';
+import { CARDS, COMIC, COMIC_NOTES, COURSEWORK, CREAM_NOTE, DRAWER_NOTE, EXAMS, FINDS, PATH, TICKET, WALL_LOOKS, WALL_NOTE, withPraise } from './words';
 
 const INK = '#26221d', PEN = '#1d3f8c', RED = '#a8323a';
 
@@ -281,7 +281,8 @@ function badge(): THREE.CanvasTexture {
     c.beginPath(); c.ellipse(520, 628, 54, 44, 0, 0, Math.PI * 2); c.fill();
     for (const [dx, dy] of [[-62, -46], [-24, -82], [24, -82], [62, -46]] as const) { c.beginPath(); c.ellipse(520 + dx, 628 + dy, 18, 25, dx / 160, 0, Math.PI * 2); c.fill(); }
     c.textAlign = 'left';
-    written(c, 'Молот підняла. Засвідчую. Агент К.', 60, 806, 620, 62);
+    written(c, 'Молот підняла. Засвідчую. Агент К.', 60, 806, 440, 62);
+    crest(c, 610, 800, 66, NAVY, '#fbfaf4');
     age(c, 720, 900, [[0.94, 0.94, 0.1]]);
   });
 }
@@ -326,25 +327,97 @@ function lastFrame(): THREE.CanvasTexture {
   });
 }
 
-/** Візитка: темний костюм, краватка й більше нічого. */
+/**
+ * Знак таємного відділу: орел, складений щитом. Крила розкрито вниз віялом пер, голова
+ * повернута вбік. Малюнок свій; `r` — радіус кільця.
+ */
+function crest(c: CanvasRenderingContext2D, x: number, y: number, r: number, metal: string, ground: string): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(r / 100, r / 100);
+  c.strokeStyle = metal;
+  c.lineWidth = 7;
+  c.beginPath(); c.arc(0, 0, 96, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = metal;
+  c.beginPath(); c.moveTo(-66, -52); c.quadraticCurveTo(-34, -50, 0, -72); c.quadraticCurveTo(34, -50, 66, -52); c.quadraticCurveTo(74, 34, 0, 84); c.quadraticCurveTo(-74, 34, -66, -52); c.fill();
+  c.fillStyle = ground;
+  c.beginPath(); c.moveTo(-59, -45); c.quadraticCurveTo(-32, -43, 0, -62); c.quadraticCurveTo(32, -43, 59, -45); c.quadraticCurveTo(64, 30, 0, 75); c.quadraticCurveTo(-64, 30, -59, -45); c.fill();
+  c.fillStyle = metal;
+  for (const side of [-1, 1]) {
+    // П'ять пер: верхнє найдовше, кожне наступне коротше й крутіше донизу.
+    for (let i = 0; i < 5; i += 1) {
+      const top = -36 + i * 15, out = 53 - i * 6.5, fall = 15 + i * 5;
+      c.beginPath();
+      c.moveTo(side * 11, top + 6);
+      c.lineTo(side * out, top - 3 + i * 2);
+      c.lineTo(side * (out - 6), top + fall - 6);
+      c.lineTo(side * 11, top + 17);
+      c.closePath();
+      c.fill();
+    }
+  }
+  // Тулуб і хвіст, тоді голова з дзьобом праворуч.
+  c.beginPath(); c.moveTo(-8, -28); c.lineTo(8, -28); c.lineTo(8, 34); c.lineTo(15, 54); c.lineTo(0, 68); c.lineTo(-15, 54); c.lineTo(-8, 34); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(-9, -26); c.quadraticCurveTo(-13, -50, 4, -51); c.quadraticCurveTo(17, -50, 25, -38); c.quadraticCurveTo(26, -32, 21, -28); c.quadraticCurveTo(18, -35, 9, -34); c.lineTo(9, -24); c.closePath(); c.fill();
+  c.fillStyle = ground;
+  c.beginPath(); c.arc(6, -42, 2.8, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+
+const NAVY = '#0b1626', STEEL = '#c9d3dc';
+
+/** Візитка таємного відділу: знак, назва широкими літерами й більше майже нічого. */
 function agentCard(): THREE.CanvasTexture {
-  return sheet(480, 304, (c) => {
-    c.fillStyle = '#fbfaf4';
-    c.fillRect(0, 0, 480, 304);
-    c.fillStyle = '#1b2430';
-    c.fillRect(0, 0, 178, 304);
-    c.fillStyle = '#fbfaf4';
-    c.beginPath(); c.moveTo(52, 0); c.lineTo(126, 0); c.lineTo(89, 178); c.closePath(); c.fill();
-    c.fillStyle = '#33506e';
-    c.beginPath(); c.moveTo(78, 0); c.lineTo(100, 0); c.lineTo(94, 26); c.lineTo(106, 128); c.lineTo(89, 158); c.lineTo(72, 128); c.lineTo(84, 26); c.closePath(); c.fill();
-    c.textAlign = 'left';
-    lines(c, 206, 250, [['АГЕНТ К.', 104, 134, '#1b2430'], ['Спостерігаю', 62, 214, '#5b6673']]);
+  return sheet(768, 486, (c) => {
+    c.fillStyle = NAVY;
+    c.fillRect(0, 0, 768, 486);
+    // Глянець темного картону: ледь світліша діагональ.
+    c.fillStyle = 'rgb(120 160 205 / .10)';
+    c.beginPath(); c.moveTo(430, 0); c.lineTo(768, 0); c.lineTo(768, 250); c.lineTo(250, 486); c.lineTo(110, 486); c.closePath(); c.fill();
+    c.strokeStyle = STEEL;
+    c.lineWidth = 6;
+    c.strokeRect(17, 17, 734, 452);
+    crest(c, 384, 154, 116, STEEL, NAVY);
+    c.textAlign = 'center';
+    c.fillStyle = '#ffffff';
+    c.font = `400 96px ${BUREAU}`;
+    c.fillText('S.H.I.E.L.D.', 384, 364, 676);
+    // Шрифт має одну вагу, а з десяти кроків потрібна товща.
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 4;
+    c.strokeText('S.H.I.E.L.D.', 384, 364, 676);
+    lines(c, 384, 690, [['АГЕНТ К.   СПОСТЕРІГАЮ ЗА АНОМАЛІЯМИ', 54, 434, STEEL]], 700);
   });
 }
 
 /** Аркуш слідом за кадром: з десятка кроків слів не розібрати, а на папері — все. */
 export const closeUp = (id: string, praise: string): string =>
-  (drawFind(id, praise).image as HTMLCanvasElement).toDataURL('image/jpeg', 0.9);
+  ((id in CARDS ? bothSides(id) : drawFind(id, praise)).image as HTMLCanvasElement).toDataURL('image/jpeg', 0.9);
+
+/** Візитка в руках: лице, а під ним зворот із тим, що агент дописав від руки. */
+function bothSides(id: string): THREE.CanvasTexture {
+  return sheet(720, 900, (c) => {
+    c.fillStyle = '#5b6470';
+    c.fillRect(0, 0, 720, 900);
+    const laid = (y: number, turn: number, face: () => void) => {
+      c.save();
+      c.translate(360, y);
+      c.rotate(turn);
+      c.fillStyle = 'rgb(10 16 24 / .35)';
+      c.fillRect(-310, -192, 632, 404);
+      c.translate(-316, -200);
+      face();
+      c.restore();
+    };
+    laid(660, 0.03, () => {
+      c.fillStyle = '#eef1f3';
+      c.fillRect(0, 0, 632, 400);
+      crest(c, 574, 342, 38, NAVY, '#eef1f3');
+      written(c, CARDS[id]![0]!.replace(/^[^«]*«|».*$/g, ''), 44, 92, 548, 62);
+    });
+    laid(236, -0.03, () => c.drawImage(agentCard().image as HTMLCanvasElement, 0, 0, 632, 400));
+  });
+}
 
 export function drawFind(id: string, praise: string): THREE.CanvasTexture {
   const paper = drawn(id, praise);

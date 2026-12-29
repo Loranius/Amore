@@ -39,6 +39,7 @@
 | Шрифт Onest | https://fontsource.org/fonts/onest | OFL-1.1 |
 | Шрифт Sofia Sans Extra Condensed | https://fontsource.org/fonts/sofia-sans-extra-condensed | OFL-1.1 |
 | Шрифт Caveat | https://fontsource.org/fonts/caveat | OFL-1.1 |
+| Шрифт Michroma (візитка агента) | https://fontsource.org/fonts/michroma | OFL-1.1 |
 
 Тонова крива в `finish()` — відоме наближення ACES Кшиштофа Наркевича (2015), оприлюднене як CC0.
 

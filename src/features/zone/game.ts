@@ -561,7 +561,7 @@ export class Game {
         this.location.keep?.(id, () => this.sound.thunder());
         // Погляд не відводимо: щойно знята річ саме тепер і ворухнеться.
         this.setMode('talk');
-        void this.hud.talk([...said, ...(this.filmFull ? FILM.full : [])]).then(() => this.setMode('explore'));
+        void this.hud.talk([...said, ...(this.progress.secrets.length === 1 ? FILM.first : []), ...(this.filmFull ? FILM.full : [])]).then(() => this.setMode('explore'));
       },
     };
     this.refreshCase();
@@ -573,16 +573,15 @@ export class Game {
     this.look = stop(this.look);
     this.save({ finds: [...this.progress.finds, id] });
     this.hud.clearHint();
-    if (kind === 'card') this.hud.card.evidence(STORY.card, shot);
-    else this.hud.card.memory(closeUp(id, this.content.praise), FINDS[id]!.title, shot);
+    this.hud.card.memory(closeUp(id, this.content.praise), kind === 'card' ? STORY.card : FINDS[id]!.title, shot);
     this.onPaper = { developed: () => undefined, closed: () => void (kind === 'card' ? this.cardKept(id) : this.traceKept()) };
     this.refreshCase();
     this.setMode('print');
   }
 
   private async cardKept(id: string): Promise<void> {
-    const all = Object.keys(CARDS).every((card) => this.progress.finds.includes(card));
-    await this.say([...CARDS[id]!, ...(all ? STORY.allCards : [])]);
+    const cards = Object.keys(CARDS), found = cards.filter((card) => this.progress.finds.includes(card)).length, all = found === cards.length;
+    await this.say([...CARDS[id]!, ...(found === 1 ? [STORY.firstCard] : []), ...(all ? STORY.allCards : [])]);
     if (all) this.showPaper('agent-badge', STORY.badge, () => this.setMode('explore'));
   }
 
@@ -1102,7 +1101,7 @@ export class Game {
     // Музика повертається з артефактом; доказ додає лише кілька нот.
     const life = Math.max(0, ...this.location.targets.map((t) => (this.awakening.get(t.id) ?? 0) * (t.kind === 'artefact' ? 1 : 0.3)));
     this.sound.setLife(Math.max(life, this.location.glow?.() ?? 0, this.mode === 'camera' ? 0.85 : 0, this.mode === 'print' ? 0.55 : 0));
-    this.sound.update();
+    this.sound.update(this.location.night);
     this.stepHud(dt);
     // Лист — лише коли колесо вже розгорілось; після перезавантаження він теж дочекається.
     if (this.place === FINALE && this.mode === 'explore' && !this.progress.letter && this.location.glow?.() === 1) void this.giveLetter();

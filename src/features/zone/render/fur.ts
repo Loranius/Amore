@@ -52,6 +52,9 @@ void main() {
   vec3 alive = base * (mix(vec3(0.42, 0.31, 0.33), vec3(0.50, 0.56, 0.86), up) * grounded + vec3(2.9, 1.8, 0.9) * wrap * wrap);
 #ifdef DUSK
   alive = base * (vec3(0.30, 0.34, 0.62) * (0.4 + 0.6 * up) + vec3(3.0, 1.75, 0.80) * (0.25 + 0.75 * wrap) * lifeAt(vWorld)) * grounded;
+#elif defined(NIGHT)
+  still *= vec3(0.62, 0.74, 0.98);
+  alive = base * (vec3(0.42, 0.38, 0.44) * (0.4 + 0.6 * up) + vec3(2.6, 1.6, 0.85) * (0.2 + 0.5 * up) * smoothstep(uBaseLife, 1.0, life)) * grounded;
 #endif
   // Проти сонця край шерсті загоряється.
   float back = max(dot(view, uSunDir), 0.0);

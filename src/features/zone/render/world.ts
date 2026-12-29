@@ -121,6 +121,8 @@ export class WorldMaterials {
   private readonly owned: THREE.Material[] = [];
   /** Вечір замість дня: локація вмикає його до першого матеріалу, від'їзд — вимикає. */
   dusk = false;
+  /** Ніч: сонце стає місяцем, а кімнати світять лампами. Вмикається так само, як вечір. */
+  night = false;
 
   private make(
     vertexShader: string,
@@ -134,7 +136,7 @@ export class WorldMaterials {
       fragmentShader,
       // Посилання, а не копії: інакше кожен матеріал жив би у своєму часі.
       uniforms: { ...this.uniforms, uBaseLife: { value: baseLife }, ...extra },
-      defines: { ...defines, ...(this.dusk ? { DUSK: '' } : {}) },
+      defines: { ...defines, ...(this.dusk ? { DUSK: '' } : {}), ...(this.night ? { NIGHT: '' } : {}) },
       ...rest,
     });
     this.owned.push(material);
@@ -239,5 +241,6 @@ export class WorldMaterials {
     for (const material of this.owned) material.dispose();
     this.owned.length = 0;
     this.dusk = false;
+    this.night = false;
   }
 }

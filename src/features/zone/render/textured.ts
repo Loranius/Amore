@@ -106,6 +106,11 @@ vec3 litBy(vec3 base, vec3 l, float life) {
   // Вечір: зелений канал — лампи, а не сонце; небо лишає тільки синю тінь.
   return base * (vec3(0.070, 0.092, 0.205) * l.r + vec3(2.35, 1.30, 0.54) * l.g + vec3(1.5, 0.80, 0.36) * l.b);
 #endif
+#ifdef NIGHT
+  // Ніч: у зеленому каналі місяць, у синьому — лампи. Тиха кімната має лише місяць і небо.
+  still = mix(vec3(grey), base, 0.62) * (vec3(0.44, 0.60, 0.92) * l.r + vec3(1.00, 1.35, 1.95) * l.g + vec3(0.78, 0.86, 1.05) * l.b + vec3(0.030, 0.038, 0.055));
+  return mix(still, base * (vec3(0.10, 0.14, 0.27) * l.r + vec3(0.50, 0.68, 1.05) * l.g + vec3(2.55, 1.56, 0.78) * l.b), life);
+#endif
   vec3 alive = base * (vec3(0.40, 0.50, 0.76) * l.r + vec3(2.25, 1.55, 0.86) * l.g + vec3(1.3, 0.90, 0.54) * l.b);
   return mix(still, alive, life);
 }
@@ -226,6 +231,15 @@ void main() {
   #endif
   l.gb *= lampsAt(vWorld);
 #endif
+#if defined(NIGHT) && defined(LIT_VERTICES)
+  l.b = 0.45 * l.r;
+#elif defined(NIGHT) && !defined(BAKED)
+  // Кімната лежить по від'ємний бік вікон. Надворі світло ламп дістає лише те, що дивиться в шибку зблизька.
+  float room_ = 1.0 - smoothstep(0.10, 0.20, vWorld.z);
+  l = mix(vec3(l.r, l.g, 0.85 * max(0.25 - 0.75 * n.z, 0.0) * exp(-max(vWorld.z, 0.0) * 0.7)), vec3(0.35, 0.0, 0.20 + 0.20 * up), room_);
+  // Поза фотоапаратом лампи не горять: на живе в темній кімнаті падає вдвічі менше.
+  l.b *= mix(0.5, 1.0, uLens);
+#endif
   vec3 c = litBy(base, l, life);
 #ifdef GLOSS
   // Мокре й гумове: край ловить небо, а сонце лягає на нього плямою.
@@ -256,6 +270,9 @@ void main() {
   // Увечері світиться більша половина вікон, і кожне своїм теплом.
   float lamp_ = hash21(flat_);
   glow = pane * step(0.42, lamp_) * (0.7 + 1.5 * fract(lamp_ * 7.0)) * lampsAt(vWorld);
+#elif defined(NIGHT)
+  float lamp_ = hash21(flat_);
+  glow = pane * step(0.62, lamp_) * (0.5 + 1.1 * fract(lamp_ * 7.0));
 #else
   glow = pane * step(0.70, hash21(flat_));
 #endif
@@ -268,7 +285,7 @@ void main() {
 #ifdef FACADE
   // Світло кімнати проходить крізь штори з фактури: колір стіни до нього не домішується,
   // інакше шибка вибілюється. Удень лампа за вікном ледь помітна.
-  #if defined(THEN) && !defined(DUSK)
+  #if defined(THEN) && !defined(DUSK) && !defined(NIGHT)
   const float LAMP = 0.42;
   #else
   const float LAMP = 1.0;
@@ -342,7 +359,12 @@ void main() {
   vec3 r = reflect(view, n);
   r.y = abs(r.y);
   float fresnel = 0.14 + 0.80 * pow(1.0 - abs(dot(n, view)), 3.0);
-  vec3 c = liveSky(r) + vec3(5.0, 3.4, 1.7) * smoothstep(0.985, 0.999, dot(r, uSunDir));
+#ifdef NIGHT
+  const vec3 SPARK = vec3(0.55, 0.65, 0.85);
+#else
+  const vec3 SPARK = vec3(5.0, 3.4, 1.7);
+#endif
+  vec3 c = liveSky(r) + SPARK * smoothstep(0.985, 0.999, dot(r, uSunDir));
   c = haze(c, view, dist, vWorld.y, life) + seamGlow(vWorld);
   gl_FragColor = vec4(finish(c, life), clamp(fresnel + seam, 0.0, 1.0));
 }
@@ -428,6 +450,9 @@ void main() {
   l.gb *= lampsAt(vWorld);
 #else
   l.g = mix(uSunDir.y, l.g, inside);
+#ifdef NIGHT
+  l.b = 0.0;
+#endif
 #endif
 
 #ifndef THEN
@@ -541,6 +566,8 @@ void main() {
 #endif
 #ifdef DUSK
   l = vec3(l.r, l.g * lampsAt(vWorld), 0.0);
+#elif defined(NIGHT)
+  l = vec3(l.r, l.g * 0.30, 0.0);
 #else
   l.g *= mix(1.0, 0.72, life);
 #endif

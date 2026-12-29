@@ -16,7 +16,7 @@ import { amiss, answerOf, blankOf, cameBack, isSolved, leafed, leftOn, lined, ma
 import { BOUQUETS, SHOTS, type Bouquet, type Shot } from './comic';
 import { PARTS } from './likeness';
 import { ALL_SECRETS, SECRETS_AT, SECRET_SHAPES, SECRET_WORDS } from './secrets';
-import { BOARDS, CARDS, CITY_TALK, COMIC, CONFESSION, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, FOREST_TALK, KIN, KIN_PER_ROW, LIKENESS, PASSWORD, PATH, PLOTS, RIDDLES, STOLEN, SUSPECTS, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
+import { BOARDS, CARDS, CITY_TALK, COMIC, CONFESSION, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, FOREST_TALK, KIN, KIN_PER_ROW, LIKENESS, PASSWORD, PATH, PLOTS, RIDDLES, STOLEN, STORY, SUSPECTS, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
 
 interface Seat { readonly row: number; readonly column: number }
 
@@ -285,6 +285,16 @@ describe('сліди й візитки', () => {
   it('у загадок і знахідок нема спільних назв із доказами', () => {
     const ids = [...PLACES.flatMap(({ targets }) => targets), ...Object.keys(FINDS), ...Object.keys(CARDS), ...ALL_SECRETS.map(({ id }) => id)];
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('парі', () => {
+  it('рахунок названо один раз, а репліки про візитки його не натякають', () => {
+    expect(STORY.firstCard).toContain('парі');
+    for (const [id, [back, reply]] of Object.entries(CARDS)) {
+      expect(back, id).toMatch(/^На звороті: «/);
+      expect(reply, id).not.toMatch(/тво[яєї]\.?$/i);
+    }
   });
 });
 

@@ -76,6 +76,9 @@ float waveEdge(vec3 p) {
 export const SKY = /* glsl */ `
 vec3 quietSky(vec3 d) {
   float h = max(d.y, 0.0);
+#ifdef NIGHT
+  return mix(vec3(0.034, 0.050, 0.082), vec3(0.010, 0.017, 0.038), smoothstep(0.0, 0.6, h));
+#endif
   return mix(vec3(0.505, 0.545, 0.555), vec3(0.300, 0.340, 0.365), smoothstep(0.0, 0.8, h));
 }
 vec3 liveSky(vec3 d) {
@@ -86,6 +89,9 @@ vec3 liveSky(vec3 d) {
   vec3 ember = mix(vec3(0.085, 0.085, 0.165), vec3(0.62, 0.235, 0.115), west * west * west);
   vec3 violet = mix(vec3(0.040, 0.058, 0.135), vec3(0.150, 0.092, 0.170), west * west);
   return mix(mix(ember, violet, smoothstep(0.0, 0.22, h)), vec3(0.010, 0.020, 0.062), smoothstep(0.12, 0.62, h));
+#elif defined(NIGHT)
+  // Місто внизу ще не спить: над обрієм його світло.
+  return mix(vec3(0.074, 0.070, 0.092), vec3(0.010, 0.018, 0.048), smoothstep(0.0, 0.42, h));
 #else
   float toSun = dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))) * 0.5 + 0.5;
   vec3 horizon = mix(vec3(0.62, 0.50, 0.42), vec3(1.12, 0.74, 0.36), toSun);
@@ -162,7 +168,22 @@ void main() {
   vec3 still = quietSky(d) * mix(1.0, 0.62 + 0.78 * cloud, veil * 0.85);
   still += vec3(0.16, 0.17, 0.165) * smoothstep(0.86, 1.0, s);
   vec3 live = still;
-#ifdef DUSK
+#ifdef NIGHT
+  // Місяць на місці сонця: повний, з темними морями й тихим вінцем, хмари пливуть поверх.
+  live = liveSky(d);
+  still = quietSky(d);
+  float veiled = smoothstep(0.50, 0.84, cloud) * veil;
+  vec2 dome = d.xz / (d.y + 0.35) * 46.0;
+  vec2 cell = floor(dome);
+  float star = step(0.94, knot(cell + 300.0)) * smoothstep(0.16, 0.0, length(fract(dome) - 0.5 - 0.28 * (vec2(knot(cell + 700.0), knot(cell + 900.0)) - 0.5)));
+  float disc = smoothstep(0.99905, 0.99925, s);
+  float seas = 0.74 + 0.26 * smoothstep(0.35, 0.65, vnoise((d.xy - uSunDir.xy) * 95.0 + 5.0));
+  vec3 lights = vec3(0.75, 0.80, 1.0) * star * (0.45 + 0.30 * sin(uTime * 1.3 + knot(cell) * 40.0)) * smoothstep(0.04, 0.30, d.y) * (1.0 - disc)
+    + vec3(0.95, 1.00, 1.05) * disc * seas + vec3(0.16, 0.21, 0.32) * pow(max(s, 0.0), 60.0);
+  vec3 passing = vec3(0.040, 0.052, 0.082) + vec3(0.22, 0.27, 0.36) * pow(max(s, 0.0), 14.0);
+  live = mix(live + lights, passing, veiled * 0.75);
+  still = mix(still + lights * 0.8, passing * 0.8, veiled * 0.85);
+#elif defined(DUSK)
   live = liveSky(d);
   vec3 dimCloud = mix(vec3(0.030, 0.036, 0.075), vec3(0.42, 0.165, 0.130), pow(max(dot(d, uSunDir) * 0.5 + 0.5, 0.0), 4.0));
   float veiled = smoothstep(0.50, 0.84, cloud) * veil;

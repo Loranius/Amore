@@ -150,15 +150,47 @@ const carved = (lit: boolean): THREE.CanvasTexture => sheet(256, 256, (c) => {
 });
 
 const LEANS = 1.6, KNOCKS = 2.2, LIGHTS = 3.6, OFFENDED = 5, BOWS = 6.4, SINKS = 8, LOOKS = 12, LEFT = 16;
+/** Де в нього поперек: кланяється він звідси, а не від п'ят. */
+const HIP = 0.98;
+
+/**
+ * Гість за шибкою. `group` стоїть лицем до кімнати; скло й підвіконня — попереду, і
+ * жодним рухом він крізь них не проходить (`flat.test.ts` рахує кожну вершину).
+ */
+export function visitor(stage: Stage, pack: Sculpted, group: THREE.Object3D): { readonly root: THREE.Group; pose(time: number, since: number): void } {
+  const { root, armR, armL } = person(stage, pack, 'caller', group, [0, 0, 0, 1.03], { paint: [1.12, 1.0, 0.86] });
+  return {
+    root,
+    pose(time, since) {
+      root.visible = since < LEFT;
+      if (!root.visible) return;
+      const near = ease(since, 0.3, LEANS) * (1 - ease(since, LIGHTS + 0.2, OFFENDED)), away = ease(since, LIGHTS + 0.2, OFFENDED), bow = ease(since, OFFENDED + 0.4, BOWS) * (1 - ease(since, BOWS + 0.5, SINKS));
+      const down = ease(since, SINKS, SINKS + 2.6), again = ease(since, LOOKS, LOOKS + 1.2) * (1 - ease(since, LOOKS + 2.8, LEFT));
+      const lean = 0.03 + near * 0.1 + bow * 0.55;
+      // Опускається рівно, як у ліфті. Ліфта за вікном нема. Потім ще визирне: самі очі й капелюх.
+      root.position.set(
+        Math.sin(time * 0.5) * 0.015,
+        -2.4 * down + 1.72 * again + HIP * (1 - Math.cos(lean)),
+        near * 0.33 - away * 0.12 - HIP * Math.sin(lean),
+      );
+      // Кухня від нього трохи збоку: дивиться він не прямо, а на того, хто з фотоапаратом.
+      root.rotation.set(lean, 0.28, Math.sin(time * 0.8) * 0.02 - near * 0.05);
+      // Махає повільно й рівно, стукає пальцем у шибку.
+      const knock = ease(since, KNOCKS - 0.3, KNOCKS) * (1 - ease(since, LIGHTS - 0.3, LIGHTS));
+      armL.rotation.set(-0.1 - 0.15 * knock - Math.max(0, Math.sin(time * 9)) * 0.2 * knock + 0.45 * bow, 0, Math.sin(time * 1.7) * 0.22 * (1 - knock));
+      armR.rotation.set(0.45 * near - 0.3 * bow, 0, 0.35 * bow);
+    },
+  };
+}
 
 /** Дуже ввічливий гість. П'ятий поверх. Талісман каже «ні». */
 export function caller(stage: Stage, pack: Sculpted, at: Spot, yaw: number): Egg {
   const group = stand(stage, at, yaw);
-  const guest = person(stage, pack, 'caller', group, [0, 0, 0, 1.03], { paint: [1.12, 1.0, 0.86] });
+  const guest = visitor(stage, pack, group);
 
   // Висить на вікні з нашого боку; `z` тут — у кімнату.
   const charm = new THREE.Group();
-  charm.position.set(0.3, 2.27, at.z + 0.13);
+  charm.position.set(at.x - 3.2, 2.3, at.z + 0.13);
   group.add(charm);
   const dull = carved(false), bright = carved(true), note = plate('Зайду пізніше. Дуже чекаю', '#f3ecd8', '#2c241c', 1024, 170);
   stage.textures.push(dull, bright, note);
@@ -173,30 +205,19 @@ export function caller(stage: Stage, pack: Sculpted, at: Spot, yaw: number): Egg
   stage.dressed(disc(), { epoch: 'then', map: bright, flat: true, lamps: 0 }, warm);
   const slip = new THREE.Group();
   group.add(slip);
-  stage.dressed(paper(0.42, 0.07, { x: 0.02, y: 1.16, z: at.z + 0.03 }, [0, 0, 0.05]), { epoch: 'then', map: note, flat: true, double: true }, slip);
+  stage.dressed(paper(0.42, 0.07, { x: at.x - 3.56, y: 1.16, z: at.z + 0.03 }, [0, 0, 0.05]), { epoch: 'then', map: note, flat: true, double: true }, slip);
 
   return {
     id: 'kva-guest',
     update({ time }, since) {
-      const lit = ease(since, LIGHTS, LIGHTS + 0.5), { root, armR, armL } = guest;
+      const lit = ease(since, LIGHTS, LIGHTS + 0.5);
       cold.visible = lit < 0.5;
       warm.visible = lit >= 0.5;
       const swing = ease(since, KNOCKS, LIGHTS) * (1 - ease(since, SINKS, SINKS + 3));
       charm.rotation.z = Math.sin(time * 1.1) * 0.03 + Math.sin(time * 9) * 0.10 * swing;
       warm.scale.setScalar(1 + Math.sin(time * 5) * 0.03 * swing);
-      root.visible = since < LEFT;
       slip.visible = since > SINKS + 1.5;
-      if (!root.visible) return;
-
-      const near = ease(since, 0.3, LEANS) * (1 - ease(since, LIGHTS + 0.2, OFFENDED)), away = ease(since, LIGHTS + 0.2, OFFENDED), bow = ease(since, OFFENDED + 0.4, BOWS) * (1 - ease(since, BOWS + 0.5, SINKS));
-      const down = ease(since, SINKS, SINKS + 2.6), again = ease(since, LOOKS, LOOKS + 1.2) * (1 - ease(since, LOOKS + 2.8, LEFT));
-      // Опускається рівно, як у ліфті. Ліфта за вікном нема. Потім ще визирне: самі очі й капелюх.
-      root.position.set(Math.sin(time * 0.5) * 0.015, -2.4 * down + 1.72 * again, near * 0.1 - away * 0.3 - 0.1 * down);
-      root.rotation.set(0.03 + near * 0.05 + bow * 0.5, 0, Math.sin(time * 0.8) * 0.02 + (since < 0 ? 0 : near * 0.12));
-      // Махає повільно й рівно, стукає пальцем у шибку.
-      const knock = ease(since, KNOCKS - 0.3, KNOCKS) * (1 - ease(since, LIGHTS - 0.3, LIGHTS));
-      armL.rotation.set(-0.25 - 0.25 * knock - Math.max(0, Math.sin(time * 9)) * 0.22 * knock, 0, Math.sin(time * 1.7) * 0.22 * (1 - knock));
-      armR.rotation.set(-1.1 * bow, 0, 0.5 * bow);
+      guest.pose(time, since);
     },
   };
 }

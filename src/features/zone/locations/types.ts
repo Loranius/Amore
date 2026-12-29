@@ -69,6 +69,8 @@ export interface ZoneLocation {
   readonly root: THREE.Object3D;
   readonly points: readonly Viewpoint[];
   readonly targets: readonly PhotoTarget[];
+  /** Надворі ніч: замість пташок чути цвіркунів. */
+  readonly night?: boolean;
   /** Обидва світи — тихий і живий — живуть далі. */
   update(frame: FrameState): void;
   /** Перед кожним проходом: поставити рухоме так, як воно стоїть у цьому світі. */

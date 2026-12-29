@@ -4,6 +4,8 @@ import * as THREE from 'three';
 
 export const DISPLAY = '"Sofia Sans Extra Condensed Variable"';
 export const HAND = '"Caveat Variable"';
+/** Широкі літери таємного відділу: лише латиниця. */
+export const BUREAU = 'Michroma';
 
 export function sheet(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -87,5 +89,6 @@ export async function paperFonts(): Promise<void> {
   await Promise.all([
     document.fonts.load(`800 100px ${DISPLAY}`, 'СПРАВА 0'),
     document.fonts.load(`600 76px ${HAND}`, 'Справа 0'),
+    document.fonts.load(`400 40px ${BUREAU}`, 'S.H.I.E.L.D.'),
   ]);
 }

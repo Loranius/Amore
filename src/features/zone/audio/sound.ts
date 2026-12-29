@@ -111,7 +111,7 @@ export class Sound {
     this.still.gain.setTargetAtTime(1 - life * 0.75, now, 0.25);
   }
 
-  update(): void {
+  update(night = false): void {
     const { context } = this;
     if (!context || context.state !== 'running' || !this.enabled) return;
     const horizon = context.currentTime + LOOKAHEAD;
@@ -133,7 +133,7 @@ export class Sound {
       this.nextEvent += 1;
     }
     if (this.nextBird < horizon) {
-      if (this.life > 0.02) this.bird(Math.max(this.nextBird, context.currentTime));
+      if (this.life > 0.02) this[night ? 'cricket' : 'bird'](Math.max(this.nextBird, context.currentTime));
       this.nextBird = Math.max(this.nextBird, context.currentTime) + between(this.rng, 0.5, 2.6);
     }
   }
@@ -172,6 +172,25 @@ export class Sound {
       tone.connect(gain).connect(living);
       tone.start(start);
       tone.stop(start + 0.09);
+    }
+  }
+
+  /** Цвіркун: рівні сухі трелі на одній ноті, далеко внизу під вікном. */
+  private cricket(at: number): void {
+    const { context, living } = this;
+    if (!context || !living) return;
+    const pitch = between(this.rng, 4100, 4500);
+    for (let i = 0; i < 3; i += 1) {
+      const start = at + i * 0.055;
+      const tone = context.createOscillator();
+      tone.frequency.value = pitch;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.007, start + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.042);
+      tone.connect(gain).connect(living);
+      tone.start(start);
+      tone.stop(start + 0.05);
     }
   }
 

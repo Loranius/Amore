@@ -19,6 +19,7 @@
     "@fontsource-variable/caveat": "^6.0.1",
     "@fontsource-variable/onest": "^6.0.1",
     "@fontsource-variable/sofia-sans-extra-condensed": "^6.0.0",
+    "@fontsource/michroma": "^6.0.1",
     "@react-three/drei": "^10.0.0",
     "@react-three/fiber": "^9.0.0",
     "@react-three/postprocessing": "^3.0.0",
