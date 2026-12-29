@@ -2,8 +2,9 @@
 // нема: місце для них — `{praise}`, а самі слова приїздять зі сховища.
 import type { PlaceId } from '../content/cases';
 import type { Shot } from './comic';
+import { CHOICES, PARTS, type Part } from './likeness';
 import type { Hair, Look } from './portraits';
-import type { Atoms, Board, BoardAt, Clock, Journey, Lock, Order, Park, Pick, Plot, Recipe, Trail } from './rules';
+import type { Atoms, Board, BoardAt, Journey, Likeness, Lock, Order, Park, Pick, Plot, Recipe, Trail } from './rules';
 
 export interface Hints {
   /** Натяк, напрямок, відповідь. */
@@ -146,24 +147,27 @@ export const DRAWER: Lock & RiddleWords = {
   ],
 };
 
-export const TICKET = [
-  'Автобус о 14:50. Проспав!!!', 'Наступний через годину.', 'Їхати 1 год 50 хв.',
-  'Півонії: 10 хв, бабуся рахувала до одинадцяти.', 'До колеса пішки 20 хв. Біг удвічі швидше.',
-] as const;
-export const HOUR: Clock & RiddleWords & { readonly notes: readonly string[] } = {
-  kind: 'clock',
-  start: '17:00',
-  answer: '18:00',
-  title: 'О котрій він прибіг?',
-  ask: 'Домовлялись на п’яту. Порахуй за квитком, коли він справді добіг до колеса, і постав стрілки.',
-  check: 'Звірити час',
-  notes: TICKET,
+/** Квиток на автобус: лице друковане, а на звороті двоє. */
+export const TICKET = { his: 'Проспав!!! Їду наступним. Д.', hers: [
+  'Прибіг! Чуб сторчма, ніби всю ніч із кимось бився.', 'На щоці ще видно складки від подушки.', 'Сорочку застебнув, та один бік вийшов довший.',
+  'Взутий на обидві ноги. По-різному.', 'І півонії. Не одна, а ціла клумба. Ну як на такого сваритись? Б.',
+] } as const;
+export const LIKENESS: Likeness & RiddleWords & { readonly notes: readonly string[] } = {
+  kind: 'likeness',
+  choices: PARTS.map((part) => CHOICES[part]),
+  start: ['cap', 'kiss', 'sailor', 'umbrella', 'slippers'],
+  answer: ['up', 'pillow', 'askew', 'bunch', 'odd'],
+  title: 'Фоторобот Д.',
+  ask: 'Б. записала, яким він добіг до колеса. Склади його з голови до п’ят, гортай стрілками.',
+  check: 'Так, це він',
+  notes: TICKET.hers,
   hints: [
-    'Рахуй від того автобуса, на який він таки сів, а не від того, який проспав.',
-    'О 15:50 він поїхав, о 17:40 вийшов. Лишились півонії й біг.',
-    '17:40, десять хвилин на півонії, десять на біг. Шоста рівно.',
+    'Читай її записку по рядку й дивись на нього так само: згори вниз.',
+    'Зі щокою хитро: шукай навскісні смужки. А в сорочки один край звисає нижче.',
+    'Чуб сторчма, смужки на щоці, сорочка навскіс, оберемок півоній, один черевик і один кросівок. Красень.',
   ],
 };
+export const PART_NAMES: Readonly<Record<Part, string>> = { hair: 'Чуб', cheek: 'Щока', shirt: 'Сорочка', hands: 'Руки', shoes: 'Взуття' };
 
 /** Полиця елементів: символ, номер у таблиці й назва. */
 export const ELEMENTS: Readonly<Record<string, { readonly number: number; readonly name: string }>> = {
@@ -450,7 +454,7 @@ export const PLOTS: Readonly<Partial<Record<PlaceId, PlotWords>>> = {
     trace: 'laz-ticket',
     riddle: 'laz-hour',
     quest: [
-      'А прилад знов мовчить. Він каже, що без часу не працює, а годинник тут стоїть.',
+      'А прилад знов мовчить. Каже, без свідків не працює.',
       'Хтось бігцем примчав у дощ і сушив тут квиток. Де в басейні сушать папір? Де найбільше сонця. Крізь фотоапарат.',
     ],
     hints: [
@@ -459,12 +463,12 @@ export const PLOTS: Readonly<Partial<Record<PlaceId, PlotWords>>> = {
       'Гаразд, веду. Не біжи, тут слизько було.',
     ],
     found: [
-      'Квиток на автобус! А на звороті олівцем уся його біда: проспав, наступний, їхати, півонії, бігти. Підпис: «Д.»',
-      'Домовлялись на п’яту. О котрій же він добіг насправді? Рахуй ти, у мене лапи.',
+      'Квиток на автобус! На звороті він: «Проспав!!!» А нижче вона, і почерк уже не сердитий.',
+      'Вона описала, яким він добіг до колеса. Складімо фоторобот. У мене лапи, гортай ти.',
     ],
     solved: [
-      'Шоста! Рівно на годину пізніше. Не «не прийшов», а «спізнився». Одне слово, а яка різниця.',
-      'Прилад пішов, бо час пішов. Маска на вишці, нижній майданчик.',
+      'Він! Складки від подушки бачиш? Проспав, схопив, що було під рукою, і біг. Не «не прийшов», а «спізнився». Одне слово, а яка різниця.',
+      'Свідка прилад прийняв. Маска на вишці, нижній майданчик.',
     ],
   },
   shchyt: {
@@ -556,7 +560,7 @@ export const FINDS: Readonly<Record<string, FindWords>> = {
   'lis-note': { title: 'Записка про крем', note: CREAM_NOTE },
   'pri-path': { title: 'План парку від Д.', note: 'На плані парку олівцем: «Понесу повз кожен ліхтар. Хай усі бачать, кому. Д.» Хвостик лінії уривається на півдорозі.' },
   'kva-note': { title: 'Записка на шафі', note: DRAWER_NOTE },
-  'laz-ticket': { title: 'Квиток на автобус', note: `Олівцем на звороті: ${TICKET.join(' ')} Д.` },
+  'laz-ticket': { title: 'Квиток на автобус', note: `На звороті він: «${TICKET.his}» Нижче вона: «${TICKET.hers.join(' ')}»` },
   'shc-folder': { title: 'Курсова з шафи', note: `«${COURSEWORK.subject}». На обкладинці: «${COURSEWORK.hers}» Нижче: «${COURSEWORK.his}»` },
   'noh-half': { title: 'Комікс, обкладинка', note: `«Як я їхав до Б.» Нижче олівцем: «${COMIC_NOTES[0]}»` },
   'rea-half': { title: 'Комікс, розсипані кадри', note: `Дорога до Б. з букетом півоній. На звороті: «${COMIC_BACK}»` },
@@ -600,9 +604,12 @@ export const STORY = {
   ask: 'Спитати провідницю',
   later: 'Подивитись ще раз довкола',
   holds: 'Усе тримається. Сміливіше, висувай.',
-  wrong: { order: 'Ні, котрась записка не сходиться.', clock: 'Ні, стрілки проти. Пройди його дорогу ще раз, нічого не пропускай.', lock: 'Не піддається.', board: 'Не тримається купи. Десь або висновок хибний, або доказ не про те.' },
+  wrong: { order: 'Ні, котрась записка не сходиться.', lock: 'Не піддається.', board: 'Не тримається купи. Десь або висновок хибний, або доказ не про те.' },
   noAnswer: 'Мовчить. Не те слово. Прочитай уголос.',
   cameBack: (thing: string) => `Дивись: ${thing} спершу зникає, а на наступному кадрі знову на місці. Так не буває.`,
+  notHim: (left: number) => (left === 1 ? 'Майже він! Щось одне не сходиться.' : left <= 3 ? 'Уже схожий. Але дещо не сходиться.' : 'Такого вона й на колесо не пустила б.'),
+  before: 'попереднє',
+  after: 'наступне',
   portrait: (number: number) => `Портрет ${number}`,
   markFour: 'Познач рівно чотири.',
   recognised: (right: number) => (right === 0 ? 'Жодна з цих не вона. Дивись на руки.' : `Угадано: ${right} з 4. Котра саме, не скажу.`),
@@ -630,5 +637,5 @@ export const withPraise = (line: string, praise: string): string => line.replace
 /** Слова зі сховища: імена рідних `{kin-1}` …, дата `{date}`, пароль `{atoms}`. */
 export const withNames = (line: string, names: ReadonlyMap<string, string>): string => line.replace(/\{(kin-\d|date|atoms)\}/g, (_, id: string) => names.get(id) ?? id);
 
-export type AnyRiddle = (Order | Recipe | Park | Trail | Clock | Lock | Atoms | Journey | Pick | Board) & RiddleWords;
-export const RIDDLES: Readonly<Record<string, AnyRiddle>> = { 'dyt-kin': KIN, 'lis-recipe': RECIPE, 'kiv-yard': YARD, 'pri-path-walk': PATH, 'kva-drawer': DRAWER, 'laz-hour': HOUR, 'shc-password': PASSWORD, 'rea-route': COMIC, 'lab-faces': FACES, [WHO.id]: WHO, [LATE.id]: LATE, [WHERE.id]: WHERE };
+export type AnyRiddle = (Order | Recipe | Park | Trail | Likeness | Lock | Atoms | Journey | Pick | Board) & RiddleWords;
+export const RIDDLES: Readonly<Record<string, AnyRiddle>> = { 'dyt-kin': KIN, 'lis-recipe': RECIPE, 'kiv-yard': YARD, 'pri-path-walk': PATH, 'kva-drawer': DRAWER, 'laz-hour': LIKENESS, 'shc-password': PASSWORD, 'rea-route': COMIC, 'lab-faces': FACES, [WHO.id]: WHO, [LATE.id]: LATE, [WHERE.id]: WHERE };

@@ -1,11 +1,12 @@
 // Аркуш загадки: стенд рідних, баночки, майданчик автошколи, доріжка парком,
-// стрілки, замок, елементи, комікс, портрети й дошка розслідування. Спроба живе, доки жива сторінка: відклала — повернулась до того ж.
+// фоторобот, замок, елементи, комікс, портрети й дошка розслідування. Спроба живе, доки жива сторінка: відклала — повернулась до того ж.
 import { CASES } from '../content/cases';
 import type { ZoneContent } from '../content/source';
 import { drawShot, type Shot } from '../story/comic';
+import { drawLikeness, PARTS } from '../story/likeness';
 import { drawPortrait } from '../story/portraits';
-import { blankOf, cameBack, isSolved, isWhole, later, leftOn, lined, marked, NOTHING, onward, rightIn, roomFor, sniff, stepTo, swapped, wayOut, weakThesis, type Attempt, type Drive, type Park, type Trail } from '../story/rules';
-import { BOARDS, ELEMENTS, FINDS, HOUR, JARS, KIN, SHOT_NAMES, STOLEN, STORY, WALL_LOOKS, withNames, type AnyRiddle } from '../story/words';
+import { amiss, blankOf, cameBack, isSolved, isWhole, leafed, leftOn, lined, marked, NOTHING, onward, rightIn, roomFor, sniff, stepTo, swapped, wayOut, weakThesis, type Attempt, type Drive, type Park, type Trail } from '../story/rules';
+import { BOARDS, ELEMENTS, FINDS, JARS, KIN, LIKENESS, PART_NAMES, SHOT_NAMES, STOLEN, STORY, WALL_LOOKS, withNames, type AnyRiddle } from '../story/words';
 import { button, element } from './dom';
 
 export interface RiddleHandlers {
@@ -115,6 +116,7 @@ export class RiddleSheet {
       this.say(STORY.sniffed(placed, astray));
     } else if (riddle.kind === 'recipe') this.say(STORY.jarsLeft, true);
     else if (riddle.kind === 'pick') this.say(attempt.length === riddle.answer.length ? STORY.recognised(rightIn(riddle, attempt)) : STORY.markFour, true);
+    else if (riddle.kind === 'likeness') this.say(STORY.notHim(amiss(riddle, attempt)), true);
     else if (riddle.kind === 'journey') {
       const back = cameBack(riddle, attempt);
       this.say(attempt.length < riddle.answer.length || back === null ? STORY.notWhole : STORY.cameBack(STOLEN[back]!), true);
@@ -167,7 +169,7 @@ export class RiddleSheet {
     this.table.dataset.kind = riddle.kind;
     // Перемальовуємо цілком: фокус повертаємо на ту саму кнопку.
     const focused = [...this.table.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
-    this.table.replaceChildren(...{ order: () => this.order(), recipe: () => this.recipe(), park: () => this.park(), trail: () => this.trail(), clock: () => this.clock(), lock: () => this.lock(), atoms: () => this.atoms(), journey: () => this.journey(), pick: () => this.faces(), board: () => this.board() }[riddle.kind]());
+    this.table.replaceChildren(...{ order: () => this.order(), recipe: () => this.recipe(), park: () => this.park(), trail: () => this.trail(), likeness: () => this.likeness(), lock: () => this.lock(), atoms: () => this.atoms(), journey: () => this.journey(), pick: () => this.faces(), board: () => this.board() }[riddle.kind]());
     if (focused >= 0) this.table.querySelectorAll('button')[focused]?.focus({ preventScroll: true });
   }
 
@@ -323,24 +325,23 @@ export class RiddleSheet {
     });
   }
 
-  private clock(): HTMLElement[] {
-    const time = this.attempt[0]!;
-    const [h, m] = time.split(':').map(Number) as [number, number];
-    const face = element('div', 'zone-clock');
-    face.style.setProperty('--hour', `${(h % 12) * 30 + m / 2}deg`);
-    face.style.setProperty('--minute', `${m * 6}deg`);
-    face.append(element('i', 'is-hour'), element('i', 'is-minute'));
-    for (const [text, side] of [['12', 'top'], ['3', 'right'], ['6', 'bottom'], ['9', 'left']] as const) face.append(element('span', `is-${side}`, text));
-    const turn = (label: string, words: string, by: number) => button('', words, label, () => this.put(0, later(time, by)));
-    const row = element('div', 'zone-clock-row');
-    row.append(
-      face, element('strong', '', time),
-      turn('−1 год', 'На годину раніше', -60), turn('+1 год', 'На годину пізніше', 60),
-      turn('−10 хв', 'На десять хвилин раніше', -10), turn('+10 хв', 'На десять хвилин пізніше', 10),
-    );
+  private likeness(): HTMLElement[] {
+    const { riddle, attempt } = this;
+    if (riddle.kind !== 'likeness') return [];
     const notes = element('ul', 'zone-riddle-notes');
-    notes.append(...HOUR.notes.map((words) => element('li', '', words)));
-    return [notes, row];
+    notes.append(...LIKENESS.notes.map((words) => element('li', '', words)));
+    const board = element('div', 'zone-likeness');
+    const canvas = element('canvas', '');
+    canvas.width = 500;
+    canvas.height = 800;
+    drawLikeness(canvas.getContext('2d')!, attempt, 500);
+    const side = (by: number) => {
+      const column = element('div', '');
+      column.append(...PARTS.map((part, i) => button('', `${PART_NAMES[part]}: ${by < 0 ? STORY.before : STORY.after}`, by < 0 ? '‹' : '›', () => this.change(leafed(riddle, attempt, i, by)))));
+      return column;
+    };
+    board.append(side(-1), canvas, side(1));
+    return [notes, board];
   }
 
   /** Авто їде за пальцем у межах вільного місця й стає в найближчу клітинку. */

@@ -144,9 +144,8 @@ function ticket(): THREE.CanvasTexture {
     c.textAlign = 'center';
     lines(c, 360, 640, [['АВТОБУС. ОДИН КВИТОК', 104, 112, '#f3ecd8']]);
     c.textAlign = 'left';
-    let y = 236;
-    for (const [i, row] of TICKET.entries()) y = written(c, row, 48, y, 630, 60, i === 0 ? RED : PEN) + 22;
-    written(c, 'Д.', 600, 852, 100, 84);
+    let y = written(c, TICKET.his, 48, 222, 630, 62) + 18;
+    for (const row of TICKET.hers) y = written(c, row, 48, y, 630, 54, RED) + 6;
     age(c, 720, 900, [[0.2, 0.88, 0.22], [0.86, 0.3, 0.2]]);
   });
 }

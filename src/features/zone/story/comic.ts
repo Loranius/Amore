@@ -18,29 +18,29 @@ export const BOUQUETS: Readonly<Record<Shot, Bouquet>> = {
 type C = CanvasRenderingContext2D;
 const SKIN = '#e8c9a6', BLANK = '#f3e6d0', DARK = '#33261d', COAT = '#3f6478', PEONY = '#d2506a', DEEP = '#a8334e', LEAF = '#5d7a45', RIBBON = '#2f7fa8', LINE = '#2c241c';
 
-function fill(c: C, color: string, draw: () => void): void {
+export function fill(c: C, color: string, draw: () => void): void {
   c.fillStyle = color;
   c.beginPath();
   draw();
   c.fill();
 }
 /** Те саме з обведенням: комікс тримається на контурі. */
-function inked(c: C, color: string, draw: () => void, width = 1.1): void {
+export function inked(c: C, color: string, draw: () => void, width = 1.1): void {
   fill(c, color, draw);
   c.strokeStyle = LINE;
   c.lineWidth = width;
   c.stroke();
 }
-function stroke(c: C, color: string, width: number, points: readonly (readonly [number, number])[]): void {
+export function stroke(c: C, color: string, width: number, points: readonly (readonly [number, number])[]): void {
   c.strokeStyle = color;
   c.lineWidth = width;
   c.beginPath();
   points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
   c.stroke();
 }
-const disc = (c: C, x: number, y: number, rx: number, ry = rx, turn = 0) => () => c.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
+export const disc = (c: C, x: number, y: number, rx: number, ry = rx, turn = 0) => () => c.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
 
-function peony(c: C, x: number, y: number, r: number): void {
+export function peony(c: C, x: number, y: number, r: number): void {
   inked(c, PEONY, () => {
     for (let i = 0; i < 7; i += 1) {
       const a = (i / 7) * Math.PI * 2;
@@ -54,7 +54,7 @@ function peony(c: C, x: number, y: number, r: number): void {
   for (const [size, from] of [[0.62, 0.4], [0.36, 2.6]] as const) { c.beginPath(); c.arc(x, y, r * size, from, from + 4); c.stroke(); }
 }
 
-function bow(c: C, x: number, y: number, size: number): void {
+export function bow(c: C, x: number, y: number, size: number): void {
   for (const side of [-1, 1]) {
     inked(c, RIBBON, () => { c.moveTo(x, y); c.lineTo(x + side * size, y - size * 0.62); c.lineTo(x + side * size, y + size * 0.5); c.closePath(); }, 0.8);
     stroke(c, RIBBON, size * 0.34, [[x, y], [x + side * size * 0.55, y + size * 1.35]]);

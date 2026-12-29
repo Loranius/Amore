@@ -719,11 +719,19 @@ async function play(part) {
     await go('Скляна стіна');
     await uncover('laz-ticket', 'l4-ticket');
     await mode('riddle');
-    await press('Звірити час');
-    await replied('стрілки проти');
-    await press('На годину пізніше');
-    await shot('l4-clock');
-    await press('Звірити час');
+    await press('Так, це він');
+    await replied('не пустила б');
+    // Гортає вперед, доки не стане те, що описано; скільки разів — знає сама загадка.
+    const turns = await page.evaluate(async () => {
+      const { LIKENESS } = await import('/src/features/zone/story/words.ts');
+      return LIKENESS.answer.map((value, i) => { const all = LIKENESS.choices[i]; return (all.indexOf(value) - all.indexOf(LIKENESS.start[i]) + all.length) % all.length; });
+    });
+    for (const [i, part] of ['Чуб', 'Щока', 'Сорочка', 'Руки'].entries()) for (let n = 0; n < turns[i]; n += 1) await press(`${part}: наступне`);
+    await press('Так, це він');
+    await replied('Щось одне не сходиться');
+    for (let n = 0; n < turns[4]; n += 1) await press('Взуття: наступне');
+    await shot('l4-likeness');
+    await press('Так, це він');
     await accepted();
     await go('Під вікнами');
     await go('Вхід до зали');

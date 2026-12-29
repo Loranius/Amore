@@ -13,9 +13,10 @@ import * as lazurnyi from '../locations/lazurnyi/layout';
 import * as lis from '../locations/lis/layout';
 import * as pripyat from '../locations/pripyat/layout';
 import { FINDS_AT } from './finds';
-import { answerOf, blankOf, cameBack, isSolved, isWhole, later, leftOn, lined, marked, onward, openBoard, rightIn, roomFor, sniff, stepAt, stepTo, swapped, wayOut, weakThesis, type Attempt } from './rules';
+import { amiss, answerOf, blankOf, cameBack, isSolved, isWhole, leafed, leftOn, lined, marked, onward, openBoard, rightIn, roomFor, sniff, stepAt, stepTo, swapped, wayOut, weakThesis, type Attempt } from './rules';
 import { BOUQUETS, SHOTS, type Bouquet, type Shot } from './comic';
-import { BOARDS, CARDS, COMIC, DARE, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, HOUR, KIN, KIN_PER_ROW, PASSWORD, PATH, PLOTS, RECIPE, RIDDLES, STOLEN, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
+import { PARTS } from './likeness';
+import { BOARDS, CARDS, COMIC, DARE, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, KIN, KIN_PER_ROW, LIKENESS, PASSWORD, PATH, PLOTS, RECIPE, RIDDLES, STOLEN, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
 
 interface Seat { readonly row: number; readonly column: number }
 
@@ -110,11 +111,26 @@ describe('загадки', () => {
     }
   });
 
-  it('квиток: за його рядками виходить рівно шоста, а без запізнення вийшла б п’ята', () => {
-    const bus = later('14:50', 60);
-    expect(later(bus, 110 + 10 + 20 / 2)).toBe(HOUR.answer);
-    expect(later('14:50', 110 + 20)).toBe('17:00');
-    expect(later('00:10', -20)).toBe('23:50');
+  it('фоторобот: спершу все не те, а кожну частину можна догортати в обидва боки', () => {
+    const start = blankOf(LIKENESS);
+    expect(amiss(LIKENESS, start)).toBe(PARTS.length);
+    expect(LIKENESS.notes).toHaveLength(PARTS.length);
+    let attempt = start;
+    LIKENESS.answer.forEach((value, part) => {
+      const all = LIKENESS.choices[part]!;
+      expect([start[part], value].every((one) => all.includes(one!))).toBe(true);
+      for (const by of [-1, 1]) {
+        let turned = start;
+        for (let i = 0; i < all.length && turned[part] !== value; i += 1) turned = leafed(LIKENESS, turned, part, by);
+        expect(turned[part]).toBe(value);
+      }
+      while (attempt[part] !== value) attempt = leafed(LIKENESS, attempt, part, 1);
+    });
+    expect([amiss(LIKENESS, attempt), isSolved(LIKENESS, attempt)]).toEqual([0, true]);
+  });
+
+  it('жодна загадка не просить рахувати час', () => {
+    for (const { ask, hints } of Object.values(RIDDLES)) expect([ask, ...hints].join(' ')).not.toMatch(/\d:\d|годин|стріл[кц][иіу] годин/);
   });
 
   it('цифр шухляди в коді нема', () => {

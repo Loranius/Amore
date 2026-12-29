@@ -199,19 +199,11 @@ html, body {
 .zone-trail .is-head { fill: #2a4c86; }
 .zone-trail .is-name { fill: #fffaf0; font: 700 .34px var(--hand); text-anchor: middle; }
 
-.zone-clock { position: relative; box-sizing: border-box; width: 144px; aspect-ratio: 1; border: 6px solid #3a3226; border-radius: 50%; background: #fffaf0; }
-.zone-clock span { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; font-size: 19px; font-weight: 700; }
-.zone-clock .is-top { left: calc(50% - 14px); top: 2px; }
-.zone-clock .is-bottom { left: calc(50% - 14px); bottom: 2px; }
-.zone-clock .is-left { left: 2px; top: calc(50% - 14px); }
-.zone-clock .is-right { right: 2px; top: calc(50% - 14px); }
-.zone-clock i { position: absolute; left: 50%; bottom: 50%; border-radius: var(--radius-hair); background: #26221d; transform-origin: 50% 100%; }
-.zone-clock .is-hour { width: 9px; height: 32px; margin-left: -4.5px; transform: rotate(var(--hour)); }
-.zone-clock .is-minute { width: 5px; height: 46px; margin-left: -2.5px; background: #a8323a; transform: rotate(var(--minute)); }
-.zone-clock-row { display: grid; grid-template-columns: 144px 1fr 1fr; gap: 6px 8px; align-items: center; margin-top: 12px; }
-.zone-clock-row .zone-clock { grid-row: 1 / 4; margin-right: 6px; }
-.zone-clock-row strong { grid-column: 2 / 4; text-align: center; font-size: 25px; line-height: 1; }
-.zone-hud .zone-clock-row button { min-height: 48px; padding: 0; background: #e6dabd; border-radius: var(--radius-sm); font-size: 15px; font-weight: 600; color: var(--paper-ink); }
+/* Фоторобот: постать посередині, обабіч стрілки навпроти чуба, щоки, сорочки, рук і взуття. */
+.zone-likeness { display: grid; grid-template-columns: 64px minmax(0, 172px) 64px; justify-content: center; gap: 8px; margin-top: 12px; }
+.zone-likeness canvas { display: block; width: 100%; aspect-ratio: 5 / 8; border-radius: var(--radius-hair); }
+.zone-likeness div { display: grid; grid-template-rows: repeat(5, 1fr); gap: 6px; }
+.zone-hud .zone-likeness button { min-height: 48px; padding: 0 0 5px; background: #e6dabd; color: var(--paper-ink); border-radius: var(--radius-sm); font-size: 32px; line-height: 1; }
 
 .zone-elements { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 14px; }
 .zone-hud .zone-elements button { min-height: 66px; background: #e6dabd; border-radius: var(--radius-hair); }
