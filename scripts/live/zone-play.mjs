@@ -87,6 +87,8 @@ async function play(part) {
   const dragBy = async (dx, dy) => {
     await page.mouse.move(196, 330);
     await page.mouse.down();
+    // Гак убік і назад: коротший за поріг рух гра вважала б дотиком і натиснула б те, що під пальцем.
+    await page.mouse.move(208, 330);
     for (let i = 1; i <= 8; i += 1) await page.mouse.move(196 + (dx * i) / 8, 330 + (dy * i) / 8);
     await page.waitForTimeout(140);
     await page.mouse.up();
@@ -1122,11 +1124,13 @@ async function play(part) {
     await go('Останні кадри');
     await page.waitForTimeout(3000);
     await shot('v4-late');
+    // Кнопки стоять у тому порядку, в якому кадри з'являлись на екрані, тож свій шукаємо за назвою.
+    const own = '.zone-frame[aria-label="Кадр: Місце для твого кадру"]';
     await turnTo("g.location.framesAt('late').at(-1).corners[0]", async () => {
-      const box = await page.locator('.zone-frame').last().boundingBox();
+      const box = await page.locator(own).boundingBox({ timeout: 300 }).catch(() => null);
       return box !== null && box.x > 0 && box.x + box.width < 393;
     });
-    await tap('.zone-frame >> nth=-1');
+    await tap(own);
     await mode('print');
     await pick('З галереї');
     await rubPaper('v5-own');
@@ -1141,6 +1145,12 @@ async function play(part) {
     await begin();
     await mode('explore');
     await go('Перед колесом');
+    // Погляд лишився вбік від колеса: воно чекає, а кличе стрілка.
+    await page.waitForSelector('.zone-edge.on', { timeout: 5000 });
+    await page.waitForTimeout(2500);
+    if (await page.evaluate(() => window.__zone.location.glow()) === 1) throw new Error('колесо розгорілось за спиною');
+    await shot('v7-aside');
+    await turnTo('g.point.facing', async () => (await page.locator('.zone-edge.on').count()) === 0);
     await page.waitForTimeout(2500);
     await shot('v7-wheel');
     // Бася чекає, доки колесо розгориться; час гри тут іде повільніше за справжній.

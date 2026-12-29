@@ -95,6 +95,8 @@ export class Game {
   private readonly awakening = new Map<string, number>();
   private readonly pointers = new Map<number, { x: number; y: number; travelled: number }>();
   private suppressClick = false;
+  /** Колесо рушає, лише коли на нього глянули: інакше воно розгорілось би за спиною. */
+  private wheelWaits = false;
   private lastMove = 0;
   private untilTick = 0.5;
   private idle = 0;
@@ -467,7 +469,8 @@ export class Game {
     this.walk = null;
     this.point = to;
     this.save({ point: to.id });
-    this.location.arrive?.(to.id);
+    this.wheelWaits = this.place === FINALE && !this.progress.letter && to === this.location.points.at(-1) && !this.inView([to.facing]);
+    if (!this.wheelWaits) this.location.arrive?.(to.id);
     this.setMode('explore');
   }
 
@@ -1093,7 +1096,11 @@ export class Game {
       ? readDosimeter(this.look, this.eye, route.next?.at ?? target.at, target.reach, route.next ? route.distance : undefined)
       : SILENT;
     this.hud.setReading(reading, searching);
-    this.hud.setEdge(searching ? reading.edge : this.towardFrames());
+    if (this.wheelWaits && this.mode === 'explore' && this.inView([this.point.facing])) {
+      this.wheelWaits = false;
+      this.location.arrive?.(this.point.id);
+    }
+    this.hud.setEdge(searching ? reading.edge : this.aside());
     if (searching) {
       this.untilTick -= dt * reading.ticksPerSecond;
       if (this.untilTick <= 0) {
@@ -1111,15 +1118,20 @@ export class Game {
     }
   }
 
-  /** Кадри на мотузці збоку від дороги: доки жодного не видно, стрілка кличе повернутись. */
-  private towardFrames(): Reading['edge'] {
-    if (this.mode !== 'explore') return null;
-    const frames = this.location.framesAt?.(this.point.id) ?? [];
-    const seen = frames.some(({ corners }) => corners.some((corner) => {
-      const at = this.engine.project(corner);
+  /** Чи є на екрані хоч щось із цього; висота не важить. */
+  private inView(spots: readonly Viewpoint['facing'][]): boolean {
+    return spots.some((spot) => {
+      const at = this.engine.project(spot);
       return at !== null && at.x > 0 && at.x < this.width;
-    }));
-    return frames.length === 0 || seen ? null : readDosimeter(this.look, this.eye, this.point.facing, 1).edge;
+    });
+  }
+
+  /** Кадри на мотузці чи колесо лишились збоку: доки їх не видно, стрілка кличе повернутись. */
+  private aside(): Reading['edge'] {
+    if (this.mode !== 'explore') return null;
+    const frames = (this.location.framesAt?.(this.point.id) ?? []).flatMap(({ corners }) => corners);
+    const missed = this.wheelWaits || (frames.length > 0 && !this.inView(frames));
+    return missed ? readDosimeter(this.look, this.eye, this.point.facing, 1).edge : null;
   }
 
   private placeHotspots(): void {
