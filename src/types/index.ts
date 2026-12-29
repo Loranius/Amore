@@ -738,6 +738,10 @@ export interface EventsFinderResponse {
 
 /** Сповіщення в Telegram через db-notify (унія — розширювана). */
 export type DbNotifyRequest = {
+  /** Фільм, доданий через пошук: решту функція читає з бази сама. */
+  type: 'media_added';
+  mediaId: number;
+} | {
   type: 'wish_fulfilled';
   itemTitle: string;
   ownerId: number | undefined;
