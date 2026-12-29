@@ -119,7 +119,10 @@ export function useMediaMutations(type: MediaType) {
         if (url) await supabase.from('media_items').update({ poster_url: url }).eq('id', data.id);
       }
     },
-    onSuccess: invalidate,
+    onSuccess: (_, v) => {
+      invalidate();
+      toast.show(`Додано: «${v.title}»`, 'success');
+    },
     onError: () => toast.show('Не вдалось зберегти'),
   });
 
@@ -136,17 +139,18 @@ export function useMediaMutations(type: MediaType) {
       };
       const { data, error } = await supabase.from('media_items').insert(row).select('id').single();
       if (error || !data) throw error ?? new Error('insert failed');
-      // Лише пошук сповіщає партнера: свайпи й ручне додавання — ні.
-      // Невдале сповіщення не скасовує вже збережений фільм.
+      // Лише пошук сповіщає пару: свайпи й ручне додавання — ні. Без
+      // `await`: фільм уже збережений, і підтвердження на екрані не чекає
+      // на Telegram.
       if (type !== 'book') {
-        try {
-          await invokeFn('db-notify', { type: 'media_added', mediaId: data.id, overview: v.item.overview });
-        } catch (e) {
-          console.warn('[Media] db-notify error:', e);
-        }
+        void invokeFn('db-notify', { type: 'media_added', mediaId: data.id, overview: v.item.overview })
+          .catch((e: unknown) => console.warn('[Media] db-notify error:', e));
       }
     },
-    onSuccess: invalidate,
+    onSuccess: (_, v) => {
+      invalidate();
+      toast.show(`Додано: «${v.item.title}»`, 'success');
+    },
     onError: () => toast.show('Помилка додавання'),
   });
 

@@ -14,6 +14,11 @@ export interface MediaRowLike {
 const KIND: Readonly<Record<string, string>> = { movie: "новий фільм", series: "новий серіал" };
 const DESCRIPTION_LIMIT = 300;
 
+/** Ті самі слова, що на кнопках порталу (`mediaConstants.STATUS_CONFIG`). */
+const STATUS: Readonly<Record<string, string>> = {
+  want: "В планах", watching: "Дивимось", done: "Бачили", dropped: "Кинули",
+};
+
 /** Початок опису, обрізаний по слову; порожньо, якщо опису нема. */
 function shortDescription(overview: unknown): string {
   const text = typeof overview === "string" ? overview.replace(/\s+/g, " ").trim() : "";
@@ -23,18 +28,18 @@ function shortDescription(overview: unknown): string {
   return `${cut.slice(0, space > 0 ? space : DESCRIPTION_LIMIT).replace(/[\s.,;:!?—–-]+$/, "")}…`;
 }
 
-/** `null` — мовчати: книга, або вже переглянутий чи кинутий. */
+/** `null` — мовчати: книга або невідомий статус. */
 export function mediaAddedText(
   row: MediaRowLike,
   author: { name?: string | null; gender?: string | null },
   overview?: unknown,
 ): string | null {
   const kind = KIND[row.type ?? ""];
-  if (!kind) return null;
-  if (row.status !== "want" && row.status !== "watching") return null;
+  const status = STATUS[row.status ?? ""];
+  if (!kind || !status) return null;
   const verb = author.gender === "male" ? "додав" : author.gender === "female" ? "додала" : "додав(ла)";
   const description = shortDescription(overview);
-  return `🎬 <b>${escapeHtml(author.name || "Партнер")}</b> ${verb} ${kind} до перегляду:\n` +
-    `<b>${escapeHtml(row.title?.trim() || "без назви")}</b>` +
+  return `🎬 <b>${escapeHtml(author.name || "Партнер")}</b> ${verb} ${kind}:\n` +
+    `<b>${escapeHtml(row.title?.trim() || "без назви")}</b>\n📌 ${status}` +
     (description ? `\n\n${escapeHtml(description)}` : "");
 }

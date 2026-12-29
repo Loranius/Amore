@@ -217,7 +217,12 @@ export function MediaPage() {
           type={type}
           item={fromSearch}
           onClose={() => setFromSearch(null)}
-          onAdd={(v) => addFromSearch.mutate(v)}
+          // Список результатів згортається разом із модалкою: відкритий, він
+          // виглядав як незакрите вікно й провокував додати ще раз.
+          onAdd={(v) => {
+            setQuery('');
+            addFromSearch.mutate(v);
+          }}
         />
       )}
     </section>
