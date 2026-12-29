@@ -33,6 +33,8 @@ import {
   checkpointBoard, dangerDisc, lidTexture, mosaic, permitTexture, powderTexture, reportTexture, rulesBoard, villageBoard, villageSign,
 } from './papers';
 import places from './places.json';
+import { SECRETS_AT } from '../../story/secrets';
+import { creamVan } from '../secrets/van';
 
 const FILES = {
   wood: [woodUrl], straw: [strawUrl], concrete: [concreteUrl], concreteThen: [concreteThenUrl], metal: [metalUrl], clean: [cleanUrl],
@@ -112,6 +114,8 @@ function buildDytiatky(materials: WorldMaterials, pack: Pack, guide: Pack, textu
 
   stage.air(textures.sky, POINTS);
 
+  stage.hide(SECRETS_AT.dytiatky!, { 'dyt-van': (at, yaw) => creamVan(stage, at, yaw) });
+
   return {
     id: 'dytiatky',
     root: stage.root,
@@ -127,6 +131,7 @@ function buildDytiatky(materials: WorldMaterials, pack: Pack, guide: Pack, textu
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant),
     setMist: (share) => stage.setMist(share),
     leave: (sheets) => stage.leave(sheets),
+    keep: (secret) => stage.keep(secret),
     dispose: () => stage.dispose(),
   };
 }

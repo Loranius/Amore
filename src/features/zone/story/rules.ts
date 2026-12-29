@@ -10,11 +10,13 @@ export interface Order {
   readonly answer: readonly string[];
 }
 
-/** Рецепт: баночки по черзі, кожна один раз; решта на полиці зайві. */
-export interface Recipe {
-  readonly kind: 'recipe';
-  readonly jars: readonly string[];
-  readonly answer: readonly string[];
+/** Допит: хто з трьох каже неправду і що її видає. */
+export interface Testimony {
+  readonly kind: 'testimony';
+  readonly voices: readonly { readonly who: string; readonly says: string }[];
+  readonly answer: string;
+  readonly reasons: readonly string[];
+  readonly reason: string;
 }
 
 export interface Car {
@@ -87,9 +89,9 @@ export interface Board {
   readonly proof: string;
 }
 
-export type Riddle = Order | Recipe | Park | Trail | Likeness | Lock | Atoms | Journey | Pick | Board;
+export type Riddle = Order | Testimony | Park | Trail | Likeness | Lock | Atoms | Journey | Pick | Board;
 
-/** Що викладено на стіл: порядок, баночки, де стоять авто, пройдені клітинки, частини фоторобота, цифри, символи, кадри, номери портретів або висновок і доказ. */
+/** Що викладено на стіл: порядок, хто бреше й чому, де стоять авто, пройдені клітинки, частини фоторобота, цифри, символи, кадри, номери портретів або висновок і доказ. */
 export type Attempt = readonly string[];
 
 export const NOTHING = '';
@@ -98,13 +100,13 @@ export function blankOf(riddle: Riddle): Attempt {
   switch (riddle.kind) {
     case 'order':
     case 'likeness': return riddle.start;
-    case 'recipe':
     case 'atoms': return riddle.answer.map(() => NOTHING);
     case 'journey':
     case 'pick': return [];
     case 'park': return riddle.cars.map(({ from }) => String(from));
     case 'trail': return [String(riddle.from)];
     case 'lock': return [...riddle.answer].map(() => '0');
+    case 'testimony':
     case 'board': return [NOTHING, NOTHING];
   }
 }
@@ -113,12 +115,12 @@ export function blankOf(riddle: Riddle): Attempt {
 export function answerOf(riddle: Exclude<Riddle, Park | Trail>): Attempt {
   switch (riddle.kind) {
     case 'order':
-    case 'recipe':
     case 'atoms':
     case 'journey':
     case 'likeness': return riddle.answer;
     case 'pick': return riddle.answer.map(String);
     case 'lock': return [...riddle.answer];
+    case 'testimony': return [riddle.answer, riddle.reason];
     case 'board': return [riddle.answer, riddle.proof];
   }
 }
@@ -136,17 +138,6 @@ export function swapped(attempt: Attempt, a: number, b: number): Attempt {
   const next = [...attempt];
   [next[a], next[b]] = [attempt[b]!, attempt[a]!];
   return next;
-}
-
-/** Що винюхала провідниця: скільки баночок на місці й скільки потрібних, але не там. */
-export interface Sniff {
-  readonly placed: number;
-  readonly astray: number;
-}
-
-export function sniff({ answer }: Recipe, attempt: Attempt): Sniff {
-  const placed = answer.filter((jar, i) => attempt[i] === jar).length;
-  return { placed, astray: answer.filter((jar) => attempt.includes(jar)).length - placed };
 }
 
 // ── Майданчик ─────────────────────────────────────────────

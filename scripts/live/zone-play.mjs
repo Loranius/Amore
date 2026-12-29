@@ -4,7 +4,8 @@
 //   node scripts/live/zone-play.mjs gate      КПП: титул, знайомство, кадр навмання, аркуш на стенді, перезавантаження в дорозі
 //   node scripts/live/zone-play.mjs kit       КПП: аркуш контролю, слід і загадка портретів, пудра, хвиля, переїзд до лісу
 //   node scripts/live/zone-play.mjs forest    ліс: нова справа, листівка, перезавантаження, галявина
-//   node scripts/live/zone-play.mjs cream     накладна, слід і загадка суміші, крем, хвиля, переїзд до ківша й назад
+//   node scripts/live/zone-play.mjs cream     накладна, слід і допит трьох свідків, крем, хвиля, переїзд до ківша й назад
+//   node scripts/live/zone-play.mjs secrets   секретна плівка: порожня, фургон, двоє в лісі, перезавантаження
 //   node scripts/live/zone-play.mjs yard      ківш: нова справа, оголошення, перезавантаження, двір
 //   node scripts/live/zone-play.mjs claw      ківш: картка складу, візитка, слід і замок, маніпула, дошка, хвиля, переїзд до Прип'яті
 //   node scripts/live/zone-play.mjs walk      Прип'ять: площа, афіша, перезавантаження, дорога до парку
@@ -38,7 +39,7 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'rub', 'own', 'evening', 'letter', 'door', 'news', 'phone'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'secrets', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'rub', 'own', 'evening', 'letter', 'door', 'news', 'phone'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 /** Закрита перша справа: без неї далі не пускають. */
@@ -367,19 +368,19 @@ async function play(part) {
     await go('Галявина');
     await uncover('lis-note', 'f8-trace');
     await mode('riddle');
-    const smell = async (...jars) => {
-      for (const name of jars) await press(`Додати: ${name}`);
-      await press('Дати понюхати');
-    };
-    await smell('Морква', 'Віск', 'Глина', 'Кава');
-    await replied('На місці: 2. Є, але не там: 1.');
-    await press('Дати понюхати');
-    await replied('вже нюхала');
-    await press('Прибрати: Глина');
-    await press('Прибрати: Кава');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(500);
     await shot('f8-riddle');
-    await smell('Кава', 'М’ята');
+    const accuse = (name) => tap(`.zone-voices button[aria-label^="${name}"]`);
+    await accuse('Агент К.');
+    await replied('Він не бреше');
+    await accuse('Гуска');
+    await replied('Гуска чесна');
+    await accuse('Лісник');
+    await press('Лісники не бояться дощу');
+    await replied('в протокол не напишеш');
+    await page.waitForTimeout(300);
+    await shot('f8-riddle-reason');
+    await press('Даху там давно нема, він лише на фото з минулого');
     await accepted();
     await go('Березовий гай');
     await go('Галявинка з пеньком');
@@ -424,6 +425,54 @@ async function play(part) {
     await shot('f15-alive');
   }
 
+  /** Секретна плівка: п'ять речей, про які прилад мовчить. Знята лишається в теперішньому й після перезавантаження. */
+  async function secrets() {
+    await seed({ place: 'dytiatky', briefed: ['dytiatky', 'lis', 'kivsh'], point: 'bay', memories: GRAB, finds: ['dyt-portraits', 'lis-note', 'kiv-exams', ...CARDS.slice(0, 3)], solved: ['dyt-kin', 'lis-talk', 'kiv-yard', 'k9-board'] });
+    await begin();
+    await mode('explore');
+    const film = async (expected, name) => {
+      await tap('.zone-case-open');
+      await mode('case');
+      const count = await page.locator('.zone-film .is-taken').count();
+      if (count !== expected) throw new Error(`на плівці ${count}, а мало бути ${expected}`);
+      await page.locator('.zone-film').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(400);
+      await shot(name);
+    };
+    const snap = async (id) => {
+      const which = `g.secrets.find((s) => s.id === '${id}')`;
+      await tap('.zone-camera');
+      await mode('camera');
+      await turnTo(`${which}.at`, () => locks(which));
+      await page.waitForTimeout(400);
+      await shot(`s-${id}-locked`);
+      await tap('.zone-camera');
+      await mode('print');
+      await page.waitForTimeout(3000);
+      await shot(`s-${id}-print`);
+      await tap('.zone-print .zone-print-done');
+      await mode('talk');
+      await page.waitForTimeout(500);
+      await shot(`s-${id}-talk`);
+      await talkThrough();
+      await mode('explore');
+    };
+    await film(0, 's0-film');
+    await tap('.zone-case-back');
+    await mode('explore');
+    await snap('dyt-van');
+    await film(1, 's1-film');
+    await tap('.zone-case-places button:has-text("Рудий ліс")');
+    await mode('explore');
+    await go('Біля таблички');
+    await snap('lis-duel');
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await film(2, 's2-film');
+  }
+
   async function yard() {
     await seed({ place: 'kivsh', briefed: ['lis'], point: 'lane', memories: FOREST });
     await begin();
@@ -452,7 +501,7 @@ async function play(part) {
   }
 
   async function claw() {
-    await seed({ place: 'kivsh', briefed: ['kivsh'], point: 'claw', memories: [...FOREST, 'kiv-notice'], finds: ['dyt-portraits', 'lis-note'], solved: ['dyt-kin', 'lis-recipe'] });
+    await seed({ place: 'kivsh', briefed: ['kivsh'], point: 'claw', memories: [...FOREST, 'kiv-notice'], finds: ['dyt-portraits', 'lis-note'], solved: ['dyt-kin', 'lis-talk'] });
     await begin();
     await mode('explore');
     await go('Біля вагончика');
@@ -1329,7 +1378,7 @@ async function play(part) {
   }
 
   try {
-    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, rub, own, evening, letter, door, news, phone }[part]();
+    await { gate, kit, forest, cream, secrets, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, rub, own, evening, letter, door, news, phone }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());

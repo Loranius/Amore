@@ -4,7 +4,7 @@ import type { PlaceId } from '../content/cases';
 import type { Shot } from './comic';
 import { CHOICES, PARTS, type Part } from './likeness';
 import type { Hair, Look } from './portraits';
-import type { Atoms, Board, BoardAt, Journey, Likeness, Lock, Order, Park, Pick, Plot, Recipe, Trail } from './rules';
+import type { Atoms, Board, BoardAt, Journey, Likeness, Lock, Order, Park, Pick, Plot, Testimony, Trail } from './rules';
 
 export interface Hints {
   /** Натяк, напрямок, відповідь. */
@@ -39,6 +39,13 @@ export interface RiddleWords extends Hints {
   readonly check: string;
 }
 
+export interface Interrogation {
+  /** Відповідь на хибну підозру, за порядком голосів; на винному порожньо. */
+  readonly nope: readonly string[];
+  readonly reasonAsk: string;
+  readonly notReason: string;
+}
+
 /** Іспити в автошколі: тринадцять спроб за два роки, а чотирнадцяту складає гравчиня. */
 export const EXAMS = [
   'заглох на старті', 'збив конус', 'заглох', 'збив два конуси', 'заглох на гірці', 'паркувався боком', 'заглох',
@@ -67,30 +74,32 @@ export const KIN: Order & RiddleWords & { readonly notes: readonly string[] } = 
   ],
 };
 
-export const RECIPE: Recipe & RiddleWords = {
-  kind: 'recipe',
-  jars: ['mint', 'wax', 'cherry', 'coffee', 'clay', 'carrot'],
-  answer: ['carrot', 'wax', 'coffee', 'mint'],
-  title: 'Чотири баночки',
-  ask: 'Постав чотири баночки по черзі: що за чим у крем. Дві зайві. Після кожної спроби провідниця нюхає й каже, скільки вгадано.',
-  check: 'Дати понюхати',
+/** Перший допит у справі про останній кадр. Записку під грибком вона вже бачила — і знає, з котрого він часу. */
+export const FOREST_TALK: Testimony & RiddleWords & Interrogation = {
+  kind: 'testimony',
+  title: 'Допит у лісі',
+  ask: 'Учора ввечері тут були троє. Двоє кажуть правду, один вигадує. Торкнись того, хто бреше.',
+  check: '',
+  voices: [
+    { who: 'agent', says: 'Стояв біля таблички. Читав листівку про крем. Двічі: сюжет затягує.' },
+    { who: 'goose', says: 'Га. Гуляла вздовж колії. Там папір на стовпчику. Хотіла з’їсти, а він приколотий.' },
+    { who: 'forester', says: 'Перечікував дощ під грибком на галявині. Стіл, лавки, дах. Сухо, гарно.' },
+  ],
+  nope: ['Листівка під табличкою висить, ти сама її знімала. Він не бреше. На жаль.', 'Папір на стовпчику є, і край у нього справді жований. Гуска чесна. Страшна, але чесна.', ''],
+  answer: 'forester',
+  reasonAsk: 'Чому це неправда?',
+  reasons: ['Лісники не бояться дощу', 'Даху там давно нема, він лише на фото з минулого'],
+  reason: 'Даху там давно нема, він лише на фото з минулого',
+  notReason: 'Може, й так, але в протокол не напишеш. Згадай, як виглядає та галявина без фотоапарата.',
   hints: [
-    'Міняй за раз одну баночку або міняй дві місцями: тоді видно, що саме змінилось.',
-    'Вишня й глина тут зайві. А перша та, від якої засмагає навіть кріль.',
-    'Морква, віск, кава, м’ята. Ніс не бреше.',
+    'Подумай, що з цього ти бачила просто так, а що лише крізь фотоапарат.',
+    'Листівка висить досі. Папір на стовпчику теж. А що тепер на галявині?',
+    'Бреше лісник: грибка давно нема, на його місці сама трава. Дах є тільки в минулому.',
   ],
 };
-export const JARS: Readonly<Record<string, { readonly name: string; readonly color: string }>> = {
-  mint: { name: 'М’ята', color: '#3f9a63' },
-  wax: { name: 'Віск', color: '#f0cf5a' },
-  cherry: { name: 'Вишня', color: '#b3263c' },
-  coffee: { name: 'Кава', color: '#4a2d1c' },
-  clay: { name: 'Глина', color: '#6d8fa6' },
-  carrot: { name: 'Морква', color: '#e8772a' },
-};
-/** Скільки спроб дає автор записки. Це виклик, а не межа: далі пробувати можна скільки завгодно. */
-export const DARE = 6;
-export const CREAM_NOTE = 'Б., крем замішав сам. Чотири баночки, одна за одною. Які, не скажу: ти ж косметологиня, тож вгадай за шість спроб. Не вгадаєш, веду тебе на колесо. Вгадаєш, теж веду. Д.';
+/** Голоси допиту: як кожного звати в протоколі. */
+export const SUSPECTS: Readonly<Record<string, string>> = { agent: 'Агент К.', goose: 'Гуска', forester: 'Лісник', robot: 'Робот' };
+export const CREAM_NOTE = 'Б., крем замішав сам: морква, віск, кава й м’ята. Перечекаємо зливу тут, під дахом, і скажеш, чи годиться. Ти ж косметологиня. Не сподобається, веду тебе на колесо. Сподобається, теж веду. Д.';
 
 export const YARD: Park & RiddleWords = {
   kind: 'park',
@@ -362,9 +371,9 @@ export const PLOTS: Readonly<Partial<Record<PlaceId, PlotWords>>> = {
   },
   lis: {
     trace: 'lis-note',
-    riddle: 'lis-recipe',
+    riddle: 'lis-talk',
     quest: [
-      'Прилад знову мовчить. А крем не озветься, доки не знайдемо, для кого його замішали.',
+      'Прилад знову мовчить. Крем не озветься, доки не знайдемо, для кого його замішали.',
       'Тепер тут і від дощу сховатись нема де. А колись було, і саме там двоє перечікували зливу. Шукай крізь фотоапарат.',
     ],
     hints: [
@@ -374,11 +383,13 @@ export const PLOTS: Readonly<Partial<Record<PlaceId, PlotWords>>> = {
     ],
     found: [
       'Записка під грибком. «Б.»! Нарешті щось для мене. А, ні. Я не косметологиня. Хоча язиком умиваю чудово.',
-      'Її викликали на суперечку. Шість спроб! Нюхатиму я, а складатимеш ти. Угадаємо рецепт, і туба озветься.',
+      'Під грибком двоє перечікували зливу. І тут-таки, кажуть, учора бачили того, хто поцупив наш останній кадр.',
+      'Свідків троє: агент, гуска й лісник. Я всіх зігнала до столу. Питай.',
     ],
     solved: [
-      'Він! Морква, віск, кава й м’ята. Пахне засмагою й сніданком. Людина варила це, щоб її покликати на колесо.',
-      'Туба озвалась, чуєш? Шукаймо берези в рудих долонях.',
+      'Червоний як мухомор! Каже: «Ну не був я там. Удома сидів, на болоті. А сказати соромно, у мене не прибрано». Кадру він не брав.',
+      'Зате когось бачив. «Низеньке, прудке, пробігло повз і пахло ковбасою». Дивні тут прикмети. Пів Зони пахне ковбасою. Не записуй.',
+      'А щоб ми мовчали про хату, показав, де туба. Шукаймо берези в рудих долонях.',
     ],
   },
   kivsh: {
@@ -590,6 +601,11 @@ export const STORY = {
     'І ще. На прохідній для тебе лишили конверт із непроявленою плівкою. На конверті двоє на лавці, олівцем, а замість облич порожньо. І підпис: «Для Б. Обіцяв, отже покатаю. Д.»',
     'Б. це, звісно, Бася. А хто такий Д., з’ясуємо. Папери, яких уже нема, часом видно крізь фотоапарат.',
   ],
+  /** Сама справа: коло підозрюваних замкнене. Провідниця виправдовується першою. */
+  theft: [
+    'І головне. Плівка має бути ціла, а хвостик відрізано. Рівно, акуратно. Зник останній кадр. Одразу кажу: це не я.',
+    'Чужих у Зоні не буває, отже хтось зі своїх. Агент К., що лишає візитки. Гуска. Лісник із болота. І робот, який, щоправда, вимкнений. Кожен щось приховує.',
+  ],
   offer: 'І парі. Тут вештається агент у костюмі й лишає візитки там, куди ніхто не озирається. Знайдеш усі, дам поносити бейдж.',
   allCards: ['Стривай. Це ж остання! Усі десять, і жодної не пропустила. Парі є парі.', 'Тримай. Чистила язиком. І агент К. підписав, хоч я його так і не побачила.'],
   badge: 'Бейдж слідчої. Допуск: усюди',
@@ -612,11 +628,6 @@ export const STORY = {
   notProof: 'Папір гарний, але він про інше. Глянь на другий.',
   up: 'Більше',
   down: 'Менше',
-  jarsLeft: 'Спершу постав усі чотири.',
-  sameAgain: 'Це я вже нюхала. Зміни щось.',
-  sniffed: (placed: number, astray: number) => `На місці: ${placed}. Є, але не там: ${astray}.`,
-  /** Після розгадки: чи вклалась у виклик. */
-  dared: (tries: number) => (tries <= DARE ? `Спроб: ${tries}. Виклик прийнято й виграно.` : `Спроб: ${tries}. Він просив шість, але хто рахує. Ну, я.`),
   moves: (count: number) => `Ходів: ${count}`,
   showMove: 'Ось цю, туди, де стрілка.',
   lamps: (left: number) => (left > 0 ? `Ліхтарів лишилось: ${left}` : 'Усі ліхтарі твої'),
@@ -630,5 +641,5 @@ export const withPraise = (line: string, praise: string): string => line.replace
 /** Слова зі сховища: імена рідних `{kin-1}` …, дата `{date}`, пароль `{atoms}`. */
 export const withNames = (line: string, names: ReadonlyMap<string, string>): string => line.replace(/\{(kin-\d|date|atoms)\}/g, (_, id: string) => names.get(id) ?? id);
 
-export type AnyRiddle = (Order | Recipe | Park | Trail | Likeness | Lock | Atoms | Journey | Pick | Board) & RiddleWords;
-export const RIDDLES: Readonly<Record<string, AnyRiddle>> = { 'dyt-kin': KIN, 'lis-recipe': RECIPE, 'kiv-yard': YARD, 'pri-path-walk': PATH, 'kva-drawer': DRAWER, 'laz-hour': LIKENESS, 'shc-password': PASSWORD, 'rea-route': COMIC, 'lab-faces': FACES, [WHO.id]: WHO, [LATE.id]: LATE, [WHERE.id]: WHERE };
+export type AnyRiddle = (Order | (Testimony & Interrogation) | Park | Trail | Likeness | Lock | Atoms | Journey | Pick | Board) & RiddleWords;
+export const RIDDLES: Readonly<Record<string, AnyRiddle>> = { 'dyt-kin': KIN, 'lis-talk': FOREST_TALK, 'kiv-yard': YARD, 'pri-path-walk': PATH, 'kva-drawer': DRAWER, 'laz-hour': LIKENESS, 'shc-password': PASSWORD, 'rea-route': COMIC, 'lab-faces': FACES, [WHO.id]: WHO, [LATE.id]: LATE, [WHERE.id]: WHERE };

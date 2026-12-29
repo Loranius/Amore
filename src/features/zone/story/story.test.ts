@@ -12,10 +12,11 @@ import * as lazurnyi from '../locations/lazurnyi/layout';
 import * as lis from '../locations/lis/layout';
 import * as pripyat from '../locations/pripyat/layout';
 import { FINDS_AT } from './finds';
-import { amiss, answerOf, blankOf, cameBack, isSolved, leafed, leftOn, lined, marked, onward, openBoard, rightIn, roomFor, sniff, stepAt, stepTo, swapped, wayOut } from './rules';
+import { amiss, answerOf, blankOf, cameBack, isSolved, leafed, leftOn, lined, marked, onward, openBoard, rightIn, roomFor, stepAt, stepTo, swapped, wayOut } from './rules';
 import { BOUQUETS, SHOTS, type Bouquet, type Shot } from './comic';
 import { PARTS } from './likeness';
-import { BOARDS, CARDS, COMIC, DARE, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, KIN, KIN_PER_ROW, LIKENESS, PASSWORD, PATH, PLOTS, RECIPE, RIDDLES, STOLEN, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
+import { ALL_SECRETS, SECRETS_AT, SECRET_SHAPES, SECRET_WORDS } from './secrets';
+import { BOARDS, CARDS, COMIC, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, FOREST_TALK, KIN, KIN_PER_ROW, LIKENESS, PASSWORD, PATH, PLOTS, RIDDLES, STOLEN, SUSPECTS, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
 
 interface Seat { readonly row: number; readonly column: number }
 
@@ -49,27 +50,16 @@ describe('загадки', () => {
     expect(fits).toEqual([KIN.answer]);
   });
 
-  it('ніс розрізняє «на місці» і «є, але не там»', () => {
-    expect(sniff(RECIPE, ['carrot', 'coffee', 'cherry', 'clay'])).toEqual({ placed: 1, astray: 1 });
-    expect(sniff(RECIPE, RECIPE.answer)).toEqual({ placed: 4, astray: 0 });
-    expect(sniff(RECIPE, ['', '', '', ''])).toEqual({ placed: 0, astray: 0 });
-  });
-
-  it('рецепт справді вгадується за шість спроб, якщо думати', () => {
-    // Щоразу перша суміш, яка не суперечить почутому: без жодної хитрості.
-    const all = RECIPE.jars.flatMap((a) => RECIPE.jars.flatMap((b) => RECIPE.jars.flatMap((c) => RECIPE.jars.map((d) => [a, b, c, d]))))
-      .filter((mix) => new Set(mix).size === 4);
-    const worst = Math.max(...all.map((answer) => {
-      let left = all, tries = 0;
-      for (;;) {
-        const guess = left[0]!;
-        tries += 1;
-        const heard = sniff({ ...RECIPE, answer }, guess);
-        if (heard.placed === 4) return tries;
-        left = left.filter((mix) => { const { placed, astray } = sniff({ ...RECIPE, answer: mix }, guess); return placed === heard.placed && astray === heard.astray; });
-      }
-    }));
-    expect(worst).toBeLessThanOrEqual(DARE + 1);
+  it('допит: бреше рівно один, на решту є відповідь, а викриває його лише правильна причина', () => {
+    const { voices, answer, nope, reasons, reason } = FOREST_TALK;
+    expect(voices.map(({ who }) => who)).toContain(answer);
+    voices.forEach(({ who }, i) => {
+      expect(SUSPECTS[who], who).toBeDefined();
+      expect(nope[i] === '', who).toBe(who === answer);
+    });
+    expect(reasons).toContain(reason);
+    expect(isSolved(FOREST_TALK, [answer, ''])).toBe(false);
+    expect(isSolved(FOREST_TALK, [answer, reasons.find((one) => one !== reason)!])).toBe(false);
   });
 
   it('майданчик: чотирнадцять ходів, як спроб, і підказка веде до виїзду', () => {
@@ -275,7 +265,42 @@ describe('сліди й візитки', () => {
   });
 
   it('у загадок і знахідок нема спільних назв із доказами', () => {
-    const ids = [...PLACES.flatMap(({ targets }) => targets), ...Object.keys(FINDS), ...Object.keys(CARDS)];
+    const ids = [...PLACES.flatMap(({ targets }) => targets), ...Object.keys(FINDS), ...Object.keys(CARDS), ...ALL_SECRETS.map(({ id }) => id)];
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('секрети', () => {
+  it('кожен має слова, силует і точку, з якої дістає фотоапарат', () => {
+    for (const [place, secrets] of Object.entries(SECRETS_AT)) {
+      const { POINTS } = LAYOUTS[place as keyof typeof LAYOUTS];
+      for (const { id, at: spot, reach, sees } of secrets) {
+        expect(SECRET_WORDS[id]!.said.length, id).toBeGreaterThan(0);
+        expect(SECRET_SHAPES[id], id).toBeDefined();
+        expect(sees.length, id).toBeGreaterThan(0);
+        for (const from of sees) {
+          const eye = POINTS.find((point) => point.id === from)!.at;
+          expect(Math.hypot(eye.x - spot.x, eye.z - spot.z), `${id}: ${from}`).toBeLessThan(reach);
+        }
+      }
+    }
+  });
+
+  it('жоден не стоїть на дорозі між точками', () => {
+    for (const [place, secrets] of Object.entries(SECRETS_AT)) {
+      const { POINTS } = LAYOUTS[place as keyof typeof LAYOUTS];
+      for (const from of POINTS) for (const link of from.links) {
+        const to = POINTS.find((point) => point.id === link)!;
+        const via = from.via?.[link] ?? [...(to.via?.[from.id] ?? [])].reverse();
+        const road = [from.at, ...via, to.at];
+        road.slice(1).forEach((b, i) => {
+          const a = road[i]!, dx = b.x - a.x, dz = b.z - a.z;
+          for (const { id, base } of secrets) {
+            const t = Math.min(1, Math.max(0, ((base.x - a.x) * dx + (base.z - a.z) * dz) / (dx * dx + dz * dz)));
+            expect(Math.hypot(base.x - a.x - t * dx, base.z - a.z - t * dz), `${id}: ${from.id}–${link}`).toBeGreaterThan(2.4);
+          }
+        });
+      }
+    }
   });
 });

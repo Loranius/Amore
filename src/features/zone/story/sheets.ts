@@ -3,7 +3,7 @@ import type * as THREE from 'three';
 import { age, fingerprint, HAND, lines, sheet } from '../locations/papers';
 import { drawBouquet, drawShot, type Shot } from './comic';
 import { drawPortrait, HAIRS } from './portraits';
-import { COMIC, COMIC_NOTES, COURSEWORK, CREAM_NOTE, DRAWER_NOTE, EXAMS, PATH, TICKET, WALL_LOOKS, WALL_NOTE, withPraise } from './words';
+import { COMIC, COMIC_NOTES, COURSEWORK, CREAM_NOTE, DRAWER_NOTE, EXAMS, FINDS, PATH, TICKET, WALL_LOOKS, WALL_NOTE, withPraise } from './words';
 
 const INK = '#26221d', PEN = '#1d3f8c', RED = '#a8323a';
 
@@ -307,6 +307,30 @@ export const closeUp = (id: string, praise: string): string =>
   (drawFind(id, praise).image as HTMLCanvasElement).toDataURL('image/jpeg', 0.9);
 
 export function drawFind(id: string, praise: string): THREE.CanvasTexture {
+  const paper = drawn(id, praise);
+  if (id in FINDS) paw((paper.image as HTMLCanvasElement).getContext('2d')!, id);
+  return paper;
+}
+
+/** На кожному сліді в куточку відбиток лапи. Провідниця про нього мовчить: розгадка лежить на видноті від першого паперу. */
+function paw(c: CanvasRenderingContext2D, id: string): void {
+  // На лісовій записці правий куток уже зайнятий рудою долонею.
+  const { width, height } = c.canvas, right = id.length % 2 === 0 && id !== 'lis-note';
+  c.save();
+  c.resetTransform();
+  c.translate(width * (right ? 0.91 : 0.09), height * 0.945);
+  c.rotate(right ? -0.35 : 0.3);
+  c.scale(width / 820, width / 820);
+  c.globalAlpha = 0.42;
+  c.fillStyle = '#5a3d22';
+  c.beginPath();
+  c.ellipse(0, 10, 21, 17, 0, 0, Math.PI * 2);
+  for (const [x, y, turn] of [[-24, -9, -0.4], [-9, -23, -0.1], [9, -23, 0.1], [24, -9, 0.4]] as const) { c.moveTo(x + 7, y); c.ellipse(x, y, 7.5, 10.5, turn, 0, Math.PI * 2); }
+  c.fill();
+  c.restore();
+}
+
+function drawn(id: string, praise: string): THREE.CanvasTexture {
   switch (id) {
     case 'dyt-portraits': return portraits(praise);
     case 'lis-note': return lined(CREAM_NOTE, true);

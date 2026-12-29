@@ -18,6 +18,8 @@ export interface Progress {
   readonly memories: readonly string[];
   /** Сліди минулого й візитки агента, зняті на фото. */
   readonly finds: readonly string[];
+  /** Зняті секрети: справі вони ні до чого. */
+  readonly secrets: readonly string[];
   /** Розгадані загадки й складені версії. */
   readonly solved: readonly string[];
   /** Проявлені в темній кімнаті кадри: плівка і, останнім, її власний. */
@@ -29,7 +31,7 @@ export interface Progress {
   readonly sound: boolean;
 }
 
-export const EMPTY_PROGRESS: Progress = { version: 1, met: false, place: null, briefed: [], point: null, memories: [], finds: [], solved: [], developed: [], later: false, letter: false, sound: true };
+export const EMPTY_PROGRESS: Progress = { version: 1, met: false, place: null, briefed: [], point: null, memories: [], finds: [], secrets: [], solved: [], developed: [], later: false, letter: false, sound: true };
 
 export type KeyValueStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -55,6 +57,7 @@ export function parseProgress(raw: string | null): Progress {
     point: typeof record.point === 'string' ? record.point : null,
     memories: names(record.memories),
     finds: names(record.finds),
+    secrets: names(record.secrets),
     solved: names(record.solved),
     developed: names(record.developed),
     later: record.later === true,
