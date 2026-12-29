@@ -72,8 +72,9 @@ export function reader(stage: Stage, pack: Sculpted, at: Spot, yaw: number): Egg
   extra.arc([0, 0.1], [0.2, 0.13], 0, PI * 2.1, 0.24, 16).stroke([[0, -0.02], [0, -0.55]], 0.09);
   extra.stroke([[0.25, -1.25], [0.2, -1.75], [0.5, -2.02], [0.85, -1.75], [0.85, -1.18]], 0.17).stroke([[0.53, -1.3], [0.53, -1.75]], 0.08);
   for (const s of [-1, 1]) for (const k of [0, 1, 2]) extra.stroke([[s * 0.55, -0.2 - k * 0.14], [s * 1.5, -0.05 - k * 0.24]], 0.06);
-  extra.arc([3.05, -2.2], [0.17, 0.13], 0, PI * 2.1, 0.26, 16);
-  for (const [x, y] of [[-0.34, 0.22], [-0.12, 0.42], [0.12, 0.42], [0.34, 0.22]] as const) extra.arc([3.05 + x, -2.2 + y], [0.04, 0.05], 0, PI * 2.1, 0.12, 8);
+  // Лапа — ліворуч: праворуч її заступає щогла.
+  extra.arc([-3.0, -1.75], [0.17, 0.13], 0, PI * 2.1, 0.26, 16);
+  for (const [x, y] of [[-0.34, 0.22], [-0.12, 0.42], [0.12, 0.42], [0.34, 0.22]] as const) extra.arc([-3.0 + x, -1.75 + y], [0.04, 0.05], 0, PI * 2.1, 0.12, 8);
   const drawn = new THREE.Group(), lines = extra.build(TEAL), whole = lines.getAttribute('position').count;
   drawn.position.z = 0.02;
   wall.add(drawn);
@@ -84,7 +85,8 @@ export function reader(stage: Stage, pack: Sculpted, at: Spot, yaw: number): Egg
   group.add(sitter);
   part(stage, pack, 'couch', group);
   shadow(stage, group, 3, 1.7);
-  sitter.position.set(-0.38, -0.40, -0.06);
+  // Гомілки — перед диваном, а не в ньому; стопи на підлозі.
+  sitter.position.set(-0.38, -0.40, 0.04);
   part(stage, pack, 'reader/body', sitter);
   const cup = part(stage, pack, 'reader/arm-r', sitter), free = part(stage, pack, 'reader/arm-l', sitter), tap = part(stage, pack, 'reader/tap', sitter);
 
