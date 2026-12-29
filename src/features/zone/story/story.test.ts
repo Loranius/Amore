@@ -16,7 +16,7 @@ import { amiss, answerOf, blankOf, cameBack, isSolved, leafed, leftOn, lined, ma
 import { BOUQUETS, SHOTS, type Bouquet, type Shot } from './comic';
 import { PARTS } from './likeness';
 import { ALL_SECRETS, SECRETS_AT, SECRET_SHAPES, SECRET_WORDS } from './secrets';
-import { BOARDS, CARDS, COMIC, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, FOREST_TALK, KIN, KIN_PER_ROW, LIKENESS, PASSWORD, PATH, PLOTS, RIDDLES, STOLEN, SUSPECTS, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
+import { BOARDS, CARDS, CITY_TALK, COMIC, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, FOREST_TALK, KIN, KIN_PER_ROW, LIKENESS, PASSWORD, PATH, PLOTS, RIDDLES, STOLEN, SUSPECTS, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
 
 interface Seat { readonly row: number; readonly column: number }
 
@@ -50,16 +50,16 @@ describe('загадки', () => {
     expect(fits).toEqual([KIN.answer]);
   });
 
-  it('допит: бреше рівно один, на решту є відповідь, а викриває його лише правильна причина', () => {
-    const { voices, answer, nope, reasons, reason } = FOREST_TALK;
+  it.each([['ліс', FOREST_TALK], ['місто', CITY_TALK]] as const)('допит (%s): бреше рівно один, на решту є відповідь, а викриває його лише правильна причина', (_, talk) => {
+    const { voices, answer, nope, reasons, reason } = talk;
     expect(voices.map(({ who }) => who)).toContain(answer);
     voices.forEach(({ who }, i) => {
       expect(SUSPECTS[who], who).toBeDefined();
       expect(nope[i] === '', who).toBe(who === answer);
     });
     expect(reasons).toContain(reason);
-    expect(isSolved(FOREST_TALK, [answer, ''])).toBe(false);
-    expect(isSolved(FOREST_TALK, [answer, reasons.find((one) => one !== reason)!])).toBe(false);
+    expect(isSolved(talk, [answer, ''])).toBe(false);
+    expect(isSolved(talk, [answer, reasons.find((one) => one !== reason)!])).toBe(false);
   });
 
   it('майданчик: чотирнадцять ходів, як спроб, і підказка веде до виїзду', () => {
@@ -180,7 +180,9 @@ describe('дошка', () => {
   });
 
   it('два короткі кроки: три версії, два папери з цього ж етапу, і на кожну хибну версію є відповідь', () => {
-    for (const { options, answer, nope, proofs, proof, traces } of BOARDS) {
+    for (const board of BOARDS) {
+      if (board.kind !== 'board') continue;
+      const { options, answer, nope, proofs, proof, traces } = board;
       expect(options).toHaveLength(3);
       expect(options).toContain(answer);
       options.forEach((one, i) => expect(nope[i] === '', one).toBe(one === answer));
@@ -197,6 +199,14 @@ describe('дошка', () => {
     expect(openBoard(BOARDS, PLACES, all)).toBe(WHO);
     expect(openBoard(BOARDS, PLACES, { ...all, memories: morning.slice(1) })).toBeNull();
     expect(openBoard(BOARDS, PLACES, { ...all, solved: ['who'] })).toBeNull();
+  });
+
+  it('допит у місті чекає лише свого місця, а не всього етапу', () => {
+    const city = PLACES.find(({ id }) => id === CITY_TALK.place)!;
+    const all = at({ memories: city.targets, finds: CITY_TALK.traces });
+    expect(openBoard(BOARDS, PLACES, all)).toBe(CITY_TALK);
+    expect(openBoard(BOARDS, PLACES, { ...all, memories: city.targets.slice(1) })).toBeNull();
+    expect(openBoard(BOARDS, PLACES, { ...all, solved: [CITY_TALK.id] })).toBeNull();
   });
 
   it('остання чекає всіх чотирьох вечірніх слідів', () => {

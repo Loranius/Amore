@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { loadPack, type Pack } from '../../render/assets';
 import { buildFoliage } from '../../render/foliage';
 import type { Epoch, WorldMaterials } from '../../render/world';
+import { SECRETS_AT } from '../../story/secrets';
 import { loadDog } from '../dog';
 import limeUrl from '../kvartyra/assets/lime.webp?url';
 import oilUrl from '../kvartyra/assets/oil.webp?url';
@@ -21,6 +22,9 @@ import pavingUrl from '../pripyat/assets/paving.webp?url';
 import roofUrl from '../pripyat/assets/roof.webp?url';
 import skyUrl from '../pripyat/assets/sky.webp?url';
 import soilUrl from '../pripyat/assets/soil.webp?url';
+import { ooze } from '../secrets/pool';
+import eggsUrl from '../secrets/assets/pool.bin?url';
+import type { Sculpted } from '../secrets/model';
 import { EPOCHS, FLAT, loadTextures, paper, Stage, tally } from '../stage';
 import type { FrameState, LocationLoader, ZoneLocation } from '../types';
 import ceilingUrl from './assets/ceiling2.webp?url';
@@ -72,14 +76,14 @@ export interface PoolHeader {
 }
 
 export const loadLazurnyi: LocationLoader = async (onProgress) => {
-  const counted = tally(Object.keys(FILES).length + 3, onProgress);
-  const [pack, guide, , textures] = await Promise.all([
-    counted(loadPack<PoolHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
+  const counted = tally(Object.keys(FILES).length + 4, onProgress);
+  const [pack, guide, , textures, sculpted] = await Promise.all([
+    counted(loadPack<PoolHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted), counted(loadPack<Sculpted['header']>(eggsUrl)),
   ]);
-  return (materials) => buildLazurnyi(materials, pack, guide, textures);
+  return (materials) => buildLazurnyi(materials, pack, guide, textures, sculpted);
 };
 
-function buildLazurnyi(materials: WorldMaterials, pack: Pack<PoolHeader>, guide: Pack, textures: Textures): ZoneLocation {
+function buildLazurnyi(materials: WorldMaterials, pack: Pack<PoolHeader>, guide: Pack, textures: Textures, sculpted: Sculpted): ZoneLocation {
   const words = { rules: rulesTexture(), card: cardTexture(), jar: label('ЛАЗУРНА', '#f2f7f2', '#0f6f8c') };
   const stage = new Stage(materials, TARGETS, guide, [...Object.values(textures), ...Object.values(words)]);
   const { white } = stage;
@@ -128,6 +132,9 @@ function buildLazurnyi(materials: WorldMaterials, pack: Pack<PoolHeader>, guide:
 
   stage.air(textures.sky, POINTS, [], true);
 
+  // Від стіни до води й дно біля того берега.
+  stage.hide(SECRETS_AT.lazurnyi!, { 'laz-blob': (at, yaw) => ooze(stage, sculpted, at, yaw, at.z + y0, -1.8) });
+
   return {
     id: 'lazurnyi',
     root: stage.root,
@@ -137,6 +144,7 @@ function buildLazurnyi(materials: WorldMaterials, pack: Pack<PoolHeader>, guide:
     leave: (sheets) => stage.leave(sheets),
     update: (frame: FrameState) => stage.update(frame),
     pose: (lens) => stage.pose(lens),
+    keep: (secret, thunder) => stage.keep(secret, thunder),
     rehearse: (compile) => stage.rehearse(compile),
     awaken() {
       stage.dog.joy = 1;

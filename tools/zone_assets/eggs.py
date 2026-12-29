@@ -23,12 +23,12 @@ flat = lambda *c: (lambda p: np.tile(V(*c), (len(p), 1)))
 down = lambda p: np.tile(V(0, -1, .05), (len(p), 1))
 
 
-def person(pack, name, torso, paint_torso, arms, legs, paint_arm, paint_leg, shoes, extras, head=None, bare=0, tri=(3000, 1000, 800), low=.70, glove=None):
+def person(pack, name, torso, paint_torso, arms, legs, paint_arm, paint_leg, shoes, extras, head=None, bare=0, tri=(3000, 1000, 800), low=.70, glove=None, room=(.44, 1.62)):
     """Збірка: корпус із головою, дві руки, дві ноги. `extras(model)` — волосся, окуляри, гудзики."""
     solid = union(*[f for f, *_ in torso]) if isinstance(torso, list) else torso
     everything = union(solid, *[f if callable(f) else union(*[g for g, *_ in f]) for _, f, _ in arms], *[f for _, f in legs]); m = Model(everything); total = 0
     
-    for f, paint, n in (torso if isinstance(torso, list) else [(torso, paint_torso, tri[0])]): m.add(f, (-.44, low, -.34), (.44, 1.62, .36), n, paint, .010)
+    for f, paint, n in (torso if isinstance(torso, list) else [(torso, paint_torso, tri[0])]): m.add(f, (-room[0], low, -.34), (room[0], room[1], .36), n, paint, .010)
     extras(m); total += m.write(pack, f'{name}/body')
     for (origin, sleeve, fist), side in zip(arms, 'rl'):
         a = Model(everything)
@@ -304,7 +304,167 @@ def roadster(pack):
     m.add(ball((0, .01, 0), (.05, .055, .05)), (-.08, -.08, -.08), (.08, .1, .08), 90, V(.80, .56, .06), .01); m.write(pack, 'car/bow')
 
 
-SCENES = {'van': (cooks,), 'forest': (stump, donkey, wolf, pale), 'yard': (thunder, riders, roadster)}
+# ═══ Прип'ять ═══
+def jester(pack):
+    """Клоун зі старої афіші: біле лице, руді пасма вгору, гофрований комір, помпони."""
+    SILK, SHADE, RED, WHITE, HAIR = V(.66, .60, .47), V(.40, .34, .25), V(.62, .035, .025), V(.80, .78, .73), V(.50, .070, .012)
+    suit = lambda p: mix(np.tile(SILK, (len(p), 1)), SHADE, step(np.sin(np.arctan2(p[:, 0], p[:, 2]) * 13), .80, .98) * .75)
+    body = folds(melt([trunk(broad=.94, puff=.040), *[capsule((s * .05, .98, 0), (s * .105, .74, 0), .150, .160) for s in (-1, 1)]], .06), .020, 6)
+    # Права з мотузками перед собою, ліва вільна: нею він помахає.
+    ways = [((-.345, 1.235, .05), (-.245, 1.330, .275)), ((.350, 1.200, .02), (.345, .965, .130))]; arms = []
+    for s, (e, w) in zip((-1, 1), ways):
+        S, f = arm(s, e, w, (.082, .088, .070), 1, .97); W_, d = V(*w), (V(*w) - V(*e)) / np.linalg.norm(V(*w) - V(*e))
+        frill = lambda p, a=W_, d=d: np.maximum(abs((p - a) @ d + .004 - .010 * np.sin(np.arctan2(p[..., 0] - a[0], p[..., 2] - a[2]) * 9)) - .007, np.linalg.norm(p - a - ((p - a) @ d)[..., None] * d, axis=-1) - .075)
+        arms.append((S, [(folds(f, .018, 8), suit, 1300), (frill, flat(*(SILK * 1.15)), 420)], hand(W_ + d * .012, d + V(0, .05, .1), .006, 1.10)))
+    legs = [(HIP * V(s, 1, 1), folds(leg(s, (.120, .105, .062))[1], .018, 7)) for s in (-1, 1)]
+    def boots(s): return melt([shoe(s, .20, .075), ball((s * .112, .062, .175), (.066, .052, .075)), capsule((s * .1, .08, -.02), (s * .1, .17, -.01), .055, .056)], .03), RED
+    def extras(m):
+        C = V(0, 1.675, .012); h, (p, n, t) = face(m, WHITE, brow=(.30, .055, .015), iris=(.62, .33, .03), lips=RED, stern=.7)
+        dome = ball(C + V(0, .072, -.020), (.081, .078, .094)); m.add(dome, C - V(.1, .02, .13), C + V(.1, .17, .1), 700, WHITE, .006)
+        on = lambda x, y, z=.0012: V(x, C[1] + y, surface(h, x, C[1] + y) + z)
+        # Намальована усмішка: від губів угору вилицями, до самих очей.
+        for s in (-1, 1): line = [on(s * x, y) for x, y in ((.020, -.0565), (.036, -.047), (.047, -.030), (.049, -.012))]; m.add(limb(line, (.0050, .0040, .0030, .0014), .003), np.min(line, 0) - .012, np.max(line, 0) + .012, 160, RED, .0022)
+        m.add(ball(C + V(0, -.026, .112), (.0175, .0165, .0150)), C + V(-.03, -.05, .08), C + V(.03, 0, .14), 160, RED, .0032)
+        tufts = [limb([C + V(s * .066, .030, -.030), C + V(s * .104, .060, -.030), C + V(s * .118, .115, -.020), C + V(s * .108, .160, -.004)], (.042, .046, .034, .008), .03) for s in (-1, 1)] + [limb([C + V(0, .120, -.060), C + V(0, .158, -.050), C + V(.010, .190, -.015)], (.046, .030, .006), .03), ball(C + V(0, .010, -.078), (.070, .080, .040))]
+        crown = melt(tufts, .03); tone = lambda q: np.tile(HAIR, (len(q), 1)) * (1 + .45 * noise(q * V(3, 1, 3), 18))[:, None]
+        p, n, t = m.add(crown, C + V(-.21, -.10, -.15), C + V(.21, .26, .08), 900, tone, .0080); m.hair(p, n, t, tone, 2600, .034, lambda q: np.stack([np.sign(q[:, 0]) * .45, np.full(len(q), 1.0), np.full(len(q), .1)], 1), lift=.18, width=.0036)
+        # Гофрований комір у два ряди.
+        for y, R in ((1.520, .205), (1.492, .235)):
+            a = lambda p: np.arctan2(p[..., 0], p[..., 2]); r_ = lambda p: np.hypot(p[..., 0], p[..., 2])
+            ruff = lambda p, y=y, R=R: np.maximum(np.maximum(abs(p[..., 1] - y - .030 * np.sin(a(p) * 15) * np.clip((r_(p) - .06) / .14, 0, 1)) - .0055, r_(p) - R), .050 - r_(p))
+            m.add(ruff, (-.27, y - .06, -.27), (.27, y + .06, .27), 2000, V(.84, .80, .70), .0065)
+        for y in (1.385, 1.230, 1.075): q = V(0, y, surface(body, 0, y, far=.4) + .018); p, n, t = m.add(ball(q, (.034, .034, .030)), q - .06, q + .06, 120, RED, .009); m.hair(p, n, t, flat(*RED), 520, .008, lambda k, q=q: k - q, lift=1.6, width=.0048)
+    person(pack, 'jester', body, suit, arms, legs, suit, suit, boots, extras, glove=flat(.80, .78, .72), low=.60, tri=(3600, 1300, 1000))
+
+
+def squad(pack):
+    """Боєць у в'язаній масці: піщані штани в плямах, жилет із кишенями, наколінники."""
+    SAND, SPOT, OLIVE, KNIT, STRAP = V(.44, .34, .20), V(.20, .15, .085), V(.105, .125, .065), V(.030, .030, .034), V(.055, .060, .038)
+    camo = lambda p: mix(mix(np.tile(SAND, (len(p), 1)), SPOT, step(noise(p, 11), .10, .20)), V(.115, .125, .060), step(-noise(p + 3, 9), .28, .38))
+    shirt = lambda p: mix(camo(p), V(.150, .165, .125), step(p[:, 1], .985, 1.0)); sleeve = flat(.150, .165, .125)
+    body = folds(melt([trunk(broad=1.04, puff=.012), *[capsule((s * .05, .97, 0), (s * .098, .80, 0), .112, .106) for s in (-1, 1)]], .05), .012, 8)
+    vest = dress(body, .026, lambda p: np.maximum(np.maximum(1.075 - p[..., 1], p[..., 1] - 1.470), .070 * step(p[..., 1], 1.36, 1.47) - abs(p[..., 0]) + .0))
+    # Лікті зігнуті: він завжди або біжить, або от-от побіжить.
+    ways = [((-.315, 1.215, -.085), (-.265, 1.245, .165)), ((.315, 1.215, -.085), (.265, 1.245, .165))]; arms = []
+    for s, (e, w) in zip((-1, 1), ways): S, f = arm(s, e, w, (.070, .058, .046), 1, 1.03); arms.append((S, folds(f, .010, 9), hand(w, V(*w) - V(*e), -.002, 1.04)))
+    legs = [(HIP * V(s, 1, 1), folds(leg(s, (.112, .084, .066))[1], .013, 8)) for s in (-1, 1)]
+    def boots(s): return melt([shoe(s, .14, .065), capsule((s * .1, .08, -.02), (s * .1, .20, -.01), .057, .058)], .03), V(.035, .028, .022)
+    def extras(m):
+        C = V(0, 1.675, .012); h, _ = face(m, V(.52, .33, .22), brow=(.05, .03, .02), stern=.8, ears=False)
+        slit = block(C + V(0, .013, .09), (.054, .0175, .07), .012); mask = dress(h, .0075, lambda p: -slit(p)); ribs = lambda p: np.tile(KNIT, (len(p), 1)) * (1 + .45 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 52))[:, None]
+        m.add(lambda p: np.maximum(mask(p), -h(p) - .004), C - V(.12, .19, .14), C + V(.12, .15, .15), 2600, ribs, .0058)
+        m.add(vest, (-.30, 1.05, -.24), (.30, 1.50, .26), 1500, OLIVE, .009)
+        for x, y, w in ((-.105, 1.150, .042), (0, 1.145, .046), (.105, 1.150, .042), (-.085, 1.300, .036)): z = surface(body, x, y, far=.4) + .034; q = V(x, y, z); m.add(union(block(q, (w, .055, .022), .010), block(q + V(0, .036, .010), (w + .003, .018, .018), .006)), q - .09, q + .09, 160, OLIVE * .8, .007)
+        belt = lambda p: np.maximum(abs(body(p) - .012) - .011, abs(p[..., 1] - 1.030) - .024); m.add(belt, (-.3, .98, -.25), (.3, 1.08, .25), 420, STRAP, .009)
+        r_ = V(.105, 1.330, surface(body, .105, 1.330, far=.4) + .036); m.add(union(block(r_, (.022, .042, .015), .006), capsule(r_ + V(.012, .04, 0), r_ + V(.012, .135, 0), .0045, .0035)), r_ - .08, r_ + V(.06, .16, .06), 160, KNIT, .005)
+    person(pack, 'squad', body, shirt, arms, legs, sleeve, camo, boots, extras, glove=flat(*KNIT), low=.70, tri=(5200, 1500, 1900))
+    for s, side in zip((-1, 1), 'rl'): q = V(s * .099, .50, .062); m = Model(); m.add(ball(q, (.058, .074, .040)), q - .10, q + .10, 180, KNIT * 1.8, .009); m.write(pack, f'squad/knee-{side}', HIP * V(s, 1, 1))
+
+
+# ═══ Квартира ═══
+def crew(pack):
+    """Троє з-під плінтуса: малий, опецькуватий і довготелесий. Зріст — чотирнадцять сантиметрів."""
+    for name, shell, belly, long, wide, iris, grin in (('imp', V(.62, .115, .085), V(.86, .52, .36), .80, 1.00, V(.10, .30, .05), 1.0), ('tub', V(.030, .20, .22), V(.62, .66, .40), .92, 1.45, V(.42, .10, .03), .8), ('pole', V(.245, .235, .055), V(.70, .62, .34), 1.35, .82, V(.05, .13, .34), 1.1)):
+        # Ліплено вдесятеро більшим: інакше вії й вуса губляться в сітці.
+        H = .42 * long + .42; mid = .42 + .16 * long; W = .165 * wide; C = V(0, H + .20, .02); body = melt([ball((0, mid, 0), (W, .205 * long + .02, W * .86)), capsule((0, mid, 0), (0, H, 0), W * .55, .055)], .06)
+        head = melt([ball(C, (.205, .175, .165)), ball(C + V(0, -.085, .050), (.175, .095, .130))], .06)
+        def paint(p, mid=mid, belly=belly, shell=shell, W=W): front = step(p[:, 2], W * .30, W * .55) * step(-abs(p[:, 0]), -W * .72, -W * .5); c = mix(np.tile(shell, (len(p), 1)), belly, front); return c * (1 - .30 * front * step(np.sin(p[:, 1] * 62), .72, .95))[:, None]
+        m = Model(melt([body, head], .03)); m.add(body, (-.35, .15, -.32), (.35, H + .1, .32), 700, paint, .020)
+        def mug(p, C=C, shell=shell, belly=belly): q = p - C; return mix(np.tile(shell, (len(p), 1)), belly, step(-q[:, 1], .045, .075) * step(q[:, 2], .02, .07))
+        jaw = C + V(0, -.100, .150); bow = lambda p, k=grin: np.maximum(np.maximum(np.hypot(p[..., 0] - jaw[0], (p[..., 1] - jaw[1] - .055) * 1.15) - .118 * k, jaw[1] + .004 - p[..., 1] - 1), jaw[1] - .0 - .075 - p[..., 1]); mouth = lambda p: np.maximum(np.maximum(bow(p), p[..., 1] - jaw[1] - .006), .06 - (p[..., 2] - C[2]))
+        m.add(cut(head, mouth), C - V(.28, .26, .26), C + V(.28, .24, .26), 2800, mug, .0085)
+        gum = lambda p: np.maximum(np.maximum(head(p) + .030, bow(p) - .01), p[..., 1] - jaw[1] - .012); m.add(gum, C - V(.2, .24, .02), C + V(.2, 0, .24), 260, V(.17, .020, .020), .010)
+        row = lambda p: np.maximum(np.maximum(abs(head(p) + .016) - .007, bow(p) - .004), abs(p[..., 1] - jaw[1] + .012) - .020); m.add(row, C - V(.2, .20, .0), C + V(.2, 0, .24), 900, lambda p: mix(np.tile(V(.86, .82, .66), (len(p), 1)), V(.25, .14, .07), step(np.cos(p[:, 0] * 2 * math.pi / .036), .86, .97)), .0055)
+        for s in (-1, 1):
+            e = C + V(s * .083, .098, .095); R = .098 if s > 0 or name != 'imp' else .078; m.add(ball(e, (R, R * 1.12, R * .82)), e - .14, e + .14, 420, (.92, .86, .50), .011); i = e + V(-s * .018, -.008, R * .72); m.add(ball(i, (.036, .044, .020)), i - .06, i + .06, 120, iris, .006); m.add(ball(i + V(0, 0, .014), (.018, .024, .012)), i - .05, i + .05, 60, (.012, .010, .010), .005); g = i + V(.014, .018, .022); m.add(ball(g, (.008, .008, .006)), g - .02, g + .02, 24, (1.4, 1.4, 1.3), .003)
+            feeler = [C + V(s * .055, .175, -.02), C + V(s * .100, .330, -.04), C + V(s * .215, .400, .01), C + V(s * .250, .345, .05)]; m.add(limb(feeler, (.013, .010, .009, .015), .01), C + V(min(0, s * .30), .10, -.10), C + V(max(0, s * .30), .46, .12), 160, shell * .6, .008)
+        m.write(pack, f'{name}/body')
+        for s, side in ((-1, 'r'), (1, 'l')):
+            o = V(s * W * .62, H - .10, .0); el, w = o + V(s * .13, -.12, -.01), o + V(s * .19, .015, .10); a = Model(); a.add(limb([o, el, w], (.026, .021, .019), .01), np.minimum(np.minimum(o, el), w) - .06, np.maximum(np.maximum(o, el), w) + .06, 200, shell * .75, .011)
+            fist = melt([ball(w, (.042, .040, .038)), *[capsule(w, w + V(s * x, .052, .030), .015, .012) for x in (-.028, 0, .028)]], .012); a.add(fist, w - .10, w + .10, 260, V(.86, .80, .64), .008); a.write(pack, f'{name}/arm-{side}', o)
+            h = V(s * W * .45, .30, 0); k, f = V(s * (W * .5 + .03), .16, .02), V(s * (W * .5 + .02), .035, 0); a = Model(); a.add(limb([h, k, f], (.030, .022, .020), .01), np.minimum(h, f) - .07, np.maximum(h, f) + .07, 160, shell * .75, .011); foot = flat_sole(ball(f + V(0, -.005, .045), (.045, .040, .085))); a.add(foot, f - .13, f + .16, 160, V(.13, .055, .030), .011); a.write(pack, f'{name}/leg-{side}', h)
+
+
+def tabby(pack):
+    """Той самий рудий із підвіконня, що вже прокинувся. Ліплено вчетверо більшим."""
+    GINGER, STRIPE, CREAM, PINK = V(.56, .235, .075), V(.30, .095, .025), V(.80, .66, .48), V(.72, .34, .30); neck, H = V(0, .86, .46), V(0, 1.12, .78)
+    body = melt([ball((0, .78, .28), (.190, .235, .29)), ball((0, .78, -.10), (.185, .205, .40)), ball((0, .80, -.46), (.205, .235, .25))], .12)
+    skull = melt([ball(H, (.200, .172, .185)), *[ball(H + V(s * .096, -.050, .080), (.096, .080, .088)) for s in (-1, 1)], ball(H + V(0, -.055, .160), (.068, .052, .064))], .055); ears = [cut(capsule(H + V(s * .110, .110, -.02), H + V(s * .160, .285, -.015), .068, .012), ball(H + V(s * .140, .200, .045), (.036, .080, .034))) for s in (-1, 1)]
+    headf = melt([capsule(neck, H + V(0, -.03, -.08), .165, .130), melt([skull, *ears], .03)], .07)
+    def coat(p, key):
+        c = np.tile(GINGER, (len(p), 1)); a = np.sin((p[:, 2] if key != 'tail' else p[:, 1] + p[:, 2]) * 24 + noise(p, 4) * 1.6)
+        if key == 'neck':
+            q = p - H; x, y = abs(q[:, 0]), q[:, 1]; c = mix(c, STRIPE, step(np.sin(x * 82 + 1.2), .35, .8) * step(y, .06, .09) * .9); c = mix(c, STRIPE, step(np.sin(y * 100 + x * 22), .5, .9) * step(x, .115, .145) * .8); return mix(c, CREAM, (1 - step(y + x * .25, -.040, .005)) * step(q[:, 2], .04, .11))
+        c = mix(c, STRIPE, step(a, .20, .72) * step(p[:, 1], .10, .30)); low = -p[:, 1] if len(key) == 2 else -p[:, 1] + .55; return mix(c, CREAM, step(low, -.17, -.07) if len(key) == 2 else (step(-p[:, 1], -.68, -.58) * .9 if key == 'body' else 0 * a))
+    def legf(s, front):
+        o = V(s * .115, .74, .34 if front else -.46); z = o[2]
+        if front: return o, melt([capsule(o + V(0, .04, 0), (s * .118, .40, z - .02), .098, .062), capsule((s * .118, .40, z - .02), (s * .118, .10, z + .02), .058, .050), ball((s * .118, .052, z + .060), (.064, .052, .084))], .03)
+        return o, melt([ball(o + V(0, -.05, .02), (.10, .19, .17)), capsule(o + V(0, -.12, .07), (s * .125, .36, z + .06), .10, .060), capsule((s * .125, .36, z + .06), (s * .125, .22, z - .12), .052, .042), capsule((s * .125, .22, z - .12), (s * .125, .08, z - .04), .042, .044), ball((s * .125, .050, z + .02), (.062, .050, .090))], .03)
+    o = V(0, .90, -.66); tail = limb([o, o + V(0, .16, -.20), o + V(0, .44, -.26), o + V(0, .70, -.16)], (.058, .060, .058, .046), .04)
+    def extras(m):
+        for s in (-1, 1):
+            e = H + V(s * .082, .032, .142); m.add(ball(e, (.050, .056, .036)), e - .08, e + .08, 220, (.56, .62, .10), .008); i = e + V(-s * .004, 0, .029); m.add(ball(i, (.017, .040, .012)), i - .05, i + .05, 60, (.010, .010, .012), .005); g = i + V(.012, .018, .010); m.add(ball(g, (.009, .009, .006)), g - .02, g + .02, 24, (1.3, 1.3, 1.25), .003)
+            for i in range(4): a = H + V(s * .058, -.052 - .012 * i, .200); d = V(s, -.10 + .12 * i, .22); d /= np.linalg.norm(d); w = V(0, .0022, 0); m.raw(np.array([a - w, a + w, a + d * .23]), np.tile(V(0, 1, 0), (3, 1)), np.array([(0, 1, 2), (2, 1, 0)]), V(.9, .88, .8))
+        q = H + V(0, -.030, .222); m.add(ball(q, (.024, .016, .014)), q - .04, q + .04, 60, PINK, .006)
+    beast(pack, 'tabby', 1, coat, (V(0, .8, 0), body), (neck, headf), .026, [legf(s, f) for f in (True, False) for s in (-1, 1)], (o, tail), (5600, 4600, 700, 1500), extras, length=.044, width=.0062)
+
+
+def caller(pack):
+    """Гість за вікном: капелюх, метелик, жилет і усмішка, на пів обличчя ширша, ніж слід."""
+    SHIRT, VEST, TIE, SKIN_, FELT = V(.70, .68, .60), V(.170, .125, .080), V(.42, .035, .035), V(.58, .47, .39), V(.200, .150, .100)
+    coat = folds(melt([trunk(broad=.98, puff=.010), *[capsule((s * .055, 1.0, 0), (s * .092, .80, 0), .112, .104) for s in (-1, 1)]], .05), .008, 8); gap = lambda y: .018 + .085 * step(y, 1.20, 1.46)
+    vest = dress(coat, .012, lambda p: np.maximum(np.maximum(np.where(p[..., 2] > 0, gap(p[..., 1]) - abs(p[..., 0]), -1.0), abs(p[..., 0]) - .175), 1.02 - p[..., 1]))
+    ways = [((-.325, 1.215, -.01), (-.315, .985, .10)), ((.325, 1.215, .02), (.300, 1.330, .225))]; arms = []
+    for s, (e, w) in zip((-1, 1), ways): S, f = arm(s, e, w, (.064, .054, .042)); arms.append((S, folds(f, .009, 9), hand(w, V(*w) - V(*e) + V(0, .05, .02), .008, 1.02)))
+    legs = [(HIP * V(s, 1, 1), folds(leg(s, (.100, .074, .060))[1], .008, 9)) for s in (-1, 1)]; trousers = flat(.085, .080, .082)
+    paint = lambda p: mix(np.tile(SHIRT, (len(p), 1)), V(.085, .080, .082), step(-p[:, 1], -1.01, -1.0))
+    def boots(s): return shoe(s, .14, .055), V(.045, .025, .018)
+    def extras(m):
+        C = V(0, 1.675, .012); h, _ = face(m, SKIN_, brow=(.07, .045, .03), iris=(.02, .02, .022), lips=(.34, .10, .09), stern=-.7); on = lambda x, y, z=0.0: V(x, C[1] + y, surface(h, x, C[1] + y) + z)
+        # Усмішка від вуха до вуха: зуби лежать по обличчю, губи їх обводять.
+        U = np.linspace(-1, 1, 13); top, low = [on(u * .054, -.0555 + .030 * abs(u) ** 1.8, .0010) for u in U], [on(u * .052, -.0790 + .050 * abs(u) ** 1.9, .0010) for u in U]
+        rows = [(a, b) for a, b in zip(top, low)]; band = melt([capsule(a, b, .0042, .0042) for a, b in rows] + [capsule(rows[i][k], rows[i + 1][k], .0042, .0042) for i in range(12) for k in (0, 1)] + [capsule((rows[i][0] + rows[i][1]) / 2, (rows[i + 1][0] + rows[i + 1][1]) / 2, .0052, .0052) for i in range(12)], .003)
+        lo, hi = np.min(top + low, 0) - .012, np.max(top + low, 0) + .012; mid = lambda p: (p[:, 1] - C[1]) - (-.0672 + .040 * (abs(p[:, 0]) / .053) ** 1.85)
+        m.add(band, lo, hi, 2200, lambda p: mix(np.tile(V(.90, .87, .76), (len(p), 1)), V(.16, .09, .07), np.maximum(step(np.cos(p[:, 0] * 2 * math.pi / .0125), .80, .97), 1 - step(abs(mid(p)), .0004, .0016)) * .92), .0017)
+        for line in (top, low): m.add(limb([q + V(0, (.0045 if line is top else -.0045), .0015) for q in line], tuple(.0030 - .0012 * abs(u) for u in U), .002), lo, hi, 360, V(.36, .10, .09), .0022)
+        for s in (-1, 1): crease = [on(s * x, y, .0004) for x, y in ((.026, -.030), (.052, -.034), (.062, -.055))]; m.add(limb(crease, (.0012, .0022, .0010), .002), np.min(crease, 0) - .008, np.max(crease, 0) + .008, 70, SKIN_ * .55, .0020)
+        hair = cut(melt([ball(C + V(0, .036, -.022), (.084, .092, .102))], .02), ball(C + V(0, -.040, .095), (.082, .112, .085))); m.add(cut(hair, block(C + V(0, -.16, 0), (.2, .10, .2), 0)), C + V(-.12, -.10, -.15), C + V(.12, .14, .10), 420, (.060, .038, .024), .008)
+        brim = lambda p: np.maximum(np.hypot(p[..., 0] / .150, (p[..., 2] - C[2] + .012) / .175) * .16 - .16, abs(p[..., 1] - C[1] - .082 - .10 * p[..., 0] ** 2 / .15 + .02 * step(p[..., 2], .05, .18)) - .0045); crown = cut(melt([ball(C + V(0, .115, -.014), (.096, .098, .112)), ball(C + V(0, .160, -.02), (.080, .062, .095))], .02), capsule(C + V(0, .262, .10), C + V(0, .262, -.12), .050, .050)); crown = cut(crown, lambda p: p[..., 1] - C[1] - .078)
+        m.add(brim, C + V(-.19, .03, -.22), C + V(.19, .13, .20), 700, FELT, .0062); m.add(crown, C + V(-.13, .06, -.16), C + V(.13, .25, .13), 700, lambda p: mix(np.tile(FELT, (len(p), 1)), TIE * .7, 1 - step(p[:, 1] - C[1], .112, .116)), .0070)
+        m.add(vest, (-.26, .98, -.22), (.26, 1.52, .22), 1500, VEST, .0085)
+        t = V(0, 1.487, surface(coat, 0, 1.487) + .016); m.add(union(*[capsule(t + V(s * .010, 0, 0), t + V(s * .050, k * .014, -.004), .008, .013) for s in (-1, 1) for k in (-1, 0, 1)], ball(t + V(0, 0, .004), (.012, .014, .012))), t - .08, t + .08, 260, TIE, .005)
+        for y in (1.10, 1.17): q = V(0, y, surface(coat, 0, y) + .015); m.add(ball(q, (.009, .009, .006)), q - .02, q + .02, 30, (.30, .22, .12), .004)
+    person(pack, 'caller', coat, paint, arms, legs, flat(*SHIRT), trousers, boots, extras, glove=flat(*SKIN_), low=.70, tri=(2400, 800, 500))
+
+
+# ═══ «Лазурний» ═══
+def ooze(pack):
+    """Клякса на весь зріст: ні шиї, ні пальців на ногах, зате очі й посмішка."""
+    INK, PALE, MAW = V(.016, .017, .024), V(.88, .90, .86), V(.20, .012, .022); ink = flat(*INK)
+    drip = lambda f, a=.012: lambda p: f(p) - a * np.maximum(0, noise(p * V(1, .35, 1), 9))
+    body = melt([ball((0, 1.42, -.02), (.330, .240, .200)), ball((0, 1.14, 0), (.215, .230, .150)), ball((0, .94, 0), (.185, .140, .140)), *[ball((s * .30, 1.50, -.01), (.155, .150, .150)) for s in (-1, 1)], capsule((0, 1.55, 0), (0, 1.68, .03), .140, .115), *[ball((s * .105, 1.37, .125), (.120, .085, .070)) for s in (-1, 1)]], .09)
+    C = V(0, 1.790, .055); skull = melt([ball(C, (.128, .158, .150)), ball(C + V(0, -.080, .040), (.112, .090, .115))], .05); jaw = C + V(0, -.074, .10)
+    arc = lambda p: p[..., 1] - jaw[1] - 2.6 * p[..., 0] ** 2; mouth = lambda p: np.maximum(np.maximum(abs(arc(p)) - .036 * np.clip(1 - (p[..., 0] / .118) ** 2, 0, 1) ** .5, abs(p[..., 0]) - .118), .03 - (p[..., 2] - C[2])); headf = cut(skull, mouth); whole = drip(melt([body, skull], .05))
+    solid = cut(whole, mouth)
+    arms = []
+    for s in (-1, 1): e, w = V(s * .520, 1.150, .01), V(s * .500, .830, .150); S, f = arm(s, e, w, (.135, .110, .088), 1.0, 2.0); arms.append((S, drip(f, .014), melt([hand(w, w - e, .010, 1.75), *[capsule(w + V(x * .5, -.16, .06), w + V(x * .62, -.215, .085), .013, .002) for x in (-.09, -.03, .03, .09)]], .010)))
+    legs = [(HIP * V(s * 1.15, 1, 1), drip(leg(s, (.150, .105, .085))[1], .014)) for s in (-1, 1)]
+    def feet(s): return melt([shoe(s, .17, .08), capsule((s * .1, .08, -.02), (s * .1, .22, -.01), .078, .080)], .04), INK
+    def extras(m):
+        inner = lambda p: np.maximum(np.maximum(skull(p) + .040, abs(p[..., 0]) - .125), abs(arc(p)) - .060); m.add(inner, C - V(.16, .20, .0), C + V(.16, .08, .20), 420, MAW, .010)
+        tongue = limb([jaw + V(0, -.012, -.02), jaw + V(.006, -.020, .055), jaw + V(.018, -.058, .100)], (.030, .026, .014), .02); m.add(tongue, jaw - V(.07, .12, .06), jaw + V(.07, .05, .15), 200, V(.62, .10, .13), .007)
+        for i in range(-5, 6):
+            x = i * .0195; edge = .034 * (1 - (x / .118) ** 2) ** .5; mid = jaw[1] + 2.6 * x * x; z = surface(skull, x, mid, far=.4) - .012
+            for k in (1, -1): a = V(x + (.0 if k > 0 else .0095), mid + k * (edge + .004), z); m.add(capsule(a, a + V(0, -k * (.024 if i % 2 else .019), .004), .0090, .0040), a - .05, a + .05, 34, PALE, .0042)
+        # Очі — дві великі світлі краплі: лякати вони не вміють.
+        for s in (-1, 1):
+            pts = [(.050, .012), (.056, .030), (.060, .048)]; spots = [V(s * x, C[1] + y, surface(skull, s * x, C[1] + y, far=.4) - .004) for x, y in pts]; m.add(limb(spots, (.026, .030, .022), .012), np.min(spots, 0) - .045, np.max(spots, 0) + .045, 320, PALE, .005)
+    person(pack, 'ooze', solid, ink, arms, legs, ink, ink, feet, extras, glove=ink, low=.70, tri=(4600, 1000, 800), room=(.50, 2.05))
+    cap = lambda p: np.maximum(abs(skull(p) - .010) - .006, C[1] + .066 - p[..., 1] + .20 * np.maximum(0, p[..., 2] - C[2])); m = Model(); m.add(cap, C - V(.18, .02, .20), C + V(.18, .20, .20), 1100, lambda p: mix(np.tile(V(.88, .52, .04), (len(p), 1)), V(.90, .86, .74), step(np.cos((p[:, 1] - C[1]) * 150), .70, .9)), .008); m.write(pack, 'ooze/cap', C + V(0, .066, 0))
+
+
+SCENES = {'van': (cooks,), 'forest': (stump, donkey, wolf, pale), 'yard': (thunder, riders, roadster),
+          'city': (jester, squad), 'flat': (crew, tabby, caller), 'pool': (ooze,)}
 for scene, makers in SCENES.items():
     if ONLY and scene not in ONLY: continue
     pack = Packer(); ORIGINS.clear()

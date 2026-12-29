@@ -1025,7 +1025,7 @@ export class Game {
     }
     if (!isClosed(this.place, this.progress)) return null;
     const { board } = this;
-    if (board && !(this.boardLater && !this.waiting)) return { small: STORY.board, strong: STORY.openBoard, go: () => this.openRiddle(board.id) };
+    if (board && !(this.boardLater && !this.waiting)) return { ...(board.kind === 'board' ? { small: STORY.board, strong: STORY.openBoard } : { small: STORY.riddle, strong: board.title }), go: () => this.openRiddle(board.id) };
     const travel = (place: Place, small: string, strong: string) => ({ small, strong, go: () => void this.travel(place.id) });
     const step = this.darkroom;
     const next = nextOpen(PLACES, this.progress, this.opened, this.place);

@@ -314,13 +314,15 @@ export function stepAt(targets: readonly { readonly id: string; readonly kind: '
 export interface BoardAt {
   readonly id: string;
   readonly stage: number;
+  /** Коли досить закрити одне місце, а не весь етап. */
+  readonly place?: string;
   readonly traces: readonly string[];
 }
 
 /** Дошка, на яку вже зібрано все, а версії ще нема. Хто пройшов місця до появи сюжету, її не бачить. */
 export function openBoard<B extends BoardAt>(boards: readonly B[], stops: readonly Stop[], progress: Progress): B | null {
-  return boards.find(({ id, stage, traces }) =>
+  return boards.find(({ id, stage, place, traces }) =>
     !progress.solved.includes(id)
     && traces.every((trace) => progress.finds.includes(trace))
-    && stops.filter((stop) => stop.stage === stage).every((stop) => isClosed(stop, progress))) ?? null;
+    && stops.filter((stop) => (place === undefined ? stop.stage === stage : stop.id === place)).every((stop) => isClosed(stop, progress))) ?? null;
 }

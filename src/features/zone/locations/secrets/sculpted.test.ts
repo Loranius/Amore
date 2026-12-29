@@ -10,7 +10,7 @@ const load = (name: string) => {
 };
 
 /** Скільки тисяч трикутників і мегабайтів дозволено набору: понад це секрети важчі за саме місце. */
-const LIMITS = { van: [30, 0.5], forest: [85, 1.8], yard: [95, 1.3] } as const;
+const LIMITS = { van: [30, 0.5], forest: [85, 1.8], yard: [95, 1.3], city: [60, 0.9], flat: [70, 1.4], pool: [20, 0.3] } as const;
 
 describe('ліплені секрети', () => {
   it.each(Object.entries(LIMITS))('%s вкладається в межу', (name, [thousands, megabytes]) => {

@@ -7,6 +7,7 @@ import type { Spot } from '../../core/look';
 import { loadPack, type Pack } from '../../render/assets';
 import { buildFoliage } from '../../render/foliage';
 import type { Epoch, WorldMaterials } from '../../render/world';
+import { SECRETS_AT } from '../../story/secrets';
 import { loadDog } from '../dog';
 import { paperFonts } from '../papers';
 import { spot } from '../plan';
@@ -21,6 +22,9 @@ import pavingUrl from '../pripyat/assets/paving.webp?url';
 import roofUrl from '../pripyat/assets/roof.webp?url';
 import skyUrl from '../pripyat/assets/sky.webp?url';
 import soilUrl from '../pripyat/assets/soil.webp?url';
+import { caller, chase } from '../secrets/flat';
+import eggsUrl from '../secrets/assets/flat.bin?url';
+import type { Sculpted } from '../secrets/model';
 import { EPOCHS, FLAT, loadTextures, paper, Stage, tally } from '../stage';
 import type { FrameState, LocationLoader, ZoneLocation } from '../types';
 import boardsUrl from './assets/boards.webp?url';
@@ -86,14 +90,14 @@ export interface FlatHeader {
 }
 
 export const loadKvartyra: LocationLoader = async (onProgress) => {
-  const counted = tally(Object.keys(FILES).length + 3, onProgress);
-  const [pack, guide, , textures] = await Promise.all([
-    counted(loadPack<FlatHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
+  const counted = tally(Object.keys(FILES).length + 4, onProgress);
+  const [pack, guide, , textures, sculpted] = await Promise.all([
+    counted(loadPack<FlatHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted), counted(loadPack<Sculpted['header']>(eggsUrl)),
   ]);
-  return (materials) => buildKvartyra(materials, pack, guide, textures);
+  return (materials) => buildKvartyra(materials, pack, guide, textures, sculpted);
 };
 
-function buildKvartyra(materials: WorldMaterials, pack: Pack<FlatHeader>, guide: Pack, textures: Textures): ZoneLocation {
+function buildKvartyra(materials: WorldMaterials, pack: Pack<FlatHeader>, guide: Pack, textures: Textures, sculpted: Sculpted): ZoneLocation {
   const words = {
     notice: noticeTexture(), recipe: recipeTexture(),
     dzintars: label('ДЗІНТАРС', '#7c1414', '#f0c860'), spray: label('ХМАРИНКА', '#e8f2ee', '#2c6a72'), cream: label('ЛАГІДНА', '#f3ead2', '#2f6a4c'),
@@ -111,7 +115,6 @@ function buildKvartyra(materials: WorldMaterials, pack: Pack<FlatHeader>, guide:
     for (const [name, map] of Object.entries(DRESS[epoch])) stage.dressed(pack.geometry(`${epoch}/${name}`), { epoch, map: textures[map], light: light[epoch], flat: DRAWN.has(name) });
     for (const name of PLAIN[epoch]) stage.dressed(pack.geometry(`${epoch}/${name}`), { epoch, map: white, light: light[epoch], flat: true });
   }
-  stage.dressed(pack.geometry('then/cat'), { epoch: 'then', map: white, lit: true, flat: true, double: true });
 
   // ── Дзеркала трюмо: у кожному часі свій відбиток ──
   const mirrors = mirrorGeometry(pack.header.mirrors);
@@ -144,6 +147,12 @@ function buildKvartyra(materials: WorldMaterials, pack: Pack<FlatHeader>, guide:
 
   stage.air(textures.sky, POINTS, [], true);
 
+  // Кіт на підвіконні — учасник секрету: він там прокидається.
+  stage.hide(SECRETS_AT.kvartyra!, {
+    'kva-cat': () => chase(stage, sculpted, pack.geometry('then/cat')),
+    'kva-guest': (at, yaw) => caller(stage, sculpted, at, yaw),
+  });
+
   return {
     id: 'kvartyra',
     root: stage.root,
@@ -153,6 +162,7 @@ function buildKvartyra(materials: WorldMaterials, pack: Pack<FlatHeader>, guide:
     leave: (sheets) => stage.leave(sheets),
     update: (frame: FrameState) => stage.update(frame),
     pose: (lens) => stage.pose(lens),
+    keep: (secret, thunder) => stage.keep(secret, thunder),
     rehearse: (compile) => stage.rehearse(compile),
     awaken() {
       stage.dog.joy = 1;

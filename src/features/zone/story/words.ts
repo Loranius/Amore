@@ -290,6 +290,40 @@ export const WHO: Board & RiddleWords & BoardAt & BoardWords = {
   ],
 };
 
+/** Допит посеред фотосесії: відкривається, щойно закрито Прип'ять, і веде до останнього кадру. */
+export const CITY_TALK: Testimony & RiddleWords & Interrogation & BoardAt & BoardWords = {
+  kind: 'testimony',
+  id: 'pri-talk',
+  bare: 'Букет є. А кінчика плівки досі нема. Учора ввечері біля колеса крутились троє знайомих. Я їх знов зігнала. Питай.',
+  stage: 2,
+  place: 'pripyat',
+  traces: ['pri-path'],
+  title: 'Допит під колесом',
+  ask: 'Троє були тут, коли зник кадр. Один знову вигадує. Торкнись того, хто бреше.',
+  check: '',
+  voices: [
+    { who: 'agent', says: 'Усю ніч стеріг відро під колесом. Ока не зводив. У ньому ромашки, гарні.' },
+    { who: 'goose', says: 'Га. Стояла в черзі до блакитної каси. Каса зачинена. Черга була з мене.' },
+    { who: 'forester', says: 'Рахував кабінки на колесі. Усі жовті. Збився й почав спочатку.' },
+  ],
+  nope: ['', 'Каса блакитна, і вона справді зачинена. Гуска знову чесна. Мені від цього неспокійно.', 'Кабінки жовті, тут не посперечаєшся. Цього разу він чесний, сам дивується.'],
+  answer: 'agent',
+  reasonAsk: 'Чому це неправда?',
+  reasons: ['Агенти вночі сплять', 'У відрі півонії, а не ромашки: ти сама їх знімала'],
+  reason: 'У відрі півонії, а не ромашки: ти сама їх знімала',
+  notReason: 'Підозрюю, що так. Але в протокол треба те, що ти бачила на власні очі. Що ти щойно зняла під колесом?',
+  hints: [
+    'Двоє кажуть про те, що видно просто звідси: каса й кабінки. А третій?',
+    'Згадай свій останній знімок. Які там були квіти?',
+    'Бреше агент К.: у відрі півонії. Хто стереже їх усю ніч, той ромашками не назве.',
+  ],
+  solved: [
+    'Попався! Заснув на посту, а квіти вигадав. Каже: «Тільки начальству ні слова». Начальство, між іншим, я.',
+    'А крізь сон бачив, як повз відро щось прошмигнуло. Низеньке, і комір руденький. Кадру після того вже не було.',
+    'Рудий комір? Та хто завгодно. Лисиця. Диван. Чого ти так дивишся? Їдьмо далі.',
+  ],
+};
+
 /** Друга дошка: хибний слід «не прийшов». */
 export const LATE: Board & RiddleWords & BoardAt & BoardWords = {
   kind: 'board',
@@ -344,7 +378,7 @@ export const WHERE: Board & RiddleWords & BoardAt & BoardWords = {
   ],
 };
 
-export const BOARDS = [WHO, LATE, WHERE] as const;
+export const BOARDS = [WHO, CITY_TALK, LATE, WHERE] as const;
 
 export const PLOTS: Readonly<Partial<Record<PlaceId, PlotWords>>> = {
   dytiatky: {
@@ -642,4 +676,4 @@ export const withPraise = (line: string, praise: string): string => line.replace
 export const withNames = (line: string, names: ReadonlyMap<string, string>): string => line.replace(/\{(kin-\d|date|atoms)\}/g, (_, id: string) => names.get(id) ?? id);
 
 export type AnyRiddle = (Order | (Testimony & Interrogation) | Park | Trail | Likeness | Lock | Atoms | Journey | Pick | Board) & RiddleWords;
-export const RIDDLES: Readonly<Record<string, AnyRiddle>> = { 'dyt-kin': KIN, 'lis-talk': FOREST_TALK, 'kiv-yard': YARD, 'pri-path-walk': PATH, 'kva-drawer': DRAWER, 'laz-hour': LIKENESS, 'shc-password': PASSWORD, 'rea-route': COMIC, 'lab-faces': FACES, [WHO.id]: WHO, [LATE.id]: LATE, [WHERE.id]: WHERE };
+export const RIDDLES: Readonly<Record<string, AnyRiddle>> = { 'dyt-kin': KIN, 'lis-talk': FOREST_TALK, 'kiv-yard': YARD, 'pri-path-walk': PATH, 'kva-drawer': DRAWER, 'laz-hour': LIKENESS, 'shc-password': PASSWORD, 'rea-route': COMIC, 'lab-faces': FACES, [WHO.id]: WHO, [CITY_TALK.id]: CITY_TALK, [LATE.id]: LATE, [WHERE.id]: WHERE };

@@ -224,6 +224,12 @@ void main() {
   l.gb *= lampsAt(vWorld);
 #endif
   vec3 c = litBy(base, l, life);
+#ifdef GLOSS
+  // Мокре й гумове: край ловить небо, а сонце лягає на нього плямою.
+  vec3 bounced = reflect(view, n);
+  c += vec3(0.50, 0.60, 0.72) * (0.24 * pow(1.0 - max(dot(n, -view), 0.0), 3.5) + 0.05 * smoothstep(0.1, 0.9, bounced.y));
+  c += vec3(1.02, 0.98, 0.92) * (pow(max(dot(bounced, uSunDir), 0.0), 48.0) + 0.35 * pow(max(dot(bounced, normalize(vec3(0.35, 0.75, 0.55) * sign(-view + 0.001))), 0.0), 34.0));
+#endif
 #ifdef RIPPLED
   // Сонце, відбите водою: повільна сітка на стелі й стінах.
   c += base * vec3(0.95, 0.80, 0.58) * ripples(vWorld.xz * 0.8 + vWorld.y * 0.5, uTime * 0.8) * 0.16;

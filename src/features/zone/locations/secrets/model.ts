@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Spot } from '../../core/look';
 import type { Pack } from '../../render/assets';
+import type { Textured } from '../../render/world';
 import type { FrameState } from '../types';
 import type { Stage } from '../stage';
 
@@ -36,11 +37,11 @@ export interface Egg {
 export type Sculpted = Pack<{ readonly joints: Readonly<Record<string, readonly [number, number, number]>> }>;
 
 /** Частина тіла на своєму суглобі: обертай групу — вона зігнеться там, де треба. */
-export function part(stage: Stage, pack: Sculpted, name: string, parent: THREE.Object3D): THREE.Group {
+export function part(stage: Stage, pack: Sculpted, name: string, parent: THREE.Object3D, dress: Partial<Textured> = {}): THREE.Group {
   const group = new THREE.Group();
   group.position.set(...(pack.header.joints[name] ?? [0, 0, 0] as const));
   parent.add(group);
-  stage.dressed(pack.geometry(name), { epoch: 'then', map: stage.grain, flat: true }, group);
+  stage.dressed(pack.geometry(name), { map: stage.grain, flat: true, ...dress, epoch: 'then' }, group);
   return group;
 }
 
@@ -53,14 +54,14 @@ export interface Person {
 }
 
 /** Людина з п'яти частин, лицем до +z. */
-export function person(stage: Stage, pack: Sculpted, name: string, parent: THREE.Object3D, [x, z, turn, size]: readonly [x: number, z: number, turn: number, size: number]): Person {
+export function person(stage: Stage, pack: Sculpted, name: string, parent: THREE.Object3D, [x, z, turn, size]: readonly [x: number, z: number, turn: number, size: number], dress: Partial<Textured> = {}): Person {
   const root = new THREE.Group();
   root.position.set(x, 0, z);
   root.rotation.y = turn;
   root.scale.setScalar(size);
   parent.add(root);
-  part(stage, pack, `${name}/body`, root);
-  const [armR, armL, legR, legL] = (['arm-r', 'arm-l', 'leg-r', 'leg-l'] as const).map((limb) => part(stage, pack, `${name}/${limb}`, root));
+  part(stage, pack, `${name}/body`, root, dress);
+  const [armR, armL, legR, legL] = (['arm-r', 'arm-l', 'leg-r', 'leg-l'] as const).map((limb) => part(stage, pack, `${name}/${limb}`, root, dress));
   shadow(stage, root, 1, 0.9);
   return { root, armR: armR!, armL: armL!, legR: legR!, legL: legL! };
 }

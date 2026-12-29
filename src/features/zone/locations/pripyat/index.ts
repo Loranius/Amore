@@ -10,8 +10,12 @@ import { loadPack, type Pack } from '../../render/assets';
 import { haloGeometry } from '../../render/builder';
 import { buildFoliage } from '../../render/foliage';
 import type { WorldMaterials } from '../../render/world';
+import { SECRETS_AT } from '../../story/secrets';
 import { loadDog } from '../dog';
 import { paperFonts } from '../papers';
+import { crates, jester } from '../secrets/city';
+import eggsUrl from '../secrets/assets/city.bin?url';
+import type { Sculpted } from '../secrets/model';
 import { EPOCHS, FLAT, loadTextures, paper, Stage, tally } from '../stage';
 import type { FrameState, LocationLoader, ZoneLocation } from '../types';
 import asphaltUrl from './assets/asphalt.webp?url';
@@ -81,14 +85,14 @@ const WHEEL_PAINT = {
 } as const;
 
 export const loadPripyat: LocationLoader = async (onProgress) => {
-  const counted = tally(Object.keys(FILES).length + 3, onProgress);
-  const [pack, guide, , textures] = await Promise.all([
-    counted(loadPack<CityHeader>(cityUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
+  const counted = tally(Object.keys(FILES).length + 4, onProgress);
+  const [pack, guide, , textures, sculpted] = await Promise.all([
+    counted(loadPack<CityHeader>(cityUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted), counted(loadPack<Sculpted['header']>(eggsUrl)),
   ]);
-  return (materials) => buildPripyat(materials, pack, guide, textures);
+  return (materials) => buildPripyat(materials, pack, guide, textures, sculpted);
 };
 
-function buildPripyat(materials: WorldMaterials, pack: Pack<CityHeader>, guide: Pack, textures: Textures): ZoneLocation {
+function buildPripyat(materials: WorldMaterials, pack: Pack<CityHeader>, guide: Pack, textures: Textures, sculpted: Sculpted): ZoneLocation {
   const poster = posterTexture();
   const receipt = receiptTexture();
   const stage = new Stage(materials, TARGETS, guide, [...Object.values(textures), poster, receipt]);
@@ -179,6 +183,11 @@ function buildPripyat(materials: WorldMaterials, pack: Pack<CityHeader>, guide: 
     };
   })), rotor);
 
+  stage.hide(SECRETS_AT.pripyat!, {
+    'pri-clown': (at, yaw) => jester(stage, sculpted, at, yaw),
+    'pri-crates': (at, yaw) => crates(stage, sculpted, at, yaw),
+  });
+
   // Два колеса в одному: живе крутиться завжди, тихе — рівно настільки, скільки
   // життя до нього вже дійшло.
   let liveAngle = 0.12;
@@ -202,6 +211,7 @@ function buildPripyat(materials: WorldMaterials, pack: Pack<CityHeader>, guide: 
       uniforms.uWheel.value = angle;
       rotor.rotation.z = angle;
     },
+    keep: (secret, thunder) => stage.keep(secret, thunder),
     rehearse: (compile) => stage.rehearse(compile),
     awaken(target) {
       stage.dog.joy = 1;
