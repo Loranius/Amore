@@ -392,6 +392,13 @@ export class Game {
     this.gaze = this.lookAtGuide(feet);
     this.setMode('talk');
     await this.hud.talk((met ? lines : [...INTRO.greeting, ...STORY.opening, ...STORY.theft, ...lines, ...INTRO.rules, STORY.offer]).map((line) => withGuide(line, this.content.guideName)));
+    const ride = met ? undefined : this.secrets.find(({ id }) => id === 'dyt-car');
+    if (ride) {
+      // Провідниця киває на авто, і погляд іде за нею: воно стоїть збоку від дороги.
+      const { yaw, pitch } = aim(this.eye, ride.at);
+      this.gaze = createLook(yaw, pitch - 0.16);
+      await this.hud.talk([STORY.ride]);
+    }
     this.sendGuide(this.point, false);
     this.gaze = this.lookFrom(this.point);
     this.save({ met: true, place: this.place.id, briefed: [...new Set([...briefed, this.place.id])], point: this.point.id });

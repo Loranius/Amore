@@ -42,6 +42,8 @@ export interface Textured {
   readonly lamps?: number;
   /** Мокрий блиск на ліпленому без карти світла: гума, слиз. */
   readonly gloss?: boolean;
+  /** Полірування, 0…1: яку частку неба й землі повертає річ. Фарба авто — мало, хром — майже все. */
+  readonly shine?: number;
   /** Знахідка: світиться сама й кольорова навіть у тиші. */
   readonly treasure?: boolean;
 }
@@ -149,12 +151,12 @@ export class WorldMaterials {
   }
 
   textured(options: Textured, cut = false): THREE.ShaderMaterial {
-    const { map, light, lit, rooted, flat, facade, cabin, guest, double, rippled, lamps, treasure, epoch, paint, fresh, gloss } = options;
+    const { map, light, lit, rooted, flat, facade, cabin, guest, double, rippled, lamps, treasure, epoch, paint, fresh, gloss, shine } = options;
     return this.make(TEXTURED_VERTEX, TEXTURED_FRAGMENT, {
       uniforms: { uMap: { value: map }, uLight: { value: light ?? null }, uPaint: { value: new THREE.Vector3(...(paint ?? [1, 1, 1])) } },
       defines: {
         ...(light ? { BAKED: '' } : {}), ...(lit ? { LIT_VERTICES: '' } : {}), ...(rooted ? { ROOTED: '' } : {}), ...(flat ? { FLAT: '' } : {}), ...(facade ? { FACADE: '' } : {}),
-        ...(cabin ? { CABIN: '' } : {}), ...(guest ? { GUEST: '' } : {}), ...(rippled ? { RIPPLED: '' } : {}), ...(lamps === undefined ? {} : { LAMPS: lamps }), ...(treasure ? { TREASURE: '' } : {}), ...(fresh ? { FRESH: '' } : {}), ...(gloss ? { GLOSS: '' } : {}), ...seasons(epoch, cut),
+        ...(cabin ? { CABIN: '' } : {}), ...(guest ? { GUEST: '' } : {}), ...(rippled ? { RIPPLED: '' } : {}), ...(lamps === undefined ? {} : { LAMPS: lamps }), ...(treasure ? { TREASURE: '' } : {}), ...(fresh ? { FRESH: '' } : {}), ...(gloss ? { GLOSS: '' } : {}), ...(shine === undefined ? {} : { SHINE: shine.toFixed(2) }), ...seasons(epoch, cut),
       },
       side: treasure || double ? THREE.DoubleSide : THREE.FrontSide,
     }, treasure ? 0.7 : 0);
@@ -165,9 +167,10 @@ export class WorldMaterials {
     return { whole: make(false), cut: make(true) };
   }
 
-  glass(cut = false): THREE.ShaderMaterial {
+  /** Без `epoch` шибка спільна для обох часів: скло авта, що стоїть і тут, і там. */
+  glass(cut = false, epoch: Epoch | undefined = 'then'): THREE.ShaderMaterial {
     return this.make(TEXTURED_VERTEX, GLASS_FRAGMENT, {
-      defines: seasons('then', cut), transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      defines: seasons(epoch, cut), transparent: true, depthWrite: false, side: THREE.DoubleSide,
     });
   }
 

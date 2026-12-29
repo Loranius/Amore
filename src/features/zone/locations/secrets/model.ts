@@ -145,11 +145,16 @@ export function stand(stage: Stage, { x, y, z }: Spot, yaw: number): THREE.Group
 
 /** М'яка тінь під річчю. */
 export function shadow(stage: Stage, parent: THREE.Object3D, width: number, depth: number, at: readonly [number, number] = [0, 0]): void {
+  stage.shade(patch(width, depth, at), parent);
+}
+
+/** Пляма тіні на землі. */
+export function patch(width: number, depth: number, at: readonly [number, number] = [0, 0]): THREE.BufferGeometry {
   const x = width / 2, z = depth / 2;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([
     -x, 0, -z, -x, 0, z, x, 0, z, -x, 0, -z, x, 0, z, x, 0, -z,
   ].map((v, i) => (i % 3 === 0 ? v + at[0] : i % 3 === 2 ? v + at[1] : 0.02)), 3));
   geometry.setAttribute('aDisc', new THREE.Float32BufferAttribute([-1, -1, -1, 1, 1, 1, -1, -1, 1, 1, 1, -1], 2));
-  stage.shade(geometry, parent);
+  return geometry;
 }

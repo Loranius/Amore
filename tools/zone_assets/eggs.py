@@ -1,6 +1,6 @@
 """Секрети ранку: двоє біля фургона; хата-пень, осел, вовк і блідий; громовержець, авто й дві пасажирки.
 
-    python tools/zone_assets/eggs.py <вихідна тека> [van|forest|yard|city|flat|pool|board|corridor|wall|studio]
+    python tools/zone_assets/eggs.py <вихідна тека> [van|agent|forest|yard|city|flat|pool|board|corridor|wall|studio]
 
 Кожна рухома частина — окрема сітка від свого суглоба; рухає їх `locations/secrets/*.ts`.
 Образи власні: спільна з відомими героями лише тема (масть, костюм, професія), не обличчя й не вбрання.
@@ -14,6 +14,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from folk import (HIP, ORIGINS, SHOULDER, SKIN, Model, V, arm, ball, block, capsule, cut, dress, face, flat_sole, folds, hand, leg, limb, melt, mix, noise, ring, rod, rough, shoe, spin, step, surface, trunk, union)  # noqa: E402
 from packing import Packer  # noqa: E402
+from runabout import runabout  # noqa: E402
 
 import bpy  # noqa: E402
 
@@ -657,7 +658,7 @@ def vows(pack):
     for s, side in ((-1, 'r'), (1, 'l')): posed(pack, f'doctor/hold-{side}', s, (s * .290, 1.475, .200), (s * .125, 1.555 + s * .02, .395), (.056, .047, .040), WHITE, flat(*F_), (-s, .05, .35), .84, .84, .006)
 
 
-SCENES = {'van': (cooks,), 'forest': (stump, donkey, wolf, pale), 'yard': (thunder, riders, roadster),
+SCENES = {'van': (cooks,), 'agent': (runabout,), 'forest': (stump, donkey, wolf, pale), 'yard': (thunder, riders, roadster),
           'city': (jester, squad), 'flat': (crew, tabby, caller), 'pool': (ooze,),
           'board': (android,), 'corridor': (sister,), 'wall': (reader,), 'studio': (sleuths, vows)}
 for scene, makers in SCENES.items():

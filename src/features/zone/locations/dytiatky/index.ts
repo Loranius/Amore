@@ -34,8 +34,10 @@ import {
 } from './papers';
 import places from './places.json';
 import { SECRETS_AT } from '../../story/secrets';
+import { runabout } from '../secrets/runabout';
 import { creamVan } from '../secrets/van';
 import type { Sculpted } from '../secrets/model';
+import carUrl from '../secrets/assets/agent.bin?url';
 import eggsUrl from '../secrets/assets/van.bin?url';
 
 const FILES = {
@@ -54,14 +56,14 @@ const DRESS: Readonly<Record<Epoch, Readonly<Record<string, keyof typeof FILES>>
 };
 
 export const loadDytiatky: LocationLoader = async (onProgress) => {
-  const counted = tally(Object.keys(FILES).length + 4, onProgress);
-  const [pack, sculpted, guide, , textures] = await Promise.all([
-    counted(loadPack(packUrl)), counted(loadPack<Sculpted['header']>(eggsUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
+  const counted = tally(Object.keys(FILES).length + 5, onProgress);
+  const [pack, sculpted, car, guide, , textures] = await Promise.all([
+    counted(loadPack(packUrl)), counted(loadPack<Sculpted['header']>(eggsUrl)), counted(loadPack<Sculpted['header']>(carUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
   ]);
-  return (materials) => buildDytiatky(materials, pack, sculpted, guide, textures);
+  return (materials) => buildDytiatky(materials, pack, sculpted, car, guide, textures);
 };
 
-function buildDytiatky(materials: WorldMaterials, pack: Pack, sculpted: Sculpted, guide: Pack, textures: Textures): ZoneLocation {
+function buildDytiatky(materials: WorldMaterials, pack: Pack, sculpted: Sculpted, car: Sculpted, guide: Pack, textures: Textures): ZoneLocation {
   const words = {
     board: checkpointBoard(), danger: dangerDisc(), rules: rulesBoard(), notices: villageBoard(), village: villageSign(), mosaic: mosaic(),
     info: plate('ІНФОЦЕНТР', '#eceae4', '#2a2a2c', 768), dose: plate('ДОЗИМЕТРИЧНИЙ КОНТРОЛЬ', '#2a2b2e', '#f1a024'), stop: plate('ДИТЯТКИ', '#2c5f9e', '#f6f1e2', 768),
@@ -81,13 +83,15 @@ function buildDytiatky(materials: WorldMaterials, pack: Pack, sculpted: Sculpted
     now: { asphalt: textures.road, soil: textures.soil, mask: textures.maskNow, light: textures.lightNow },
     then: { asphalt: textures.roadThen, soil: textures.lawn, mask: textures.maskThen, light: textures.lightThen },
   };
+  // Під авто агента не росте нічого: інакше трава стирчала б крізь колеса.
+  const parked = SECRETS_AT.dytiatky!.find(({ id }) => id === 'dyt-car')!.base;
   for (const epoch of EPOCHS) {
     for (const [name, map] of Object.entries(DRESS[epoch])) {
       stage.dressed(pack.geometry(`${epoch}/${name}`), { epoch, map: textures[map], lit: true, rooted: true });
     }
     stage.dressed(pack.geometry(`${epoch}/paint`), { epoch, map: white, lit: true, rooted: true, flat: true, double: true });
     stage.raise(epoch, plain, (cut) => materials.terrain(epoch, ground[epoch], area, cut, true), 1);
-    stage.greens(epoch, buildFoliage(pack.header.plants[epoch], pack.header.kinds, true), textures.leaves, true);
+    stage.greens(epoch, buildFoliage(pack.header.plants[epoch].filter(([, x, , z]) => Math.hypot(x - parked.x, z - parked.z) > 3.2), pack.header.kinds, true), textures.leaves, true);
   }
 
   // ── Щити, вивіски, мозаїка ──
@@ -116,7 +120,10 @@ function buildDytiatky(materials: WorldMaterials, pack: Pack, sculpted: Sculpted
 
   stage.air(textures.sky, POINTS);
 
-  stage.hide(SECRETS_AT.dytiatky!, { 'dyt-van': (at, yaw) => creamVan(stage, sculpted, at, yaw) });
+  stage.hide(SECRETS_AT.dytiatky!, {
+    'dyt-van': (at, yaw) => creamVan(stage, sculpted, at, yaw),
+    'dyt-car': (at, yaw) => runabout(stage, car, at, yaw),
+  });
 
   return {
     id: 'dytiatky',

@@ -26,7 +26,11 @@ const secret = (id: string, x: number, z: number, height: number, from: readonly
   ({ id, base: { x, y: 0, z }, yaw: Math.atan2(from[0] - x, from[1] - z) + turned, at: { x, y: height, z }, reach, sees });
 
 export const SECRETS_AT: Readonly<Partial<Record<PlaceId, readonly Secret[]>>> = {
-  dytiatky: [secret('dyt-van', 15.7, 45.2, 1.7, [5, 37], 17, ['bay'], -0.35)],
+  dytiatky: [
+    secret('dyt-van', 15.7, 45.2, 1.7, [5, 37], 17, ['bay'], -0.35),
+    // Стоїть просто неба, в обох часах: її видно й без фотоапарата, з першого погляду ліворуч.
+    secret('dyt-car', -5.9, 29.6, 0.75, [5, 37], 16, ['bay'], -2.23),
+  ],
   lis: [
     secret('lis-hut', -18.7, -39.9, 1.8, [-25, -50], 15, ['grove'], 0.12),
     secret('lis-duel', -8.5, 16.8, 1.2, [-13.4, 24.6], 12, ['board']),
@@ -62,6 +66,15 @@ export const SECRET_WORDS: Readonly<Record<string, SecretWords>> = {
     said: [
       'Двоє в жовтому, фургон посеред поля, і дим блакитний. Спокійно. Там варять крем. Лише крем. Я перевіряла, двічі.',
       'Старший каже, чистота продукту майже стовідсоткова. А той, що в шапці, каже: «Наука, так!» І підморгнув.',
+    ],
+  },
+  'dyt-car': {
+    title: 'Службова машина агента К.',
+    rumour: 'Червона, блискуча, стоїть біля КПП просто неба. Чия?',
+    said: [
+      'Це машина агента К. Він на ній приїхав і зве її на ім’я. Чіпати не можна нікому. Навіть лапою. Навіть чистою.',
+      'Зажди. Вона підібгала колеса. Вона летить! А мені казав: «Звичайна машина, Басю, просто стара».',
+      'І стала рівно туди, де стояла. Отже, агент десь поруч. А номер у неї «НЕ АГЕНТ». Дуже переконливо.',
     ],
   },
   'lis-hut': {
@@ -192,6 +205,7 @@ export const SECRET_WORDS: Readonly<Record<string, SecretWords>> = {
 /** Піктограми плівки в полі 48×32: та сама форма світла й темна. */
 export const SECRET_SHAPES: Readonly<Record<string, string>> = {
   'dyt-van': '<path d="M4 9h31l5 9v7H4zM10 12v4h6v-4zM19 12v4h6v-4z" fill-rule="evenodd"/><circle cx="12" cy="26" r="3.2"/><circle cx="33" cy="26" r="3.2"/><path d="M9 5h3v4H9z"/><circle cx="14" cy="3.6" r="1.9"/><circle cx="18.5" cy="2.4" r="1.4"/>',
+  'dyt-car': '<path d="M2 19q0-4 5-5l9-1 5-6h2l-2 6 14 1q9 1 11 5v4h-4a5 5 0 0 0-10 0H17a5 5 0 0 0-10 0H3z"/><circle cx="12" cy="23" r="3.6"/><circle cx="37" cy="23" r="3.6"/><path d="M8 2h.8v11H8zM9 29h7v1.4H9zM34 29h7v1.4h-7z"/>',
   'lis-hut': '<path d="M9 14Q11 5 24 5t15 9l-3 1 1 8 5 5H6l5-5 1-8zM17 27h6v-7q-3-3-6 0zM30 16a3 3 0 1 0 .1 0z" fill-rule="evenodd"/><path d="M32 1h4l-1 7h-4z"/>',
   'lis-duel': '<path d="M3 18l3-5h11l3-6 2 3 5 2-1 3-5 1-2 5v8h-3v-7H9l-1 7H5v-8z"/><path d="M33 29l1-10-5-1v-2l5-3q-1-6 3-6t3 6l3 3v7l-1 6z"/>',
   'kiv-hammer': '<path d="M15 14h18v9H15zM22 5h4v9h-4z"/><path d="M9 29q3-6 15-6t15 6z"/><path d="M38 2l-5 7h3l-3 6 7-8h-3z"/>',

@@ -55,7 +55,7 @@ export class Stage {
   private islanded = '';
 
   constructor(
-    private readonly materials: WorldMaterials,
+    readonly materials: WorldMaterials,
     private readonly targets: readonly PhotoTarget[],
     guide: Pack,
     textures: readonly THREE.Texture[],

@@ -61,7 +61,7 @@ const FOOT = [...BOARD, 'noh-card', 'noh-recipe', 'noh-cream'];
 const VAULT = [...FOOT, 'rea-log', 'rea-passport', 'rea-perfume'];
 const LAB = [...VAULT, 'lab-order', 'lab-sheet', 'lab-developer'];
 const CARDS = ['dyt', 'lis', 'kiv', 'pri', 'kva', 'laz', 'shc', 'noh', 'rea', 'lab'].map((place) => `${place}-agent`);
-const SECRETS = ['dyt-van', 'lis-hut', 'lis-duel', 'kiv-hammer', 'kiv-car', 'pri-clown', 'pri-crates', 'kva-cat', 'kva-guest', 'laz-blob', 'shc-robot', 'noh-nun', 'rea-smile', 'lab-card', 'lab-duo'];
+const SECRETS = ['dyt-van', 'dyt-car', 'lis-hut', 'lis-duel', 'kiv-hammer', 'kiv-car', 'pri-clown', 'pri-crates', 'kva-cat', 'kva-guest', 'laz-blob', 'shc-robot', 'noh-nun', 'rea-smile', 'lab-card', 'lab-duo'];
 const TRACES = ['dyt-portraits', 'lis-note', 'kiv-exams', 'pri-path', 'kva-note', 'laz-ticket', 'shc-folder', 'noh-half', 'rea-half', 'lab-wall'];
 const SOLVED = ['dyt-kin', 'lis-talk', 'kiv-yard', 'who', 'pri-path-walk', 'pri-talk', 'kva-drawer', 'laz-hour', 'late', 'shc-password', 'rea-route', 'lab-faces', 'where', 'lab-talk'];
 const ROLL = ['roll-1', 'roll-2', 'roll-3'];
@@ -474,6 +474,12 @@ async function play(part) {
     await mode('explore');
     await snap('dyt-van');
     await film(1, 's1-film');
+    await tap('.zone-case-back');
+    await mode('explore');
+    await snap('dyt-car');
+    await page.waitForTimeout(3000);
+    await shot('s1-flight');
+    await film(2, 's1-film-two');
     await tap('.zone-case-places button:has-text("Рудий ліс")');
     await mode('explore');
     await go('Біля таблички');
@@ -482,14 +488,14 @@ async function play(part) {
     await mode('title');
     await tap('.zone-start');
     await mode('explore');
-    await film(2, 's2-film');
+    await film(3, 's2-film');
     await tap('.zone-case-places button:has-text("Ківш")');
     await mode('explore');
     // Дійство після знімка довге: дивимось на нього з місця, поки провідниця вже договорила.
     await go('Колишній двір');
     await go('Біля гаражів');
     await snap('kiv-car');
-    await film(3, 's3-film');
+    await film(4, 's3-film');
   }
 
   /** Плівка фотосесії: усе закрито, лишилось тільки шукати. */
@@ -1187,9 +1193,9 @@ async function play(part) {
   };
 
   async function night() {
-    await strollingLate('shchyt', 'chief', SECRETS.slice(0, 10));
+    await strollingLate('shchyt', 'chief', SECRETS.slice(0, 11));
     await snap('shc-robot');
-    await film(11, 's7-film');
+    await film(12, 's7-film');
     await tap('.zone-case-places button:has-text("слоновою ногою")');
     await mode('explore');
     for (const label of ['Під трубами', 'Друга колона', 'Перед «ногою»', 'Збоку від «ноги»']) await go(label);
@@ -1202,13 +1208,13 @@ async function play(part) {
     await turnTo('({ x: 5.98, y: 1.6, z: -8.1 })', async () => false);
     await page.waitForTimeout(3000);
     await shot('s8-picture');
-    await film(12, 's8-film');
+    await film(13, 's8-film');
   }
 
   async function atelier() {
-    await strollingLate('reaktor', 'cascade', SECRETS.slice(0, 12));
+    await strollingLate('reaktor', 'cascade', SECRETS.slice(0, 13));
     await snap('rea-smile');
-    await film(13, 's9-film');
+    await film(14, 's9-film');
     await tap('.zone-case-places button:has-text("ательє")');
     await mode('explore');
     await go('Знімальний куток');
@@ -1222,7 +1228,7 @@ async function play(part) {
     await page.waitForTimeout(3000);
     await tap('.zone-print .zone-print-done');
     await mode('talk');
-    for (let i = 0; !(await page.locator('.zone-speech').textContent()).includes('Уся секретна плівка'); i += 1) {
+    for (let i = 0; !(await page.locator('.zone-speech').textContent()).includes('Усі аномалії Зони'); i += 1) {
       if (i > 12) throw new Error('плівка повна, а провідниця мовчить');
       await tap('.zone-speech-next');
       await page.waitForTimeout(80);
@@ -1230,7 +1236,7 @@ async function play(part) {
     await shot('s10-full');
     await talkThrough();
     await mode('explore');
-    await film(15, 's10-film');
+    await film(16, 's10-film');
   }
 
   async function last() {

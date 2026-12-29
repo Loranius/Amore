@@ -247,6 +247,15 @@ void main() {
   c += vec3(0.50, 0.60, 0.72) * (0.24 * pow(1.0 - max(dot(n, -view), 0.0), 3.5) + 0.05 * smoothstep(0.1, 0.9, bounced.y));
   c += vec3(1.02, 0.98, 0.92) * (pow(max(dot(bounced, uSunDir), 0.0), 48.0) + 0.35 * pow(max(dot(bounced, normalize(vec3(0.35, 0.75, 0.55) * sign(-view + 0.001))), 0.0), 34.0));
 #endif
+#ifdef SHINE
+  // Поліроване: небо вгорі, темна смуга лісу на обрії, земля внизу. Карти оточення нема — усе рахує сам шейдер.
+  vec3 back = reflect(view, n);
+  vec3 above = mix(quietSky(back) * 1.5, liveSky(back), life);
+  vec3 below = mix(vec3(0.085, 0.095, 0.098), vec3(0.150, 0.125, 0.085), life) * (1.0 + 0.5 * max(-back.y, 0.0));
+  vec3 seen = mix(below, above, smoothstep(0.02, 0.16, back.y + 0.05 * sin(back.x * 9.0 + back.z * 7.0)));
+  c = mix(c, seen * mix(vec3(1.0), base, SHINE), SHINE + (1.0 - SHINE) * 0.75 * pow(1.0 - max(dot(n, -view), 0.0), 5.0));
+  c += vec3(2.6, 2.0, 1.3) * life * (0.25 + 0.75 * SHINE) * pow(max(dot(back, uSunDir), 0.0), 220.0);
+#endif
 #ifdef RIPPLED
   // Сонце, відбите водою: повільна сітка на стелі й стінах.
   c += base * vec3(0.95, 0.80, 0.58) * ripples(vWorld.xz * 0.8 + vWorld.y * 0.5, uTime * 0.8) * 0.16;
@@ -364,7 +373,7 @@ void main() {
 #else
   const vec3 SPARK = vec3(5.0, 3.4, 1.7);
 #endif
-  vec3 c = liveSky(r) + SPARK * smoothstep(0.985, 0.999, dot(r, uSunDir));
+  vec3 c = mix(quietSky(r), liveSky(r) + SPARK * smoothstep(0.985, 0.999, dot(r, uSunDir)), life);
   c = haze(c, view, dist, vWorld.y, life) + seamGlow(vWorld);
   gl_FragColor = vec4(finish(c, life), clamp(fresnel + seam, 0.0, 1.0));
 }
