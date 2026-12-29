@@ -212,7 +212,7 @@ function buildPripyat(materials: WorldMaterials, pack: Pack<CityHeader>, guide: 
       rotor.rotation.z = angle;
     },
     keep: (secret, thunder) => stage.keep(secret, thunder),
-    rehearse: (compile) => stage.rehearse(compile),
+    rehearse: (draw) => stage.rehearse(draw),
     awaken(target) {
       stage.dog.joy = 1;
       if (target === BOUQUET) stillAngle = liveAngle;

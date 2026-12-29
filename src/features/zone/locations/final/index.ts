@@ -242,7 +242,7 @@ function buildFinal(materials: WorldMaterials, pack: Pack<CityHeader>, guide: Pa
       guests?.update(frame, shining);
     },
     pose: (lens) => stage.pose(lens),
-    rehearse: (compile) => stage.rehearse(compile),
+    rehearse: (draw) => stage.rehearse(draw),
     awaken: () => undefined,
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant),
     setMist: (share) => stage.setMist(share),

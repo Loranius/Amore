@@ -32,9 +32,16 @@ export const SMOOTH = 54;
 /** Стільки має коштувати кадр, щоб у 16.7 мс лишався запас на саму сторінку. */
 export const AFFORDABLE = 13;
 
+/** Довший проміжок — це вже зупинка, а не повільний кадр: міряємо її окремо. */
+export const STOP = 100;
+
+/** Рівний хід. Одна зупинка на 0,4 с інакше виглядала б як «49 кадрів». */
 export function fpsOf(gaps: readonly number[]): number {
-  const spent = gaps.reduce((sum, gap) => sum + gap, 0);
-  return spent > 0 ? Math.round((gaps.length * 1000) / spent) : 0;
+  const even = gaps.filter((gap) => gap <= STOP);
+  // Самі лише «зупинки» — це справді повільно, а не порожньо.
+  const counted = even.length > gaps.length / 2 ? even : gaps;
+  const spent = counted.reduce((sum, gap) => sum + gap, 0);
+  return spent > 0 ? Math.round((counted.length * 1000) / spent) : 0;
 }
 
 export function median(values: readonly number[]): number {
@@ -66,6 +73,8 @@ export function verdict({ pace, places, parts }: CheckResult): Verdict {
   }
   const slow = places.filter((place) => slowest(place) < SMOOTH);
   if (slow.length > 0) return { good: false, title: `Повільно: ${slow.length} з ${places.length}`, advice: `Найвища якість важкувата тут: ${list(slow)}. У грі вона знизиться сама.${also}` };
+  const stops = places.filter(({ hitch }) => hitch > STOP);
+  if (stops.length > 0) return { good: false, title: 'Кадри рівні, але є зупинки', advice: `Гра на мить завмирає тут: ${list(stops)}.${also}` };
   return broken.length > 0
     ? { good: false, title: 'Швидкість гарна, але є збій', advice: also.trim() }
     : { good: true, title: 'Усе гаразд', advice: `Кадри рівні в усіх місцях, найменше ${Math.min(...places.map(slowest))} за секунду.` };

@@ -96,9 +96,31 @@ export class Engine {
     location.setMist(LEVELS[this.quality.level]!.mist);
     // Текстури їдуть у відеопам'ять тут, під екраном завантаження, а не посеред ходи.
     for (const texture of location.textures) this.renderer.initTexture(texture);
-    // Шейдери теж: інакше перша ж хвиля завмерла б, поки телефон їх збирає.
-    location.rehearse(() => this.renderer.compile(this.scene, this.camera));
+    // Шейдери й форми теж: інакше перша ж хвиля завмирає, поки телефон їх збирає.
+    location.rehearse(() => this.warm());
     return location;
+  }
+
+  /**
+   * Намалювати геть усе в один піксель. Самого `compile` мало: він лише замовляє
+   * програми, а чекає їх телефон на першому справжньому малюнку (iPhone 13
+   * стояв 0,4 с, щойно рушала хвиля).
+   */
+  private warm(): void {
+    const was: (readonly [thing: THREE.Object3D, visible: boolean, culled: boolean])[] = [];
+    this.scene.traverse((thing) => {
+      was.push([thing, thing.visible, thing.frustumCulled]);
+      thing.visible = true;
+      thing.frustumCulled = false;
+    });
+    this.renderer.setScissor(0, 0, 1, 1);
+    this.renderer.setScissorTest(true);
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setScissorTest(false);
+    for (const [thing, visible, culled] of was) {
+      thing.visible = visible;
+      thing.frustumCulled = culled;
+    }
   }
 
   /** Від'їзд: нічого старого не лишаємо, поки їде нове, і починаємо з тиші. */

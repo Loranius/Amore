@@ -246,10 +246,10 @@ export class Stage {
     this.show(lens ? 'then' : this.outside);
   }
 
-  rehearse(compile: () => void): void {
+  rehearse(draw: () => void): void {
     for (const state of this.targets.length === 0 ? ['then'] as const : ['border', 'then', 'now'] as const) {
       this.show(state);
-      compile();
+      draw();
     }
   }
 

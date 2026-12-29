@@ -129,7 +129,7 @@ function buildKivsh(materials: WorldMaterials, pack: Pack<GrabHeader>, sculpted:
       hanging.position.copy(tip).negate().applyEuler(hanging.rotation).add(tip);
     },
     pose: (lens) => stage.pose(lens),
-    rehearse: (compile) => stage.rehearse(compile),
+    rehearse: (draw) => stage.rehearse(draw),
     awaken() {
       stage.dog.joy = 1;
     },

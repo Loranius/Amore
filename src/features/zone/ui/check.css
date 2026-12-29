@@ -10,7 +10,7 @@
 .check-card table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; line-height: 1.2; }
 .check-card :is(th, td) { padding: 3px 0 4px; text-align: right; font-weight: 550; border-bottom: 1px solid #2f3c3e; }
 .check-card th { color: var(--mist-dim); }
-.check-card :is(th, td) { width: 50px; }
+.check-card :is(th, td) { width: 43px; }
 .check-card :is(th, td):first-child { width: auto; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .check-card .is-slow td { color: #ffb3a1; }
 .check-parts { font-size: 13px; line-height: 1.4; color: var(--mist-dim); }

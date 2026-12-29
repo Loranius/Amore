@@ -101,7 +101,7 @@ function buildNoha(materials: WorldMaterials, pack: Pack<FootHeader>, guide: Pac
     update: (frame: FrameState) => stage.update(frame),
     pose: (lens) => stage.pose(lens),
     keep: (secret, thunder) => stage.keep(secret, thunder),
-    rehearse: (compile) => stage.rehearse(compile),
+    rehearse: (draw) => stage.rehearse(draw),
     awaken() {
       stage.dog.joy = 1;
     },

@@ -126,7 +126,7 @@ function buildDytiatky(materials: WorldMaterials, pack: Pack, sculpted: Sculpted
     textures: stage.textures,
     update: (frame) => stage.update(frame),
     pose: (lens) => stage.pose(lens),
-    rehearse: (compile) => stage.rehearse(compile),
+    rehearse: (draw) => stage.rehearse(draw),
     awaken() {
       stage.dog.joy = 1;
     },

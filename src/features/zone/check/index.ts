@@ -14,7 +14,7 @@ import { FINALE, PLACES, type Place } from '../locations';
 import type { Viewpoint, ZoneLocation } from '../locations/types';
 import { Engine, type View } from '../render/engine';
 import { button, element, relabel } from '../ui/dom';
-import { asText, fpsOf, median, verdict, type CheckResult, type PlaceMeasure, type Trouble } from './report';
+import { asText, fpsOf, median, STOP, verdict, type CheckResult, type PlaceMeasure, type Trouble } from './report';
 
 const NOTE_KEY = 'zone:check:v1';
 /** Перші кадри після в'їзду ще доганяють збірку. */
@@ -219,9 +219,9 @@ function showResult(host: HTMLElement, result: CheckResult, about: readonly stri
     line.className = slow ? 'is-slow' : '';
     for (const cell of cells) line.append(element(tag, '', cell));
   };
-  row(['', 'пішки', 'фото', 'хвиля', 'мс'], 'th');
+  row(['', 'пішки', 'фото', 'хвиля', 'мс', 'стоп'], 'th');
   const enough = result.pace > FULL_PACE ? 27 : 54;
-  for (const p of result.places) row([p.name, `${p.plain}`, `${p.lens}`, p.wave === null ? '–' : `${p.wave}`, p.cost.toFixed(1)], 'td', Math.min(p.plain, p.lens, p.wave ?? 999) < enough);
+  for (const p of result.places) row([p.name, `${p.plain}`, `${p.lens}`, p.wave === null ? '–' : `${p.wave}`, p.cost.toFixed(1), `${Math.round(p.hitch)}`], 'td', Math.min(p.plain, p.lens, p.wave ?? 999) < enough || p.hitch > STOP);
   const copy = button('check-go', 'Скопіювати', 'Скопіювати', () => {
     navigator.clipboard.writeText(asText(result, about)).then(() => relabel(copy, 'Скопійовано'), () => relabel(copy, 'Не вийшло, зроби знімок екрана'));
   });

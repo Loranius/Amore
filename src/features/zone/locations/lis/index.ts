@@ -159,7 +159,7 @@ function buildLis(materials: WorldMaterials, pack: Pack<ForestHeader>, sculpted:
       });
     },
     pose: (lens) => stage.pose(lens),
-    rehearse: (compile) => stage.rehearse(compile),
+    rehearse: (draw) => stage.rehearse(draw),
     awaken() {
       stage.dog.joy = 1;
     },

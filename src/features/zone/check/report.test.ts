@@ -31,6 +31,14 @@ describe('висновок перевірки', () => {
     expect(asText(result, ['Safari 26'])).toContain('НІ · Звук');
   });
 
+  it('одна зупинка — не повільність: названо окремо', () => {
+    const gaps = [...Array<number>(96).fill(16.67), 400];
+    expect(fpsOf(gaps)).toBe(60);
+    expect(fpsOf(Array<number>(8).fill(250))).toBe(4);
+    const { title, advice } = verdict({ pace: FULL_PACE, places: [place('Ківш'), place('Квартира', { hitch: 400 })], parts: fine });
+    expect([title, advice]).toEqual(['Кадри рівні, але є зупинки', 'Гра на мить завмирає тут: Квартира.']);
+  });
+
   it('рахує кадри й середину', () => {
     expect([fpsOf([16.7, 16.7, 16.6]), fpsOf([]), median([9, 1, 5])]).toEqual([60, 0, 5]);
   });
