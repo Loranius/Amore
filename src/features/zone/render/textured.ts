@@ -31,7 +31,7 @@ float roughAt(vec3 p) {
 /** Більше нуля — тут уже стоїть місто, яким воно було. Край рваний, як у плями на папері. */
 float wholeAt(vec3 p) {
   float whole = -99.0;
-  float rough = roughAt(p);
+  float rough = roughAt(p) - max(p.y - uLid, 0.0) * 4.0;
   for (int i = 0; i < ${MAX_ZONES}; i++) {
     if (uZones[i].w > 0.0) whole = max(whole, uZones[i].w - 3.5 - distance(p, uZones[i].xyz) + rough);
   }
@@ -44,7 +44,7 @@ float wholeAt(vec3 p) {
 float standsAt(vec3 root) {
   float whole = -99.0;
   float soft = 0.0;
-  float rough = roughAt(root);
+  float rough = roughAt(root) - max(root.y - uLid, 0.0) * 4.0;
   for (int i = 0; i < ${MAX_ZONES}; i++) {
     if (uZones[i].w <= 0.0) continue;
     float here = uZones[i].w - 3.5 - distance(root, uZones[i].xyz) + rough;

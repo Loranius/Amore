@@ -24,6 +24,8 @@ uniform vec4 uZones[${MAX_ZONES}];
 uniform float uStir[${MAX_ZONES}];
 /** У скільки разів межа тут дрібніша за вуличну: і край, і сяйво на ньому. */
 uniform float uSeam;
+/** Вище за це мала пляма не сягає, метрів: стеля чекає на велику хвилю. */
+uniform float uLid;
 uniform vec3 uSunDir;
 uniform vec2 uResolution;
 

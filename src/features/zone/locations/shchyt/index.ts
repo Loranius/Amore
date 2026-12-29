@@ -72,6 +72,8 @@ function buildShchyt(materials: WorldMaterials, pack: Pack<BoardHeader>, guide: 
   // Сонця тут нема: напрямок лише освітлює провідницю, як стельові лампи.
   uniforms.uSunDir.value.set(0.2, 0.96, 0.2).normalize();
   uniforms.uSeam.value = 3;
+  // Підвісна стеля на 70 см нижча за сьогоднішню: клаптями вона висіла б у повітрі.
+  uniforms.uLid.value = 3;
 
   const light = { now: textures.lightNow, then: textures.lightThen };
   for (const epoch of EPOCHS) {

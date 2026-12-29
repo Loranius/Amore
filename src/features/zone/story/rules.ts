@@ -44,11 +44,12 @@ export interface Trail {
   readonly to: number;
 }
 
-/** Стрілки: котра була година насправді. */
-export interface Clock {
-  readonly kind: 'clock';
-  readonly start: string;
-  readonly answer: string;
+/** Фоторобот: для кожної частини свій вибір. */
+export interface Likeness {
+  readonly kind: 'likeness';
+  readonly choices: readonly (readonly string[])[];
+  readonly start: readonly string[];
+  readonly answer: readonly string[];
 }
 
 export interface Lock {
@@ -63,18 +64,11 @@ export interface Atoms {
   readonly answer: readonly string[];
 }
 
-export interface Leg {
-  readonly name: string;
-  readonly minutes: number;
-  readonly times: readonly string[];
-}
-
-/** Дорога з пересадками: устигнути на кожну, бути до `by`, а виїхати якнайпізніше. */
-export interface Timetable {
-  readonly kind: 'timetable';
-  readonly legs: readonly Leg[];
-  readonly by: string;
+/** Кадри, що розсипались: `answer` — їхній справжній порядок, `shown` — як лежать на столі. */
+export interface Journey {
+  readonly kind: 'journey';
   readonly answer: readonly string[];
+  readonly shown: readonly string[];
 }
 
 /** Позначити серед `count` портретів усі потрібні. */
@@ -91,23 +85,23 @@ export interface Board {
   readonly proofs: readonly string[];
 }
 
-export type Riddle = Order | Recipe | Park | Trail | Clock | Lock | Atoms | Timetable | Pick | Board;
+export type Riddle = Order | Recipe | Park | Trail | Likeness | Lock | Atoms | Journey | Pick | Board;
 
-/** Що викладено на стіл: порядок, баночки, де стоять авто, пройдені клітинки, час, цифри, символи, відправлення, номери портретів або пари «висновок, доказ». */
+/** Що викладено на стіл: порядок, баночки, де стоять авто, пройдені клітинки, частини фоторобота, цифри, символи, кадри, номери портретів або пари «висновок, доказ». */
 export type Attempt = readonly string[];
 
 export const NOTHING = '';
 
 export function blankOf(riddle: Riddle): Attempt {
   switch (riddle.kind) {
-    case 'order': return riddle.start;
+    case 'order':
+    case 'likeness': return riddle.start;
     case 'recipe':
-    case 'atoms':
-    case 'timetable': return riddle.answer.map(() => NOTHING);
+    case 'atoms': return riddle.answer.map(() => NOTHING);
+    case 'journey':
     case 'pick': return [];
     case 'park': return riddle.cars.map(({ from }) => String(from));
     case 'trail': return [String(riddle.from)];
-    case 'clock': return [riddle.start];
     case 'lock': return [...riddle.answer].map(() => '0');
     case 'board': return riddle.theses.flatMap(() => [NOTHING, NOTHING]);
   }
@@ -119,9 +113,9 @@ export function answerOf(riddle: Exclude<Riddle, Park | Trail>): Attempt {
     case 'order':
     case 'recipe':
     case 'atoms':
-    case 'timetable': return riddle.answer;
+    case 'journey':
+    case 'likeness': return riddle.answer;
     case 'pick': return riddle.answer.map(String);
-    case 'clock': return [riddle.answer];
     case 'lock': return [...riddle.answer];
     case 'board': return riddle.theses.flatMap(({ answer, proof }) => [answer, proof]);
   }
@@ -277,31 +271,26 @@ export function onward(trail: Trail, attempt: Attempt, steps: number): Attempt {
   return attempt;
 }
 
-// ── Стрілки ───────────────────────────────────────────────
+// ── Фоторобот ─────────────────────────────────────────────
 
-/** `17:50` і ще десять хвилин — `18:00`; коло дванадцятигодинне лише на циферблаті. */
-export function later(time: string, minutes: number): string {
-  const [h, m] = time.split(':').map(Number) as [number, number];
-  const all = (h * 60 + m + minutes + 1440) % 1440;
-  return `${String(Math.floor(all / 60)).padStart(2, '0')}:${String(all % 60).padStart(2, '0')}`;
+/** Частину `part` перегорнуто на `by`; за останнім вибором знову перший. */
+export function leafed({ choices }: Likeness, attempt: Attempt, part: number, by: number): Attempt {
+  const all = choices[part]!;
+  return attempt.map((value, i) => (i === part ? all[(all.indexOf(value) + by + all.length) % all.length]! : value));
 }
 
-// ── Дорога з пересадками ──────────────────────────────────
+/** Скільки частин ще не такі. */
+export const amiss = ({ answer }: Likeness, attempt: Attempt): number => answer.filter((value, i) => value !== attempt[i]).length;
 
-const minutesOf = (time: string): number => { const [h, m] = time.split(':').map(Number) as [number, number]; return h * 60 + m; };
+// ── Розсипані кадри ───────────────────────────────────────
 
-/** Що не так із дорогою: на котру пересадку не встиг, приїхав запізно, чи дарма рано встав. null — краще не буває. */
-export type Fault = { readonly kind: 'missed'; readonly leg: number } | { readonly kind: 'late' | 'early' };
+/** Торкнутий кадр стає наступним у ряду; торкнутий удруге — виходить із нього. */
+export const lined = (attempt: Attempt, shot: string): Attempt =>
+  attempt.includes(shot) ? attempt.filter((other) => other !== shot) : [...attempt, shot];
 
-export function faultIn({ legs, by, answer }: Timetable, attempt: Attempt): Fault | null {
-  let ready = 0;
-  for (const [leg, { minutes }] of legs.entries()) {
-    const leaves = minutesOf(attempt[leg]!);
-    if (leaves < ready) return { kind: 'missed', leg };
-    ready = leaves + minutes;
-  }
-  if (ready > minutesOf(by)) return { kind: 'late' };
-  return minutesOf(attempt[0]!) < minutesOf(answer[0]!) ? { kind: 'early' } : null;
+/** Перший кадр, після якого щось украдене повертається; null — усе лише зникає. */
+export function cameBack({ answer }: Journey, attempt: Attempt): string | null {
+  return attempt.find((shot, i) => i + 1 < attempt.length && answer.indexOf(shot) > answer.indexOf(attempt[i + 1]!)) ?? null;
 }
 
 // ── Портрети ──────────────────────────────────────────────
