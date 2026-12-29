@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { FUR_FRAGMENT, FUR_VERTEX } from './fur';
 import {
   BIRD_FRAGMENT, BIRD_VERTEX, CONTACT_FRAGMENT, CONTACT_VERTEX, HALO_FRAGMENT, HALO_VERTEX,
-  MAX_ZONES, MIST_FRAGMENT, MIST_VERTEX, SHAFT_FRAGMENT, SHAFT_VERTEX, SKY_FRAGMENT, SKY_VERTEX,
+  MAX_ZONES, MIST_FRAGMENT, MIST_VERTEX, SHAFT_FRAGMENT, SHAFT_VERTEX, SKY_FRAGMENT, SKY_VERTEX, STEAM_FRAGMENT, STEAM_VERTEX,
 } from './shaders';
 import {
   FOLIAGE_FRAGMENT, FOLIAGE_VERTEX, GLASS_FRAGMENT, MIRROR_FRAGMENT, TERRAIN_FRAGMENT, TERRAIN_VERTEX, TEXTURED_FRAGMENT, TEXTURED_VERTEX,
@@ -209,6 +209,10 @@ export class WorldMaterials {
     return this.make(SHAFT_VERTEX, SHAFT_FRAGMENT, {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
+  }
+
+  steam(): THREE.ShaderMaterial {
+    return this.make(STEAM_VERTEX, STEAM_FRAGMENT, { transparent: true, depthWrite: false, side: THREE.DoubleSide });
   }
 
   halo(): THREE.ShaderMaterial {

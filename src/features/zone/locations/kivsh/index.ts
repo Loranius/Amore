@@ -31,6 +31,8 @@ import maskThenUrl from './assets/mask-then.webp?url';
 import { GROUND, POINTS, SUN, TARGETS } from './layout';
 import { cardTexture, noticeTexture } from './papers';
 import places from './places.json';
+import { SECRETS_AT } from '../../story/secrets';
+import { hammer, testDrive } from '../secrets/yard';
 
 const FILES = {
   grab: [grabUrl], bark: [barkUrl], wood: [woodUrl], concrete: [concreteUrl], concreteThen: [concreteThenUrl], metal: [metalUrl], clean: [cleanUrl],
@@ -107,6 +109,11 @@ function buildKivsh(materials: WorldMaterials, pack: Pack<GrabHeader>, guide: Pa
 
   stage.air(textures.sky, POINTS);
 
+  stage.hide(SECRETS_AT.kivsh!, {
+    'kiv-hammer': (at, yaw) => hammer(stage, textures.concreteThen, at, yaw),
+    'kiv-car': (at, yaw) => testDrive(stage, at, yaw),
+  });
+
   return {
     id: 'kivsh',
     root: stage.root,
@@ -127,6 +134,7 @@ function buildKivsh(materials: WorldMaterials, pack: Pack<GrabHeader>, guide: Pa
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant),
     setMist: (share) => stage.setMist(share),
     leave: (sheets) => stage.leave(sheets),
+    keep: (secret) => stage.keep(secret),
     dispose: () => stage.dispose(),
   };
 }

@@ -10,7 +10,7 @@ import { lensOn } from './core/lens';
 import { FULL_PACE } from './core/pace';
 import { createFps, rewarmFps, sampleFps, type FpsState } from './core/fps';
 import { darkroomStep, OWN_FRAME, type DarkroomStep } from './core/darkroom';
-import { frameTarget, readDosimeter, SILENT, type Framing } from './core/dosimeter';
+import { frameTarget, readDosimeter, SILENT, type Framing, type Reading } from './core/dosimeter';
 import { IDLE_SECONDS, nextHint } from './core/hints';
 import { isClosed, isReachable, nextOpen } from './core/journey';
 import { aim, aimAhead, coast, createLook, glance, drag, shortestAngle, stop, type LookState, type Spot } from './core/look';
@@ -23,6 +23,7 @@ import { Engine, type Rect } from './render/engine';
 import type { Stage } from './content/vault';
 import { FINDS_AT, type Find } from './story/finds';
 import { openBoard, stepAt, type Step } from './story/rules';
+import { ALL_SECRETS, FILM, SECRETS_AT, SECRET_WORDS, type Secret } from './story/secrets';
 import { closeUp, drawFind } from './story/sheets';
 import { BOARDS, CARDS, FINDS, PLOTS, RIDDLES, STORY, withPraise, type PlotWords } from './story/words';
 import { Hud, type CaseEntry, type HudMode } from './ui/hud';
@@ -95,6 +96,8 @@ export class Game {
   private readonly awakening = new Map<string, number>();
   private readonly pointers = new Map<number, { x: number; y: number; travelled: number }>();
   private suppressClick = false;
+  /** Колесо рушає, лише коли на нього глянули: інакше воно розгорілось би за спиною. */
+  private wheelWaits = false;
   private lastMove = 0;
   private untilTick = 0.5;
   private idle = 0;
@@ -223,6 +226,7 @@ export class Game {
       const made = createLocation(materials);
       if (finds.length > 0 && !made.leave) throw new Error(`zone: у «${made.id}» нема куди покласти сліди`);
       made.leave?.(finds.map((find) => ({ find, picture: drawFind(find.id, this.content.praise) })));
+      for (const { id } of this.secrets) if (this.progress.secrets.includes(id)) made.keep?.(id);
       return made;
     });
     this.asked = 0;
@@ -373,7 +377,7 @@ export class Game {
     const lines = CASES[this.place.id].brief;
     this.gaze = this.lookAtGuide();
     this.setMode('talk');
-    await this.hud.talk((met ? lines : [...INTRO.greeting, ...STORY.opening, ...lines, ...INTRO.rules, STORY.offer]).map((line) => withGuide(line, this.content.guideName)));
+    await this.hud.talk((met ? lines : [...INTRO.greeting, ...STORY.opening, ...STORY.theft, ...lines, ...INTRO.rules, STORY.offer]).map((line) => withGuide(line, this.content.guideName)));
     this.gaze = this.lookFrom(this.point);
     this.save({ met: true, place: this.place.id, briefed: [...new Set([...briefed, this.place.id])], point: this.point.id });
     this.setMode('explore');
@@ -467,7 +471,8 @@ export class Game {
     this.walk = null;
     this.point = to;
     this.save({ point: to.id });
-    this.location.arrive?.(to.id);
+    this.wheelWaits = this.place === FINALE && !this.progress.letter && to === this.location.points.at(-1) && !this.inView([to.facing]);
+    if (!this.wheelWaits) this.location.arrive?.(to.id);
     this.setMode('explore');
   }
 
@@ -479,7 +484,9 @@ export class Game {
     const framing = target ? this.framing(target) : 'off';
     if (!target || framing !== 'locked' || (target.kind !== 'clue' && target.kind !== 'artefact')) {
       const find = this.findInFrame();
+      const secret = this.secretInFrame();
       if (find) this.keepFind(find);
+      else if (secret) this.keepSecret(secret);
       else this.hud.hint(this.missed(framing), 6);
       return;
     }
@@ -520,6 +527,10 @@ export class Game {
     return FINDS_AT[this.place.id] ?? [];
   }
 
+  private get secrets(): readonly Secret[] {
+    return SECRETS_AT[this.place.id] ?? [];
+  }
+
   /** Що зараз робити на цьому місці. */
   private get now(): Step {
     return stepAt(this.location.targets, this.plot, this.progress);
@@ -528,6 +539,31 @@ export class Game {
   /** Слід чи візитка в рамці — хоч прилад про них і мовчить. */
   private findInFrame(): Find | null {
     return this.finds.find((find) => !this.progress.finds.includes(find.id) && this.framing(find) === 'locked') ?? null;
+  }
+
+  private secretInFrame(): Secret | null {
+    return this.secrets.find((secret) => !this.progress.secrets.includes(secret.id) && this.framing(secret) === 'locked') ?? null;
+  }
+
+  /** Секрет нікуди не веде: знято, посміялись, і він лишається тут назавжди. */
+  private keepSecret({ id }: Secret): void {
+    const shot = this.engine.capture({ eye: this.eye, look: this.look, lens: this.lens, dim: 1 }, this.time, PHOTO_WIDTH);
+    this.look = stop(this.look);
+    this.save({ secrets: [...this.progress.secrets, id] });
+    this.hud.clearHint();
+    const { title, said } = SECRET_WORDS[id]!;
+    this.hud.card.evidence(title, shot);
+    this.onPaper = {
+      developed: () => undefined,
+      closed: () => {
+        this.location.keep?.(id);
+        // Погляд не відводимо: щойно знята річ саме тепер і ворухнеться.
+        this.setMode('talk');
+        void this.hud.talk(said).then(() => this.setMode('explore'));
+      },
+    };
+    this.refreshCase();
+    this.setMode('print');
   }
 
   private keepFind({ id, kind }: Find): void {
@@ -933,11 +969,11 @@ export class Game {
   }
 
   /** Крізь стіну фотоапарат не дістає, хоч би як близько було. */
-  private reachOf({ reach, sees }: PhotoTarget | Find): number {
+  private reachOf({ reach, sees }: PhotoTarget | Find | Secret): number {
     return sees && !sees.includes(this.point.id) ? 0 : reach;
   }
 
-  private framing(target: PhotoTarget | Find): Framing {
+  private framing(target: PhotoTarget | Find | Secret): Framing {
     const half = this.engine.lensHalfAngles(this.lens);
     const through = { ...this.look, pitch: this.look.pitch + half.lift };
     return frameTarget(through, this.eye, target.at, this.reachOf(target), half.horizontal, half.vertical);
@@ -959,6 +995,10 @@ export class Game {
     const cards = Object.keys(CARDS);
     const here = this.finds.some(({ id, kind }) => kind === 'card' && this.progress.finds.includes(id));
     this.hud.setCase(CASES[this.place.id].title, entries, plot && STORY.bet(cards.filter((id) => this.progress.finds.includes(id)).length, cards.length, here));
+    this.hud.setFilm(FILM.count(this.progress.secrets.length, ALL_SECRETS.length), ALL_SECRETS.map(({ id, place }) => {
+      const { title, rumour } = SECRET_WORDS[id]!, taken = this.progress.secrets.includes(id);
+      return { id, place, taken, words: taken ? title : rumour };
+    }));
     const places = this.reachable(FINALE) || this.place === FINALE ? [...PLACES, FINALE] : PLACES;
     this.hud.setPlaces(places.map((place) => ({
       id: place.id,
@@ -1093,6 +1133,11 @@ export class Game {
       ? readDosimeter(this.look, this.eye, route.next?.at ?? target.at, target.reach, route.next ? route.distance : undefined)
       : SILENT;
     this.hud.setReading(reading, searching);
+    if (this.wheelWaits && this.mode === 'explore' && this.inView([this.point.facing])) {
+      this.wheelWaits = false;
+      this.location.arrive?.(this.point.id);
+    }
+    this.hud.setEdge(searching ? reading.edge : this.aside());
     if (searching) {
       this.untilTick -= dt * reading.ticksPerSecond;
       if (this.untilTick <= 0) {
@@ -1102,12 +1147,28 @@ export class Game {
         this.hud.tick();
       }
     }
-    if (this.mode === 'camera') this.hud.setLens(this.lens, this.findInFrame() ? 'locked' : target ? this.framing(target) : 'off');
+    if (this.mode === 'camera') this.hud.setLens(this.lens, this.findInFrame() || this.secretInFrame() ? 'locked' : target ? this.framing(target) : 'off');
     if (this.mode === 'explore') this.placeHotspots();
     if (this.mode === 'explore' || this.mode === 'camera') {
       this.idle += dt;
       if (this.idle > IDLE_SECONDS && this.now.kind !== 'done') this.hint();
     }
+  }
+
+  /** Чи є на екрані хоч щось із цього; висота не важить. */
+  private inView(spots: readonly Viewpoint['facing'][]): boolean {
+    return spots.some((spot) => {
+      const at = this.engine.project(spot);
+      return at !== null && at.x > 0 && at.x < this.width;
+    });
+  }
+
+  /** Кадри на мотузці чи колесо лишились збоку: доки їх не видно, стрілка кличе повернутись. */
+  private aside(): Reading['edge'] {
+    if (this.mode !== 'explore') return null;
+    const frames = (this.location.framesAt?.(this.point.id) ?? []).flatMap(({ corners }) => corners);
+    const missed = this.wheelWaits || (frames.length > 0 && !this.inView(frames));
+    return missed ? readDosimeter(this.look, this.eye, this.point.facing, 1).edge : null;
   }
 
   private placeHotspots(): void {

@@ -34,6 +34,8 @@ import woodUrl from './assets/wood.webp?url';
 import { GROUND, POINTS, SUN, TARGETS } from './layout';
 import { labelTexture, leafletTexture, orangeBoard, placard, waybillTexture, yellowBoard } from './papers';
 import places from './places.json';
+import { SECRETS_AT } from '../../story/secrets';
+import { duel, swampHut } from '../secrets/forest';
 import { alongTrack, measureTrack } from './track';
 
 const FILES = {
@@ -133,6 +135,11 @@ function buildLis(materials: WorldMaterials, pack: Pack<ForestHeader>, guide: Pa
     };
   })), () => materials.shaft(), 7, stage.root);
 
+  stage.hide(SECRETS_AT.lis!, {
+    'lis-hut': (at, yaw) => swampHut(stage, textures.bark, textures.wood, at, yaw),
+    'lis-duel': (at, yaw) => duel(stage, at, yaw),
+  });
+
   return {
     id: 'lis',
     root: stage.root,
@@ -157,6 +164,7 @@ function buildLis(materials: WorldMaterials, pack: Pack<ForestHeader>, guide: Pa
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant),
     setMist: (share) => stage.setMist(share),
     leave: (sheets) => stage.leave(sheets),
+    keep: (secret) => stage.keep(secret),
     dispose: () => stage.dispose(),
   };
 }

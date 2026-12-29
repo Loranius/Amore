@@ -1,5 +1,6 @@
 // Інтерфейс поверх сцени: звичайний DOM. Кнопки лишаються кнопками — їх
 // знаходить і палець, і VoiceOver, — а сцена під ними просто малюється.
+import { FILM, SECRET_SHAPES } from '../story/secrets';
 import type { Reading } from '../core/dosimeter';
 import type { Framing } from '../core/dosimeter';
 import type { Rect } from '../render/engine';
@@ -111,6 +112,8 @@ export class Hud {
   private readonly caseList = element('ol', '');
   private readonly caseBet = element('p', 'zone-case-bet');
   private readonly caseBack: HTMLButtonElement;
+  private readonly filmCount = element('small', '');
+  private readonly film = element('ol', 'zone-film');
   private readonly casePlaces = element('ul', 'zone-case-places');
   private readonly nextButton: HTMLButtonElement;
   private readonly fpsButton: HTMLButtonElement;
@@ -180,7 +183,7 @@ export class Hud {
     const folder = element('div', 'zone-case-folder');
     const credits = element('details', 'zone-case-credits');
     credits.append(element('summary', '', CASE.credits), ...Object.values(CASES).flatMap(({ credits: lines }) => lines).map((line) => element('p', '', line)));
-    folder.append(this.caseTitle, this.caseList, this.caseBet, this.caseBack, element('h3', '', CASE.places), this.casePlaces, this.againButton, this.fpsButton, credits);
+    folder.append(this.caseTitle, this.caseList, this.caseBet, this.caseBack, this.filmHead(), this.film, element('h3', '', CASE.places), this.casePlaces, this.againButton, this.fpsButton, credits);
     this.case.append(folder);
 
     this.nextButton = button('zone-next-case', CASE.next, '', handlers.onNext);
@@ -234,8 +237,12 @@ export class Hud {
       this.segments.forEach((segment, i) => segment.classList.toggle('on', i < lit));
       this.dosimeter.style.setProperty('--strength', reading.strength.toFixed(2));
     }
-    this.edges.left.classList.toggle('on', active && reading.edge === 'left');
-    this.edges.right.classList.toggle('on', active && reading.edge === 'right');
+  }
+
+  /** Стрілка збоку екрана: повернись туди. */
+  setEdge(edge: Reading['edge']): void {
+    this.edges.left.classList.toggle('on', edge === 'left');
+    this.edges.right.classList.toggle('on', edge === 'right');
   }
 
   /** Кожне клацання видно: гру можна пройти без звуку. */
@@ -343,6 +350,25 @@ export class Hud {
       item.append(element('small', '', NAMES[kind].name));
       item.append(element('strong', '', found?.title ?? NAMES[kind].unknown));
       if (found) item.append(element('p', '', found.note));
+      return item;
+    }));
+  }
+
+  private filmHead(): HTMLElement {
+    const head = element('h3', 'zone-film-head', FILM.title);
+    head.append(this.filmCount);
+    return head;
+  }
+
+  /** «Секретна плівка»: зняте — світлий кадр, решта — темний силует і чутка, де шукати. */
+  setFilm(count: string, frames: readonly { readonly id: string; readonly place: string; readonly taken: boolean; readonly words: string }[]): void {
+    this.filmCount.textContent = count;
+    this.film.replaceChildren(...frames.map(({ id, place, taken, words }) => {
+      const item = element('li', taken ? 'is-taken' : '');
+      const frame = element('i', '', `<svg viewBox="0 0 48 32" aria-hidden="true">${SECRET_SHAPES[id]!}</svg>`);
+      const text = element('span', '');
+      text.append(element('small', '', taken ? place : `${place}. ${FILM.unknown}`), element('strong', '', words));
+      item.append(frame, text);
       return item;
     }));
   }

@@ -91,6 +91,20 @@ html, body {
 .zone-case li.is-unknown strong { font-weight: 450; color: #5d553f; }
 .zone-hud .zone-case-back { width: 100%; min-height: 54px; border-radius: var(--radius-md); background: var(--case); color: var(--paper); font-weight: 650; font-size: 17px; }
 .zone-hud .zone-again { width: 100%; min-height: 46px; margin-top: 6px; font-size: 16px; font-weight: 550; color: #4c3b17; }
+/* Секретна плівка: темна стрічка з перфорацією, кадр на рядок. */
+.zone-case .zone-film-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.zone-film-head small { font-size: 14px; font-weight: 450; }
+.zone-case .zone-film { gap: 0; margin: 0; overflow: hidden; background: #1d1a16; border-radius: var(--radius-sm); }
+.zone-case .zone-film li {
+  position: relative; display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 14px; padding: 7px 14px 7px 26px; border-radius: 0; box-shadow: none; color: #b9ad94;
+  background: repeating-linear-gradient(180deg, transparent 0 7px, #d9c69b 7px 15px, transparent 15px 22px) 8px 0 / 9px 100% no-repeat;
+}
+.zone-film i { display: block; width: 84px; height: 56px; padding: 7px 9px; box-sizing: border-box; background: #2b2620; color: #453d32; border-radius: var(--radius-hair); }
+.zone-film svg { fill: currentColor; }
+.zone-film .is-taken i { background: #f0d9a4; color: #7a3f1c; }
+.zone-case .zone-film li small { color: #a2967d; }
+.zone-case .zone-film li strong { margin-top: 2px; font-size: 16px; font-weight: 450; line-height: 1.22; }
+.zone-case .zone-film .is-taken strong { font-weight: 650; color: #f3e6c8; }
 /* Решта справ — рядки, а не картки: це зміст теки, а не знахідки. */
 .zone-case h3 { margin: 22px 0 4px; font-size: 16px; font-weight: 650; color: #5a4c2c; }
 .zone-case .zone-case-places { list-style: none; margin: 0; padding: 0; }
@@ -149,22 +163,12 @@ html, body {
 .zone-kin img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
 .zone-kin b { font-family: var(--hand); font-size: 27px; font-weight: 600; color: #2f3a56; }
 
-.zone-jar { display: grid; justify-items: center; gap: 4px; }
-.zone-jar i { position: relative; width: 34px; height: 36px; border-radius: var(--radius-xs) var(--radius-xs) var(--radius-sm) var(--radius-sm); background: var(--jar); box-shadow: inset 0 0 0 2px rgb(30 20 8 / .3), inset 8px 0 0 rgb(255 255 255 / .22); }
-.zone-jar i::before { content: ''; position: absolute; left: -2px; right: -2px; top: -5px; height: 9px; border-radius: var(--radius-hair); background: #3a3226; }
-.zone-jar b { font-size: 14px; font-weight: 600; line-height: 1.1; }
 .zone-recipe { display: grid; grid-template-columns: repeat(var(--slots, 4), minmax(0, 88px)); justify-content: center; gap: 8px; }
 .zone-hud .zone-recipe button { display: grid; place-items: center; height: 82px; border: 2px dashed #a8946a; border-radius: var(--radius-sm); font-size: 22px; color: #7a6a45; opacity: 1; }
 .zone-hud .zone-recipe .is-set { border: 2px solid transparent; background: #fffaf0; color: var(--paper-ink); }
 .zone-shelf { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 12px; padding: 12px 4px 6px; background: #e6dabd; border-bottom: 5px solid #a98a58; }
 .zone-hud .zone-shelf button { display: grid; place-items: center; min-height: 66px; padding: 4px 0; }
 .zone-hud .zone-shelf button:disabled { opacity: .28; }
-.zone-sniffs { margin: 12px 0 0; padding: 0; list-style: none; counter-reset: try; }
-.zone-sniffs li { counter-increment: try; display: flex; align-items: center; gap: 7px; padding: 7px 0 5px; border-bottom: 1px solid rgb(76 59 23 / .2); font-size: 15px; }
-.zone-sniffs li::before { content: counter(try) '.'; width: 22px; font-weight: 650; }
-.zone-sniffs i { width: 20px; height: 20px; }
-.zone-sniffs li > span:last-child { margin-left: 6px; }
-
 .zone-yard { position: relative; box-sizing: content-box; width: calc(100% - 20px); aspect-ratio: 1; margin: 0 0 6px; border: 5px solid #6d6a62; border-width: 5px 15px 5px 5px; background: #55585a repeating-linear-gradient(0deg, transparent 0 calc(100% / 6 - 1px), rgb(255 255 255 / .13) calc(100% / 6 - 1px) calc(100% / 6)); border-radius: var(--radius-hair); touch-action: none; }
 .zone-yard-exit { position: absolute; right: -15px; top: calc(100% / 6 * 2); display: grid; place-items: center; width: 15px; height: calc(100% / 6); background: var(--amber); color: #2b1c05; font-size: 11px; font-weight: 700; line-height: 1; writing-mode: vertical-rl; }
 .zone-hud .zone-yard button {
@@ -229,16 +233,25 @@ html, body {
 .zone-dials b { font-family: var(--display); font-weight: 800; font-size: 50px; line-height: .95; }
 .zone-hud .zone-dials button { width: 100%; height: 44px; font-size: 15px; color: var(--mist-dim); }
 
-.zone-thesis { margin-bottom: 14px; padding: 12px 12px 12px; background: #e9dcbb; border-radius: var(--radius-hair); }
-.zone-thesis h3 { margin: 0 0 8px; font-size: 17px; font-weight: 650; }
-.zone-hud .zone-pick { display: block; width: 100%; min-height: 54px; padding: 7px 12px 9px; text-align: left; border: 2px dashed #a8946a; border-radius: var(--radius-sm); }
-.zone-pick + .zone-pick, .zone-options + .zone-pick { margin-top: 8px; }
-.zone-hud .zone-pick.is-set { border: 2px solid transparent; background: #fffaf0; }
-.zone-pick small { display: block; font-size: 14px; color: #6b5c39; }
-.zone-pick strong { display: block; font-size: 16px; font-weight: 600; line-height: 1.25; }
-.zone-options { display: grid; margin: 4px 0 0; }
-.zone-hud .zone-options button { min-height: 46px; padding: 8px 14px; text-align: left; font-size: 16px; line-height: 1.25; border-bottom: 1px solid rgb(76 59 23 / .22); }
-.zone-hud .zone-options .is-on { font-weight: 650; }
+/* Допит: фото й слова кожного. */
+.zone-voices { display: grid; gap: 10px; }
+.zone-hud .zone-voices > * { box-sizing: border-box; display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 13px; width: 100%; padding: 9px 13px 9px 9px; text-align: left; background: #e6dabd; color: var(--paper-ink); border-radius: var(--radius-sm); }
+.zone-hud .zone-voices .is-caught { background: #fffaf0; }
+.zone-voices canvas { display: block; width: 84px; height: 84px; border-radius: var(--radius-xs); }
+.zone-voices strong { display: block; font-size: 16px; font-weight: 650; line-height: 1.2; }
+.zone-voices q { display: block; margin-top: 3px; font-family: var(--hand); font-size: 22px; font-weight: 500; line-height: 1.06; color: #2f3a56; quotes: '«' '»'; }
+
+/* Дошка: спершу що сталося, тоді папір, з якого це видно. */
+.zone-options { display: grid; gap: 10px; }
+.zone-hud .zone-options button { min-height: 62px; padding: 10px 16px; text-align: left; font-size: 18px; font-weight: 600; line-height: 1.25; background: #e6dabd; color: var(--paper-ink); border-radius: var(--radius-sm); }
+.zone-verdict { margin: 0; padding: 13px 16px; background: #fffaf0; border-radius: var(--radius-sm); font-size: 18px; font-weight: 650; line-height: 1.25; }
+.zone-riddle-table h3 { margin: 18px 0 10px; font-size: 17px; font-weight: 650; }
+.zone-papers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.zone-hud .zone-papers button { display: grid; align-content: start; gap: 3px; padding: 8px 8px 12px; text-align: left; background: #e6dabd; color: var(--paper-ink); border-radius: var(--radius-sm); }
+.zone-papers img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; margin-bottom: 6px; border-radius: var(--radius-hair); }
+.zone-papers strong { font-size: 16px; font-weight: 650; line-height: 1.2; }
+.zone-papers small { font-size: 14px; line-height: 1.25; color: #5a4c2c; }
+.zone-riddle-check[hidden] { display: none; }
 
 /* ── Нижня панель ── */
 .zone-bar {

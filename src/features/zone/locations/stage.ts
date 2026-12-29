@@ -10,6 +10,8 @@ import type { Foliage } from '../render/foliage';
 import { createSplit, resplit, type Island, type Split } from '../render/islands';
 import type { Cloth, Epoch, Textured, WorldMaterials } from '../render/world';
 import { Dog } from './dog';
+import type { Secret } from '../story/secrets';
+import type { Egg } from './secrets/model';
 import type { FrameState, LeftSheet, PhotoTarget, Viewpoint } from './types';
 
 export const EPOCHS: readonly Epoch[] = ['now', 'then'];
@@ -25,6 +27,8 @@ interface Layer {
   readonly source: THREE.BufferGeometry;
   /** Рухоме ділити нема як; острівці доказів до нього й не сягають. */
   readonly solid: boolean;
+  /** Чий це секрет: знятий, він стоїть уже в обох часах. */
+  readonly secret: string | null;
   split?: Split;
 }
 
@@ -36,6 +40,9 @@ export class Stage {
   private readonly greenery: Foliage[] = [];
   private readonly dogShadow: THREE.Mesh;
   private mist: { readonly geometry: THREE.BufferGeometry; readonly count: number } | null = null;
+  private readonly eggs: Egg[] = [];
+  private readonly kept = new Set<string>();
+  private hiding: string | null = null;
   private outside: Worn = 'now';
   private worn: Worn | null = null;
   /** Біле полотно: колір самого предмета вже у вершинах. */
@@ -69,11 +76,38 @@ export class Stage {
   /** Річ одного зі світів. `parent` — рухома група, якої межа не ріже. */
   raise(epoch: Epoch, source: THREE.BufferGeometry, make: (cut: boolean) => THREE.Material, order = 0, parent?: THREE.Object3D): void {
     const cloth = this.materials.cloth(make);
-    this.layers[epoch].push({ mesh: this.add(source, cloth.whole, order, parent), cloth, source, solid: parent !== undefined });
+    this.layers[epoch].push({ mesh: this.add(source, cloth.whole, order, parent), cloth, source, solid: parent !== undefined, secret: this.hiding });
   }
 
   dressed(geometry: THREE.BufferGeometry, options: Textured & { readonly epoch: Epoch }, parent?: THREE.Object3D): void {
     this.raise(options.epoch, geometry, (cut) => this.materials.textured(options, cut), 0, parent);
+  }
+
+  /** Сховати секрети місця: доки не зняті, вони є лише в минулому. */
+  hide(secrets: readonly Secret[], makers: Readonly<Record<string, (at: Spot, yaw: number) => Egg>>): void {
+    for (const { id, base, yaw } of secrets) {
+      const make = makers[id];
+      if (!make) throw new Error(`zone: секрет «${id}» нема з чого зробити`);
+      this.hiding = id;
+      this.eggs.push(make(base, yaw));
+      this.hiding = null;
+    }
+  }
+
+  /** Секрет знято: він лишається тут у кольорі, хоч би яке тихе місце довкола. */
+  keep(id: string): void {
+    this.kept.add(id);
+    this.worn = null;
+  }
+
+  /** Тінь під річчю минулого. */
+  shade(geometry: THREE.BufferGeometry, parent: THREE.Object3D): void {
+    this.raise('then', geometry, () => this.materials.contact(), 5, parent);
+  }
+
+  /** Кольорова пара минулого: клуби ростуть і тануть самі. */
+  steam(puffs: readonly { readonly at: readonly [number, number, number]; readonly size: number; readonly seed: number }[]): void {
+    this.raise('then', cardGeometry(puffs.map(({ at, size, seed }) => ({ at, w: size, h: size, seed }))), () => this.materials.steam(), 7, this.root);
   }
 
   /** Аркуш в обох часах: справа жива завжди. Зі спини він чистий: двобічна картинка просвічувала б дзеркальним написом. */
@@ -152,7 +186,12 @@ export class Stage {
     if (state === this.worn) return;
     this.worn = state;
     for (const epoch of EPOCHS) {
-      for (const { mesh, cloth, source, split } of this.layers[epoch]) {
+      for (const { mesh, cloth, source, split, secret } of this.layers[epoch]) {
+        if (secret !== null && this.kept.has(secret)) {
+          mesh.visible = true;
+          mesh.material = cloth.whole;
+          continue;
+        }
         const near = state === 'islands' ? split?.near ?? 0 : 0;
         mesh.geometry = near > 0 ? split!.geometry : source;
         if (near > 0) split!.geometry.setDrawRange(source.drawRange.start, source.drawRange.count);
@@ -184,6 +223,7 @@ export class Stage {
     // Без знахідок місце живе від початку.
     this.outside = wave === 1 || this.targets.length === 0 ? 'then' : wave > 0 ? 'border' : alive.length > 0 ? 'islands' : 'now';
     if (this.outside === 'islands') this.settleIslands(alive);
+    for (const egg of this.eggs) egg.update?.(frame, this.kept.has(egg.id));
     this.dog.update(frame);
     this.dogShadow.position.set(this.dog.position.x, 0, this.dog.position.z);
     this.dogShadow.rotation.y = this.dog.root.rotation.y;

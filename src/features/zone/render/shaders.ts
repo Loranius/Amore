@@ -229,6 +229,45 @@ void main() {
 }
 `;
 
+/** Пара з бляшаного комина: клуб росте, відпливає за вітром і міняє колір з кожним новим подихом. */
+export const STEAM_VERTEX = /* glsl */ `
+attribute vec3 aCenter;
+attribute vec4 aCard;
+varying vec2 vUv2;
+varying vec3 vWorld;
+varying float vAge;
+varying float vTurn;
+${COMMON}
+void main() {
+  float breath = uTime * 0.16 + aCard.z;
+  vAge = fract(breath);
+  vTurn = floor(breath) + floor(aCard.z * 7.0);
+  vec3 center = aCenter + vec3(vAge * vAge * 1.5, vAge * 2.6, vAge * 0.5);
+  vec3 forward = normalize(cameraPosition - center);
+  vec3 right = normalize(vec3(forward.z, 0.0, -forward.x));
+  vec3 world = center + (right * position.x + cross(forward, right) * position.y) * aCard.x * (0.35 + 1.5 * vAge);
+  vUv2 = position.xy * 2.0;
+  vWorld = world;
+  gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+}
+`;
+
+export const STEAM_FRAGMENT = /* glsl */ `
+varying vec2 vUv2;
+varying vec3 vWorld;
+varying float vAge;
+varying float vTurn;
+${COMMON}
+${FINISH}
+void main() {
+  float body = smoothstep(1.0, 0.15, length(vUv2) + 0.35 * (vnoise(vUv2 * 2.2 + vTurn * 5.0 + uTime * 0.2) - 0.5));
+  float a = body * smoothstep(0.0, 0.12, vAge) * smoothstep(1.0, 0.35, vAge) * 0.62;
+  float which = mod(vTurn, 3.0);
+  vec3 c = which < 0.5 ? vec3(0.30, 0.78, 0.72) : which < 1.5 ? vec3(0.98, 0.62, 0.26) : vec3(0.95, 0.42, 0.36);
+  gl_FragColor = vec4(finish(c * (0.72 + 0.3 * vUv2.y), 1.0), a);
+}
+`;
+
 /** Промені сонця: довгі смуги вздовж його напрямку, розвернуті до камери. */
 export const SHAFT_VERTEX = /* glsl */ `
 attribute vec3 aCenter;

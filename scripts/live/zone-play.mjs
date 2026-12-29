@@ -4,7 +4,8 @@
 //   node scripts/live/zone-play.mjs gate      КПП: титул, знайомство, кадр навмання, аркуш на стенді, перезавантаження в дорозі
 //   node scripts/live/zone-play.mjs kit       КПП: аркуш контролю, слід і загадка портретів, пудра, хвиля, переїзд до лісу
 //   node scripts/live/zone-play.mjs forest    ліс: нова справа, листівка, перезавантаження, галявина
-//   node scripts/live/zone-play.mjs cream     накладна, слід і загадка суміші, крем, хвиля, переїзд до ківша й назад
+//   node scripts/live/zone-play.mjs cream     накладна, слід і допит трьох свідків, крем, хвиля, переїзд до ківша й назад
+//   node scripts/live/zone-play.mjs secrets   секретна плівка: порожня, фургон, двоє в лісі, перезавантаження
 //   node scripts/live/zone-play.mjs yard      ківш: нова справа, оголошення, перезавантаження, двір
 //   node scripts/live/zone-play.mjs claw      ківш: картка складу, візитка, слід і замок, маніпула, дошка, хвиля, переїзд до Прип'яті
 //   node scripts/live/zone-play.mjs walk      Прип'ять: площа, афіша, перезавантаження, дорога до парку
@@ -38,7 +39,7 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'rub', 'own', 'evening', 'letter', 'door', 'news', 'phone'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'secrets', 'yard', 'claw', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'rub', 'own', 'evening', 'letter', 'door', 'news', 'phone'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 /** Закрита перша справа: без неї далі не пускають. */
@@ -87,6 +88,8 @@ async function play(part) {
   const dragBy = async (dx, dy) => {
     await page.mouse.move(196, 330);
     await page.mouse.down();
+    // Гак убік і назад: коротший за поріг рух гра вважала б дотиком і натиснула б те, що під пальцем.
+    await page.mouse.move(208, 330);
     for (let i = 1; i <= 8; i += 1) await page.mouse.move(196 + (dx * i) / 8, 330 + (dy * i) / 8);
     await page.waitForTimeout(140);
     await page.mouse.up();
@@ -161,10 +164,18 @@ async function play(part) {
     const said = await page.locator('.zone-riddle-reply').textContent();
     if (!said.includes(words)) throw new Error(`загадка каже «${said}», а мало бути «${words}»`);
   };
-  const choose = async (thesis, field, value) => {
-    const card = page.locator('.zone-thesis').nth(thesis);
-    await card.locator('.zone-pick').nth(field).tap();
-    await card.locator(`.zone-options button[aria-label="${value}"]`).tap();
+  /** Дошка: хибний висновок, правильний, чужий папір, свій. Приймає сама, щойно торкнулась. */
+  const settle = async (name, { wrong, reply, right, other, proof }) => {
+    const paper = (title) => page.locator(`.zone-papers button[aria-label^="${title}"]`).tap();
+    await press(wrong);
+    await replied(reply);
+    await shot(name);
+    await press(right);
+    await paper(other);
+    await replied('він про інше');
+    await page.waitForTimeout(300);
+    await shot(`${name}-proof`);
+    await paper(proof);
   };
   /** Відгадку прийнято: провідниця радіє, і прилад знову веде. */
   const accepted = async () => {
@@ -357,19 +368,19 @@ async function play(part) {
     await go('Галявина');
     await uncover('lis-note', 'f8-trace');
     await mode('riddle');
-    const smell = async (...jars) => {
-      for (const name of jars) await press(`Додати: ${name}`);
-      await press('Дати понюхати');
-    };
-    await smell('Морква', 'Віск', 'Глина', 'Кава');
-    await replied('На місці: 2. Є, але не там: 1.');
-    await press('Дати понюхати');
-    await replied('вже нюхала');
-    await press('Прибрати: Глина');
-    await press('Прибрати: Кава');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(500);
     await shot('f8-riddle');
-    await smell('Кава', 'М’ята');
+    const accuse = (name) => tap(`.zone-voices button[aria-label^="${name}"]`);
+    await accuse('Агент К.');
+    await replied('Він не бреше');
+    await accuse('Гуска');
+    await replied('Гуска чесна');
+    await accuse('Лісник');
+    await press('Лісники не бояться дощу');
+    await replied('в протокол не напишеш');
+    await page.waitForTimeout(300);
+    await shot('f8-riddle-reason');
+    await press('Даху там давно нема, він лише на фото з минулого');
     await accepted();
     await go('Березовий гай');
     await go('Галявинка з пеньком');
@@ -414,6 +425,54 @@ async function play(part) {
     await shot('f15-alive');
   }
 
+  /** Секретна плівка: п'ять речей, про які прилад мовчить. Знята лишається в теперішньому й після перезавантаження. */
+  async function secrets() {
+    await seed({ place: 'dytiatky', briefed: ['dytiatky', 'lis', 'kivsh'], point: 'bay', memories: GRAB, finds: ['dyt-portraits', 'lis-note', 'kiv-exams', ...CARDS.slice(0, 3)], solved: ['dyt-kin', 'lis-talk', 'kiv-yard', 'k9-board'] });
+    await begin();
+    await mode('explore');
+    const film = async (expected, name) => {
+      await tap('.zone-case-open');
+      await mode('case');
+      const count = await page.locator('.zone-film .is-taken').count();
+      if (count !== expected) throw new Error(`на плівці ${count}, а мало бути ${expected}`);
+      await page.locator('.zone-film').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(400);
+      await shot(name);
+    };
+    const snap = async (id) => {
+      const which = `g.secrets.find((s) => s.id === '${id}')`;
+      await tap('.zone-camera');
+      await mode('camera');
+      await turnTo(`${which}.at`, () => locks(which));
+      await page.waitForTimeout(400);
+      await shot(`s-${id}-locked`);
+      await tap('.zone-camera');
+      await mode('print');
+      await page.waitForTimeout(3000);
+      await shot(`s-${id}-print`);
+      await tap('.zone-print .zone-print-done');
+      await mode('talk');
+      await page.waitForTimeout(500);
+      await shot(`s-${id}-talk`);
+      await talkThrough();
+      await mode('explore');
+    };
+    await film(0, 's0-film');
+    await tap('.zone-case-back');
+    await mode('explore');
+    await snap('dyt-van');
+    await film(1, 's1-film');
+    await tap('.zone-case-places button:has-text("Рудий ліс")');
+    await mode('explore');
+    await go('Біля таблички');
+    await snap('lis-duel');
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await film(2, 's2-film');
+  }
+
   async function yard() {
     await seed({ place: 'kivsh', briefed: ['lis'], point: 'lane', memories: FOREST });
     await begin();
@@ -442,7 +501,7 @@ async function play(part) {
   }
 
   async function claw() {
-    await seed({ place: 'kivsh', briefed: ['kivsh'], point: 'claw', memories: [...FOREST, 'kiv-notice'], finds: ['dyt-portraits', 'lis-note'], solved: ['dyt-kin', 'lis-recipe'] });
+    await seed({ place: 'kivsh', briefed: ['kivsh'], point: 'claw', memories: [...FOREST, 'kiv-notice'], finds: ['dyt-portraits', 'lis-note'], solved: ['dyt-kin', 'lis-talk'] });
     await begin();
     await mode('explore');
     await go('Біля вагончика');
@@ -498,23 +557,7 @@ async function play(part) {
     await talkThrough();
     // Ранок закрито: дошка відкривається сама.
     await mode('riddle');
-    await press('Висунути версію');
-    await replied('порожні місця');
-    await choose(0, 0, 'Косметологиня');
-    await choose(0, 1, 'Записка про крем');
-    await choose(1, 0, 'Два роки складає на права');
-    await choose(1, 1, 'Картка зі складу');
-    await choose(2, 0, 'Він закоханий і думає, що цього не видно');
-    await choose(2, 1, 'Портрети місяця');
-    await press('Висунути версію');
-    await replied('Не тримається купи');
-    await press('Спитати провідницю');
-    await press('Спитати провідницю');
-    await replied('він, той');
-    await choose(1, 1, 'Список з автошколи');
-    await page.waitForTimeout(300);
-    await shot('k9-board');
-    await press('Висунути версію');
+    await settle('k9-board', { wrong: 'Вони ледь знайомі', reply: 'не замішують', right: 'Він закоханий і думає, що цього не видно', other: 'Список з автошколи', proof: 'Портрети місяця' });
     await accepted();
     await caseSays('4/4');
     await page.waitForTimeout(500);
@@ -751,20 +794,7 @@ async function play(part) {
     await talkThrough();
     // Фотосесію закрито: друга дошка.
     await mode('riddle');
-    await choose(0, 0, 'Проспав автобус');
-    await choose(0, 1, 'Квиток на автобус');
-    await choose(1, 0, 'Проніс через увесь парк');
-    await choose(1, 1, 'План парку від Д.');
-    await choose(2, 0, 'Пішла й не озирнулась');
-    await choose(2, 1, 'Записка на шафі');
-    await press('Висунути версію');
-    await press('Спитати провідницю');
-    await press('Спитати провідницю');
-    await replied('а вона тим часом');
-    await choose(2, 0, 'Дочекалась');
-    await page.waitForTimeout(300);
-    await shot('l8-board');
-    await press('Висунути версію');
+    await settle('l8-board', { wrong: 'Передумав', reply: 'півоній', right: 'Проспав автобус', other: 'План парку від Д.', proof: 'Квиток на автобус' });
     await accepted();
     await mode('explore');
     await caseSays('4/4');
@@ -1048,17 +1078,7 @@ async function play(part) {
     await talkThrough();
     // Вечірні справи закрито: третя дошка, а вже за нею плівка.
     await mode('riddle');
-    await choose(0, 0, 'Склав на права');
-    await choose(0, 1, 'Комікс, обкладинка');
-    await choose(1, 0, 'Вивчила сама за кілька ночей');
-    await choose(1, 1, 'Курсова з шафи');
-    await choose(2, 0, 'Разом, своєю машиною');
-    await choose(2, 1, 'Стіна портретів');
-    await press('Висунути версію');
-    await replied('Не тримається');
-    await choose(0, 1, 'Комікс, розсипані кадри');
-    await shot('p9-board');
-    await press('Висунути версію');
+    await settle('p9-board', { wrong: 'Переїхали жити в кабінку колеса', reply: 'мити лапи', right: 'Поїхали вдвох, своєю машиною', other: 'Курсова з шафи', proof: 'Стіна портретів' });
     await accepted();
     await caseSays('4/4');
     await page.waitForTimeout(500);
@@ -1137,6 +1157,13 @@ async function play(part) {
     await go('Перші кадри');
     await page.waitForTimeout(3000);
     await shot('v2-early');
+    // Погляд сам не повертається: до кадрів кличе стрілка збоку.
+    await page.waitForSelector('.zone-edge.on', { timeout: 5000 });
+    await turnTo('g.point.facing', async () => {
+      const box = await page.locator('.zone-frame >> nth=2').boundingBox({ timeout: 300 }).catch(() => null);
+      return box !== null && box.x > 0 && box.x + box.width < 393;
+    });
+    if (await page.locator('.zone-edge.on').count()) throw new Error('кадри видно, а стрілка ще кличе');
     await tap('.zone-frame >> nth=2');
     await mode('print');
     await page.waitForTimeout(400);
@@ -1146,11 +1173,13 @@ async function play(part) {
     await go('Останні кадри');
     await page.waitForTimeout(3000);
     await shot('v4-late');
+    // Кнопки стоять у тому порядку, в якому кадри з'являлись на екрані, тож свій шукаємо за назвою.
+    const own = '.zone-frame[aria-label="Кадр: Місце для твого кадру"]';
     await turnTo("g.location.framesAt('late').at(-1).corners[0]", async () => {
-      const box = await page.locator('.zone-frame').last().boundingBox();
+      const box = await page.locator(own).boundingBox({ timeout: 300 }).catch(() => null);
       return box !== null && box.x > 0 && box.x + box.width < 393;
     });
-    await tap('.zone-frame >> nth=-1');
+    await tap(own);
     await mode('print');
     await pick('З галереї');
     await rubPaper('v5-own');
@@ -1165,6 +1194,12 @@ async function play(part) {
     await begin();
     await mode('explore');
     await go('Перед колесом');
+    // Погляд лишився вбік від колеса: воно чекає, а кличе стрілка.
+    await page.waitForSelector('.zone-edge.on', { timeout: 5000 });
+    await page.waitForTimeout(2500);
+    if (await page.evaluate(() => window.__zone.location.glow()) === 1) throw new Error('колесо розгорілось за спиною');
+    await shot('v7-aside');
+    await turnTo('g.point.facing', async () => (await page.locator('.zone-edge.on').count()) === 0);
     await page.waitForTimeout(2500);
     await shot('v7-wheel');
     // Бася чекає, доки колесо розгориться; час гри тут іде повільніше за справжній.
@@ -1343,7 +1378,7 @@ async function play(part) {
   }
 
   try {
-    await { gate, kit, forest, cream, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, rub, own, evening, letter, door, news, phone }[part]();
+    await { gate, kit, forest, cream, secrets, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, rub, own, evening, letter, door, news, phone }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());

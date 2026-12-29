@@ -1,12 +1,14 @@
-// Аркуш загадки: стенд рідних, баночки, майданчик автошколи, доріжка парком,
+// Аркуш загадки: стенд рідних, допит, майданчик автошколи, доріжка парком,
 // фоторобот, замок, елементи, комікс, портрети й дошка розслідування. Спроба живе, доки жива сторінка: відклала — повернулась до того ж.
-import { CASES } from '../content/cases';
+import { CASES, type PlaceId } from '../content/cases';
 import type { ZoneContent } from '../content/source';
 import { drawShot, type Shot } from '../story/comic';
 import { drawLikeness, PARTS } from '../story/likeness';
 import { drawPortrait } from '../story/portraits';
-import { amiss, blankOf, cameBack, isSolved, isWhole, leafed, leftOn, lined, marked, NOTHING, onward, rightIn, roomFor, sniff, stepTo, swapped, wayOut, weakThesis, type Attempt, type Drive, type Park, type Trail } from '../story/rules';
-import { BOARDS, ELEMENTS, FINDS, JARS, KIN, LIKENESS, PART_NAMES, SHOT_NAMES, STOLEN, STORY, WALL_LOOKS, withNames, type AnyRiddle } from '../story/words';
+import { amiss, blankOf, cameBack, isSolved, isWhole, leafed, leftOn, lined, marked, NOTHING, onward, rightIn, roomFor, stepTo, swapped, wayOut, type Attempt, type Drive, type Park, type Trail } from '../story/rules';
+import { BOARDS, ELEMENTS, FINDS, KIN, LIKENESS, PART_NAMES, PLOTS, SHOT_NAMES, STOLEN, STORY, SUSPECTS, WALL_LOOKS, withNames, type AnyRiddle } from '../story/words';
+import { closeUp } from '../story/sheets';
+import { drawSuspect, type Suspect } from '../story/suspects';
 import { button, element } from './dom';
 
 export interface RiddleHandlers {
@@ -15,13 +17,9 @@ export interface RiddleHandlers {
   onRiddleLater(): void;
 }
 
-type Words = Pick<ZoneContent, 'kin' | 'date' | 'atoms'>;
+type Words = Pick<ZoneContent, 'kin' | 'date' | 'atoms' | 'praise'>;
 
 const SVG = 'http://www.w3.org/2000/svg';
-
-/** Назва паперу на дошці: слід або звичайний доказ. */
-const paperName = (id: string): string =>
-  FINDS[id]?.title ?? Object.values(CASES).map(({ findings }) => findings[id]?.title).find(Boolean) ?? id;
 
 export class RiddleSheet {
   readonly root = element('div', 'zone-riddle');
@@ -33,16 +31,14 @@ export class RiddleSheet {
   private readonly checkButton: HTMLButtonElement;
   private readonly attempts = new Map<string, Attempt>();
   private readonly asked = new Map<string, number>();
-  /** Баночки: що вже нюхали, за загадкою. */
-  private readonly tries = new Map<string, readonly Attempt[]>();
   /** Майданчик: скільки ходів зроблено. */
   private readonly moves = new Map<string, number>();
   private shown: Drive | null = null;
-  private words: Words = { kin: [], date: '', atoms: [] };
+  private words: Words = { kin: [], date: '', atoms: [], praise: '' };
   private id = '';
   private riddle!: AnyRiddle;
   private attempt: Attempt = [];
-  /** Порядок: котре фото вже взято. Дошка: котре поле розгорнуто. */
+  /** Порядок: котре фото вже взято. */
   private held: number | null = null;
 
   constructor(private readonly handlers: RiddleHandlers) {
@@ -68,6 +64,7 @@ export class RiddleSheet {
     this.ask.textContent = riddle.ask;
     // «Спочатку» — не головна дія: на майданчику головне — самі машини.
     this.checkButton.classList.toggle('is-quiet', this.byHand);
+    this.checkButton.hidden = riddle.kind === 'board' || riddle.kind === 'testimony';
     this.checkButton.textContent = riddle.check;
     this.checkButton.setAttribute('aria-label', riddle.check);
     this.say('');
@@ -98,31 +95,18 @@ export class RiddleSheet {
 
   private check(): void {
     const { riddle, attempt, id } = this;
-    if (riddle.kind === 'recipe' && isWhole(attempt)) {
-      const before = this.tries.get(id) ?? [];
-      if (before.some((old) => old.join() === attempt.join())) {
-        this.say(STORY.sameAgain, true);
-        return;
-      }
-      this.tries.set(id, [...before, attempt]);
-      this.lay();
-    }
     if (isSolved(riddle, attempt)) {
-      this.handlers.onSolved(id, riddle.kind === 'recipe' ? STORY.dared(this.tries.get(id)!.length) : null);
+      this.handlers.onSolved(id, null);
       return;
     }
-    if (riddle.kind === 'recipe' && isWhole(attempt)) {
-      const { placed, astray } = sniff(riddle, attempt);
-      this.say(STORY.sniffed(placed, astray));
-    } else if (riddle.kind === 'recipe') this.say(STORY.jarsLeft, true);
-    else if (riddle.kind === 'pick') this.say(attempt.length === riddle.answer.length ? STORY.recognised(rightIn(riddle, attempt)) : STORY.markFour, true);
+    if (riddle.kind === 'pick') this.say(attempt.length === riddle.answer.length ? STORY.recognised(rightIn(riddle, attempt)) : STORY.markFour, true);
     else if (riddle.kind === 'likeness') this.say(STORY.notHim(amiss(riddle, attempt)), true);
     else if (riddle.kind === 'journey') {
       const back = cameBack(riddle, attempt);
       this.say(attempt.length < riddle.answer.length || back === null ? STORY.notWhole : STORY.cameBack(STOLEN[back]!), true);
     } else if (!isWhole(attempt)) this.say(STORY.notWhole, true);
     else if (riddle.kind === 'atoms') this.say(STORY.noAnswer, true);
-    else if (riddle.kind !== 'park' && riddle.kind !== 'trail') this.say(STORY.wrong[riddle.kind], true);
+    else if (riddle.kind !== 'park' && riddle.kind !== 'trail' && riddle.kind !== 'board' && riddle.kind !== 'testimony') this.say(STORY.wrong[riddle.kind], true);
   }
 
   /** Те, що пересувають руками, звіряє себе саме: головна кнопка там лише починає спочатку. */
@@ -152,14 +136,7 @@ export class RiddleSheet {
       else this.say(STORY.stuck);
       return;
     }
-    const words = withNames(riddle.hints[Math.min(tier, 2)]!, this.names());
-    if (riddle.kind !== 'board' || tier !== 1) {
-      this.say(words);
-      return;
-    }
-    // Слабке місце — лише там, де версію вже складено: порожнє вона бачить і сама.
-    const weak = weakThesis(riddle, this.attempt);
-    this.say(weak < 0 ? STORY.holds : words + this.questions[weak]!.toLowerCase());
+    this.say(withNames(riddle.hints[Math.min(tier, 2)]!, this.names()));
   }
 
   // ── Стіл ────────────────────────────────────────────────
@@ -169,7 +146,7 @@ export class RiddleSheet {
     this.table.dataset.kind = riddle.kind;
     // Перемальовуємо цілком: фокус повертаємо на ту саму кнопку.
     const focused = [...this.table.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
-    this.table.replaceChildren(...{ order: () => this.order(), recipe: () => this.recipe(), park: () => this.park(), trail: () => this.trail(), likeness: () => this.likeness(), lock: () => this.lock(), atoms: () => this.atoms(), journey: () => this.journey(), pick: () => this.faces(), board: () => this.board() }[riddle.kind]());
+    this.table.replaceChildren(...{ order: () => this.order(), testimony: () => this.testimony(), park: () => this.park(), trail: () => this.trail(), likeness: () => this.likeness(), lock: () => this.lock(), atoms: () => this.atoms(), journey: () => this.journey(), pick: () => this.faces(), board: () => this.board() }[riddle.kind]());
     if (focused >= 0) this.table.querySelectorAll('button')[focused]?.focus({ preventScroll: true });
   }
 
@@ -209,32 +186,34 @@ export class RiddleSheet {
     return [wall, notes];
   }
 
-  private recipe(): HTMLElement[] {
+  /** Допит: троє з фото, кожен зі своїми словами. Винного вказано — лишається пояснити чому. */
+  private testimony(): HTMLElement[] {
     const { riddle, attempt } = this;
-    if (riddle.kind !== 'recipe') return [];
-    const row = element('div', 'zone-recipe');
-    attempt.forEach((id, i) => {
-      const slot = button(id === NOTHING ? '' : 'is-set', id === NOTHING ? `Місце ${i + 1}, порожнє` : `Прибрати: ${JARS[id]!.name}`, '', () => this.put(i, NOTHING));
-      slot.disabled = id === NOTHING;
-      slot.append(id === NOTHING ? element('span', '', `${i + 1}`) : jar(id, true));
-      row.append(slot);
-    });
-    const shelf = element('div', 'zone-shelf');
-    shelf.append(...riddle.jars.map((id) => {
-      const pick = button('', `Додати: ${JARS[id]!.name}`, '', () => this.put(attempt.indexOf(NOTHING), id));
-      pick.disabled = attempt.includes(id) || isWhole(attempt);
-      pick.append(jar(id, true));
-      return pick;
+    if (riddle.kind !== 'testimony') return [];
+    const [suspect] = attempt;
+    const voices = element('div', 'zone-voices');
+    voices.append(...riddle.voices.flatMap(({ who, says }, i) => {
+      if (suspect !== NOTHING && who !== suspect) return [];
+      const name = SUSPECTS[who]!;
+      const card = suspect === NOTHING
+        ? button('', `${name}: ${says}`, '', () => (who === riddle.answer ? this.put(0, who) : this.say(riddle.nope[i]!, true)))
+        : element('div', 'is-caught');
+      const face = element('canvas', '');
+      face.width = face.height = 168;
+      drawSuspect(face.getContext('2d')!, who as Suspect, 168);
+      const words = element('span', '');
+      words.append(element('strong', '', name), element('q', '', says));
+      card.append(face, words);
+      return [card];
     }));
-    const past = element('ol', 'zone-sniffs');
-    past.append(...(this.tries.get(this.id) ?? []).map((old) => {
-      const item = element('li', '');
-      const { placed, astray } = sniff(riddle, old);
-      item.append(...old.map((id) => jar(id, false)), element('span', '', STORY.sniffed(placed, astray)));
-      item.setAttribute('aria-label', `${old.map((id) => JARS[id]!.name).join(', ')}. ${STORY.sniffed(placed, astray)}`);
-      return item;
-    }));
-    return [row, shelf, past];
+    if (suspect === NOTHING) return [voices];
+    const list = element('div', 'zone-options');
+    list.append(...riddle.reasons.map((one) => button('', one, one, () => {
+      if (one !== riddle.reason) { this.say(riddle.notReason, true); return; }
+      this.put(1, one);
+      this.check();
+    })));
+    return [voices, element('h3', '', riddle.reasonAsk), list];
   }
 
   private park(): HTMLElement[] {
@@ -467,54 +446,46 @@ export class RiddleSheet {
     return [wall];
   }
 
-  private get questions(): readonly string[] {
-    return BOARDS.find(({ id }) => id === this.id)?.questions ?? [];
-  }
-
+  /** Два дотики: що сталося, а тоді папір, з якого це видно. Відповідь одразу, без окремої перевірки. */
   private board(): HTMLElement[] {
     const { riddle, attempt } = this;
     if (riddle.kind !== 'board') return [];
-    return riddle.theses.map(({ options }, i) => {
-      const card = element('section', 'zone-thesis');
-      card.append(element('h3', '', this.questions[i]!));
-      const field = (at: number, label: string, values: readonly string[], name: (value: string) => string) => {
-        const value = attempt[at]!;
-        const open = this.held === at;
-        const head = button(value === NOTHING ? 'zone-pick' : 'zone-pick is-set', `${label}: ${value === NOTHING ? STORY.pick : name(value)}`, '', () => {
-          this.held = open ? null : at;
-          this.lay();
-        });
-        head.setAttribute('aria-expanded', String(open));
-        head.append(element('small', '', label), element('strong', '', value === NOTHING ? STORY.pick : name(value)));
-        card.append(head);
-        if (!open) return;
-        const list = element('div', 'zone-options');
-        list.append(...values.map((one) => button(one === value ? 'is-on' : '', name(one), name(one), () => {
-          this.held = null;
-          this.put(at, one);
-        })));
-        card.append(list);
-      };
-      field(i * 2, STORY.conclusion, options, (value) => value);
-      field(i * 2 + 1, STORY.proof, riddle.proofs, paperName);
+    if (attempt[0] === NOTHING) {
+      const list = element('div', 'zone-options');
+      list.append(...riddle.options.map((one, i) => button('', one, one, () => {
+        if (one === riddle.answer) this.put(0, one);
+        else this.say(BOARDS.find(({ id }) => id === this.id)!.nope[i]!, true);
+      })));
+      return [list];
+    }
+    const papers = element('div', 'zone-papers');
+    papers.append(...riddle.proofs.map((id) => {
+      const { title } = FINDS[id]!, place = placeOf(id);
+      const card = button('', `${title}. ${place}`, '', () => {
+        if (id !== riddle.proof) { this.say(STORY.notProof, true); return; }
+        this.put(1, id);
+        this.check();
+      });
+      const picture = element('img', '');
+      picture.src = closeUp(id, this.words.praise);
+      picture.alt = '';
+      card.append(picture, element('strong', '', title), element('small', '', place));
       return card;
-    });
+    }));
+    return [element('p', 'zone-verdict', attempt[0]!), element('h3', '', STORY.proof), papers];
   }
 }
+
+/** Де знайдено слід. */
+const placeOf = (find: string): string => {
+  const place = (Object.keys(PLOTS) as PlaceId[]).find((id) => PLOTS[id]!.trace === find);
+  return place ? CASES[place].place : '';
+};
 
 /** Клітинка таблиці елементів. */
 function atom(symbol: string): HTMLElement {
   const { number, name } = ELEMENTS[symbol]!;
   const box = element('span', 'zone-atom');
   box.append(element('small', '', String(number)), element('b', '', symbol), element('i', '', name));
-  return box;
-}
-
-/** Баночка: колір і назва — кольору самого не досить. */
-function jar(id: string, named: boolean): HTMLElement {
-  const box = element('span', 'zone-jar');
-  box.style.setProperty('--jar', JARS[id]!.color);
-  box.append(element('i', ''));
-  if (named) box.append(element('b', '', JARS[id]!.name));
   return box;
 }
