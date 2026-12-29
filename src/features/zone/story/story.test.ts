@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { CASES } from '../content/cases';
+import { FINALE } from '../content/texts';
 import { EMPTY_PROGRESS, type Progress } from '../core/save';
 import { PLACES } from '../locations';
 import * as dytiatky from '../locations/dytiatky/layout';
@@ -15,7 +17,7 @@ import { FINDS_AT } from './finds';
 import { amiss, answerOf, blankOf, cameBack, isSolved, leafed, leftOn, lined, marked, onward, openBoard, rightIn, roomFor, stepAt, stepTo, swapped, wayOut } from './rules';
 import { BOUQUETS, SHOTS, type Bouquet, type Shot } from './comic';
 import { PARTS } from './likeness';
-import { ALL_SECRETS, SECRETS_AT, SECRET_SHAPES, SECRET_WORDS } from './secrets';
+import { ALL_SECRETS, FILM, SECRETS_AT, SECRET_SHAPES, SECRET_WORDS } from './secrets';
 import { BOARDS, CARDS, CITY_TALK, COMIC, CONFESSION, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, FOREST_TALK, KIN, KIN_PER_ROW, LIKENESS, PASSWORD, PATH, PLOTS, RIDDLES, STOLEN, STORY, SUSPECTS, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
 
 interface Seat { readonly row: number; readonly column: number }
@@ -285,6 +287,18 @@ describe('сліди й візитки', () => {
   it('у загадок і знахідок нема спільних назв із доказами', () => {
     const ids = [...PLACES.flatMap(({ targets }) => targets), ...Object.keys(FINDS), ...Object.keys(CARDS), ...ALL_SECRETS.map(({ id }) => id)];
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('чия це Зона', () => {
+  it('зізнання чує кожна, а не лише та, що зібрала всю плівку', () => {
+    expect(FINALE.truth.join(' ')).toContain('це твоє місце');
+    expect(FINALE.guests.join(' ')).not.toContain('твоє місце');
+  });
+
+  it('сном чи уявою провідниця цього не називає', () => {
+    const said = JSON.stringify([CASES, FILM, STORY, FINALE]);
+    expect(said).not.toMatch(/наснил|прокин|підсвідом|внутрішн\S* світ|уві сні/i);
   });
 });
 

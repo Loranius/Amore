@@ -165,7 +165,7 @@ export class Game {
       onOwnAgain: () => this.askOwn(),
       onFrame: (id) => this.openFrame(id),
       onLetterRead: () => this.letterRead(),
-      onLookAround: () => this.setMode('explore'),
+      onLookAround: () => void this.say(FINALE_WORDS.farewell),
       onSolved: (id, aside) => void this.solved(id, aside),
       onRiddleLater: () => this.postponeRiddle(),
     });
@@ -856,7 +856,7 @@ export class Game {
     }
     this.gaze = this.lookAtGuide();
     this.setMode('talk');
-    await this.hud.talk(FINALE_WORDS.debt);
+    await this.hud.talk([...FINALE_WORDS.truth, ...FINALE_WORDS.debt]);
     this.showPaper('fin-ticket', FINALE_WORDS.ticket, () => void this.readLetter());
   }
 

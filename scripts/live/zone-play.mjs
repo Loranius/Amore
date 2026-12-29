@@ -1401,6 +1401,7 @@ async function play(part) {
     await shot('v7-wheel');
     // Бася чекає, доки колесо розгориться; час гри тут іде повільніше за справжній.
     await mode('talk', 150000);
+    await says('Зона не завмерла');
     await shot('v8-before');
     await talkThrough();
     await mode('print');
@@ -1421,6 +1422,10 @@ async function play(part) {
     await page.waitForTimeout(2500);
     await shot('v11-closing');
     await tap('.zone-closing-look');
+    await says('Ну, йди');
+    await page.waitForTimeout(1200);
+    await shot('v12-farewell');
+    await talkThrough();
     await mode('explore');
     await page.waitForTimeout(500);
     await shot('v12-free');
