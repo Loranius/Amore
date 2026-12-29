@@ -21,7 +21,11 @@ import { DARKROOM_PLACE, FINALE, PLACES, SUPPER, type Place } from './locations'
 import type { LocationFactory, PhotoTarget, Viewpoint, ZoneLocation } from './locations/types';
 import { Engine, type Rect } from './render/engine';
 import type { Stage } from './content/vault';
-import { Hud, type HudMode } from './ui/hud';
+import { FINDS_AT, type Find } from './story/finds';
+import { openBoard, stepAt, type Step } from './story/rules';
+import { closeUp, drawFind } from './story/sheets';
+import { BOARDS, CARDS, FINDS, PLOTS, RIDDLES, STORY, withPraise, type PlotWords } from './story/words';
+import { Hud, type CaseEntry, type HudMode } from './ui/hud';
 import { showFatal, showLoading } from './ui/loading';
 
 const TAP_SLOP = 9;
@@ -112,6 +116,10 @@ export class Game {
   private ownUrl: string | null = null;
   /** Що записати, коли папір проявиться, і куди вести, коли картку закрито. */
   private onPaper: { readonly developed: () => void; readonly closed: () => void } | null = null;
+  /** Скільки разів спитали, де слід: на третій прилад здається й веде до нього. */
+  private asked = 0;
+  /** Дошку відклали: доки не поїдемо далі, велика кнопка її не нав'язує. */
+  private boardLater = false;
   /** Куди веде велика кнопка. */
   private onNext: (() => void) | null = null;
 
@@ -141,7 +149,7 @@ export class Game {
       onShutter: () => this.shoot(),
       onLower: () => this.lowerCamera(),
       onWalk: (id) => this.walkTo(id),
-      onGuide: () => this.hint(),
+      onGuide: () => this.hint(true),
       onPrintClosed: () => this.closePrint(),
       onReopenPrint: () => this.reopenPrint(),
       onAgain: () => this.restart(),
@@ -158,6 +166,8 @@ export class Game {
       onFrame: (id) => this.openFrame(id),
       onLetterRead: () => this.letterRead(),
       onLookAround: () => this.setMode('explore'),
+      onSolved: (id) => void this.solved(id),
+      onRiddleLater: () => this.postponeRiddle(),
     });
     this.hud.setGuide(this.content.guideName);
     this.hud.setSound(this.progress.sound);
@@ -212,7 +222,14 @@ export class Game {
 
   /** Стати в локації: на збережену точку, з усім, що тут уже оживлено. */
   private settle(createLocation: LocationFactory): void {
-    const location = this.stage = this.engine.enter(createLocation);
+    const finds = this.finds;
+    const location = this.stage = this.engine.enter((materials) => {
+      const made = createLocation(materials);
+      made.leave?.(finds.map((find) => ({ find, picture: drawFind(find.id, this.content.praise) })));
+      return made;
+    });
+    this.asked = 0;
+    this.boardLater = false;
     this.point = location.points.find((p) => p.id === this.progress.point) ?? location.points[0]!;
     this.eye = this.point.at;
     const facing = aim(this.eye, this.point.facing);
@@ -278,7 +295,7 @@ export class Game {
     }
     document.addEventListener('touchmove', (event) => {
       // Тека зі справою й лист бувають довші за екран — їх гортають.
-      if (!(event.target as Element).closest?.('.zone-case-folder, .zone-letter-sheet')) event.preventDefault();
+      if (!(event.target as Element).closest?.('.zone-case-folder, .zone-riddle-sheet, .zone-letter-sheet')) event.preventDefault();
     }, { signal, passive: false });
 
     window.addEventListener('keydown', (event) => {
@@ -359,7 +376,7 @@ export class Game {
     const lines = CASES[this.place.id].brief;
     this.gaze = this.lookAtGuide();
     this.setMode('talk');
-    await this.hud.talk((met ? lines : [...INTRO.greeting, ...lines, ...INTRO.rules]).map((line) => withGuide(line, this.content.guideName)));
+    await this.hud.talk((met ? lines : [...INTRO.greeting, ...STORY.opening, ...lines, ...INTRO.rules, STORY.offer]).map((line) => withGuide(line, this.content.guideName)));
     this.gaze = this.lookFrom(this.point);
     this.save({ met: true, place: this.place.id, briefed: [...new Set([...briefed, this.place.id])], point: this.point.id });
     this.setMode('explore');
@@ -466,8 +483,10 @@ export class Game {
     this.hud.flashNow();
     const target = this.target();
     const framing = target ? this.framing(target) : 'off';
-    if (!target || framing !== 'locked') {
-      this.hud.hint(target ? EMPTY_SHOT[framing === 'far' ? 'far' : 'off'] : HINTS.rest, 6);
+    if (!target || framing !== 'locked' || (target.kind !== 'clue' && target.kind !== 'artefact')) {
+      const find = this.findInFrame();
+      if (find) this.keepFind(find);
+      else this.hud.hint(this.missed(framing), 6);
       return;
     }
     const finding = this.finding(target.id);
@@ -487,6 +506,91 @@ export class Game {
     else this.hud.card.memory(memory.photo, memory.caption, shot);
     this.refreshCase();
     this.setMode('print');
+  }
+
+  /** Чому кадр не пішов у справу. */
+  private missed(framing: Framing): string {
+    const { kind } = this.now;
+    if (kind === 'done') return HINTS.rest;
+    if (kind === 'target' || (kind === 'trace' && this.asked >= 3)) return EMPTY_SHOT[framing === 'far' ? 'far' : 'off'];
+    return this.location.targets.some((target) => target.kind === 'artefact' && this.framing(target) === 'locked') ? STORY.gated : STORY.empty;
+  }
+
+  // ── Сюжет: сліди, загадки, дошка ────────────────────────
+
+  private get plot(): PlotWords | null {
+    return PLOTS[this.place.id] ?? null;
+  }
+
+  private get finds(): readonly Find[] {
+    return FINDS_AT[this.place.id] ?? [];
+  }
+
+  /** Що зараз робити на цьому місці. */
+  private get now(): Step {
+    return stepAt(this.location.targets, this.plot, this.progress);
+  }
+
+  /** Слід чи візитка в рамці — хоч прилад про них і мовчить. */
+  private findInFrame(): Find | null {
+    return this.finds.find((find) => !this.progress.finds.includes(find.id) && this.framing(find) === 'locked') ?? null;
+  }
+
+  private keepFind({ id, kind }: Find): void {
+    const shot = this.engine.capture({ eye: this.eye, look: this.look, lens: this.lens, dim: 1 }, this.time, PHOTO_WIDTH);
+    this.look = stop(this.look);
+    this.save({ finds: [...this.progress.finds, id] });
+    this.hud.clearHint();
+    if (kind === 'card') this.hud.card.evidence(STORY.card, shot);
+    else this.hud.card.memory(closeUp(id, this.content.praise), FINDS[id]!.title, shot);
+    this.onPaper = { developed: () => undefined, closed: () => void (kind === 'card' ? this.cardKept(id) : this.traceKept()) };
+    this.refreshCase();
+    this.setMode('print');
+  }
+
+  private async cardKept(id: string): Promise<void> {
+    const all = Object.keys(CARDS).every((card) => this.progress.finds.includes(card));
+    await this.say([...CARDS[id]!, ...(all ? [STORY.allCards] : [])]);
+  }
+
+  private async traceKept(): Promise<void> {
+    await this.say(this.plot!.found);
+    // Слід можна знайти й раніше за докази: тоді загадка почекає своєї черги.
+    if (this.now.kind === 'riddle') this.openRiddle(this.plot!.riddle);
+  }
+
+  /** Провідниця розповідає, стоячи поруч, і гра йде далі. */
+  private async say(lines: readonly string[]): Promise<void> {
+    this.gaze = this.lookAtGuide();
+    this.setMode('talk');
+    await this.hud.talk(lines.map((line) => withPraise(line, this.content.praise)));
+    this.setMode('explore');
+  }
+
+  private openRiddle(id: string): void {
+    if (this.mode !== 'explore') return;
+    this.hud.clearHint();
+    this.setMode('riddle');
+    this.hud.riddle.open(id, RIDDLES[id]!);
+  }
+
+  private postponeRiddle(): void {
+    if (this.mode !== 'riddle') return;
+    if (this.now.kind === 'done') this.boardLater = true;
+    this.setMode('explore');
+    this.refreshCase();
+  }
+
+  private async solved(id: string): Promise<void> {
+    if (this.mode !== 'riddle') return;
+    this.save({ solved: [...new Set([...this.progress.solved, id])] });
+    this.refreshCase();
+    this.sendGuide(this.point, false);
+    const board = BOARDS.find((one) => one.id === id);
+    await this.say(board?.solved ?? this.plot!.solved);
+    // Прилад знов говорить: погляд пливе туди, куди він веде.
+    this.gaze = this.lookFrom(this.point);
+    if (board && this.waiting) this.hud.hint(WAITING.ended, 9);
   }
 
   private closePrint(): void {
@@ -692,9 +796,13 @@ export class Game {
   private async awakened(target: PhotoTarget): Promise<void> {
     this.sendGuide(this.point, false);
     this.setMode('talk');
-    await this.hud.talk(this.finding(target.id).after);
+    const { kind } = this.now;
+    const board = target.kind === 'artefact' && this.board;
+    await this.hud.talk([...this.finding(target.id).after, ...(kind === 'trace' ? this.plot!.quest : []), ...(board ? [STORY.bare] : [])]);
     this.setMode('explore');
-    if (this.waiting) this.hud.hint(WAITING.ended, 9);
+    if (board) this.openRiddle(board.id);
+    else if (kind === 'riddle') this.openRiddle(this.plot!.riddle);
+    else if (this.waiting) this.hud.hint(WAITING.ended, 9);
   }
 
   private openCase(): void {
@@ -713,9 +821,21 @@ export class Game {
     void clearOwnFrame().then(() => window.location.reload());
   }
 
-  private hint(): void {
+  /** `asked` — спитали самі; без цього провідниця лише повторює завдання, а не видає місце. */
+  private hint(asked = false): void {
     if (this.mode !== 'explore' && this.mode !== 'camera') return;
     this.idle = 0;
+    const step = this.now;
+    if (step.kind === 'riddle') {
+      if (asked) this.openRiddle(this.plot!.riddle);
+      return;
+    }
+    if (step.kind === 'trace' && this.asked < 3) {
+      const { quest, hints } = this.plot!;
+      this.hud.hint(asked ? hints[this.asked]! : quest.at(-1)!, 9);
+      if (asked) this.asked += 1;
+      return;
+    }
     const target = this.target();
     const framing = target ? this.framing(target) : 'off';
     const id = nextHint({
@@ -781,16 +901,20 @@ export class Game {
     this.location.guideTo(this.guideAt(point), instant);
   }
 
-  private target(): PhotoTarget | null {
-    return this.location.targets.find((t) => !this.progress.memories.includes(t.id)) ?? null;
+  /** Куди веде прилад. Про слід він мовчить, доки провідницю не спитали тричі. */
+  private target(): PhotoTarget | Find | null {
+    const step = this.now;
+    if (step.kind === 'target') return this.location.targets.find(({ id }) => id === step.id)!;
+    if (step.kind === 'trace' && this.asked >= 3) return this.finds.find(({ id }) => id === this.plot!.trace) ?? null;
+    return null;
   }
 
   /** Крізь стіну фотоапарат не дістає, хоч би як близько було. */
-  private reachOf({ reach, sees }: PhotoTarget): number {
+  private reachOf({ reach, sees }: PhotoTarget | Find): number {
     return sees && !sees.includes(this.point.id) ? 0 : reach;
   }
 
-  private framing(target: PhotoTarget): Framing {
+  private framing(target: PhotoTarget | Find): Framing {
     const half = this.engine.lensHalfAngles(this.lens);
     const through = { ...this.look, pitch: this.look.pitch + half.lift };
     return frameTarget(through, this.eye, target.at, this.reachOf(target), half.horizontal, half.vertical);
@@ -801,9 +925,16 @@ export class Game {
     const found = new Set(this.progress.memories);
     this.hud.setAlbum(this.lastMemory()?.photo ?? null);
     this.hud.setAgain(found.size > 0);
-    this.hud.setCase(CASES[this.place.id].title, this.location.targets.map(({ id, kind }) => ({
-      kind, found: found.has(id) ? this.finding(id) : null,
-    })));
+    const { plot } = this;
+    const entries: CaseEntry[] = this.location.targets.map(({ id, kind }) => ({ kind, found: found.has(id) ? this.finding(id) : null }));
+    const traced = plot !== null && this.progress.finds.includes(plot.trace);
+    // Справу, закриту ще до появи сюжету, слід не розкриває: його просто нема в списку.
+    if (plot && (traced || !isClosed(this.place, this.progress))) {
+      const { title, note } = FINDS[plot.trace]!;
+      entries.splice(-1, 0, { kind: 'trace', found: traced ? { title, note: withPraise(note, this.content.praise) } : null });
+    }
+    const cards = Object.keys(CARDS);
+    this.hud.setCase(CASES[this.place.id].title, entries, plot && STORY.bet(cards.filter((id) => this.progress.finds.includes(id)).length, cards.length));
     const places = this.reachable(FINALE) || this.place === FINALE ? [...PLACES, FINALE] : PLACES;
     this.hud.setPlaces(places.map((place) => ({
       id: place.id,
@@ -815,12 +946,22 @@ export class Game {
     this.hud.setNext(next);
   }
 
+  private get board(): (typeof BOARDS)[number] | null {
+    return openBoard(BOARDS, PLACES, this.progress);
+  }
+
   /** Велика кнопка: наступна справа, а як справ нема — темна кімната, площа й лист. */
   private nextStep(): { readonly small: string; readonly strong: string; readonly go: () => void } | null {
     if (this.place === FINALE) {
       return this.progress.letter ? { small: FINALE_WORDS.againSmall, strong: FINALE_WORDS.again, go: () => { if (this.mode === 'explore') this.openLetter(); } } : null;
     }
+    if (this.now.kind === 'riddle') {
+      const id = this.plot!.riddle;
+      return { small: STORY.riddle, strong: RIDDLES[id]!.title, go: () => this.openRiddle(id) };
+    }
     if (!isClosed(this.place, this.progress)) return null;
+    const { board } = this;
+    if (board && !(this.boardLater && !this.waiting)) return { small: STORY.board, strong: STORY.openBoard, go: () => this.openRiddle(board.id) };
     const travel = (place: Place, small: string, strong: string) => ({ small, strong, go: () => void this.travel(place.id) });
     const step = this.darkroom;
     const next = nextOpen(PLACES, this.progress, this.opened, this.place);
@@ -947,11 +1088,11 @@ export class Game {
         this.hud.tick();
       }
     }
-    if (this.mode === 'camera') this.hud.setLens(this.lens, target ? this.framing(target) : 'off');
+    if (this.mode === 'camera') this.hud.setLens(this.lens, this.findInFrame() ? 'locked' : target ? this.framing(target) : 'off');
     if (this.mode === 'explore') this.placeHotspots();
     if (this.mode === 'explore' || this.mode === 'camera') {
       this.idle += dt;
-      if (this.idle > IDLE_SECONDS && target) this.hint();
+      if (this.idle > IDLE_SECONDS && this.now.kind !== 'done') this.hint();
     }
   }
 

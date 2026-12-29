@@ -24,14 +24,15 @@ export interface Slot {
 export const SLOTS: readonly Slot[] = Object.entries(FRAME_STAGE).map(([id, stage]) => {
   const place = PLACES.find(({ targets }) => targets.includes(id));
   if (place) return { id, stage, title: CASES[place.id].findings[id]!.title, where: CASES[place.id].place };
-  if (id === CAPTION_ONLY) return { id, stage, title: 'Її власний кадр', where: 'Фото додається в грі, тут лише підпис' };
+  if (id === 'own-frame') return { id, stage, title: 'Її власний кадр', where: 'Фото додається в грі, тут лише підпис' };
+  if (id === 'word-praise') return { id, stage, title: 'Фраза під портретами', where: 'Її знаходять на КПП, коли складуть чотири фото. Коротко, без імені' };
   return { id, stage, title: `Кадр із кювети ${id.replace('roll-', '')}`, where: 'Проявляється тертям у темній кімнаті' };
 });
 
 /** Чого ще бракує, словами, у порядку сторінки. Порожньо — усе готово. */
 export function missing({ frames, letter, progress, stage }: Desk): readonly string[] {
   const of = (id: string) => frames.find((frame) => frame.id === id);
-  const photos = SLOTS.filter(({ id }) => id !== CAPTION_ONLY && !of(id)?.path).length;
+  const photos = SLOTS.filter(({ id }) => !CAPTION_ONLY.includes(id) && !of(id)?.path).length;
   const captions = SLOTS.filter(({ id }) => !of(id)?.caption).length;
   const formula = letter ? Object.values(letter.formula) : [];
   return [

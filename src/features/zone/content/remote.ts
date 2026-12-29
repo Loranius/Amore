@@ -44,11 +44,13 @@ export function contentOf(opening: Opening, photos: ReadonlyMap<string, string>)
     const photo = photos.get(memory.id);
     return { id: memory.id, photo: photo ?? memory.photo, caption: frame?.caption || (photo === undefined ? memory.caption : '') };
   };
+  const words = (id: string) => opening.frames.find((frame) => frame.id === id)?.caption;
   return {
     guideName: blank.guideName,
     memories: new Map([...blank.memories].map(([id, memory]) => [id, fill(memory)])),
     roll: blank.roll.map(fill),
-    ownCaption: opening.frames.find(({ id }) => id === 'own-frame')?.caption || blank.ownCaption,
+    ownCaption: words('own-frame') || blank.ownCaption,
+    praise: words('word-praise') || blank.praise,
     letter: opening.letter ?? blank.letter,
   };
 }

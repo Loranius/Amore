@@ -10,7 +10,7 @@ import type { Foliage } from '../render/foliage';
 import { createSplit, resplit, type Island, type Split } from '../render/islands';
 import type { Cloth, Epoch, Textured, WorldMaterials } from '../render/world';
 import { Dog } from './dog';
-import type { FrameState, PhotoTarget, Viewpoint } from './types';
+import type { FrameState, LeftSheet, PhotoTarget, Viewpoint } from './types';
 
 export const EPOCHS: readonly Epoch[] = ['now', 'then'];
 /** Маска, карта світла: числа, а не малюнок. */
@@ -40,7 +40,7 @@ export class Stage {
   private worn: Worn | null = null;
   /** Біле полотно: колір самого предмета вже у вершинах. */
   readonly white = blank();
-  readonly textures: readonly THREE.Texture[];
+  readonly textures: THREE.Texture[];
   private islanded = '';
 
   constructor(
@@ -80,6 +80,20 @@ export class Stage {
   pin(width: number, height: number, at: Spot, [pitch, yaw, roll]: readonly [pitch: number, yaw: number, roll: number], map: THREE.Texture): void {
     this.add(paper(width, height, at, [pitch, yaw, roll]), this.materials.textured({ map, flat: true }));
     this.add(paper(width, height, at, [-pitch, yaw + Math.PI, -roll]), this.materials.textured({ map: this.white, flat: true, paint: [0.62, 0.52, 0.34] }));
+  }
+
+  /** Візитка висить завжди, а слід — лише в минулому: крізь фотоапарат його видно, а так ні. */
+  leave(sheets: readonly LeftSheet[]): void {
+    for (const { find: { kind, at, size: [width, height], turn }, picture } of sheets) {
+      this.textures.push(picture);
+      if (kind === 'card') {
+        this.pin(width, height, at, turn, picture);
+        continue;
+      }
+      const [pitch, yaw, roll] = turn;
+      this.dressed(paper(width, height, at, turn), { epoch: 'then', map: picture, flat: true });
+      this.dressed(paper(width, height, at, [-pitch, yaw + Math.PI, -roll]), { epoch: 'then', map: this.white, flat: true, paint: [0.62, 0.52, 0.34] });
+    }
   }
 
   greens(epoch: Epoch, foliage: Foliage, leaves: THREE.Texture, wild = false): void {

@@ -18,6 +18,7 @@ export const FRAME_STAGE: Readonly<Record<string, Stage>> = {
   "dyt-kit": 1,
   "lis-cream": 1,
   "kiv-laser": 1,
+  "word-praise": 1,
   "pripyat-bouquet": 2,
   "kva-dresser": 2,
   "laz-mask": 2,
@@ -30,8 +31,8 @@ export const FRAME_STAGE: Readonly<Record<string, Stage>> = {
   "roll-3": 3,
   "own-frame": 3,
 };
-/** Її власний кадр лишається в телефоні: тут для нього є тільки підпис. */
-export const CAPTION_ONLY = "own-frame";
+/** Фото тут не буде: її власний кадр лишається в телефоні, а «слово» — це фраза для сюжету. */
+export const CAPTION_ONLY: readonly string[] = ["word-praise", "own-frame"];
 
 export interface FrameRow {
   readonly id: string;

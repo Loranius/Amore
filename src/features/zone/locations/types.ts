@@ -3,6 +3,7 @@
 import type * as THREE from 'three';
 import type { Spot } from '../core/look';
 import type { WorldMaterials } from '../render/world';
+import type { Find } from '../story/finds';
 
 export interface Viewpoint {
   readonly id: string;
@@ -53,6 +54,12 @@ export interface HungFrame {
   readonly corners: readonly [Spot, Spot];
 }
 
+/** Аркуш сюжету на своєму місці. */
+export interface LeftSheet {
+  readonly find: Find;
+  readonly picture: THREE.Texture;
+}
+
 export interface ZoneLocation {
   readonly id: string;
   readonly root: THREE.Object3D;
@@ -76,6 +83,8 @@ export interface ZoneLocation {
   hang?(photos: readonly HungPhoto[]): Promise<void>;
   /** Кадри, які звідси можна торкнутись. */
   framesAt?(point: string): readonly HungFrame[];
+  /** Розкласти сліди минулого й візитки: слова на них особисті, тож малює їх гра. */
+  leave?(sheets: readonly LeftSheet[]): void;
   /** Усе, що треба завезти у відеопам'ять до першого кадру. */
   readonly textures: readonly THREE.Texture[];
   dispose(): void;

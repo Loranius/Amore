@@ -8,7 +8,7 @@ import { qrCells } from './qr';
 
 const full: Desk = {
   stage: 0, progress: null, progressAt: null,
-  frames: Object.keys(FRAME_STAGE).map((id) => ({ id, caption: 'так', path: id === CAPTION_ONLY ? null : id, url: null })),
+  frames: Object.keys(FRAME_STAGE).map((id) => ({ id, caption: 'так', path: CAPTION_ONLY.includes(id) ? null : id, url: null })),
   letter: { greeting: 'а', lines: ['б'], sign: 'в', formula: { name: 'г', top: 'ґ', heart: 'д', base: 'е' } },
 };
 

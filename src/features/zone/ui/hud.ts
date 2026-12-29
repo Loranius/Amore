@@ -9,9 +9,11 @@ import { CASE, GUIDE_ROLE, UI } from '../content/texts';
 import { button, element, relabel } from './dom';
 import { ICONS } from './icons';
 import { Closing, LetterSheet } from './letter';
+import { RiddleSheet, type RiddleHandlers } from './riddle';
+import { STORY } from '../story/words';
 import { PrintCard, type PrintHandlers } from './print';
 
-export interface HudHandlers extends PrintHandlers {
+export interface HudHandlers extends PrintHandlers, RiddleHandlers {
   onStart(): void;
   onSound(): void;
   onCamera(): void;
@@ -32,10 +34,10 @@ export interface HudHandlers extends PrintHandlers {
   onFps(): void;
 }
 
-export type HudMode = 'title' | 'talk' | 'explore' | 'camera' | 'walk' | 'print' | 'case' | 'travel' | 'letter' | 'closing';
+export type HudMode = 'title' | 'talk' | 'explore' | 'camera' | 'walk' | 'print' | 'case' | 'riddle' | 'travel' | 'letter' | 'closing';
 
 export interface CaseEntry {
-  readonly kind: 'clue' | 'artefact';
+  readonly kind: 'clue' | 'trace' | 'artefact';
   /** null — ще не знайдено. */
   readonly found: { readonly title: string; readonly note: string } | null;
 }
@@ -46,6 +48,12 @@ export interface PlaceEntry {
   /** Стоїмо тут; можна їхати; справу закрито, але повернутись можна; ще рано. */
   readonly state: 'here' | 'open' | 'closed' | 'sealed';
 }
+
+const NAMES = {
+  clue: { name: CASE.clue, unknown: CASE.unknownClue },
+  trace: { name: STORY.trace, unknown: STORY.unknownTrace },
+  artefact: { name: CASE.artefact, unknown: CASE.unknownArtefact },
+} as const;
 
 const SEGMENTS = 11;
 
@@ -90,6 +98,7 @@ export class Hud {
   private readonly veil = element('div', 'zone-veil');
   private readonly notice = element('div', 'zone-notice');
   private readonly print: PrintCard;
+  readonly riddle: RiddleSheet;
   private readonly letter: LetterSheet;
   private readonly closing: Closing;
   private readonly frames = element('div', 'zone-frames');
@@ -100,6 +109,7 @@ export class Hud {
   private readonly case = element('div', 'zone-case');
   private readonly caseTitle = element('h2', '');
   private readonly caseList = element('ol', '');
+  private readonly caseBet = element('p', 'zone-case-bet');
   private readonly caseBack: HTMLButtonElement;
   private readonly casePlaces = element('ul', 'zone-case-places');
   private readonly nextButton: HTMLButtonElement;
@@ -155,6 +165,7 @@ export class Hud {
     });
 
     this.print = new PrintCard(handlers);
+    this.riddle = new RiddleSheet(handlers);
     this.letter = new LetterSheet(handlers.onLetterRead);
     this.closing = new Closing(handlers.onLookAround);
 
@@ -169,7 +180,7 @@ export class Hud {
     const folder = element('div', 'zone-case-folder');
     const credits = element('details', 'zone-case-credits');
     credits.append(element('summary', '', CASE.credits), ...Object.values(CASES).flatMap(({ credits: lines }) => lines).map((line) => element('p', '', line)));
-    folder.append(this.caseTitle, this.caseList, this.caseBack, element('h3', '', CASE.places), this.casePlaces, this.againButton, this.fpsButton, credits);
+    folder.append(this.caseTitle, this.caseList, this.caseBet, this.caseBack, element('h3', '', CASE.places), this.casePlaces, this.againButton, this.fpsButton, credits);
     this.case.append(folder);
 
     this.nextButton = button('zone-next-case', CASE.next, '', handlers.onNext);
@@ -179,7 +190,7 @@ export class Hud {
     this.bar.append(this.dosimeter, this.cameraButton, this.lowerButton, this.printButton);
     this.root.append(
       this.frames, this.hotspots, this.guideButton, this.lens, this.edges.left, this.edges.right, this.bar, this.nextButton, this.speech,
-      this.caseButton, this.title, this.case, this.letter.root, this.print.root, this.closing.root, this.soundButton, this.fps, this.notice, this.flash, this.veil,
+      this.caseButton, this.title, this.case, this.riddle.root, this.letter.root, this.print.root, this.closing.root, this.soundButton, this.fps, this.notice, this.flash, this.veil,
       element('div', 'zone-rotate', `<p>${UI.rotate}</p>`),
     );
     this.setMode('title');
@@ -200,6 +211,7 @@ export class Hud {
     this.closing.root.inert = mode !== 'closing';
     this.title.inert = mode !== 'title';
     this.case.inert = mode !== 'case';
+    this.riddle.root.inert = mode !== 'riddle';
   }
 
   setResume(resume: boolean): void {
@@ -325,13 +337,16 @@ export class Hud {
     this.veil.style.opacity = share.toFixed(3);
   }
 
-  setCase(title: string, entries: readonly CaseEntry[]): void {
+  /** `bet` — рахунок парі; null — тут його ще не укладали. */
+  setCase(title: string, entries: readonly CaseEntry[], bet: string | null): void {
+    this.caseBet.hidden = bet === null;
+    this.caseBet.textContent = bet ?? '';
     this.caseTitle.textContent = title;
     this.caseCount.textContent = `${entries.filter((entry) => entry.found).length}/${entries.length}`;
     this.caseList.replaceChildren(...entries.map(({ kind, found }) => {
       const item = element('li', found ? `is-${kind}` : 'is-unknown');
-      item.append(element('small', '', kind === 'clue' ? CASE.clue : CASE.artefact));
-      item.append(element('strong', '', found?.title ?? (kind === 'clue' ? CASE.unknownClue : CASE.unknownArtefact)));
+      item.append(element('small', '', NAMES[kind].name));
+      item.append(element('strong', '', found?.title ?? NAMES[kind].unknown));
       if (found) item.append(element('p', '', found.note));
       return item;
     }));

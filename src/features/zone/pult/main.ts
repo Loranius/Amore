@@ -213,7 +213,7 @@ class Pult {
       this.changeFrame(id, { caption: value });
     });
     words.append(caption, status);
-    if (id !== CAPTION_ONLY) box.append(this.photo(id, title, frame, status));
+    if (!CAPTION_ONLY.includes(id)) box.append(this.photo(id, title, frame, status));
     box.append(words);
     return box;
   }

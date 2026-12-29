@@ -26,6 +26,8 @@ export interface ZoneContent {
   /** Підпис під її власним кадром. */
   readonly ownCaption: string;
   readonly letter: Letter;
+  /** Фраза пари під портретами на КПП. */
+  readonly praise: string;
 }
 
 export interface Opened {
@@ -74,6 +76,7 @@ export const placeholders = (): ZoneContent => ({
   memories: new Map(ARTEFACTS.map((id) => [id, placeholder(id, 'Тут буде наше фото')])),
   roll: [1, 2, 3].map((number) => placeholder(`roll-${number}`, `Кадр із кювети ${number}`)),
   ownCaption: 'Тут буде підпис до останнього кадру.',
+  praise: 'Гарна картка!',
   letter: {
     greeting: 'Тут буде звертання.',
     lines: [

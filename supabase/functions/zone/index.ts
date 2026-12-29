@@ -79,7 +79,7 @@ async function takePhoto(req: Request, admin: Admin): Promise<Response> {
   const [kind] = await kindsOf(admin, readKeys([req.headers.get("x-zone-key")]));
   if (kind !== "owner") return json({ error: "not_owner" }, 401);
   const id = req.headers.get("x-zone-frame") ?? "";
-  if (!Object.hasOwn(FRAME_STAGE, id) || id === CAPTION_ONLY) return json({ error: "bad_request" }, 400);
+  if (!Object.hasOwn(FRAME_STAGE, id) || CAPTION_ONLY.includes(id)) return json({ error: "bad_request" }, 400);
   if (Number(req.headers.get("content-length")) > LIMITS.photo) return json({ error: "too_big" }, 413);
   const data = new Uint8Array(await req.arrayBuffer());
   if (data.length > LIMITS.photo) return json({ error: "too_big" }, 413);

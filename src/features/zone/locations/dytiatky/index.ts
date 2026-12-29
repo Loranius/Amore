@@ -126,6 +126,7 @@ function buildDytiatky(materials: WorldMaterials, pack: Pack, guide: Pack, textu
     },
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant),
     setMist: (share) => stage.setMist(share),
+    leave: (sheets) => stage.leave(sheets),
     dispose: () => stage.dispose(),
   };
 }

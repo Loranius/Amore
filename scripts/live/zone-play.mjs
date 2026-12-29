@@ -2,11 +2,11 @@
 // Незалежні частини; без аргументів ідуть усі, по три водночас, на одному сервері — двох
 // vite на один проєкт замок збірника не пускає.
 //   node scripts/live/zone-play.mjs gate      КПП: титул, знайомство, кадр навмання, аркуш на стенді, перезавантаження в дорозі
-//   node scripts/live/zone-play.mjs kit       КПП: аркуш контролю, пудра, хвиля, переїзд до лісу
+//   node scripts/live/zone-play.mjs kit       КПП: аркуш контролю, слід і загадка портретів, пудра, хвиля, переїзд до лісу
 //   node scripts/live/zone-play.mjs forest    ліс: нова справа, листівка, перезавантаження, галявина
-//   node scripts/live/zone-play.mjs cream     накладна, крем, хвиля, переїзд до ківша й назад
+//   node scripts/live/zone-play.mjs cream     накладна, слід і загадка суміші, крем, хвиля, переїзд до ківша й назад
 //   node scripts/live/zone-play.mjs yard      ківш: нова справа, оголошення, перезавантаження, двір
-//   node scripts/live/zone-play.mjs claw      ківш: картка складу, маніпула, хвиля, переїзд до Прип'яті
+//   node scripts/live/zone-play.mjs claw      ківш: картка складу, візитка, слід і замок, маніпула, дошка, хвиля, переїзд до Прип'яті
 //   node scripts/live/zone-play.mjs walk      Прип'ять: площа, афіша, перезавантаження, дорога до парку
 //   node scripts/live/zone-play.mjs photo     Прип'ять: квитанція, букет, хвиля, перезавантаження
 //   node scripts/live/zone-play.mjs flat      квартира: переїзд із Прип'яті, оголошення, перезавантаження, рецепт на кухні
@@ -131,6 +131,32 @@ async function play(part) {
     await tap('.zone-camera');
     await mode('print');
   };
+  /** Слід минулого: прилад мовчить, тож навпростець до місця, про яке натякнула провідниця. */
+  const uncover = async (id, name) => {
+    await tap('.zone-camera');
+    await mode('camera');
+    await turnTo(`g.finds.find((f) => f.id === '${id}').at`, async () => (await page.locator('.zone-hud[data-framing=locked]').count()) > 0);
+    await page.waitForTimeout(400);
+    await shot(`${name}-locked`);
+    await tap('.zone-camera');
+    await mode('print');
+    await page.waitForTimeout(5500);
+    await shot(`${name}-print`);
+    await tap('.zone-print .zone-print-done');
+    await mode('talk');
+    await talkThrough();
+  };
+  const press = (label) => tap(`.zone-riddle button[aria-label="${label}"]`);
+  const replied = async (words) => {
+    const said = await page.locator('.zone-riddle-reply').textContent();
+    if (!said.includes(words)) throw new Error(`загадка каже «${said}», а мало бути «${words}»`);
+  };
+  /** Відгадку прийнято: провідниця радіє, і прилад знову веде. */
+  const accepted = async () => {
+    await mode('talk');
+    await talkThrough();
+    await mode('explore');
+  };
   /** Хвиля йде за часом гри, а він тут повільний: чекаємо, доки вона росте, і падаємо, лише коли стала. */
   const waveReaches = async (id, share) => {
     for (let last = -1; ;) {
@@ -200,13 +226,13 @@ async function play(part) {
     await go('Перед шлагбаумом');
     await go('Біля стенда');
     await collect('g5-permit');
-    await caseSays('1/3');
+    await caseSays('1/4');
     await page.reload();
     await mode('title');
     await tap('.zone-start');
     await mode('explore');
     await standsAt('stand-near');
-    await caseSays('1/3');
+    await caseSays('1/4');
     await go('Перед шлагбаумом');
     await go('Під навісом');
     await page.waitForTimeout(600);
@@ -219,7 +245,36 @@ async function play(part) {
     await mode('explore');
     await go('Дозиметричний контроль');
     await collect('g7-report');
+    await caseSays('2/4');
+    if (await page.evaluate(() => window.__zone.target()) !== null) throw new Error('прилад видав слід сам');
     await go('Під навісом');
+    // Три запитання: натяк, напрямок, і аж тоді прилад здається.
+    for (let i = 0; i < 3; i += 1) await page.evaluate(() => window.__zone.hint(true));
+    if (await page.evaluate(() => window.__zone.target()?.id) !== 'dyt-portraits') throw new Error('після трьох запитань прилад мав повести');
+    await uncover('dyt-portraits', 'g7-trace');
+    await mode('riddle');
+    await press('Звірити порядок');
+    await replied('ображається');
+    // Відклала, перезавантажила — загадка чекає під великою кнопкою.
+    await press('Подивитись ще раз довкола');
+    await mode('explore');
+    await page.reload();
+    await mode('title');
+    await tap('.zone-start');
+    await mode('explore');
+    await caseSays('3/4');
+    await tap('.zone-next-case');
+    await mode('riddle');
+    await press('1. Коса');
+    await press('4. Хвіст');
+    await press('2. Хустка');
+    await press('3. Розпущене');
+    await press('3. Хустка');
+    await press('4. Коса');
+    await page.waitForTimeout(300);
+    await shot('g7-riddle');
+    await press('Звірити порядок');
+    await accepted();
     await photograph('g8-kit');
     await page.waitForTimeout(5500);
     await shot('g9-memory');
@@ -231,7 +286,7 @@ async function play(part) {
     await mode('talk');
     await talkThrough();
     await mode('explore');
-    await caseSays('3/3');
+    await caseSays('4/4');
     await page.waitForTimeout(500);
     await shot('g11-next');
     await tap('.zone-next-case');
@@ -241,7 +296,7 @@ async function play(part) {
     await talkThrough();
     await mode('explore');
     await standsAt('shoulder');
-    await caseSays('0/3');
+    await caseSays('0/4');
   }
 
   async function forest() {
@@ -261,14 +316,14 @@ async function play(part) {
     await mode('talk');
     await talkThrough();
     await mode('explore');
-    await caseSays('1/3');
+    await caseSays('1/4');
 
     await page.reload();
     await mode('title');
     await tap('.zone-start');
     await mode('explore');
     await standsAt('board');
-    await caseSays('1/3');
+    await caseSays('1/4');
     await go('Галявина');
     await page.waitForTimeout(600);
     await shot('f7-glade');
@@ -285,6 +340,18 @@ async function play(part) {
     await mode('talk');
     await talkThrough();
     await mode('explore');
+    await go('Галявина');
+    await uncover('lis-note', 'f8-trace');
+    await mode('riddle');
+    for (const name of ['Мед', 'Мед', 'Мед', 'Мідь', 'Мідь', 'Мідь']) await press(`Більше: ${name}`);
+    await press('Порівняти відтінок');
+    await replied('Світліше');
+    await press('Менше: Мідь');
+    await press('Більше: Вишня');
+    await page.waitForTimeout(300);
+    await shot('f8-riddle');
+    await press('Порівняти відтінок');
+    await accepted();
     await go('Березовий гай');
     await go('Галявинка з пеньком');
     await photograph('f9-cream');
@@ -298,7 +365,7 @@ async function play(part) {
     await mode('talk');
     await talkThrough();
     await mode('explore');
-    await caseSays('3/3');
+    await caseSays('4/4');
     await page.waitForTimeout(500);
     await shot('f12-next');
 
@@ -310,7 +377,7 @@ async function play(part) {
     await talkThrough();
     await mode('explore');
     await standsAt('lane');
-    await caseSays('0/3');
+    await caseSays('0/4');
     await tap('.zone-case-open');
     await mode('case');
     await page.waitForTimeout(500);
@@ -318,12 +385,12 @@ async function play(part) {
     await tap('.zone-case-places button:has-text("Рудий ліс")');
     await mode('explore');
     await standsAt('shoulder');
-    await caseSays('3/3');
+    await caseSays('4/4');
     await page.reload();
     await mode('title');
     await tap('.zone-start');
     await mode('explore');
-    await caseSays('3/3');
+    await caseSays('4/4');
     await page.waitForTimeout(700);
     await shot('f15-alive');
   }
@@ -337,13 +404,13 @@ async function play(part) {
     await talkThrough();
     await mode('explore');
     await collect('k2-notice');
-    await caseSays('1/3');
+    await caseSays('1/4');
     await page.reload();
     await mode('title');
     await tap('.zone-start');
     await mode('explore');
     await standsAt('lane');
-    await caseSays('1/3');
+    await caseSays('1/4');
     await go('Колишній двір');
     await page.waitForTimeout(600);
     await shot('k3-yard');
@@ -356,12 +423,32 @@ async function play(part) {
   }
 
   async function claw() {
-    await seed({ place: 'kivsh', briefed: ['kivsh'], point: 'claw', memories: [...FOREST, 'kiv-notice'] });
+    await seed({ place: 'kivsh', briefed: ['kivsh'], point: 'claw', memories: [...FOREST, 'kiv-notice'], finds: ['dyt-portraits', 'lis-note'], solved: ['dyt-order', 'lis-mix'] });
     await begin();
     await mode('explore');
     await go('Біля вагончика');
     await collect('k6-card');
-    await caseSays('2/3');
+    await caseSays('2/4');
+    // Візитка поруч: прилад про неї мовчить, а рахунок парі росте.
+    await uncover('kiv-agent', 'k6-agent');
+    await mode('explore');
+    await tap('.zone-case-open');
+    await mode('case');
+    const bet = await page.locator('.zone-case-bet').textContent();
+    if (!bet.includes('1 з 3')) throw new Error(`парі: ${bet}`);
+    await page.waitForTimeout(400);
+    await shot('k6-case');
+    await tap('.zone-case-back');
+    await mode('explore');
+    await go('Біля ківша');
+    await go('Біля гаражів');
+    await uncover('kiv-exams', 'k6-trace');
+    await mode('riddle');
+    for (const [digit, times] of [[1, 2], [2, 5], [3, 4]]) for (let i = 0; i < times; i += 1) await press(`Більше: цифра ${digit}`);
+    await page.waitForTimeout(300);
+    await shot('k6-riddle');
+    await press('Відчинити');
+    await accepted();
     await go('Біля ківша');
     await photograph('k7-laser');
     await page.waitForTimeout(5500);
@@ -373,8 +460,32 @@ async function play(part) {
     await waveReaches('kiv-laser', 1);
     await mode('talk');
     await talkThrough();
-    await mode('explore');
-    await caseSays('3/3');
+    // Ранок закрито: дошка відкривається сама.
+    await mode('riddle');
+    await press('Висунути версію');
+    await replied('порожні місця');
+    const choose = async (thesis, field, value) => {
+      const card = page.locator('.zone-thesis').nth(thesis);
+      await card.locator('.zone-pick').nth(field).tap();
+      await card.locator(`.zone-options button[aria-label="${value}"]`).tap();
+    };
+    await choose(0, 0, 'Косметологиня');
+    await choose(0, 1, 'Записка про крем');
+    await choose(1, 0, 'Два роки складає на права');
+    await choose(1, 1, 'Картка зі складу');
+    await choose(2, 0, 'Він закоханий і думає, що цього не видно');
+    await choose(2, 1, 'Портрети місяця');
+    await press('Висунути версію');
+    await replied('Не тримається купи');
+    await press('Спитати провідницю');
+    await press('Спитати провідницю');
+    await replied('він, той');
+    await choose(1, 1, 'Список з автошколи');
+    await page.waitForTimeout(300);
+    await shot('k9-board');
+    await press('Висунути версію');
+    await accepted();
+    await caseSays('4/4');
     await page.waitForTimeout(500);
     await shot('k10-next');
     await tap('.zone-next-case');
