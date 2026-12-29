@@ -15,7 +15,7 @@ import { IDLE_SECONDS, nextHint } from './core/hints';
 import { isClosed, isReachable, nextOpen } from './core/journey';
 import { aim, aimAhead, coast, createLook, glance, drag, shortestAngle, stop, type LookState, type Spot } from './core/look';
 import { createRng } from './core/rng';
-import { guideSpot, routeTo, strideAt, strideOf, type Route, type Stride } from './core/route';
+import { along, guideSpot, pathOf, routeTo, walkSeconds, type Path, type Route } from './core/route';
 import { EMPTY_PROGRESS, loadProgress, savedText, saveProgress, type KeyValueStore, type Progress } from './core/save';
 import { DARKROOM_PLACE, FINALE, PLACES, SUPPER, type Place } from './locations';
 import type { LocationFactory, PhotoTarget, Viewpoint, ZoneLocation } from './locations/types';
@@ -33,7 +33,6 @@ const PHOTO_WIDTH = 720;
 /** Скільки котиться хвиля: доказ оживляє куточок, артефакт — усе довкола. */
 const AWAKEN_SECONDS = { clue: 2.6, artefact: 8 } as const;
 /** Метрів за секунду. */
-const WALK_SPEED = 4.4;
 const EYE_STEP = 0.034;
 /** Як часто, чекаючи на наступний етап, гра сама питає, чи його відкрили. */
 const NEWS_EVERY = 25000;
@@ -41,10 +40,7 @@ const NEWS_EVERY = 25000;
 interface Walk {
   readonly from: Spot;
   readonly to: Viewpoint;
-  readonly fromLook: LookState;
-  readonly toLook: LookState;
-  readonly distance: number;
-  readonly stride: Stride;
+  readonly path: Path;
   readonly duration: number;
   elapsed: number;
   steps: number;
@@ -166,7 +162,7 @@ export class Game {
       onFrame: (id) => this.openFrame(id),
       onLetterRead: () => this.letterRead(),
       onLookAround: () => this.setMode('explore'),
-      onSolved: (id) => void this.solved(id),
+      onSolved: (id, aside) => void this.solved(id, aside),
       onRiddleLater: () => this.postponeRiddle(),
     });
     this.hud.setGuide(this.content.guideName);
@@ -333,7 +329,7 @@ export class Game {
 
   private canLook(): boolean {
     // Поки місто оживає, роззиратись можна: заради цього кадр і робили.
-    return this.mode === 'explore' || this.mode === 'camera' || this.mode === 'talk' || this.mode === 'closing' || (this.mode === 'walk' && !this.walk);
+    return this.mode === 'explore' || this.mode === 'camera' || this.mode === 'talk' || this.mode === 'closing' || this.mode === 'walk';
   }
 
   private setMode(mode: HudMode): void {
@@ -437,23 +433,21 @@ export class Game {
     const to = this.location.points.find((p) => p.id === id);
     if (this.mode !== 'explore' || !to || !this.point.links.includes(id)) return;
     this.hud.clearHint();
-    const distance = Math.hypot(to.at.x - this.eye.x, to.at.z - this.eye.z);
     this.setMode('walk');
     if (this.calm.matches) {
       void this.blink(to);
       return;
     }
-    const stride = strideOf(distance);
+    // Накат після пальця гасне з першим кроком: далі погляд веде лише гравчиня.
+    this.look = stop(this.look);
+    const path = pathOf(this.eye, to.at, this.point.via?.[id] ?? [...(to.via?.[this.point.id] ?? [])].reverse());
     this.sendGuide(to, false);
     this.gaze = null;
     this.walk = {
       from: this.eye,
       to,
-      fromLook: this.look,
-      toLook: this.lookFrom(to),
-      distance,
-      stride,
-      duration: Math.max(1.8, stride.length / WALK_SPEED),
+      path,
+      duration: walkSeconds(path.length),
       elapsed: 0,
       steps: 0,
     };
@@ -463,7 +457,6 @@ export class Game {
   private async blink(to: Viewpoint): Promise<void> {
     await this.hud.fade(true, 220);
     this.eye = to.at;
-    this.look = this.lookFrom(to);
     this.sendGuide(to, true);
     this.arrive(to);
     await this.hud.fade(false, 260);
@@ -571,7 +564,7 @@ export class Game {
     if (this.mode !== 'explore') return;
     this.hud.clearHint();
     this.setMode('riddle');
-    this.hud.riddle.open(id, RIDDLES[id]!);
+    this.hud.riddle.open(id, RIDDLES[id]!, this.content.kin);
   }
 
   private postponeRiddle(): void {
@@ -581,13 +574,13 @@ export class Game {
     this.refreshCase();
   }
 
-  private async solved(id: string): Promise<void> {
+  private async solved(id: string, aside: string | null): Promise<void> {
     if (this.mode !== 'riddle') return;
     this.save({ solved: [...new Set([...this.progress.solved, id])] });
     this.refreshCase();
     this.sendGuide(this.point, false);
     const board = BOARDS.find((one) => one.id === id);
-    await this.say(board?.solved ?? this.plot!.solved);
+    await this.say([...(aside ? [aside] : []), ...(board?.solved ?? this.plot!.solved)]);
     // Прилад знов говорить: погляд пливе туди, куди він веде.
     this.gaze = this.lookFrom(this.point);
     if (board && this.waiting) this.hud.hint(WAITING.ended, 9);
@@ -983,7 +976,7 @@ export class Game {
     if (!this.stage) return;
     this.time += dt;
     if (this.walk) this.stepWalk(this.walk, dt);
-    else if (this.pointers.size > 0) this.gaze = null;
+    if (this.pointers.size > 0) this.gaze = null;
     else if (this.gaze) {
       this.look = glance(this.look, this.gaze, dt);
       if (this.look === this.gaze) this.gaze = null;
@@ -1011,35 +1004,25 @@ export class Game {
     if (this.place === FINALE && this.mode === 'explore' && !this.progress.letter && this.location.glow?.() === 1) void this.giveLetter();
   }
 
+  /** Іде лише тіло: погляд лишається там, куди його звернули. */
   private stepWalk(walk: Walk, dt: number): void {
     walk.elapsed += dt;
     const t = Math.min(1, walk.elapsed / walk.duration);
     const eased = t * t * (3 - 2 * t);
-    const { from, to, distance } = walk;
-    const { share, dark } = strideAt(walk.stride, distance, eased * walk.stride.length);
+    const { from, to } = walk;
+    const { x, z } = along(walk.path, eased);
     const pace = walk.elapsed * Math.PI * 1.9;
     const settle = Math.sin(t * Math.PI);
-    this.hud.setVeil(dark);
     this.eye = {
-      x: from.x + (to.at.x - from.x) * share + Math.sin(pace) * 0.018 * settle,
-      y: to.at.y + Math.abs(Math.sin(pace)) * EYE_STEP * settle - EYE_STEP * 0.5 * settle,
-      z: from.z + (to.at.z - from.z) * share,
+      x: x + Math.sin(pace) * 0.018 * settle,
+      y: from.y + (to.at.y - from.y) * eased + Math.abs(Math.sin(pace)) * EYE_STEP * settle - EYE_STEP * 0.5 * settle,
+      z,
     };
     const steps = Math.floor(pace / Math.PI);
     if (steps > walk.steps) {
       walk.steps = steps;
       this.sound.step();
     }
-    // Спершу повертаємось обличчям до дороги, під кінець — туди, що далі.
-    const road = aim(from, to.at);
-    const turn = Math.min(1, t / 0.3), rest = Math.max(0, (t - 0.62) / 0.38);
-    const ease = (v: number) => v * v * (3 - 2 * v);
-    const yaw = walk.fromLook.yaw + shortestAngle(walk.fromLook.yaw, road.yaw) * ease(turn);
-    const pitch = walk.fromLook.pitch * (1 - ease(turn)) + 0.03 * ease(turn);
-    this.look = createLook(
-      yaw + shortestAngle(yaw, walk.toLook.yaw) * ease(rest),
-      pitch + (walk.toLook.pitch - pitch) * ease(rest),
-    );
     if (t < 1) return;
     this.eye = to.at;
     this.arrive(to);

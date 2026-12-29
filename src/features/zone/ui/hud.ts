@@ -327,14 +327,9 @@ export class Hud {
 
   async fade(toDark: boolean, ms: number): Promise<void> {
     const from = toDark ? 0 : 1;
-    // Стан лишаємо у стилі, а не в анімації: інакше вона перекривала б `setVeil` далі.
-    this.setVeil(1 - from);
+    // Стан лишаємо у стилі, а не в анімації: інакше завіса лишалась би після неї.
+    this.veil.style.opacity = String(1 - from);
     await this.veil.animate([{ opacity: from }, { opacity: 1 - from }], { duration: ms, easing: 'ease-in-out' }).finished;
-  }
-
-  /** Темрява посеред довгого переходу. */
-  setVeil(share: number): void {
-    this.veil.style.opacity = share.toFixed(3);
   }
 
   /** `bet` — рахунок парі; null — тут його ще не укладали. */

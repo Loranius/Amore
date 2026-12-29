@@ -30,6 +30,7 @@ export const POINTS: readonly Viewpoint[] = [
     at: spot(places.points.arcade, EYE),
     facing: { x: 109, y: 4, z: 114 },
     links: ['square', 'terrace', 'alley'],
+    via: { terrace: [{ x: 93, z: 188.3 }] },
   },
   {
     id: 'alley',
@@ -37,6 +38,7 @@ export const POINTS: readonly Viewpoint[] = [
     at: spot(places.points.alley, EYE),
     facing: { x: 36, y: 6, z: 60 },
     links: ['arcade', 'gate'],
+    via: { gate: [{ x: 103, z: 106.4 }] },
   },
   {
     id: 'gate',

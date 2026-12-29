@@ -6,7 +6,7 @@ const HAIR = '#4a3222', LOCK = '#5d4230', SKIN = '#e8d3b8', FADED = '#f4ead6';
 const DRESS: Readonly<Record<Hair, string>> = { braid: '#5f7f8c', scarf: '#8c5a4a', loose: '#7a8456', tail: '#a8894a' };
 const GROUND: Readonly<Record<Hair, string>> = { braid: '#c9bd9e', scarf: '#bcc0ae', loose: '#cfc0a2', tail: '#c2b697' };
 
-export const isHair = (id: string): id is Hair => Object.hasOwn(DRESS, id);
+export const HAIRS: readonly Hair[] = ['braid', 'scarf', 'loose', 'tail'];
 
 /** Малює в прямокутник 100×125, розтягнутий до `width`. */
 export function drawPortrait(c: CanvasRenderingContext2D, hair: Hair, x: number, y: number, width: number): void {

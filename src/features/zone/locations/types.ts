@@ -13,6 +13,8 @@ export interface Viewpoint {
   readonly facing: Spot;
   /** Сусідні точки, до яких можна перейти. */
   readonly links: readonly string[];
+  /** Де дорога до сусідньої точки обходить дерево чи колону. Досить записати в одній із двох. */
+  readonly via?: Readonly<Record<string, readonly { readonly x: number; readonly z: number }[]>>;
   /** Де сидить провідниця, поки ми тут. Без цього вона чекає на дорозі попереду — у кімнаті там стіна. */
   readonly post?: Spot;
 }

@@ -6,8 +6,10 @@ import * as dytiatky from '../locations/dytiatky/layout';
 import * as kivsh from '../locations/kivsh/layout';
 import * as lis from '../locations/lis/layout';
 import { FINDS_AT } from './finds';
-import { answerOf, blankOf, blend, isSolved, isWhole, mixFault, openBoard, stepAt, swapped, weakThesis, type Attempt } from './rules';
-import { BOARDS, CARDS, CREAM, EXAMS, FINDS, GARAGE, PLOTS, PORTRAITS, RIDDLES, WHO } from './words';
+import { answerOf, blankOf, isSolved, isWhole, openBoard, roomFor, sniff, stepAt, swapped, wayOut, weakThesis, type Attempt } from './rules';
+import { BOARDS, CARDS, DARE, EXAMS, FINDS, KIN, KIN_PER_ROW, PLOTS, RECIPE, RIDDLES, WHO, YARD } from './words';
+
+interface Seat { readonly row: number; readonly column: number }
 
 const at = (change: Partial<Progress>): Progress => ({ ...EMPTY_PROGRESS, ...change });
 const LAYOUTS = { dytiatky, lis, kivsh } as const;
@@ -20,44 +22,66 @@ describe('загадки', () => {
   it('жодна не розгадана від початку, а відповідь підходить', () => {
     for (const riddle of Object.values(RIDDLES)) {
       expect(isSolved(riddle, blankOf(riddle)), riddle.title).toBe(false);
-      expect(isSolved(riddle, answerOf(riddle)), riddle.title).toBe(true);
+      if (riddle.kind !== 'park') expect(isSolved(riddle, answerOf(riddle)), riddle.title).toBe(true);
       expect(new Set(riddle.hints).size).toBe(3);
     }
   });
 
-  it('три написи під портретами лишають рівно один порядок', () => {
-    const fits = orders(PORTRAITS.start).filter((row) => {
-      const [scarf, braid, tail, loose] = ['scarf', 'braid', 'tail', 'loose'].map((id) => row.indexOf(id)) as [number, number, number, number];
-      return scarf === braid + 1 && tail < braid && loose > 0 && loose < 3;
+  it('записки на стенді рідних лишають рівно один порядок', () => {
+    const fits = orders(KIN.start).filter((wall) => {
+      const [mum, dad, gran, grandad, aunt, uncle] = [1, 2, 3, 4, 5, 6].map((n) => {
+        const i = wall.indexOf(`kin-${n}`);
+        return { row: Math.floor(i / KIN_PER_ROW), column: i % KIN_PER_ROW };
+      }) as [Seat, Seat, Seat, Seat, Seat, Seat];
+      return aunt.row === 1 && mum.row === 0 && aunt.column === mum.column
+        && dad.row === 1 && gran.row === 1 && Math.abs(dad.column - gran.column) > 1
+        && grandad.column === dad.column
+        && uncle.column > mum.column;
     });
-    expect(fits).toEqual([PORTRAITS.answer]);
+    expect(fits).toEqual([KIN.answer]);
   });
 
-  it('записка про крем лишає рівно одну суміш', () => {
-    const fits: number[][] = [];
-    for (let honey = 0; honey <= 6; honey += 1) {
-      for (let copper = 0; copper + honey <= 6; copper += 1) {
-        const cherry = 6 - honey - copper;
-        if (honey === copper + cherry && cherry > 0 && cherry < copper && cherry < honey) fits.push([honey, copper, cherry]);
+  it('ніс розрізняє «на місці» і «є, але не там»', () => {
+    expect(sniff(RECIPE, ['carrot', 'coffee', 'cherry', 'clay'])).toEqual({ placed: 1, astray: 1 });
+    expect(sniff(RECIPE, RECIPE.answer)).toEqual({ placed: 4, astray: 0 });
+    expect(sniff(RECIPE, ['', '', '', ''])).toEqual({ placed: 0, astray: 0 });
+  });
+
+  it('рецепт справді вгадується за шість спроб, якщо думати', () => {
+    // Щоразу перша суміш, яка не суперечить почутому: без жодної хитрості.
+    const all = RECIPE.jars.flatMap((a) => RECIPE.jars.flatMap((b) => RECIPE.jars.flatMap((c) => RECIPE.jars.map((d) => [a, b, c, d]))))
+      .filter((mix) => new Set(mix).size === 4);
+    const worst = Math.max(...all.map((answer) => {
+      let left = all, tries = 0;
+      for (;;) {
+        const guess = left[0]!;
+        tries += 1;
+        const heard = sniff({ ...RECIPE, answer }, guess);
+        if (heard.placed === 4) return tries;
+        left = left.filter((mix) => { const { placed, astray } = sniff({ ...RECIPE, answer: mix }, guess); return placed === heard.placed && astray === heard.astray; });
       }
+    }));
+    expect(worst).toBeLessThanOrEqual(DARE + 1);
+  });
+
+  it('майданчик: чотирнадцять ходів, як спроб, і підказка веде до виїзду', () => {
+    let place = blankOf(YARD);
+    const way = wayOut(YARD, place)!;
+    expect(way).toHaveLength(EXAMS.length);
+    expect(isSolved(YARD, place)).toBe(false);
+    for (const { car, to } of way) {
+      const room = roomFor(YARD, place, car);
+      expect(to).toBeGreaterThanOrEqual(room.from);
+      expect(to).toBeLessThanOrEqual(room.to);
+      place = place.map((old, i) => (i === car ? String(to) : old));
     }
-    expect(fits).toEqual([CREAM.parts.map(({ answer }) => answer)]);
+    expect(isSolved(YARD, place)).toBe(true);
   });
 
-  it('код замка справді стоїть у списку іспитів', () => {
-    const years = EXAMS.filter(({ month }) => month === 'Травень').length - 1;
-    const taken = EXAMS.filter(({ held }) => held).length;
-    const cones = EXAMS.reduce((sum, exam) => sum + exam.cones, 0);
-    expect(`${years}${taken}${cones}`).toBe(GARAGE.answer);
-  });
-
-  it('суміш каже, чим не схожа', () => {
-    expect(mixFault(CREAM, ['0', '0', '0'])).toBe('dry');
-    expect(mixFault(CREAM, ['1', '0', '0'])).toBe('count');
-    expect(mixFault(CREAM, ['6', '0', '0'])).toBe('light');
-    expect(mixFault(CREAM, ['0', '0', '6'])).toBe('dark');
-    expect(blend(CREAM, ['0', '0', '0'])).toBeNull();
-    expect(blend(CREAM, ['2', '0', '0'])).toEqual([232, 172, 74]);
+  it('у списку тринадцять спроб, заглох шість разів, а чотирнадцята порожня', () => {
+    expect(EXAMS).toHaveLength(14);
+    expect(EXAMS.filter((note) => note.includes('заглох'))).toHaveLength(6);
+    expect(EXAMS.at(-1)).toBe('');
   });
 
   it('два фото міняються місцями', () => {

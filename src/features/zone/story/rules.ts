@@ -10,11 +10,27 @@ export interface Order {
   readonly answer: readonly string[];
 }
 
-export type Rgb = readonly [number, number, number];
+/** Рецепт: баночки по черзі, кожна один раз; решта на полиці зайві. */
+export interface Recipe {
+  readonly kind: 'recipe';
+  readonly jars: readonly string[];
+  readonly answer: readonly string[];
+}
 
-export interface Mix {
-  readonly kind: 'mix';
-  readonly parts: readonly { readonly id: string; readonly color: Rgb; readonly answer: number }[];
+export interface Car {
+  /** Уздовж ряду чи вздовж стовпчика. */
+  readonly across: boolean;
+  /** Котрий ряд або стовпчик. */
+  readonly line: number;
+  readonly length: 2 | 3;
+  readonly from: number;
+}
+
+/** Майданчик: авто їздять лише вперед і назад, перше має доїхати до правого краю. */
+export interface Park {
+  readonly kind: 'park';
+  readonly size: number;
+  readonly cars: readonly Car[];
 }
 
 export interface Lock {
@@ -29,9 +45,9 @@ export interface Board {
   readonly proofs: readonly string[];
 }
 
-export type Riddle = Order | Mix | Lock | Board;
+export type Riddle = Order | Recipe | Park | Lock | Board;
 
-/** Що викладено на стіл: порядок, краплі, цифри або пари «висновок, доказ». */
+/** Що викладено на стіл: порядок, баночки, де стоять авто, цифри або пари «висновок, доказ». */
 export type Attempt = readonly string[];
 
 export const NOTHING = '';
@@ -39,23 +55,25 @@ export const NOTHING = '';
 export function blankOf(riddle: Riddle): Attempt {
   switch (riddle.kind) {
     case 'order': return riddle.start;
-    case 'mix': return riddle.parts.map(() => '0');
+    case 'recipe': return riddle.answer.map(() => NOTHING);
+    case 'park': return riddle.cars.map(({ from }) => String(from));
     case 'lock': return [...riddle.answer].map(() => '0');
     case 'board': return riddle.theses.flatMap(() => [NOTHING, NOTHING]);
   }
 }
 
-export function answerOf(riddle: Riddle): Attempt {
+/** Майданчик відповіді не має: виїхати можна по-різному. */
+export function answerOf(riddle: Exclude<Riddle, Park>): Attempt {
   switch (riddle.kind) {
-    case 'order': return riddle.answer;
-    case 'mix': return riddle.parts.map(({ answer }) => String(answer));
+    case 'order':
+    case 'recipe': return riddle.answer;
     case 'lock': return [...riddle.answer];
     case 'board': return riddle.theses.flatMap(({ answer, proof }) => [answer, proof]);
   }
 }
 
 export const isSolved = (riddle: Riddle, attempt: Attempt): boolean =>
-  answerOf(riddle).every((value, i) => value === attempt[i]);
+  riddle.kind === 'park' ? isOut(riddle, attempt) : answerOf(riddle).every((value, i) => value === attempt[i]);
 
 /** Чи є що перевіряти: версію з порожніми місцями висувати рано. */
 export const isWhole = (attempt: Attempt): boolean => attempt.every((value) => value !== NOTHING);
@@ -70,27 +88,69 @@ export function swapped(attempt: Attempt, a: number, b: number): Attempt {
   return next;
 }
 
-export const dropsIn = (attempt: Attempt): number => attempt.reduce((sum, value) => sum + Number(value), 0);
-
-/** Колір суміші; null — ще сухо. */
-export function blend({ parts }: Mix, attempt: Attempt): Rgb | null {
-  const total = dropsIn(attempt);
-  if (total === 0) return null;
-  const channel = (k: 0 | 1 | 2) => Math.round(parts.reduce((sum, { color }, i) => sum + color[k] * Number(attempt[i]), 0) / total);
-  return [channel(0), channel(1), channel(2)];
+/** Що винюхала провідниця: скільки баночок на місці й скільки потрібних, але не там. */
+export interface Sniff {
+  readonly placed: number;
+  readonly astray: number;
 }
 
-export type MixFault = 'dry' | 'count' | 'light' | 'dark' | 'tone';
+export function sniff({ answer }: Recipe, attempt: Attempt): Sniff {
+  const placed = answer.filter((jar, i) => attempt[i] === jar).length;
+  return { placed, astray: answer.filter((jar) => attempt.includes(jar)).length - placed };
+}
 
-const brightness = ([r, g, b]: Rgb): number => r * 0.3 + g * 0.59 + b * 0.11;
+// ── Майданчик ─────────────────────────────────────────────
 
-/** Чим суміш не схожа на зразок. */
-export function mixFault(mix: Mix, attempt: Attempt): MixFault {
-  const mine = blend(mix, attempt);
-  if (!mine) return 'dry';
-  if (dropsIn(attempt) !== dropsIn(answerOf(mix))) return 'count';
-  const off = brightness(mine) - brightness(blend(mix, answerOf(mix))!);
-  return Math.abs(off) < 4 ? 'tone' : off > 0 ? 'light' : 'dark';
+const isOut = ({ size, cars }: Park, attempt: Attempt): boolean => Number(attempt[0]) + cars[0]!.length === size;
+
+/** Між якими місцями авто може проїхати, нікого не зачепивши. */
+export function roomFor(park: Park, attempt: Attempt, index: number): { readonly from: number; readonly to: number } {
+  const taken = new Set<number>();
+  park.cars.forEach(({ across, line, length }, i) => {
+    if (i === index) return;
+    for (let k = 0; k < length; k += 1) {
+      const along = Number(attempt[i]) + k;
+      taken.add(across ? line * park.size + along : along * park.size + line);
+    }
+  });
+  const { across, line, length } = park.cars[index]!;
+  const free = (along: number) => along >= 0 && along < park.size && !taken.has(across ? line * park.size + along : along * park.size + line);
+  let from = Number(attempt[index]), to = from;
+  while (free(from - 1)) from -= 1;
+  while (free(to + length)) to += 1;
+  return { from, to };
+}
+
+export interface Drive {
+  readonly car: number;
+  readonly to: number;
+}
+
+/** Найкоротша дорога до виїзду звідси, хід за ходом (пошук ушир). Один хід — одне авто на будь-яку відстань. */
+export function wayOut(park: Park, start: Attempt): readonly Drive[] | null {
+  const cameFrom = new Map<string, { readonly before: string; readonly drive: Drive } | null>([[start.join(), null]]);
+  let edge: Attempt[] = [start];
+  while (edge.length > 0) {
+    const next: Attempt[] = [];
+    for (const here of edge) {
+      if (isOut(park, here)) {
+        const way: Drive[] = [];
+        for (let step = cameFrom.get(here.join()); step; step = cameFrom.get(step.before)) way.unshift(step.drive);
+        return way;
+      }
+      park.cars.forEach((_, car) => {
+        const { from, to } = roomFor(park, here, car);
+        for (let place = from; place <= to; place += 1) {
+          const moved = here.map((old, i) => (i === car ? String(place) : old));
+          if (cameFrom.has(moved.join())) continue;
+          cameFrom.set(moved.join(), { before: here.join(), drive: { car, to: place } });
+          next.push(moved);
+        }
+      });
+    }
+    edge = next;
+  }
+  return null;
 }
 
 /** Сюжет місця: слід, якого тепер нема, і загадка, що з нього виростає. */

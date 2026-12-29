@@ -116,9 +116,12 @@ async function play(part) {
       return box !== null && box.x > -20 && box.x + box.width < 413;
     };
     await turnTo(`g.location.points.find((p) => p.label === ${JSON.stringify(label)}).at`, async () => (await spot.count()) > 0 && inView());
+    const facing = () => page.evaluate(() => window.__zone.look.yaw);
     await tap(`.zone-hotspot[aria-label="Перейти: ${label}"]`);
     await mode('walk');
+    const before = await facing();
     await mode('explore');
+    if (Math.abs(await facing() - before) > 0.05) throw new Error(`хода до «${label}» повернула погляд`);
   };
   /** Знімає так, як це робила б людина: підняти, навести за стрілкою, натиснути. */
   const photograph = async (name) => {
@@ -253,8 +256,8 @@ async function play(part) {
     if (await page.evaluate(() => window.__zone.target()?.id) !== 'dyt-portraits') throw new Error('після трьох запитань прилад мав повести');
     await uncover('dyt-portraits', 'g7-trace');
     await mode('riddle');
-    await press('Звірити порядок');
-    await replied('ображається');
+    await press('Звірити стенд');
+    await replied('не сходиться');
     // Відклала, перезавантажила — загадка чекає під великою кнопкою.
     await press('Подивитись ще раз довкола');
     await mode('explore');
@@ -265,15 +268,14 @@ async function play(part) {
     await caseSays('3/4');
     await tap('.zone-next-case');
     await mode('riddle');
-    await press('1. Коса');
-    await press('4. Хвіст');
-    await press('2. Хустка');
-    await press('3. Розпущене');
-    await press('3. Хустка');
-    await press('4. Коса');
+    // Було: бабуся, дядько, дідусь / мама, тато, тітка. Має бути: дідусь, мама, дядько / тато, тітка, бабуся.
+    for (const [from, to] of [['1. Бабуся', '3. Дідусь'], ['2. Дядько', '4. Мама'], ['3. Бабуся', '4. Дядько'], ['4. Бабуся', '5. Тато'], ['5. Бабуся', '6. Тітка']]) {
+      await press(from);
+      await press(to);
+    }
     await page.waitForTimeout(300);
     await shot('g7-riddle');
-    await press('Звірити порядок');
+    await press('Звірити стенд');
     await accepted();
     await photograph('g8-kit');
     await page.waitForTimeout(5500);
@@ -343,14 +345,19 @@ async function play(part) {
     await go('Галявина');
     await uncover('lis-note', 'f8-trace');
     await mode('riddle');
-    for (const name of ['Мед', 'Мед', 'Мед', 'Мідь', 'Мідь', 'Мідь']) await press(`Більше: ${name}`);
-    await press('Порівняти відтінок');
-    await replied('Світліше');
-    await press('Менше: Мідь');
-    await press('Більше: Вишня');
+    const smell = async (...jars) => {
+      for (const name of jars) await press(`Додати: ${name}`);
+      await press('Дати понюхати');
+    };
+    await smell('Морква', 'Віск', 'Глина', 'Кава');
+    await replied('На місці: 2. Є, але не там: 1.');
+    await press('Дати понюхати');
+    await replied('вже нюхала');
+    await press('Прибрати: Глина');
+    await press('Прибрати: Кава');
     await page.waitForTimeout(300);
     await shot('f8-riddle');
-    await press('Порівняти відтінок');
+    await smell('Кава', 'М’ята');
     await accepted();
     await go('Березовий гай');
     await go('Галявинка з пеньком');
@@ -423,7 +430,7 @@ async function play(part) {
   }
 
   async function claw() {
-    await seed({ place: 'kivsh', briefed: ['kivsh'], point: 'claw', memories: [...FOREST, 'kiv-notice'], finds: ['dyt-portraits', 'lis-note'], solved: ['dyt-order', 'lis-mix'] });
+    await seed({ place: 'kivsh', briefed: ['kivsh'], point: 'claw', memories: [...FOREST, 'kiv-notice'], finds: ['dyt-portraits', 'lis-note'], solved: ['dyt-kin', 'lis-recipe'] });
     await begin();
     await mode('explore');
     await go('Біля вагончика');
@@ -444,10 +451,27 @@ async function play(part) {
     await go('Біля гаражів');
     await uncover('kiv-exams', 'k6-trace');
     await mode('riddle');
-    for (const [digit, times] of [[1, 2], [2, 5], [3, 4]]) for (let i = 0; i < times; i += 1) await press(`Більше: цифра ${digit}`);
-    await page.waitForTimeout(300);
-    await shot('k6-riddle');
-    await press('Відчинити');
+    // Виїзд рахує сама гра, а везе палець: чотирнадцять ходів.
+    const way = await page.evaluate(async () => {
+      const [{ wayOut, blankOf }, { YARD }] = await Promise.all([import('/src/features/zone/story/rules.ts'), import('/src/features/zone/story/words.ts')]);
+      const at = [...blankOf(YARD)].map(Number);
+      return wayOut(YARD, blankOf(YARD)).map(({ car, to }) => {
+        const by = to - at[car];
+        at[car] = to;
+        return { name: car === 0 ? 'Жовта машина' : `Машина ${car}`, across: YARD.cars[car].across, by };
+      });
+    });
+    for (const [i, { name, across, by }] of way.entries()) {
+      const box = await page.locator(`.zone-yard button[aria-label="${name}"]`).boundingBox();
+      const cell = (await page.locator('.zone-yard').evaluate((yard) => yard.clientWidth)) / 6;
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + (across ? by * cell : 0), y + (across ? 0 : by * cell), { steps: 3 });
+      if (i === 6) await shot('k6-riddle');
+      await page.mouse.up();
+      await page.waitForTimeout(220);
+    }
     await accepted();
     await go('Біля ківша');
     await photograph('k7-laser');

@@ -50,24 +50,34 @@ export function guideSpot(from: Spot, to: Spot, ahead = 4.6, aside = 1.25): { re
   return { x: from.x + dx * ahead - dz * aside, z: from.z + dz * ahead + dx * aside };
 }
 
-const LEG = 9;
-const LONG = 22;
+type Flat = Readonly<Pick<Spot, 'x' | 'z'>>;
 
-export interface Stride {
-  /** Скільки метрів пройдено видимо. */
+export interface Path {
+  readonly turns: readonly Flat[];
   readonly length: number;
-  readonly cut: boolean;
 }
 
-/** Довгий перехід — початок, темрява, кінець: дев'яносто метрів пішки нудні. */
-export function strideOf(distance: number): Stride {
-  return distance > LONG ? { length: LEG * 2, cut: true } : { length: distance, cut: false };
+/** Дорога між точками: пряма або через місця, де обходять дерево чи колону. */
+export function pathOf(from: Flat, to: Flat, via: readonly Flat[] = []): Path {
+  const turns = [from, ...via, to];
+  return { turns, length: turns.slice(1).reduce((sum, turn, i) => sum + Math.hypot(turn.x - turns[i]!.x, turn.z - turns[i]!.z), 0) };
 }
 
-/** Частка шляху 0…1 і темрява 0…1 після `walked` видимих метрів. */
-export function strideAt(stride: Stride, distance: number, walked: number): { readonly share: number; readonly dark: number } {
-  if (!stride.cut) return { share: distance > 0 ? walked / distance : 1, dark: 0 };
-  const along = walked < LEG ? walked : distance - stride.length + walked;
-  const dark = 1 - Math.min(1, Math.max(0, (Math.abs(walked - LEG) - 0.5) / 2.4));
-  return { share: along / distance, dark: dark * dark * (3 - 2 * dark) };
+/** Де ми, пройшовши частку дороги 0…1. */
+export function along({ turns, length }: Path, share: number): Flat {
+  let left = length * share;
+  for (let i = 1; i < turns.length; i += 1) {
+    const a = turns[i - 1]!, b = turns[i]!;
+    const leg = Math.hypot(b.x - a.x, b.z - a.z);
+    if (left <= leg && leg > 0) return { x: a.x + (b.x - a.x) * (left / leg), z: a.z + (b.z - a.z) * (left / leg) };
+    left -= leg;
+  }
+  return turns.at(-1)!;
 }
+
+const STROLL = 4.4;
+const NEAR = 22;
+
+/** Секунди на дорогу. Далеку долають бігом: сто метрів звичайним кроком нудні. */
+export const walkSeconds = (length: number): number =>
+  length <= NEAR ? Math.max(1.8, length / STROLL) : NEAR / STROLL + (length - NEAR) / 20;

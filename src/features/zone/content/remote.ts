@@ -51,6 +51,11 @@ export function contentOf(opening: Opening, photos: ReadonlyMap<string, string>)
     roll: blank.roll.map(fill),
     ownCaption: words('own-frame') || blank.ownCaption,
     praise: words('word-praise') || blank.praise,
+    // Фото без імені на стенд не повісиш: на нього нема записки.
+    kin: blank.kin.map((one) => {
+      const name = words(one.id);
+      return name ? { ...one, name, photo: photos.get(one.id) ?? null } : one;
+    }),
     letter: opening.letter ?? blank.letter,
   };
 }

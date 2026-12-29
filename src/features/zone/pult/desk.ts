@@ -25,7 +25,9 @@ export const SLOTS: readonly Slot[] = Object.entries(FRAME_STAGE).map(([id, stag
   const place = PLACES.find(({ targets }) => targets.includes(id));
   if (place) return { id, stage, title: CASES[place.id].findings[id]!.title, where: CASES[place.id].place };
   if (id === 'own-frame') return { id, stage, title: 'Її власний кадр', where: 'Фото додається в грі, тут лише підпис' };
-  if (id === 'word-praise') return { id, stage, title: 'Фраза під портретами', where: 'Її знаходять на КПП, коли складуть чотири фото. Коротко, без імені' };
+  if (id === 'word-praise') return { id, stage, title: 'Фраза під портретами', where: 'Вона під кожним портретом місяця на КПП. Коротко, без імені' };
+  if (id === 'word-date') return { id, stage, title: 'Дата двох', where: 'Код шухляди у квартирі. Чотири цифри: день і місяць, з якого ви разом' };
+  if (id.startsWith('kin-')) return { id, stage, title: `Рідні ${id.replace('kin-', '')}`, where: 'Стенд на КПП: її рідні, краще на давніх фото. У підписі лише хто це, наприклад «Мама»' };
   return { id, stage, title: `Кадр із кювети ${id.replace('roll-', '')}`, where: 'Проявляється тертям у темній кімнаті' };
 });
 

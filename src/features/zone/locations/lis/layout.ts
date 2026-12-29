@@ -12,10 +12,10 @@ export const CREAM = 'lis-cream';
 
 export const POINTS: readonly Viewpoint[] = [
   { id: 'shoulder', label: 'Узбіччя', at: spot(places.points.shoulder, EYE), facing: spot([-20, -19], 2.3), links: ['board'] },
-  { id: 'board', label: 'Біля таблички', at: spot(places.points.board, EYE), facing: spot(places.board, 1.2), links: ['shoulder', 'glade'] },
-  { id: 'glade', label: 'Галявина', at: spot(places.points.glade, EYE), facing: spot(places.warning, 1.8), links: ['board', 'rails', 'grove'] },
+  { id: 'board', label: 'Біля таблички', at: spot(places.points.board, EYE), facing: spot(places.board, 1.2), links: ['shoulder', 'glade'], via: { shoulder: [{ x: -9.3, z: 26.4 }] } },
+  { id: 'glade', label: 'Галявина', at: spot(places.points.glade, EYE), facing: spot(places.warning, 1.8), links: ['board', 'rails', 'grove'], via: { rails: [{ x: -21.5, z: -7 }], grove: [{ x: -25, z: -7.5 }] } },
   { id: 'rails', label: 'Біля колії', at: spot(places.points.rails, EYE), facing: spot([-44, 60], 1.6), links: ['glade', 'grove'] },
-  { id: 'grove', label: 'Березовий гай', at: spot(places.points.grove, EYE), facing: spot([-29.4, 58.6], 1.8), links: ['glade', 'rails', 'stump'] },
+  { id: 'grove', label: 'Березовий гай', at: spot(places.points.grove, EYE), facing: spot([-29.4, 58.6], 1.8), links: ['glade', 'rails', 'stump'], via: { rails: [{ x: -27.1, z: -45 }], stump: [{ x: -26.4, z: -60 }] } },
   { id: 'stump', label: 'Галявинка з пеньком', at: spot(places.points.stump, EYE), facing: spot(places.cream, 0.9), links: ['grove'] },
 ];
 

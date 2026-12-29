@@ -9,6 +9,13 @@ export interface Memory {
   readonly caption: string;
 }
 
+/** Хтось із рідних на стенді: без фото гра малює картку з іменем. */
+export interface Kin {
+  readonly id: string;
+  readonly name: string;
+  readonly photo: string | null;
+}
+
 /** Аркуш у фіналі: лист і формула парфуму. */
 export interface Letter {
   readonly greeting: string;
@@ -28,6 +35,7 @@ export interface ZoneContent {
   readonly letter: Letter;
   /** Фраза пари під портретами на КПП. */
   readonly praise: string;
+  readonly kin: readonly Kin[];
 }
 
 export interface Opened {
@@ -77,6 +85,7 @@ export const placeholders = (): ZoneContent => ({
   roll: [1, 2, 3].map((number) => placeholder(`roll-${number}`, `Кадр із кювети ${number}`)),
   ownCaption: 'Тут буде підпис до останнього кадру.',
   praise: 'Гарна картка!',
+  kin: ['Мама', 'Тато', 'Бабуся', 'Дідусь', 'Тітка', 'Дядько'].map((name, i) => ({ id: `kin-${i + 1}`, name, photo: null })),
   letter: {
     greeting: 'Тут буде звертання.',
     lines: [

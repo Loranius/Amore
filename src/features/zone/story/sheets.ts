@@ -1,9 +1,8 @@
 // Аркуші сюжету: що саме висить у минулому й на візитках агента. Малюється кодом.
 import type * as THREE from 'three';
 import { age, fingerprint, HAND, lines, sheet } from '../locations/papers';
-import { drawPortrait } from './portraits';
-import { blend, answerOf } from './rules';
-import { CREAM, CREAM_NOTE, EXAMS, PORTRAITS, withPraise } from './words';
+import { drawPortrait, HAIRS } from './portraits';
+import { CREAM_NOTE, EXAMS, withPraise } from './words';
 
 const INK = '#26221d', PEN = '#1d3f8c', RED = '#a8323a';
 
@@ -30,11 +29,11 @@ function portraits(praise: string): THREE.CanvasTexture {
     c.fillRect(0, 0, 800, 1000);
     c.textAlign = 'center';
     lines(c, 400, 720, [['ФОТОКЛУБ. ПОРТРЕТ МІСЯЦЯ', 92, 96, RED]]);
-    PORTRAITS.start.forEach((hair, i) => {
+    HAIRS.forEach((hair, i) => {
       const x = i % 2 ? 430 : 70, y = i < 2 ? 130 : 556;
       c.fillStyle = '#fbf6ea';
       c.fillRect(x - 8, y - 8, 316, 336);
-      drawPortrait(c, hair as 'braid', x, y, 256);
+      drawPortrait(c, hair, x, y, 256);
       c.fillStyle = '#fbf6ea';
       c.fillRect(x - 8, y + 320, 316, 78);
       c.textAlign = 'left';
@@ -54,8 +53,7 @@ function creamNote(): THREE.CanvasTexture {
     c.lineWidth = 2;
     for (let y = 90; y < 900; y += 66) { c.beginPath(); c.moveTo(0, y); c.lineTo(720, y); c.stroke(); }
     written(c, CREAM_NOTE, 48, 96, 630, 67);
-    const [r, g, b] = blend(CREAM, answerOf(CREAM))!;
-    fingerprint(c, 566, 770, 66, `rgb(${r} ${g} ${b})`, `rgb(${r - 46} ${g - 40} ${b - 24})`);
+    fingerprint(c, 600, 806, 58, 'rgb(194 119 55)', 'rgb(148 79 31)');
     age(c, 720, 900, [[0.14, 0.86, 0.26]]);
   });
 }
@@ -70,16 +68,16 @@ function exams(): THREE.CanvasTexture {
     c.textAlign = 'center';
     lines(c, 390, 720, [['АВТОШКОЛА. УЧЕНЬ Д.', 112, 104, '#f3ecd8']]);
     c.textAlign = 'left';
-    EXAMS.forEach(({ month, note }, i) => {
-      const y = 214 + i * 96;
-      lines(c, 40, 210, [[month, 62, y, INK]], 700);
+    EXAMS.forEach((note, i) => {
+      const y = 186 + i * 56;
+      lines(c, 40, 60, [[`${i + 1}.`, 48, y, INK]], 700);
       c.fillStyle = PEN;
-      c.font = `600 60px ${HAND}`;
-      c.fillText(note, 262, y, 380);
+      c.font = `600 48px ${HAND}`;
+      c.fillText(note, 108, y, 500);
       c.fillStyle = 'rgb(60 44 24 / .3)';
-      c.fillRect(30, y + 26, 720, 2);
+      c.fillRect(30, y + 15, 720, 2);
     });
-    for (const [text, x, y, turn] of [['Ну?', 652, 330, -0.2], ['Ну???', 612, 620, -0.14]] as const) {
+    for (const [text, x, y, turn] of [['Ну?', 632, 330, -0.2], ['Ну???', 588, 700, -0.14]] as const) {
       c.save();
       c.translate(x, y);
       c.rotate(turn);
@@ -90,7 +88,7 @@ function exams(): THREE.CanvasTexture {
     }
     c.fillStyle = RED;
     c.font = `600 58px ${HAND}`;
-    c.fillText('Їздить краще, ніж складає. Б.', 60, 978, 660);
+    c.fillText('Їздить краще, ніж складає. Б.', 60, 992, 660);
     age(c, 780, 1020, [[0.9, 0.9, 0.22], [0.06, 0.3, 0.18]]);
   });
 }

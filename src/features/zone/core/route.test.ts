@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guideSpot, routeTo, strideAt, strideOf } from './route';
+import { along, guideSpot, pathOf, routeTo, walkSeconds } from './route';
 
 const at = (x: number, z: number) => ({ x, y: 1.6, z });
 const stops = [
@@ -37,23 +37,19 @@ describe('дорога до кадру', () => {
   });
 });
 
-describe('довгий перехід', () => {
-  it('короткий видно весь', () => {
-    const stride = strideOf(12);
-    expect(stride).toEqual({ length: 12, cut: false });
-    expect(strideAt(stride, 12, 6)).toEqual({ share: 0.5, dark: 0 });
+describe('хода', () => {
+  it('пряма дорога рівна, а з обходом ніде не зрізає', () => {
+    expect(along(pathOf(at(0, 0), at(10, 0)), 0.5)).toEqual({ x: 5, z: 0 });
+    const path = pathOf(at(0, 0), at(10, 10), [{ x: 10, z: 0 }]);
+    expect(path.length).toBe(20);
+    expect(along(path, 0.25)).toEqual({ x: 5, z: 0 });
+    expect(along(path, 0.75)).toEqual({ x: 10, z: 5 });
+    expect(along(path, 1)).toEqual({ x: 10, z: 10 });
   });
 
-  it('у довгому стрибок ховає темрява, а кінці світлі', () => {
-    const stride = strideOf(90);
-    expect(strideAt(stride, 90, 0)).toEqual({ share: 0, dark: 0 });
-    expect(strideAt(stride, 90, stride.length)).toEqual({ share: 1, dark: 0 });
-    let last = strideAt(stride, 90, 0);
-    for (let walked = 0.05; walked <= stride.length; walked += 0.05) {
-      const now = strideAt(stride, 90, walked);
-      expect(now.share).toBeGreaterThan(last.share);
-      if (now.share - last.share > 0.01) expect(Math.min(now.dark, last.dark)).toBe(1);
-      last = now;
-    }
+  it('далека дорога довша, але не нудна', () => {
+    expect(walkSeconds(3)).toBe(1.8);
+    expect(walkSeconds(22)).toBeCloseTo(5);
+    expect(walkSeconds(102)).toBeLessThan(10);
   });
 });
