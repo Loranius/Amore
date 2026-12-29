@@ -138,9 +138,9 @@ export function useMediaMutations(type: MediaType) {
       if (error || !data) throw error ?? new Error('insert failed');
       // Лише пошук сповіщає партнера: свайпи й ручне додавання — ні.
       // Невдале сповіщення не скасовує вже збережений фільм.
-      if (type === 'movie') {
+      if (type !== 'book') {
         try {
-          await invokeFn('db-notify', { type: 'media_added', mediaId: data.id });
+          await invokeFn('db-notify', { type: 'media_added', mediaId: data.id, overview: v.item.overview });
         } catch (e) {
           console.warn('[Media] db-notify error:', e);
         }

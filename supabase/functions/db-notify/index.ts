@@ -345,10 +345,10 @@ async function telegramEnabled(coupleId: number): Promise<boolean> {
   return !data || data.value === "true" || data.value === true;
 }
 
-// ── Фільм із пошуку → партнеру ──────────────────────────────
-// Прямий виклик несе лише id: пару, автора й назву функція читає сама,
-// тож чужим чи довільним текстом бота не скористатись.
-async function handleMediaAdded(mediaId: unknown, callerId: number, coupleId: number) {
+// ── Фільм чи серіал із пошуку → партнеру ────────────────────
+// Пару, автора й назву функція читає з бази сама. Опис у базі не живе, тож
+// приходить з порталу: його бачить лише партнер того, хто кличе.
+async function handleMediaAdded(mediaId: unknown, overview: unknown, callerId: number, coupleId: number) {
   const { data: row, error } = await sb
     .from("media_items").select("type,status,title,created_by")
     .eq("id", mediaId).eq("couple_id", coupleId).maybeSingle();
@@ -356,7 +356,7 @@ async function handleMediaAdded(mediaId: unknown, callerId: number, coupleId: nu
   if (!row || row.created_by !== callerId) return "media_not_found";
 
   const users = await coupleUsers(coupleId);
-  const text = mediaAddedText(row, users.find((u: any) => u.id === callerId) ?? {});
+  const text = mediaAddedText(row, users.find((u: any) => u.id === callerId) ?? {}, overview);
   if (!text) return "media_ignored";
   if (!await telegramEnabled(coupleId)) return "notifications_disabled";
   const recipients = users.filter((u: any) => u.chat_id && u.id !== callerId);
@@ -564,7 +564,7 @@ serve(async (req) => {
         const callerId = await callerUserId(req.headers);
         const coupleId = await coupleOfUser(callerId);
         if (!callerId || !coupleId) return unauthorized();
-        const handled = await handleMediaAdded(payload.mediaId, callerId, coupleId);
+        const handled = await handleMediaAdded(payload.mediaId, payload.overview, callerId, coupleId);
         return new Response(JSON.stringify({ handled }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
