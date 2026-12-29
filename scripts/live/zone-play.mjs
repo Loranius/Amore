@@ -1106,6 +1106,13 @@ async function play(part) {
     await go('Перші кадри');
     await page.waitForTimeout(3000);
     await shot('v2-early');
+    // Погляд сам не повертається: до кадрів кличе стрілка збоку.
+    await page.waitForSelector('.zone-edge.on', { timeout: 5000 });
+    await turnTo('g.point.facing', async () => {
+      const box = await page.locator('.zone-frame >> nth=2').boundingBox({ timeout: 300 }).catch(() => null);
+      return box !== null && box.x > 0 && box.x + box.width < 393;
+    });
+    if (await page.locator('.zone-edge.on').count()) throw new Error('кадри видно, а стрілка ще кличе');
     await tap('.zone-frame >> nth=2');
     await mode('print');
     await page.waitForTimeout(400);

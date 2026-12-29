@@ -234,8 +234,12 @@ export class Hud {
       this.segments.forEach((segment, i) => segment.classList.toggle('on', i < lit));
       this.dosimeter.style.setProperty('--strength', reading.strength.toFixed(2));
     }
-    this.edges.left.classList.toggle('on', active && reading.edge === 'left');
-    this.edges.right.classList.toggle('on', active && reading.edge === 'right');
+  }
+
+  /** Стрілка збоку екрана: повернись туди. */
+  setEdge(edge: Reading['edge']): void {
+    this.edges.left.classList.toggle('on', edge === 'left');
+    this.edges.right.classList.toggle('on', edge === 'right');
   }
 
   /** Кожне клацання видно: гру можна пройти без звуку. */

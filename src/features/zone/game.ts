@@ -10,7 +10,7 @@ import { lensOn } from './core/lens';
 import { FULL_PACE } from './core/pace';
 import { createFps, rewarmFps, sampleFps, type FpsState } from './core/fps';
 import { darkroomStep, OWN_FRAME, type DarkroomStep } from './core/darkroom';
-import { frameTarget, readDosimeter, SILENT, type Framing } from './core/dosimeter';
+import { frameTarget, readDosimeter, SILENT, type Framing, type Reading } from './core/dosimeter';
 import { IDLE_SECONDS, nextHint } from './core/hints';
 import { isClosed, isReachable, nextOpen } from './core/journey';
 import { aim, aimAhead, coast, createLook, glance, drag, shortestAngle, stop, type LookState, type Spot } from './core/look';
@@ -1093,6 +1093,7 @@ export class Game {
       ? readDosimeter(this.look, this.eye, route.next?.at ?? target.at, target.reach, route.next ? route.distance : undefined)
       : SILENT;
     this.hud.setReading(reading, searching);
+    this.hud.setEdge(searching ? reading.edge : this.towardFrames());
     if (searching) {
       this.untilTick -= dt * reading.ticksPerSecond;
       if (this.untilTick <= 0) {
@@ -1108,6 +1109,17 @@ export class Game {
       this.idle += dt;
       if (this.idle > IDLE_SECONDS && this.now.kind !== 'done') this.hint();
     }
+  }
+
+  /** Кадри на мотузці збоку від дороги: доки жодного не видно, стрілка кличе повернутись. */
+  private towardFrames(): Reading['edge'] {
+    if (this.mode !== 'explore') return null;
+    const frames = this.location.framesAt?.(this.point.id) ?? [];
+    const seen = frames.some(({ corners }) => corners.some((corner) => {
+      const at = this.engine.project(corner);
+      return at !== null && at.x > 0 && at.x < this.width;
+    }));
+    return frames.length === 0 || seen ? null : readDosimeter(this.look, this.eye, this.point.facing, 1).edge;
   }
 
   private placeHotspots(): void {
