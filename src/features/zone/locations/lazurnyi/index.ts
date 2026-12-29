@@ -132,6 +132,7 @@ function buildLazurnyi(materials: WorldMaterials, pack: Pack<PoolHeader>, guide:
     points: POINTS,
     targets: TARGETS,
     textures: stage.textures,
+    leave: (sheets) => stage.leave(sheets),
     update: (frame: FrameState) => stage.update(frame),
     pose: (lens) => stage.pose(lens),
     rehearse: (compile) => stage.rehearse(compile),

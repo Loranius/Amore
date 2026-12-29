@@ -189,6 +189,30 @@ html, body {
 .zone-yard .is-hers em { position: absolute; right: 8px; }
 .zone-riddle-count { margin: 6px 0 0; font-size: 15px; color: #5a4c2c; }
 
+.zone-hud .zone-trail { display: block; width: min(100%, 42dvh); height: auto; margin: 0 auto; aspect-ratio: 1; background: #dfe7c8; border-radius: var(--radius-hair); touch-action: none; cursor: pointer; }
+.zone-trail .is-tree { fill: #7fa661; }
+.zone-trail .is-lamp { fill: #c79a45; }
+.zone-trail .is-lit { fill: #f6b53c; }
+.zone-trail .is-way { fill: none; stroke: #2a4c86; stroke-width: .17; stroke-linecap: round; stroke-linejoin: round; }
+.zone-trail .is-wheel { fill: #fffaf0; stroke: #a8323a; stroke-width: .06; }
+.zone-trail .is-spoke { stroke: #a8323a; stroke-width: .045; }
+.zone-trail .is-head { fill: #2a4c86; }
+.zone-trail .is-name { fill: #fffaf0; font: 700 .34px var(--hand); text-anchor: middle; }
+
+.zone-clock { position: relative; box-sizing: border-box; width: 144px; aspect-ratio: 1; border: 6px solid #3a3226; border-radius: 50%; background: #fffaf0; }
+.zone-clock span { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; font-size: 19px; font-weight: 700; }
+.zone-clock .is-top { left: calc(50% - 14px); top: 2px; }
+.zone-clock .is-bottom { left: calc(50% - 14px); bottom: 2px; }
+.zone-clock .is-left { left: 2px; top: calc(50% - 14px); }
+.zone-clock .is-right { right: 2px; top: calc(50% - 14px); }
+.zone-clock i { position: absolute; left: 50%; bottom: 50%; border-radius: var(--radius-hair); background: #26221d; transform-origin: 50% 100%; }
+.zone-clock .is-hour { width: 9px; height: 32px; margin-left: -4.5px; transform: rotate(var(--hour)); }
+.zone-clock .is-minute { width: 5px; height: 46px; margin-left: -2.5px; background: #a8323a; transform: rotate(var(--minute)); }
+.zone-clock-row { display: grid; grid-template-columns: 144px 1fr 1fr; gap: 6px 8px; align-items: center; margin-top: 12px; }
+.zone-clock-row .zone-clock { grid-row: 1 / 4; margin-right: 6px; }
+.zone-clock-row strong { grid-column: 2 / 4; text-align: center; font-size: 25px; line-height: 1; }
+.zone-hud .zone-clock-row button { min-height: 48px; padding: 0; background: #e6dabd; border-radius: var(--radius-sm); font-size: 15px; font-weight: 600; color: var(--paper-ink); }
+
 .zone-dials { display: flex; justify-content: center; gap: 12px; margin-top: 16px; }
 .zone-dials div { display: grid; justify-items: center; width: 66px; background: var(--case); color: var(--paper); border-radius: var(--radius-sm); }
 .zone-dials b { font-family: var(--display); font-weight: 800; font-size: 50px; line-height: .95; }

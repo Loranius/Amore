@@ -1,9 +1,9 @@
-// Аркуш загадки: стенд рідних, баночки, майданчик автошколи, замок і дошка
-// розслідування. Спроба живе, доки жива сторінка: відклала — повернулась до того ж.
+// Аркуш загадки: стенд рідних, баночки, майданчик автошколи, доріжка парком,
+// стрілки, замок і дошка розслідування. Спроба живе, доки жива сторінка: відклала — повернулась до того ж.
 import { CASES } from '../content/cases';
-import type { Kin } from '../content/source';
-import { blankOf, isSolved, isWhole, NOTHING, roomFor, sniff, swapped, wayOut, weakThesis, type Attempt, type Drive, type Park } from '../story/rules';
-import { FINDS, JARS, KIN, STORY, WHO, withNames, type AnyRiddle } from '../story/words';
+import type { ZoneContent } from '../content/source';
+import { blankOf, isSolved, isWhole, later, leftOn, NOTHING, onward, roomFor, sniff, stepTo, swapped, wayOut, weakThesis, type Attempt, type Drive, type Park, type Trail } from '../story/rules';
+import { BOARDS, FINDS, HOUR, JARS, KIN, STORY, withNames, type AnyRiddle } from '../story/words';
 import { button, element } from './dom';
 
 export interface RiddleHandlers {
@@ -11,6 +11,8 @@ export interface RiddleHandlers {
   onSolved(id: string, aside: string | null): void;
   onRiddleLater(): void;
 }
+
+const SVG = 'http://www.w3.org/2000/svg';
 
 /** Назва паперу на дошці: слід або звичайний доказ. */
 const paperName = (id: string): string =>
@@ -31,7 +33,7 @@ export class RiddleSheet {
   /** Майданчик: скільки ходів зроблено. */
   private readonly moves = new Map<string, number>();
   private shown: Drive | null = null;
-  private kin: readonly Kin[] = [];
+  private words: Pick<ZoneContent, 'kin' | 'date'> = { kin: [], date: '' };
   private id = '';
   private riddle!: AnyRiddle;
   private attempt: Attempt = [];
@@ -42,15 +44,15 @@ export class RiddleSheet {
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-modal', 'true');
     this.reply.setAttribute('role', 'status');
-    this.checkButton = button('zone-riddle-check', '', '', () => (this.riddle.kind === 'park' ? this.again() : this.check()));
+    this.checkButton = button('zone-riddle-check', '', '', () => (this.byHand ? this.again() : this.check()));
     const quiet = element('div', 'zone-riddle-quiet');
     quiet.append(button('', STORY.ask, STORY.ask, () => this.hint()), button('', STORY.later, STORY.later, handlers.onRiddleLater));
     this.sheet.append(this.title, this.ask, this.table, this.reply, this.checkButton, quiet);
     this.root.append(this.sheet);
   }
 
-  open(id: string, riddle: AnyRiddle, kin: readonly Kin[]): void {
-    this.kin = kin;
+  open(id: string, riddle: AnyRiddle, words: Pick<ZoneContent, 'kin' | 'date'>): void {
+    this.words = words;
     this.shown = null;
     this.id = id;
     this.riddle = riddle;
@@ -60,7 +62,7 @@ export class RiddleSheet {
     this.title.textContent = riddle.title;
     this.ask.textContent = riddle.ask;
     // «Спочатку» — не головна дія: на майданчику головне — самі машини.
-    this.checkButton.classList.toggle('is-quiet', riddle.kind === 'park');
+    this.checkButton.classList.toggle('is-quiet', this.byHand);
     this.checkButton.textContent = riddle.check;
     this.checkButton.setAttribute('aria-label', riddle.check);
     this.say('');
@@ -108,7 +110,12 @@ export class RiddleSheet {
       const { placed, astray } = sniff(riddle, attempt);
       this.say(STORY.sniffed(placed, astray));
     } else if (riddle.kind === 'recipe') this.say(STORY.jarsLeft, true);
-    else if (riddle.kind !== 'park') this.say(isWhole(attempt) ? STORY.wrong[riddle.kind] : STORY.notWhole, true);
+    else if (riddle.kind !== 'park' && riddle.kind !== 'trail') this.say(isWhole(attempt) ? STORY.wrong[riddle.kind] : STORY.notWhole, true);
+  }
+
+  /** Те, що пересувають руками, звіряє себе саме: головна кнопка там лише починає спочатку. */
+  private get byHand(): boolean {
+    return this.riddle.kind === 'park' || this.riddle.kind === 'trail';
   }
 
   private again(): void {
@@ -127,6 +134,12 @@ export class RiddleSheet {
       this.say(STORY.showMove);
       return;
     }
+    if (riddle.kind === 'trail' && tier >= 2) {
+      this.change(onward(riddle, this.attempt, 4));
+      if (isSolved(riddle, this.attempt)) this.check();
+      else this.say(STORY.stuck);
+      return;
+    }
     const words = withNames(riddle.hints[Math.min(tier, 2)]!, this.names());
     if (riddle.kind !== 'board' || tier !== 1) {
       this.say(words);
@@ -134,7 +147,7 @@ export class RiddleSheet {
     }
     // Слабке місце — лише там, де версію вже складено: порожнє вона бачить і сама.
     const weak = weakThesis(riddle, this.attempt);
-    this.say(weak < 0 ? STORY.holds : words + WHO.questions[weak]!.toLowerCase());
+    this.say(weak < 0 ? STORY.holds : words + this.questions[weak]!.toLowerCase());
   }
 
   // ── Стіл ────────────────────────────────────────────────
@@ -144,19 +157,20 @@ export class RiddleSheet {
     this.table.dataset.kind = riddle.kind;
     // Перемальовуємо цілком: фокус повертаємо на ту саму кнопку.
     const focused = [...this.table.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
-    this.table.replaceChildren(...{ order: () => this.order(), recipe: () => this.recipe(), park: () => this.park(), lock: () => this.lock(), board: () => this.board() }[riddle.kind]());
+    this.table.replaceChildren(...{ order: () => this.order(), recipe: () => this.recipe(), park: () => this.park(), trail: () => this.trail(), clock: () => this.clock(), lock: () => this.lock(), board: () => this.board() }[riddle.kind]());
     if (focused >= 0) this.table.querySelectorAll('button')[focused]?.focus({ preventScroll: true });
   }
 
   private names(): ReadonlyMap<string, string> {
-    return new Map(this.kin.map(({ id, name }) => [id, name]));
+    const { kin, date } = this.words;
+    return new Map([...kin.map(({ id, name }) => [id, name] as const), ['date', date]]);
   }
 
   private order(): HTMLElement[] {
     const names = this.names();
     const wall = element('div', 'zone-kin');
     this.attempt.forEach((id, i) => {
-      const photo = this.kin.find((one) => one.id === id)?.photo ?? null;
+      const photo = this.words.kin.find((one) => one.id === id)?.photo ?? null;
       // На фото ім'я не підписано: упізнати — половина загадки. Без фото лишається ім'я.
       const card = button(this.held === i ? 'is-held' : '', photo ? `Фото на місці ${i + 1}` : `${i + 1}. ${names.get(id) ?? id}`, '', () => {
         if (this.held === null || this.held === i) {
@@ -237,6 +251,88 @@ export class RiddleSheet {
     return [yard, element('p', 'zone-riddle-count', STORY.moves(this.moves.get(this.id) ?? 0))];
   }
 
+  private trail(): HTMLElement[] {
+    const { riddle, attempt } = this;
+    if (riddle.kind !== 'trail') return [];
+    const { width, height } = riddle;
+    const map = document.createElementNS(SVG, 'svg');
+    map.setAttribute('class', 'zone-trail');
+    map.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    map.setAttribute('role', 'img');
+    map.setAttribute('aria-label', STORY.lamps(leftOn(riddle, attempt)));
+    const middle = (cell: number) => [(cell % width) + 0.5, Math.floor(cell / width) + 0.5] as const;
+    const draw = (name: string, values: Readonly<Record<string, string | number>>) => {
+      const shape = document.createElementNS(SVG, name);
+      for (const [key, value] of Object.entries(values)) shape.setAttribute(key, String(value));
+      map.append(shape);
+      return shape;
+    };
+    const dot = (cell: number, r: number, kind: string) => { const [cx, cy] = middle(cell); draw('circle', { cx, cy, r, class: kind }); };
+    for (let cell = 0; cell < width * height; cell += 1) {
+      if (riddle.trees.includes(cell)) dot(cell, 0.4, 'is-tree');
+      else dot(cell, 0.15, attempt.includes(String(cell)) ? 'is-lit' : 'is-lamp');
+    }
+    draw('polyline', { points: attempt.map((cell) => middle(Number(cell)).join()).join(' '), class: 'is-way' });
+    const [wx, wy] = middle(riddle.to);
+    dot(riddle.to, 0.36, 'is-wheel');
+    for (let i = 0; i < 4; i += 1) {
+      const x = Math.cos((i * Math.PI) / 4) * 0.36, y = Math.sin((i * Math.PI) / 4) * 0.36;
+      draw('line', { x1: wx - x, y1: wy - y, x2: wx + x, y2: wy + y, class: 'is-spoke' });
+    }
+    dot(Number(attempt.at(-1)), 0.3, 'is-head');
+    const [hx, hy] = middle(Number(attempt.at(-1)));
+    draw('text', { x: hx, y: hy + 0.12, class: 'is-name' }).textContent = 'Д.';
+    this.lead(map, riddle);
+    return [map as unknown as HTMLElement, element('p', 'zone-riddle-count', STORY.lamps(leftOn(riddle, attempt)))];
+  }
+
+  /** Лінія йде за пальцем. Після кожного кроку карта нова, тож рух слухає вікно, а не вона. */
+  private lead(map: SVGSVGElement, trail: Trail): void {
+    const cellAt = (event: PointerEvent, box: DOMRect) => {
+      const x = Math.floor(((event.clientX - box.left) / box.width) * trail.width), y = Math.floor(((event.clientY - box.top) / box.height) * trail.height);
+      return x < 0 || y < 0 || x >= trail.width || y >= trail.height ? null : y * trail.width + x;
+    };
+    map.addEventListener('pointerdown', (event) => {
+      const box = map.getBoundingClientRect(), { pointerId } = event;
+      const follow = (move: PointerEvent) => {
+        const cell = move.pointerId === pointerId ? cellAt(move, box) : null;
+        if (cell === null) return;
+        const next = stepTo(trail, this.attempt, cell);
+        if (next.join() === this.attempt.join()) return;
+        this.change(next);
+        if (!isSolved(trail, next)) return;
+        leave.abort();
+        this.check();
+      };
+      const leave = new AbortController();
+      const end = (up: PointerEvent) => { if (up.pointerId === pointerId) leave.abort(); };
+      window.addEventListener('pointermove', follow, { signal: leave.signal });
+      window.addEventListener('pointerup', end, { signal: leave.signal });
+      window.addEventListener('pointercancel', end, { signal: leave.signal });
+      follow(event);
+    });
+  }
+
+  private clock(): HTMLElement[] {
+    const time = this.attempt[0]!;
+    const [h, m] = time.split(':').map(Number) as [number, number];
+    const face = element('div', 'zone-clock');
+    face.style.setProperty('--hour', `${(h % 12) * 30 + m / 2}deg`);
+    face.style.setProperty('--minute', `${m * 6}deg`);
+    face.append(element('i', 'is-hour'), element('i', 'is-minute'));
+    for (const [text, side] of [['12', 'top'], ['3', 'right'], ['6', 'bottom'], ['9', 'left']] as const) face.append(element('span', `is-${side}`, text));
+    const turn = (label: string, words: string, by: number) => button('', words, label, () => this.put(0, later(time, by)));
+    const row = element('div', 'zone-clock-row');
+    row.append(
+      face, element('strong', '', time),
+      turn('−1 год', 'На годину раніше', -60), turn('+1 год', 'На годину пізніше', 60),
+      turn('−10 хв', 'На десять хвилин раніше', -10), turn('+10 хв', 'На десять хвилин пізніше', 10),
+    );
+    const notes = element('ul', 'zone-riddle-notes');
+    notes.append(...HOUR.notes.map((words) => element('li', '', words)));
+    return [notes, row];
+  }
+
   /** Авто їде за пальцем у межах вільного місця й стає в найближчу клітинку. */
   private drive(car: HTMLButtonElement, park: Park, index: number, yard: HTMLElement): void {
     const { across } = park.cars[index]!;
@@ -295,12 +391,16 @@ export class RiddleSheet {
     return [dials];
   }
 
+  private get questions(): readonly string[] {
+    return BOARDS.find(({ id }) => id === this.id)?.questions ?? [];
+  }
+
   private board(): HTMLElement[] {
     const { riddle, attempt } = this;
     if (riddle.kind !== 'board') return [];
     return riddle.theses.map(({ options }, i) => {
       const card = element('section', 'zone-thesis');
-      card.append(element('h3', '', WHO.questions[i]!));
+      card.append(element('h3', '', this.questions[i]!));
       const field = (at: number, label: string, values: readonly string[], name: (value: string) => string) => {
         const value = attempt[at]!;
         const open = this.held === at;

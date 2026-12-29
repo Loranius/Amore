@@ -190,6 +190,7 @@ function buildPripyat(materials: WorldMaterials, pack: Pack<CityHeader>, guide: 
     points: POINTS,
     targets: TARGETS,
     textures: stage.textures,
+    leave: (sheets) => stage.leave(sheets),
     update(frame: FrameState) {
       liveAngle += WHEEL_SPEED * frame.dt;
       stillAngle += WHEEL_SPEED * (frame.life.get(BOUQUET) ?? 0) * frame.dt;

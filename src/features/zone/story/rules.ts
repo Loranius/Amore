@@ -33,6 +33,24 @@ export interface Park {
   readonly cars: readonly Car[];
 }
 
+/** Доріжка парком: одним рухом крізь усі вільні клітинки, жодної двічі. */
+export interface Trail {
+  readonly kind: 'trail';
+  readonly width: number;
+  readonly height: number;
+  /** Клітинки рахують рядами згори, зліва направо. */
+  readonly trees: readonly number[];
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Стрілки: котра була година насправді. */
+export interface Clock {
+  readonly kind: 'clock';
+  readonly start: string;
+  readonly answer: string;
+}
+
 export interface Lock {
   readonly kind: 'lock';
   readonly answer: string;
@@ -45,9 +63,9 @@ export interface Board {
   readonly proofs: readonly string[];
 }
 
-export type Riddle = Order | Recipe | Park | Lock | Board;
+export type Riddle = Order | Recipe | Park | Trail | Clock | Lock | Board;
 
-/** Що викладено на стіл: порядок, баночки, де стоять авто, цифри або пари «висновок, доказ». */
+/** Що викладено на стіл: порядок, баночки, де стоять авто, пройдені клітинки, час, цифри або пари «висновок, доказ». */
 export type Attempt = readonly string[];
 
 export const NOTHING = '';
@@ -57,23 +75,28 @@ export function blankOf(riddle: Riddle): Attempt {
     case 'order': return riddle.start;
     case 'recipe': return riddle.answer.map(() => NOTHING);
     case 'park': return riddle.cars.map(({ from }) => String(from));
+    case 'trail': return [String(riddle.from)];
+    case 'clock': return [riddle.start];
     case 'lock': return [...riddle.answer].map(() => '0');
     case 'board': return riddle.theses.flatMap(() => [NOTHING, NOTHING]);
   }
 }
 
-/** Майданчик відповіді не має: виїхати можна по-різному. */
-export function answerOf(riddle: Exclude<Riddle, Park>): Attempt {
+/** Те, що пересувають руками, відповіді не має: важить лише кінець. */
+export function answerOf(riddle: Exclude<Riddle, Park | Trail>): Attempt {
   switch (riddle.kind) {
     case 'order':
     case 'recipe': return riddle.answer;
+    case 'clock': return [riddle.answer];
     case 'lock': return [...riddle.answer];
     case 'board': return riddle.theses.flatMap(({ answer, proof }) => [answer, proof]);
   }
 }
 
 export const isSolved = (riddle: Riddle, attempt: Attempt): boolean =>
-  riddle.kind === 'park' ? isOut(riddle, attempt) : answerOf(riddle).every((value, i) => value === attempt[i]);
+  riddle.kind === 'park' ? isOut(riddle, attempt)
+    : riddle.kind === 'trail' ? isWalked(riddle, attempt)
+    : answerOf(riddle).every((value, i) => value === attempt[i]);
 
 /** Чи є що перевіряти: версію з порожніми місцями висувати рано. */
 export const isWhole = (attempt: Attempt): boolean => attempt.every((value) => value !== NOTHING);
@@ -151,6 +174,81 @@ export function wayOut(park: Park, start: Attempt): readonly Drive[] | null {
     edge = next;
   }
   return null;
+}
+
+// ── Доріжка ───────────────────────────────────────────────
+
+const roomOn = ({ width, height, trees }: Trail): number => width * height - trees.length;
+const isWalked = (trail: Trail, attempt: Attempt): boolean => attempt.length === roomOn(trail) && Number(attempt.at(-1)) === trail.to;
+export const leftOn = (trail: Trail, attempt: Attempt): number => roomOn(trail) - attempt.length;
+
+const around = ({ width, height, trees }: Trail, cell: number): readonly number[] => {
+  const x = cell % width;
+  return [x > 0 ? cell - 1 : -1, x < width - 1 ? cell + 1 : -1, cell - width, cell + width]
+    .filter((one) => one >= 0 && one < width * height && !trees.includes(one));
+};
+
+/** Палець торкнувся клітинки: далі, назад по власному сліду, або нічого. Швидкий палець перескакує, тож прямою йде сам. */
+export function stepTo(trail: Trail, attempt: Attempt, cell: number): Attempt {
+  const been = attempt.indexOf(String(cell));
+  if (been >= 0) return attempt.slice(0, been + 1);
+  const last = Number(attempt.at(-1));
+  const across = Math.floor(last / trail.width) === Math.floor(cell / trail.width);
+  if (last === trail.to || (!across && (cell - last) % trail.width !== 0)) return attempt;
+  const by = Math.sign(cell - last) * (across ? 1 : trail.width);
+  const path = [...attempt];
+  for (let at = last + by; ; at += by) {
+    if (trail.trees.includes(at) || path.includes(String(at)) || (at === trail.to && at !== cell)) return attempt;
+    path.push(String(at));
+    if (at === cell) return path;
+  }
+}
+
+/** Решта дороги звідси, якщо звідси ще можна дійти. */
+function restOf(trail: Trail, attempt: Attempt): readonly number[] | null {
+  const all = roomOn(trail);
+  const path = attempt.map(Number);
+  const been = new Set(path);
+  /** Чи всі непройдені ще тримаються купи: інакше далі нема куди. */
+  const whole = (from: number): boolean => {
+    const queue = [from], seen = new Set(queue);
+    for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+      for (const next of around(trail, at)) if (!been.has(next) && !seen.has(next)) { seen.add(next); queue.push(next); }
+    }
+    return seen.size === all - path.length + 1;
+  };
+  const go = (at: number): boolean => {
+    if (path.length === all) return at === trail.to;
+    if (at === trail.to || !whole(at)) return false;
+    for (const next of around(trail, at)) {
+      if (been.has(next)) continue;
+      been.add(next);
+      path.push(next);
+      if (go(next)) return true;
+      path.pop();
+      been.delete(next);
+    }
+    return false;
+  };
+  return go(path.at(-1)!) ? path.slice(attempt.length) : null;
+}
+
+/** Підказка: відступити туди, звідки ще можна дійти, і пройти кілька кроків правильно. */
+export function onward(trail: Trail, attempt: Attempt, steps: number): Attempt {
+  for (let keep = attempt.length; keep > 0; keep -= 1) {
+    const path = attempt.slice(0, keep), rest = restOf(trail, path);
+    if (rest) return [...path, ...rest.slice(0, steps).map(String)];
+  }
+  return attempt;
+}
+
+// ── Стрілки ───────────────────────────────────────────────
+
+/** `17:50` і ще десять хвилин — `18:00`; коло дванадцятигодинне лише на циферблаті. */
+export function later(time: string, minutes: number): string {
+  const [h, m] = time.split(':').map(Number) as [number, number];
+  const all = (h * 60 + m + minutes + 1440) % 1440;
+  return `${String(Math.floor(all / 60)).padStart(2, '0')}:${String(all % 60).padStart(2, '0')}`;
 }
 
 /** Сюжет місця: слід, якого тепер нема, і загадка, що з нього виростає. */

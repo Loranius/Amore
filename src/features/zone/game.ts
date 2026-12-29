@@ -221,6 +221,7 @@ export class Game {
     const finds = this.finds;
     const location = this.stage = this.engine.enter((materials) => {
       const made = createLocation(materials);
+      if (finds.length > 0 && !made.leave) throw new Error(`zone: у «${made.id}» нема куди покласти сліди`);
       made.leave?.(finds.map((find) => ({ find, picture: drawFind(find.id, this.content.praise) })));
       return made;
     });
@@ -564,7 +565,8 @@ export class Game {
     if (this.mode !== 'explore') return;
     this.hud.clearHint();
     this.setMode('riddle');
-    this.hud.riddle.open(id, RIDDLES[id]!, this.content.kin);
+    const riddle = RIDDLES[id]!;
+    this.hud.riddle.open(id, riddle.kind === 'lock' ? { ...riddle, answer: this.content.date } : riddle, this.content);
   }
 
   private postponeRiddle(): void {
@@ -791,7 +793,7 @@ export class Game {
     this.setMode('talk');
     const { kind } = this.now;
     const board = target.kind === 'artefact' && this.board;
-    await this.hud.talk([...this.finding(target.id).after, ...(kind === 'trace' ? this.plot!.quest : []), ...(board ? [STORY.bare] : [])]);
+    await this.hud.talk([...this.finding(target.id).after, ...(kind === 'trace' ? this.plot!.quest : []), ...(board ? [board.bare] : [])]);
     this.setMode('explore');
     if (board) this.openRiddle(board.id);
     else if (kind === 'riddle') this.openRiddle(this.plot!.riddle);

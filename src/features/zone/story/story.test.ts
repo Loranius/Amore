@@ -4,15 +4,18 @@ import { EMPTY_PROGRESS, type Progress } from '../core/save';
 import { PLACES } from '../locations';
 import * as dytiatky from '../locations/dytiatky/layout';
 import * as kivsh from '../locations/kivsh/layout';
+import * as kvartyra from '../locations/kvartyra/layout';
+import * as lazurnyi from '../locations/lazurnyi/layout';
 import * as lis from '../locations/lis/layout';
+import * as pripyat from '../locations/pripyat/layout';
 import { FINDS_AT } from './finds';
-import { answerOf, blankOf, isSolved, isWhole, openBoard, roomFor, sniff, stepAt, swapped, wayOut, weakThesis, type Attempt } from './rules';
-import { BOARDS, CARDS, DARE, EXAMS, FINDS, KIN, KIN_PER_ROW, PLOTS, RECIPE, RIDDLES, WHO, YARD } from './words';
+import { answerOf, blankOf, isSolved, isWhole, later, leftOn, onward, openBoard, roomFor, sniff, stepAt, stepTo, swapped, wayOut, weakThesis, type Attempt } from './rules';
+import { BOARDS, CARDS, DARE, DRAWER, EXAMS, FINDS, HOUR, KIN, KIN_PER_ROW, PATH, PLOTS, RECIPE, RIDDLES, WHO, YARD } from './words';
 
 interface Seat { readonly row: number; readonly column: number }
 
 const at = (change: Partial<Progress>): Progress => ({ ...EMPTY_PROGRESS, ...change });
-const LAYOUTS = { dytiatky, lis, kivsh } as const;
+const LAYOUTS = { dytiatky, lis, kivsh, pripyat, kvartyra, lazurnyi } as const;
 
 /** Усі перестановки: щоб довести, що відповідь одна. */
 const orders = (ids: readonly string[]): string[][] =>
@@ -20,9 +23,9 @@ const orders = (ids: readonly string[]): string[][] =>
 
 describe('загадки', () => {
   it('жодна не розгадана від початку, а відповідь підходить', () => {
-    for (const riddle of Object.values(RIDDLES)) {
+    for (const riddle of Object.values(RIDDLES).map((one) => (one.kind === 'lock' ? { ...one, answer: '0101' } : one))) {
       expect(isSolved(riddle, blankOf(riddle)), riddle.title).toBe(false);
-      if (riddle.kind !== 'park') expect(isSolved(riddle, answerOf(riddle)), riddle.title).toBe(true);
+      if (riddle.kind !== 'park' && riddle.kind !== 'trail') expect(isSolved(riddle, answerOf(riddle)), riddle.title).toBe(true);
       expect(new Set(riddle.hints).size).toBe(3);
     }
   });
@@ -84,6 +87,36 @@ describe('загадки', () => {
     expect(EXAMS.at(-1)).toBe('');
   });
 
+  it('доріжка: палець іде далі, назад і навпростець, але не крізь дерево й не двічі', () => {
+    const start = blankOf(PATH);
+    expect(stepTo(PATH, start, 33)).toEqual(['31', '32', '33']);
+    expect(stepTo(PATH, start, 30)).toEqual(start);
+    expect(stepTo(PATH, start, 24)).toEqual(start);
+    expect(stepTo(PATH, ['31', '32', '33'], 32)).toEqual(['31', '32']);
+    expect(leftOn(PATH, start)).toBe(30);
+  });
+
+  it('доріжка: підказка звідусіль доводить до колеса крізь усі ліхтарі', () => {
+    for (const from of [blankOf(PATH), ['31', '32', '33'], ['31', '25', '24', '18', '12', '6', '0', '1', '2']]) {
+      const whole = onward(PATH, from, 99);
+      expect(isSolved(PATH, whole)).toBe(true);
+      expect(new Set(whole).size).toBe(whole.length);
+      whole.slice(1).forEach((cell, i) => expect([1, 6]).toContain(Math.abs(Number(cell) - Number(whole[i]))));
+    }
+  });
+
+  it('квиток: за його рядками виходить рівно шоста, а без запізнення вийшла б п’ята', () => {
+    const bus = later('14:50', 60);
+    expect(later(bus, 110 + 10 + 20 / 2)).toBe(HOUR.answer);
+    expect(later('14:50', 110 + 20)).toBe('17:00');
+    expect(later('00:10', -20)).toBe('23:50');
+  });
+
+  it('цифр шухляди в коді нема', () => {
+    expect(DRAWER.answer).toBe('');
+    expect(DRAWER.hints[2]).toContain('{date}');
+  });
+
   it('два фото міняються місцями', () => {
     expect(swapped(['а', 'б', 'в'], 0, 2)).toEqual(['в', 'б', 'а']);
   });
@@ -99,14 +132,16 @@ describe('дошка', () => {
   });
 
   it('правильні висновки й докази справді є на столі, і кожен доказ один раз', () => {
-    for (const { options, answer, proof } of WHO.theses) {
-      expect(options).toContain(answer);
-      expect(WHO.proofs).toContain(proof);
-      expect(options[0], 'перший варіант не відповідь').not.toBe(answer);
+    for (const board of BOARDS) {
+      for (const { options, answer, proof } of board.theses) {
+        expect(options).toContain(answer);
+        expect(board.proofs).toContain(proof);
+        expect(options[0], 'перший варіант не відповідь').not.toBe(answer);
+      }
+      expect(new Set(board.theses.map(({ proof }) => proof)).size).toBe(board.theses.length);
+      expect(board.questions).toHaveLength(board.theses.length);
+      for (const id of board.proofs) expect(FINDS[id] ?? Object.values(CASES).some(({ findings }) => findings[id]), id).toBeTruthy();
     }
-    expect(new Set(WHO.theses.map(({ proof }) => proof)).size).toBe(WHO.theses.length);
-    expect(WHO.questions).toHaveLength(WHO.theses.length);
-    for (const id of WHO.proofs) expect(FINDS[id] ?? Object.values(CASES).some(({ findings }) => findings[id]), id).toBeTruthy();
   });
 
   const morning = PLACES.filter(({ stage }) => stage === 1).flatMap(({ targets }) => targets);

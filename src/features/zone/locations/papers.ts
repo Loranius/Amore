@@ -85,7 +85,7 @@ export function fingerprint(c: CanvasRenderingContext2D, x: number, y: number, r
 /** Без цього папери встигли б намалюватись запасним шрифтом. */
 export async function paperFonts(): Promise<void> {
   await Promise.all([
-    document.fonts.load(`800 100px ${DISPLAY}`, 'СПРАВА'),
-    document.fonts.load(`600 76px ${HAND}`, 'Справа'),
+    document.fonts.load(`800 100px ${DISPLAY}`, 'СПРАВА 0'),
+    document.fonts.load(`600 76px ${HAND}`, 'Справа 0'),
   ]);
 }

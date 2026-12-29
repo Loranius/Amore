@@ -36,6 +36,8 @@ export interface ZoneContent {
   /** Фраза пари під портретами на КПП. */
   readonly praise: string;
   readonly kin: readonly Kin[];
+  /** Чотири цифри: день і місяць, з якого вони разом. */
+  readonly date: string;
 }
 
 export interface Opened {
@@ -85,6 +87,7 @@ export const placeholders = (): ZoneContent => ({
   roll: [1, 2, 3].map((number) => placeholder(`roll-${number}`, `Кадр із кювети ${number}`)),
   ownCaption: 'Тут буде підпис до останнього кадру.',
   praise: 'Гарна картка!',
+  date: '0101',
   kin: ['Мама', 'Тато', 'Бабуся', 'Дідусь', 'Тітка', 'Дядько'].map((name, i) => ({ id: `kin-${i + 1}`, name, photo: null })),
   letter: {
     greeting: 'Тут буде звертання.',

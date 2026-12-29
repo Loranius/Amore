@@ -44,13 +44,15 @@ export function contentOf(opening: Opening, photos: ReadonlyMap<string, string>)
     const photo = photos.get(memory.id);
     return { id: memory.id, photo: photo ?? memory.photo, caption: frame?.caption || (photo === undefined ? memory.caption : '') };
   };
-  const words = (id: string) => opening.frames.find((frame) => frame.id === id)?.caption;
+  const words = (id: string) => opening.frames.find((frame) => frame.id === id)?.caption ?? '';
   return {
     guideName: blank.guideName,
     memories: new Map([...blank.memories].map(([id, memory]) => [id, fill(memory)])),
     roll: blank.roll.map(fill),
     ownCaption: words('own-frame') || blank.ownCaption,
     praise: words('word-praise') || blank.praise,
+    // Щось інше за чотири цифри замок не відімкне нічим, тож лишається заглушка.
+    date: /^\d{4}$/.test(words('word-date')) ? words('word-date') : blank.date,
     // Фото без імені на стенд не повісиш: на нього нема записки.
     kin: blank.kin.map((one) => {
       const name = words(one.id);
