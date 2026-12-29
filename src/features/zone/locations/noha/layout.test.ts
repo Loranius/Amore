@@ -130,7 +130,7 @@ describe('ресурси коридору', () => {
   it('локація важить менше за 10 МБ разом із позиченим в інших місць', () => {
     const own = readdirSync(ASSETS).reduce((sum, name) => sum + statSync(`${ASSETS}/${name}`).size, 0);
     const borrowed = [...readFileSync(`${LOCATIONS}/noha/index.ts`, 'utf8').matchAll(/'\.\.\/(\w+\/assets\/\w+\.webp)\?url'/g)].map(([, path]) => path!);
-    expect(borrowed).toHaveLength(6);
+    expect(borrowed).toHaveLength(8);
     expect(own + borrowed.reduce((sum, path) => sum + statSync(`${LOCATIONS}/${path}`).size, 0)).toBeLessThan(10 * 1024 * 1024);
   });
 

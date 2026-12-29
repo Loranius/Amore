@@ -1,5 +1,5 @@
-// Коридор: у проході на сходи стоїть черниця. Спиною. Варто відвернутись — її нема, а
-// в рамі на стіні з'являється картина, і щоразу трохи інша. Обличчя не буде ніколи.
+// Коридор: у проході на сходи стоїть черниця. Спиною. Сфотографована — повільно обертається
+// й дивиться. Варто відвернутись — її нема, а в рамі на стіні вже її портрет.
 import * as THREE from 'three';
 import type { Spot } from '../../core/look';
 import { DISPLAY, sheet } from '../papers';
@@ -8,10 +8,11 @@ import { ease, Model, part, shadow, stand, type Egg, type Sculpted } from './mod
 
 /** Стіна проходу й рама на ній. */
 const WALL = 5.985, FRAME = { z: -8.72, y: 1.72, wide: 0.86, high: 1.12 } as const, DOOR = -7.35;
-const PATIENCE = 8, DOWN = 3.2, GLIDE = 3.4;
+/** Секунди, поки на неї дивляться: голова пішла, за нею вся, стоїть лицем. */
+const HEARS = 1, TURNS = 2.6, FACES = 5.2, PATIENCE = 14, DOWN = 4, GLIDE = 3.4;
 
-/** Той самий коридор на полотні: `size` — яка вона завбільшки, 0 — її там нема. */
-const canvas = (size: number): THREE.CanvasTexture => sheet(420, 546, (c) => {
+/** Той самий коридор на полотні, поки її там нема. З нього ж складено обидві картини (`portrait.py`). */
+const blank = (): THREE.CanvasTexture => sheet(420, 546, (c) => {
   const g = c.createRadialGradient(210, 210, 20, 210, 260, 380);
   g.addColorStop(0, '#8c7a4d');
   g.addColorStop(0.45, '#4a4a35');
@@ -37,24 +38,6 @@ const canvas = (size: number): THREE.CanvasTexture => sheet(420, 546, (c) => {
   c.lineTo(252, 330);
   c.lineTo(420, 546);
   c.fill();
-  if (size > 0) {
-    const h = 400 * size, foot = 330 + 200 * size, x = 210, w = h * 0.19;
-    c.fillStyle = '#0a090a';
-    c.beginPath();
-    c.moveTo(x - w * 1.15, foot);
-    c.bezierCurveTo(x - w * 0.9, foot - h * 0.4, x - w * 1.15, foot - h * 0.62, x - w * 0.62, foot - h * 0.79);
-    c.bezierCurveTo(x - w * 0.6, foot - h * 1.04, x + w * 0.6, foot - h * 1.04, x + w * 0.62, foot - h * 0.79);
-    c.bezierCurveTo(x + w * 1.15, foot - h * 0.62, x + w * 0.9, foot - h * 0.4, x + w * 1.15, foot);
-    c.fill();
-    c.strokeStyle = 'rgb(210 196 150 / .28)';
-    c.lineWidth = 2.5 * size + 1;
-    for (const s of [-0.5, -0.15, 0.22, 0.55]) {
-      c.beginPath();
-      c.moveTo(x + s * w * 0.7, foot - h * 0.72);
-      c.quadraticCurveTo(x + s * w * 1.2, foot - h * 0.4, x + s * w * 1.5, foot - 6);
-      c.stroke();
-    }
-  }
   // Підпис художника — лапа.
   c.fillStyle = '#c9b06a';
   c.font = `700 20px ${DISPLAY}`;
@@ -67,16 +50,22 @@ const canvas = (size: number): THREE.CanvasTexture => sheet(420, 546, (c) => {
   c.fill();
 });
 
-export function sister(stage: Stage, pack: Sculpted, at: Spot, yaw: number): Egg {
+export interface Paintings {
+  readonly distant: THREE.Texture;
+  readonly portrait: THREE.Texture;
+}
+
+export function sister(stage: Stage, pack: Sculpted, paintings: Paintings, at: Spot, yaw: number): Egg {
   const room = stand(stage, { x: 0, y: 0, z: 0 }, 0), figure = new THREE.Group();
   room.add(figure);
   part(stage, pack, 'sister/body', figure);
   const head = part(stage, pack, 'sister/head', figure);
   shadow(stage, figure, 1.15, 1.05);
 
-  // ── Рама й три полотна: порожнє, далека постать, близька ──
-  const pictures = [canvas(0), canvas(0.42), canvas(0.95)].map((map) => {
-    stage.textures.push(map);
+  // ── Рама й три полотна: порожнє, далека постать, портрет ──
+  const canvas = blank();
+  stage.textures.push(canvas);
+  const pictures = [canvas, paintings.distant, paintings.portrait].map((map) => {
     const hung = new THREE.Group();
     room.add(hung);
     stage.dressed(paper(FRAME.wide, FRAME.high, { x: WALL - 0.03, y: FRAME.y, z: FRAME.z }, [0, -Math.PI / 2, 0]), { epoch: 'then', map, flat: true }, hung);
@@ -98,7 +87,8 @@ export function sister(stage: Stage, pack: Sculpted, at: Spot, yaw: number): Egg
 
   /** Коли зникла (−1 — ще стоїть), котра картина й чи дивились на неї щойно. */
   let gone = -1, shown = 0, watched = false, left = 0;
-  const middle = new THREE.Vector3();
+  /** Її власний час: обертається вона, лише поки на неї дивляться. */
+  let hers = 0;
   return {
     id: 'noh-nun',
     update({ eye, yaw: gaze, dt, time }, since) {
@@ -107,32 +97,39 @@ export function sister(stage: Stage, pack: Sculpted, at: Spot, yaw: number): Egg
         const want = Math.atan2(eye.x - x, eye.z - z) - gaze;
         return Math.abs(Math.atan2(Math.sin(want), Math.cos(want)));
       };
-      if (since < 0) gone = -1;
-      // Поки на неї дивляться, вона тут. Дуже терплячим вона сама піде сходами вниз.
-      else if (gone < 0 && (old || (since > 0.8 && off(at.x, at.z) > 0.62) || since > PATIENCE + DOWN)) {
-        gone = 0;
-        left = old ? GLIDE + 1 : 0;
-        shown = old ? 2 : 0;
+      const seen = off(at.x, at.z) < 0.62;
+      if (since < 0) { gone = -1; hers = 0; }
+      else if (gone < 0) {
+        if (seen || hers > FACES) hers += dt;
+        // Лице вже бачили: відвернись — і її нема. Дуже терплячим вона сама відпливе сходами вниз.
+        if (old || (hers > FACES && !seen) || hers > PATIENCE + DOWN) {
+          gone = 0;
+          left = old ? GLIDE + 1 : 0;
+          shown = old ? 2 : 0;
+        }
       }
-      const walks = gone < 0 ? Math.max(0, since - PATIENCE) / DOWN : 0;
+      const drifts = gone < 0 ? Math.max(0, hers - PATIENCE) / DOWN : 0;
+      // Тулуб обертається до очей гравчині, а голова вирушає раніше й чекає на нього.
+      const want = Math.atan2(eye.x - at.x, eye.z - at.z) - yaw, half = Math.atan2(Math.sin(want), Math.cos(want));
+      const turned = ease(hers, TURNS, FACES), ahead = ease(hers, HEARS, TURNS + 0.4) * (1 - ease(hers, TURNS + 0.4, FACES));
       figure.visible = gone < 0;
-      figure.position.set(at.x + walks * 1.9, -walks * 1.55, at.z);
-      figure.rotation.set(0, yaw + Math.sin(time * 0.4) * 0.02, Math.sin(time * 0.55) * 0.008);
-      // Ледь повертає голову — і спиняється, не дійшовши.
-      const hears = ease(since, 0.4, 3.4) * (1 - ease(since, 4.2, 5));
-      head.rotation.set(0.05 + Math.sin(time * 0.5) * 0.02, hears * 0.42, hears * 0.05);
+      figure.position.set(at.x + drifts * 1.9, -drifts * 1.55, at.z);
+      figure.rotation.set(0, yaw + half * turned + Math.sin(time * 0.4) * 0.02, Math.sin(time * 0.55) * 0.008);
+      // Наостанок схиляє голову набік і опускає підборіддя: погляд з-під брів.
+      const stares = ease(hers, FACES + 0.4, FACES + 2.2);
+      head.rotation.set(0.05 + stares * 0.10 + Math.sin(time * 0.5) * 0.015, Math.sign(half) * ahead * 1.05, Math.sign(half) * (ahead * 0.06 + stares * 0.13), 'YXZ');
 
       if (gone === 0) {
         // Тінь рушає, щойно ми знову глянули в той бік.
-        const looking = off(middle.set(WALL, 0, (DOOR + FRAME.z) / 2).x, middle.z) < 0.5;
+        const looking = off(WALL, (DOOR + FRAME.z) / 2) < 0.5;
         if (left > 0 || looking) left += dt;
         const t = left / GLIDE;
         ghost.visible = t > 0 && t < 1;
         ghost.position.set(WALL - 0.012, 0.04 + Math.abs(Math.sin(t * 14)) * 0.015, THREE.MathUtils.lerp(DOOR, FRAME.z, THREE.MathUtils.smootherstep(t, 0, 1)));
         if (t >= 1 && shown === 0 && !watched) shown = 2;
-        // Далі картина живе своїм життям, але тільки за нашою спиною.
+        // Далі портрет то відступає вглиб коридора, то вертається, але тільки за нашою спиною.
         const sees = off(WALL, FRAME.z) < 0.5;
-        if (t >= 1 && watched && !sees) shown = (shown + 2) % 3;
+        if (t >= 1 && watched && !sees) shown = shown === 2 ? 1 : 2;
         watched = t >= 1 && sees;
       } else ghost.visible = false;
       pictures.forEach((picture, i) => { picture.visible = i === shown; });

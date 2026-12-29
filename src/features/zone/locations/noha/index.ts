@@ -15,6 +15,8 @@ import rustUrl from '../pripyat/assets/rust.webp?url';
 import skyUrl from '../pripyat/assets/sky.webp?url';
 import steelUrl from '../shchyt/assets/steel.webp?url';
 import eggsUrl from '../secrets/assets/corridor.bin?url';
+import distantUrl from '../secrets/assets/distant.webp?url';
+import portraitUrl from '../secrets/assets/portrait.webp?url';
 import { sister } from '../secrets/corridor';
 import type { Sculpted } from '../secrets/model';
 import { EPOCHS, FLAT, loadTextures, paper, Stage, tally } from '../stage';
@@ -35,6 +37,7 @@ const FILES = {
   slab: [concreteUrl], rust: [rustUrl], steel: [steelUrl], wood: [woodUrl], bark: [barkUrl],
   lightNow: [lightNowUrl, FLAT], lightThen: [lightThenUrl, FLAT],
   sky: [skyUrl, { data: true }],
+  distant: [distantUrl, FLAT], portrait: [portraitUrl, FLAT],
 } as const;
 type Name = keyof typeof FILES;
 
@@ -87,7 +90,7 @@ function buildNoha(materials: WorldMaterials, pack: Pack<FootHeader>, guide: Pac
   stage.add(paper(0.112, 0.056, { x, y, z }, [0, yaw, 0]), materials.textured({ map: words.jar, flat: true }));
 
   stage.air(textures.sky, POINTS, [], true);
-  stage.hide(SECRETS_AT.noha!, { 'noh-nun': (at, yaw) => sister(stage, sculpted, at, yaw) });
+  stage.hide(SECRETS_AT.noha!, { 'noh-nun': (at, yaw) => sister(stage, sculpted, textures, at, yaw) });
 
   return {
     id: 'noha',

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Spot } from '../../core/look';
 import { between, createRng } from '../../core/rng';
 import type { Stage } from '../stage';
+import type { FrameState } from '../types';
 import { ease, Model, part, person, stand, type Egg, type Sculpted } from './model';
 
 const SPOKES = 72, RINGS = 12, INK = 0.011;
@@ -61,9 +62,11 @@ class Goo {
 }
 
 const DRIPS = 1.6, POURED = 2.6, RISES = 2.8, STANDS = 4.8, HAILS = 5.2, DRESSES = 7, CAPPED = 7.9, RUNS = 9, EDGE = 10.7, SPLASH = 11.6, SWIMS = 12.6, DEEP = 21;
+/** Край без води: тут воно гальмує й чекає. */
+const BRINK = EDGE - 0.35;
 
-/** `rim` — скільки метрів від стіни до води, `floor` — де ступати на дні. */
-export function ooze(stage: Stage, pack: Sculpted, at: Spot, yaw: number, rim: number, floor: number): Egg {
+/** `rim` — скільки метрів від стіни до води, `floor` — де ступати на дні, `filled` — чи дійшла до нього вода. */
+export function ooze(stage: Stage, pack: Sculpted, at: Spot, yaw: number, rim: number, floor: number, filled: (frame: FrameState) => boolean): Egg {
   const group = stand(stage, at, yaw);
   const wet = { epoch: 'then', map: stage.white, flat: true, double: true, gloss: true, paint: BLACK } as const;
   const wall = new Goo(13), pool = new Goo(29), crawling = new THREE.Group(), puddle = new THREE.Group(), eyes = new THREE.Group();
@@ -79,7 +82,6 @@ export function ooze(stage: Stage, pack: Sculpted, at: Spot, yaw: number, rim: n
   const left = new THREE.Group();
   group.add(left);
   stage.dressed(pack.geometry('ooze/cap'), { epoch: 'then', map: stage.grain, flat: true, double: true }, left);
-  // Бризки: свої ж краплі, а не вода, тож і в порожній ванні вони на місці.
   const drops = new THREE.Group(), rng = createRng(77), spray = new Model();
   for (let i = 0; i < 40; i += 1) {
     const a = between(rng, 0, Math.PI * 2), far = between(rng, 0.25, 1);
@@ -89,9 +91,21 @@ export function ooze(stage: Stage, pack: Sculpted, at: Spot, yaw: number, rim: n
   group.add(drops);
 
   const STAND = 1.0, dive = rim + 1.3;
+  /** Скільки вже чекає на воду, і його власний час відтоді, як дочекалось. */
+  let waits = 0, own = -1;
   return {
     id: 'laz-blob',
-    update({ time }, since) {
+    update(frame, taken) {
+      const { time, dt } = frame;
+      let since = taken;
+      if (own >= 0) since = own += dt;
+      else if (taken >= BRINK && (waits > 0 || !filled(frame))) {
+        // У порожню ванну ніхто не стрибає: сідає на край і чекає, доки місце оживе.
+        waits += dt;
+        since = BRINK;
+        if (filled(frame)) own = BRINK;
+      }
+      const dry = own < 0 && waits > 0 ? waits : 0;
       // ── Стіна ──
       const melt = ease(since, 0.5, POURED), wide = 0.46 * (1 - melt * 0.55);
       crawling.visible = since < POURED;
@@ -129,7 +143,7 @@ export function ooze(stage: Stage, pack: Sculpted, at: Spot, yaw: number, rim: n
       if (!root.visible) return;
 
       if (swims) {
-        // Пішки дном: над водою самі плечі, а в порожній ванні видно, що воно просто гуляє.
+        // Пішки дном: над водою самі плечі.
         const t = since - SWIMS, away = Math.min(1, t / (DEEP - SWIMS)), sink = ease(since, DEEP - 1.8, DEEP);
         const step = Math.sin(t * 4.2) * 0.35, side = Math.sin(t * 2.1);
         root.position.set(6.2 * away, floor + 0.28 * away + Math.sin(t * 2.1) * 0.05 - sink * 2.2 - (1 - ease(t, 0, 0.8)) * 1.2, dive + 1.4 + away * 1.8);
@@ -152,6 +166,15 @@ export function ooze(stage: Stage, pack: Sculpted, at: Spot, yaw: number, rim: n
       armL.rotation.set(-2.75 * Math.max(dress, high, hail) + stride * 0.7, 0, dress * -0.35 + Math.sin(time * 7) * 0.3 * hail);
       legR.rotation.x = stride;
       legL.rotation.x = -stride;
+      if (dry === 0) return;
+      // Глянуло вниз — води нема. Розвело руками. Сіло, гойдає ногами.
+      const looks = ease(dry, 0.1, 0.7) * (1 - ease(dry, 1.7, 2.2)), shrug = ease(dry, 2.1, 2.5) * (1 - ease(dry, 3.3, 3.7)), sits = ease(dry, 3.8, 4.8);
+      root.position.set(0, -0.86 * 1.12 * sits + 0.02, rim - 0.30 + sits * 0.12);
+      root.rotation.set(looks * 0.42 - sits * 0.04, 0, Math.sin(dry * 1.3) * 0.04 * sits);
+      armR.rotation.set(-looks * 0.3 - shrug * 0.7 - sits * 0.72, 0, -shrug * 0.75 + sits * 0.12);
+      armL.rotation.set(-looks * 0.3 - shrug * 0.7 - sits * 0.72, 0, shrug * 0.75 - sits * 0.12);
+      legR.rotation.x = -sits * (1.05 + Math.sin(dry * 2.4) * 0.16);
+      legL.rotation.x = -sits * (1.05 - Math.sin(dry * 2.4) * 0.16);
     },
   };
 }

@@ -5,6 +5,7 @@ import '@fontsource-variable/caveat';
 import './ui/tokens.css';
 import './ui/zone.css';
 import { NoPass, remoteSource } from './content/remote';
+import { linkOf, loadPass } from './content/pass';
 import { demoSource, type Opened, type ZoneContent } from './content/source';
 import { UI } from './content/texts';
 import { CASES } from './content/cases';
@@ -48,7 +49,9 @@ async function boot(): Promise<void> {
   }
   const level = query.get('q');
   const store = browserStore();
-  const source = query.has('demo') ? demoSource : remoteSource({ store, hash: window.location.hash });
+  // На телефоні власника й пробне посилання бере справжні слова зі сховища.
+  const mine = linkOf(window.location.hash)?.owner ?? loadPass(store).owner;
+  const source = query.has('demo') && !mine ? demoSource : remoteSource({ store, hash: window.location.hash });
   // Новий код у тій самій вкладці міняє лише кінець адреси: сторінка сама не перезавантажиться.
   window.addEventListener('hashchange', () => window.location.reload());
   const rhythm = watchPace();

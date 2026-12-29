@@ -11,6 +11,7 @@
 //   node scripts/live/zone-play.mjs yard      ківш: нова справа, оголошення, перезавантаження, двір
 //   node scripts/live/zone-play.mjs claw      ківш: картка складу, візитка, слід і замок, маніпула, дошка, хвиля, переїзд до Прип'яті
 //   node scripts/live/zone-play.mjs walk      Прип'ять: площа, афіша, перезавантаження, дорога до парку
+//   node scripts/live/zone-play.mjs dry       секрет «Лазурного» до води: гість сідає на край і чекає
 //   node scripts/live/zone-play.mjs photo     Прип'ять: квитанція, букет, хвиля, допит під колесом, перезавантаження
 //   node scripts/live/zone-play.mjs flat      квартира: переїзд із Прип'яті, оголошення, перезавантаження, рецепт на кухні
 //   node scripts/live/zone-play.mjs dresser   квартира: вітальня, спальня, трюмо, хвиля
@@ -45,7 +46,7 @@ import { serveZone } from './zone-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = `${ROOT}.live/zone`;
-const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'secrets', 'yard', 'claw', 'streets', 'indoors', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'night', 'atelier', 'last', 'crowd', 'rub', 'own', 'evening', 'letter', 'door', 'news', 'phone'];
+const ALL = ['gate', 'kit', 'forest', 'walk', 'cream', 'secrets', 'yard', 'claw', 'streets', 'indoors', 'dry', 'photo', 'flat', 'dresser', 'pool', 'mask', 'board', 'remote', 'corridor', 'jar', 'arch', 'perfume', 'studio', 'trays', 'night', 'atelier', 'last', 'crowd', 'rub', 'own', 'evening', 'letter', 'door', 'news', 'phone'];
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 if (PARTS.some((part) => !ALL.includes(part))) throw new Error(`zone-play: ${ALL.join(', ')} або нічого`);
 /** Закрита перша справа: без неї далі не пускають. */
@@ -522,6 +523,17 @@ async function play(part) {
     await go('Під балконом');
     await snap('laz-blob');
     await film(5, 's6-film');
+  }
+
+  /** Знайшли до того, як ожив басейн: гість сідає на край і чекає. */
+  async function dry() {
+    await seed({ place: 'lazurnyi', briefed: ['lazurnyi'], point: 'balcony', memories: FLAT });
+    await begin();
+    await mode('explore');
+    await snap('laz-blob');
+    await turnTo('({ x: 12.3, y: 0.7, z: 13.6 })', async () => false);
+    await page.waitForTimeout(16000);
+    await shot('s6-dry');
   }
 
   async function yard() {
@@ -1182,7 +1194,9 @@ async function play(part) {
     await mode('explore');
     for (const label of ['Під трубами', 'Друга колона', 'Перед «ногою»', 'Збоку від «ноги»']) await go(label);
     await snap('noh-nun');
-    // Дивились на неї — стояла. Відвернулись — і в проході порожньо.
+    // Поки дивимось — обертається й стоїть лицем. Відвернулись — і в проході порожньо.
+    await page.waitForTimeout(9000);
+    await shot('s8-face');
     await turnTo('({ x: 1.2, y: 1.6, z: 5 })', async () => page.evaluate(() => Math.abs(Math.sin(window.__zone.look.yaw / 2)) > 0.9));
     await page.waitForTimeout(1500);
     await turnTo('({ x: 5.98, y: 1.6, z: -8.1 })', async () => false);
@@ -1561,7 +1575,7 @@ async function play(part) {
   }
 
   try {
-    await { gate, kit, forest, cream, secrets, streets, indoors, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, night, atelier, last, crowd, rub, own, evening, letter, door, news, phone }[part]();
+    await { gate, kit, forest, cream, secrets, streets, indoors, dry, yard, claw, walk, photo, flat, dresser, pool, mask, board, remote, corridor, jar, arch, perfume, studio, trays, night, atelier, last, crowd, rub, own, evening, letter, door, news, phone }[part]();
     if (errors.length === 0) console.log(`Частину «${part}» пройдено.`);
   } catch (error) {
     errors.push(`${part}: ${error.message}`, server.log());

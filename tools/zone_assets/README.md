@@ -81,6 +81,13 @@ python $Z/eggs.py src/features/zone/locations/secrets/assets forest   # або �
 Людей і тварин ліпить `folk.py`: тіло — об'єднані капсули, з яких знімається одна поверхня, далі одяг, волосся
 й шерсть. Частини, що рухаються, лежать окремими сітками, їхні суглоби — в заголовку файла (`joints`).
 
+Картини в рамі коридору знімає сама гра, тож після зміни черниці їх треба зібрати знову:
+
+```bash
+node scripts/live/zone-portrait.mjs $W/port
+python $Z/portrait.py $W/port src/features/zone/locations/secrets/assets
+```
+
 План — `kivsh_plan.json` (OpenStreetMap: місце ківша, гаражі, дороги, просіки, межі лісу). Атлас рослин —
 Рудого лісу: спершу зберіть його (`foliage.py $W lis`), своєї копії тут нема.
 

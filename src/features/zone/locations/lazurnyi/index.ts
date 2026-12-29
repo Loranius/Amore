@@ -133,7 +133,7 @@ function buildLazurnyi(materials: WorldMaterials, pack: Pack<PoolHeader>, guide:
   stage.air(textures.sky, POINTS, [], true);
 
   // Від стіни до води й дно біля того берега.
-  stage.hide(SECRETS_AT.lazurnyi!, { 'laz-blob': (at, yaw) => ooze(stage, sculpted, at, yaw, at.z + y0, -1.8) });
+  stage.hide(SECRETS_AT.lazurnyi!, { 'laz-blob': (at, yaw) => ooze(stage, sculpted, at, yaw, at.z + y0, -1.8, ({ life }) => (life.get('laz-mask') ?? 0) > 0.98) });
 
   return {
     id: 'lazurnyi',
