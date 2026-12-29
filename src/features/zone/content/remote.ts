@@ -50,6 +50,7 @@ export function contentOf(opening: Opening, photos: ReadonlyMap<string, string>)
     guideName: blank.guideName,
     memories: new Map([...blank.memories].map(([id, memory]) => [id, fill(memory)])),
     roll: blank.roll.map(fill),
+    guidePhoto: fill(blank.guidePhoto),
     ownCaption: words('own-frame') || blank.ownCaption,
     praise: words('word-praise') || blank.praise,
     // Щось інше за чотири цифри замок не відімкне нічим, тож лишається заглушка.

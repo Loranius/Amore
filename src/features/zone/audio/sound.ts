@@ -220,6 +220,12 @@ export class Sound {
     this.click(62, 3.4, 1.5, 0.35);
   }
 
+  /** Хропіння: низький рокіт на вдиху й легке «пф» на видиху. */
+  snore(): void {
+    for (let i = 0; i < 9; i += 1) this.click(105 + i * 5, 0.11, 0.1 + i * 0.012, i * 0.1);
+    this.click(900, 0.4, 0.035, 1.75);
+  }
+
   step(): void {
     this.click(210, 0.09, 0.22);
   }

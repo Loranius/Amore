@@ -30,6 +30,8 @@ export interface ZoneContent {
   readonly memories: ReadonlyMap<string, Memory>;
   /** Кадри, що чекають у темній кімнаті, по порядку. */
   readonly roll: readonly Memory[];
+  /** Справжня провідниця: картка після прощання. */
+  readonly guidePhoto: Memory;
   /** Підпис під її власним кадром. */
   readonly ownCaption: string;
   readonly letter: Letter;
@@ -82,11 +84,14 @@ const ARTEFACTS = ['dyt-kit', 'lis-cream', 'kiv-laser', 'pripyat-bouquet', 'kva-
 const placeholder = (id: string, label: string): Memory => ({ id, photo: placeholderPhoto(label), caption: 'Тут буде підпис до цього спогаду.' });
 
 export const GUIDE = 'Бася';
+/** Місце її фото у сховищі. */
+export const GUIDE_PHOTO = 'guide';
 
 export const placeholders = (): ZoneContent => ({
   guideName: GUIDE,
   memories: new Map(ARTEFACTS.map((id) => [id, placeholder(id, 'Тут буде наше фото')])),
   roll: [1, 2, 3].map((number) => placeholder(`roll-${number}`, `Кадр із кювети ${number}`)),
+  guidePhoto: { ...placeholder(GUIDE_PHOTO, 'Тут буде справжня провідниця'), caption: 'Це я, без бейджа.' },
   ownCaption: 'Тут буде підпис до останнього кадру.',
   praise: 'Гарна картка!',
   date: '0101',

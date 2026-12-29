@@ -133,6 +133,7 @@ function buildKivsh(materials: WorldMaterials, pack: Pack<GrabHeader>, sculpted:
     awaken() {
       stage.dog.joy = 1;
     },
+    guide: stage.dog,
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant),
     setMist: (share) => stage.setMist(share),
     leave: (sheets) => stage.leave(sheets),

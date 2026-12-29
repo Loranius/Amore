@@ -149,6 +149,7 @@ function buildLazurnyi(materials: WorldMaterials, pack: Pack<PoolHeader>, guide:
     awaken() {
       stage.dog.joy = 1;
     },
+    guide: stage.dog,
     guideTo(place, instant) {
       const { x, z } = stage.dog.position;
       stage.dog.goTo(place.x, place.z, instant, instant ? [] : around({ x, z }, place));

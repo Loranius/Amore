@@ -103,6 +103,7 @@ function buildReaktor(materials: WorldMaterials, pack: Pack<ReactorHeader>, guid
     awaken() {
       stage.dog.joy = 1;
     },
+    guide: stage.dog,
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant, []),
     leave: (sheets) => stage.leave(sheets),
     setMist: (share) => stage.setMist(share),

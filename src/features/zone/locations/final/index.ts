@@ -244,6 +244,7 @@ function buildFinal(materials: WorldMaterials, pack: Pack<CityHeader>, guide: Pa
     pose: (lens) => stage.pose(lens),
     rehearse: (draw) => stage.rehearse(draw),
     awaken: () => undefined,
+    guide: stage.dog,
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant),
     setMist: (share) => stage.setMist(share),
     dispose() {

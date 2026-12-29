@@ -217,6 +217,7 @@ function buildPripyat(materials: WorldMaterials, pack: Pack<CityHeader>, guide: 
       stage.dog.joy = 1;
       if (target === BOUQUET) stillAngle = liveAngle;
     },
+    guide: stage.dog,
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant),
     setMist: (share) => stage.setMist(share),
     dispose: () => stage.dispose(),

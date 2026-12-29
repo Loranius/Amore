@@ -158,6 +158,7 @@ function buildLabor(materials: WorldMaterials, pack: Pack<LaborHeader>, guide: P
     awaken() {
       stage.dog.joy = 1;
     },
+    guide: stage.dog,
     guideTo(place, instant) {
       const { x: dx, z: dz } = stage.dog.position;
       stage.dog.goTo(place.x, place.z, instant, instant ? [] : doorways({ x: dx, z: dz }, place));

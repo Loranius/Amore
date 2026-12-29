@@ -84,3 +84,36 @@ it('у квартирі біжить крізь двері, а не навпро
   for (let i = 0; i < 60; i += 1) dog.update(frame(20 + i / 60) as never);
   expect([dog.position.x, dog.position.z]).toEqual([1, 1]);
 });
+
+it('і на спині, і вві сні лежить на землі, а не в ній; з першим кроком схоплюється', () => {
+  for (const rest of ['belly', 'sleep'] as const) {
+    const dog = new Dog(pack, new THREE.MeshBasicMaterial());
+    dog.goTo(0, 0, true);
+    dog.lie(rest);
+    let lowest = Infinity;
+    for (let i = 0; i < 180; i += 1) {
+      dog.update(frame(i / 60) as never);
+      if (i > 90) lowest = Math.min(lowest, bounds(dog).min.y);
+    }
+    expect(dog.asleep).toBe(rest === 'sleep');
+    expect(lowest).toBeGreaterThan(-0.09);
+    expect(lowest).toBeLessThan(0.04);
+    dog.goTo(0, 8, false);
+    for (let i = 0; i < 400; i += 1) dog.update(frame(i / 60) as never);
+    expect(dog.asleep).toBe(false);
+    expect(dog.position.z).toBe(8);
+    expect(bounds(dog).min.y).toBeGreaterThan(-0.05);
+  }
+});
+
+it('назустріч летить, а не дріботить', () => {
+  const run = (joy: number) => {
+    const dog = new Dog(pack, new THREE.MeshBasicMaterial());
+    dog.goTo(0, 0, true);
+    dog.joy = joy;
+    dog.goTo(0, 40, false);
+    for (let i = 0; i < 120; i += 1) dog.update(frame(i / 60) as never);
+    return dog.position.z;
+  };
+  expect(run(1)).toBeGreaterThan(run(0) * 1.7);
+});

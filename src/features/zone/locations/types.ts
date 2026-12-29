@@ -4,6 +4,7 @@ import type * as THREE from 'three';
 import type { Spot } from '../core/look';
 import type { WorldMaterials } from '../render/world';
 import type { Find } from '../story/finds';
+import type { Dog } from './dog';
 
 export interface Viewpoint {
   readonly id: string;
@@ -79,6 +80,8 @@ export interface ZoneLocation {
   rehearse(draw: () => void): void;
   /** Кадр зроблено: тихий світ підхоплює живий із тієї самої миті. */
   awaken(target: string): void;
+  /** Сама провідниця: радіє, лягає, спить. Де їй стояти, каже `guideTo`. */
+  readonly guide: Pick<Dog, 'joy' | 'asleep' | 'lie' | 'rise'>;
   guideTo(place: { readonly x: number; readonly z: number }, instant: boolean): void;
   setMist(share: number): void;
   /** Лише фінал: дійшли до точки — засвітилось довкола неї. */

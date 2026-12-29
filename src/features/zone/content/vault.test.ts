@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FINALE, PLACES } from '../locations';
 import { OWN_FRAME } from '../core/darkroom';
-import { placeholders } from './source';
+import { GUIDE_PHOTO, placeholders } from './source';
 import { CAPTION_ONLY, FRAME_STAGE, framesFor, hashOf, imageType, isKey, keyFrom, LIMITS, openedStage, passOf, readCaption, readKeys, readLetter, readProgress, readStage, STAGE_PASSES } from './vault';
 
 const OWNER = keyFrom(new Uint8Array(16).fill(7));
@@ -9,17 +9,17 @@ const OWNER = keyFrom(new Uint8Array(16).fill(7));
 describe('місця для фото', () => {
   it('ті самі, що чекає гра, і відкриваються разом зі своєю справою', () => {
     const { memories, roll } = placeholders();
-    expect(Object.keys(FRAME_STAGE).filter((id) => !id.startsWith('word-') && !id.startsWith('kin-'))).toEqual([...memories.keys(), ...roll.map(({ id }) => id), OWN_FRAME]);
+    expect(Object.keys(FRAME_STAGE).filter((id) => !id.startsWith('word-') && !id.startsWith('kin-'))).toEqual([...memories.keys(), ...roll.map(({ id }) => id), OWN_FRAME, GUIDE_PHOTO]);
     expect(CAPTION_ONLY).toEqual(['word-praise', 'word-date', 'word-pet', OWN_FRAME]);
     for (const { stage, targets } of PLACES) for (const id of targets.filter((target) => memories.has(target))) expect(FRAME_STAGE[id], id).toBe(stage);
-    for (const { id } of [...roll, { id: OWN_FRAME }]) expect(FRAME_STAGE[id], id).toBe(FINALE.stage);
+    for (const { id } of [...roll, { id: OWN_FRAME }, { id: GUIDE_PHOTO }]) expect(FRAME_STAGE[id], id).toBe(FINALE.stage);
   });
 
   it('невідкрите не віддають, порожнє місце лишається порожнім', () => {
     const rows = [{ id: 'rea-perfume', photo_path: 'x', caption: 'вечір' }, { id: 'lis-cream', photo_path: 'y', caption: 'ранок' }];
     expect(framesFor(0, rows)).toEqual([]);
     expect(framesFor(1, rows)).toEqual([{ id: 'dyt-kit', photo_path: null, caption: '' }, rows[1], { id: 'kiv-laser', photo_path: null, caption: '' }, { id: 'word-praise', photo_path: null, caption: '' }, ...[1, 2, 3, 4, 5, 6].map((n) => ({ id: `kin-${n}`, photo_path: null, caption: '' }))]);
-    expect(framesFor(3, rows)).toHaveLength(23);
+    expect(framesFor(3, rows)).toHaveLength(24);
   });
 });
 

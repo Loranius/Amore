@@ -109,6 +109,7 @@ function buildShchyt(materials: WorldMaterials, pack: Pack<BoardHeader>, guide: 
       stage.dog.joy = 1;
     },
     // Перед пультами вільно: дорога між будь-якими двома місцями — пряма.
+    guide: stage.dog,
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant, []),
     leave: (sheets) => stage.leave(sheets),
     setMist: (share) => stage.setMist(share),

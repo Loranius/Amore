@@ -1426,6 +1426,11 @@ async function play(part) {
     await page.waitForTimeout(1200);
     await shot('v12-farewell');
     await talkThrough();
+    // Картка справжньої провідниці; торкнись її самої — і картка вернеться.
+    await mode('print');
+    await page.waitForTimeout(900);
+    await shot('v12-guide');
+    await tap('.zone-print .zone-print-done');
     await mode('explore');
     await page.waitForTimeout(500);
     await shot('v12-free');

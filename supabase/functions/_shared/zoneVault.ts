@@ -38,6 +38,7 @@ export const FRAME_STAGE: Readonly<Record<string, Stage>> = {
   "roll-2": 3,
   "roll-3": 3,
   "own-frame": 3,
+  "guide": 3,
 };
 /** Фото тут не буде: її власний кадр лишається в телефоні, а «слово» — це фраза для сюжету. */
 export const CAPTION_ONLY: readonly string[] = ["word-praise", "word-date", "word-pet", "own-frame"];

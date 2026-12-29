@@ -16,6 +16,8 @@ export interface Situation {
 }
 
 export const IDLE_SECONDS = 22;
+/** Стільки ніхто нічого не торкається — і провідниця засинає. */
+export const SLEEP_SECONDS = 50;
 
 export function nextHint(s: Situation): HintId {
   if (s.done) return 'rest';

@@ -4,14 +4,15 @@ import { Sound } from './audio/sound';
 import type { ContentSource, Memory, ZoneContent } from './content/source';
 import { CASES, type Finding } from './content/cases';
 import { clearOwnFrame, loadOwnFrame, prepareOwnFrame, saveOwnFrame } from './content/ownFrame';
-import { CASE, DARKROOM, EMPTY_SHOT, FINALE as FINALE_WORDS, HINTS, INTRO, UI, WAITING, withGuide } from './content/texts';
+import { CASE, DARKROOM, EMPTY_SHOT, FINALE as FINALE_WORDS, HINTS, INTRO, OFF_DUTY, UI, WAITING, withGuide } from './content/texts';
 import { frameStep } from './core/clock';
 import { lensOn } from './core/lens';
 import { FULL_PACE } from './core/pace';
 import { createFps, rewarmFps, sampleFps, type FpsState } from './core/fps';
 import { darkroomStep, OWN_FRAME, type DarkroomStep } from './core/darkroom';
 import { frameTarget, readDosimeter, SILENT, type Framing, type Reading } from './core/dosimeter';
-import { IDLE_SECONDS, nextHint } from './core/hints';
+import { SNORE_PACE } from './locations/dog';
+import { IDLE_SECONDS, nextHint, SLEEP_SECONDS } from './core/hints';
 import { isClosed, isReachable, nextOpen } from './core/journey';
 import { aim, aimAhead, coast, createLook, glance, drag, shortestAngle, stop, type LookState, type Spot } from './core/look';
 import { createRng } from './core/rng';
@@ -30,6 +31,8 @@ import { BOARDS, CARDS, CONFESSION, FINDS, PLOTS, RIDDLES, STORY, withPraise, ty
 import { Hud, type CaseEntry, type HudMode } from './ui/hud';
 import { showFatal, showLoading } from './ui/loading';
 
+/** Ближче її вже закривала б картка зі словами. */
+const FEET = 2.4;
 const TAP_SLOP = 9;
 const PHOTO_WIDTH = 720;
 /** Скільки котиться хвиля: доказ оживляє куточок, артефакт — усе довкола. */
@@ -114,6 +117,11 @@ export class Game {
   private fps: FpsState | null = null;
   /** Її кадр: адреса картинки, поки він є. */
   private ownUrl: string | null = null;
+  /** Скільки секунд ніхто не торкався екрана. */
+  private still = 0;
+  private untilSnore = 0;
+  private petted = 0;
+  private naps = 0;
   /** Що записати, коли папір проявиться, і куди вести, коли картку закрито. */
   private onPaper: { readonly developed: () => void; readonly closed: () => void } | null = null;
   /** Скільки разів спитали, де слід: на третій прилад здається й веде до нього. */
@@ -149,7 +157,7 @@ export class Game {
       onShutter: () => this.shoot(),
       onLower: () => this.lowerCamera(),
       onWalk: (id) => this.walkTo(id),
-      onGuide: () => this.hint(true),
+      onGuide: () => this.touchGuide(),
       onPrintClosed: () => this.closePrint(),
       onReopenPrint: () => this.reopenPrint(),
       onAgain: () => this.restart(),
@@ -165,7 +173,7 @@ export class Game {
       onOwnAgain: () => this.askOwn(),
       onFrame: (id) => this.openFrame(id),
       onLetterRead: () => this.letterRead(),
-      onLookAround: () => void this.say(FINALE_WORDS.farewell),
+      onLookAround: () => void this.sayGoodbye(),
       onSolved: (id, aside) => void this.solved(id, aside),
       onRiddleLater: () => this.postponeRiddle(),
     });
@@ -241,6 +249,7 @@ export class Game {
     this.walk = null;
     this.raised = 0;
     this.sendGuide(this.point, true);
+    if (!this.known) this.awaitArrival();
     location.arrive?.(this.point.id);
     void this.hangFrames();
     void this.inviteGuests();
@@ -255,6 +264,7 @@ export class Game {
     const { host } = this;
     host.addEventListener('pointerdown', (event) => {
       this.sound.unlock();
+      this.stir();
       if (this.pointers.size > 0 || !this.canLook()) return;
       this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, travelled: 0 });
       this.suppressClick = false;
@@ -370,16 +380,19 @@ export class Game {
     this.source.landed();
     // Минулого разу копія могла не доїхати: зв'язок зник, а вкладку закрили.
     this.source.keep(this.progress);
-    const { met, briefed, memories } = this.progress;
-    const known = briefed.includes(this.place.id) || this.place.targets.some((id) => memories.includes(id));
-    if (met && known) {
+    const { met, briefed } = this.progress;
+    if (met && this.known) {
       this.setMode('explore');
       return;
     }
     const lines = CASES[this.place.id].brief;
-    this.gaze = this.lookAtGuide();
+    this.location.guide.joy = 1;
+    const feet = this.atFeet();
+    this.location.guideTo(feet, false);
+    this.gaze = this.lookAtGuide(feet);
     this.setMode('talk');
     await this.hud.talk((met ? lines : [...INTRO.greeting, ...STORY.opening, ...STORY.theft, ...lines, ...INTRO.rules, STORY.offer]).map((line) => withGuide(line, this.content.guideName)));
+    this.sendGuide(this.point, false);
     this.gaze = this.lookFrom(this.point);
     this.save({ met: true, place: this.place.id, briefed: [...new Set([...briefed, this.place.id])], point: this.point.id });
     this.setMode('explore');
@@ -866,6 +879,12 @@ export class Game {
     this.openLetter();
   }
 
+  /** Останні слова, а за ними картка: провідниця справжня. */
+  private async sayGoodbye(): Promise<void> {
+    await this.say(FINALE_WORDS.farewell);
+    this.showMemory(this.content.guidePhoto);
+  }
+
   private openLetter(): void {
     this.hud.clearHint();
     this.setMode('letter');
@@ -910,6 +929,66 @@ export class Game {
   private restart(): void {
     this.save({ ...EMPTY_PROGRESS, sound: this.progress.sound });
     void clearOwnFrame().then(() => window.location.reload());
+  }
+
+  /** Чи тут уже були: тоді провідниця не зустрічає вдруге. */
+  private get known(): boolean {
+    const { briefed, memories } = this.progress;
+    return briefed.includes(this.place.id) || this.place.targets.some((id) => memories.includes(id));
+  }
+
+  /** Нове місце: вона чекає віддалік, а з першими словами біжить під ноги. */
+  private awaitArrival(): void {
+    const next = this.route(this.point.id)?.next ?? this.location.points.find(({ id }) => this.point.links.includes(id));
+    if (next) this.location.guideTo(next.at, true);
+  }
+
+  /** Поки справа триває, вона підказує. Коли все зроблено, її можна чухати. */
+  private touchGuide(): void {
+    if (this.mode !== 'explore') return;
+    if (this.place === FINALE && this.progress.letter) {
+      this.showMemory(this.content.guidePhoto);
+      return;
+    }
+    if (this.now.kind !== 'done' || this.target() !== null) {
+      this.hint(true);
+      return;
+    }
+    this.idle = 0;
+    this.location.guide.lie('belly');
+    this.hud.hint(OFF_DUTY.belly[this.petted % OFF_DUTY.belly.length]!, 8);
+    this.petted += 1;
+  }
+
+  /** Довго ніхто нічого не торкається: засинає. Дотик будить. */
+  private stepSleep(dt: number): void {
+    const { guide } = this.location;
+    if (this.mode !== 'explore') {
+      this.still = 0;
+      return;
+    }
+    this.still += dt;
+    if (!guide.asleep) {
+      if (this.still < SLEEP_SECONDS) return;
+      guide.lie('sleep');
+      if (!guide.asleep) return;
+      this.untilSnore = 1.2;
+      this.hud.hint(OFF_DUTY.snore, 9);
+    }
+    this.untilSnore -= dt;
+    if (this.untilSnore > 0) return;
+    this.untilSnore = (Math.PI * 2) / SNORE_PACE;
+    this.sound.snore();
+  }
+
+  private stir(): void {
+    this.still = 0;
+    if (!this.stage?.guide.asleep) return;
+    this.stage.guide.rise();
+    this.stage.guide.joy = 0.6;
+    this.idle = 0;
+    this.hud.hint(OFF_DUTY.awake[this.naps % OFF_DUTY.awake.length]!, 6);
+    this.naps += 1;
   }
 
   /** `asked` — спитали самі; без цього провідниця лише повторює завдання, а не видає місце. */
@@ -976,10 +1055,16 @@ export class Game {
   }
 
   /** Погляд на провідницю: вона вгорі кадру, під нею стає картка з її словами. */
-  private lookAtGuide(): LookState {
-    const { x, z } = this.guideAt(this.point);
+  private lookAtGuide({ x, z } = this.guideAt(this.point)): LookState {
     const { yaw, pitch } = aim(this.eye, { x, y: 0.65, z });
     return createLook(yaw, pitch - 0.16);
+  }
+
+  /** Під самі ноги, на тій самій лінії погляду, що й звичне її місце. */
+  private atFeet(): { readonly x: number; readonly z: number } {
+    const { x, z } = this.guideAt(this.point);
+    const near = Math.min(1, FEET / Math.hypot(x - this.eye.x, z - this.eye.z));
+    return { x: this.eye.x + (x - this.eye.x) * near, z: this.eye.z + (z - this.eye.z) * near };
   }
 
   private guideAt(point: Viewpoint): { readonly x: number; readonly z: number } {
@@ -1103,6 +1188,7 @@ export class Game {
     this.sound.setLife(Math.max(life, this.location.glow?.() ?? 0, this.mode === 'camera' ? 0.85 : 0, this.mode === 'print' ? 0.55 : 0));
     this.sound.update(this.location.night);
     this.stepHud(dt);
+    this.stepSleep(dt);
     // Лист — лише коли колесо вже розгорілось; після перезавантаження він теж дочекається.
     if (this.place === FINALE && this.mode === 'explore' && !this.progress.letter && this.location.glow?.() === 1) void this.giveLetter();
   }
@@ -1183,7 +1269,7 @@ export class Game {
     if (this.mode === 'explore') this.placeHotspots();
     if (this.mode === 'explore' || this.mode === 'camera') {
       this.idle += dt;
-      if (this.idle > IDLE_SECONDS && this.now.kind !== 'done') this.hint();
+      if (this.idle > IDLE_SECONDS && !this.location.guide.asleep && this.now.kind !== 'done') this.hint();
     }
   }
 

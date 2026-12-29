@@ -170,6 +170,7 @@ function buildKvartyra(materials: WorldMaterials, pack: Pack<FlatHeader>, guide:
     awaken() {
       stage.dog.joy = 1;
     },
+    guide: stage.dog,
     guideTo(place, instant) {
       const { x, z } = stage.dog.position;
       stage.dog.goTo(place.x, place.z, instant, instant ? [] : doorways({ x, z }, place));

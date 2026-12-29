@@ -106,6 +106,7 @@ function buildNoha(materials: WorldMaterials, pack: Pack<FootHeader>, guide: Pac
       stage.dog.joy = 1;
     },
     // Середина коридору вільна: дорога між будь-якими двома місцями — пряма.
+    guide: stage.dog,
     guideTo: (place, instant) => stage.dog.goTo(place.x, place.z, instant, []),
     leave: (sheets) => stage.leave(sheets),
     setMist: (share) => stage.setMist(share),

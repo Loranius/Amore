@@ -1,5 +1,6 @@
 // Що пульт знає про сховище: чого бракує і де зараз гра. Чисті функції.
 import { CASES } from '../content/cases';
+import { GUIDE_PHOTO } from '../content/source';
 import { CAPTION_ONLY, FRAME_STAGE, type Desk, type Stage } from '../content/vault';
 import { isClosed } from '../core/journey';
 import { parseProgress } from '../core/save';
@@ -27,6 +28,7 @@ export const SLOTS: readonly Slot[] = Object.entries(FRAME_STAGE).map(([id, stag
   const place = PLACES.find(({ targets }) => targets.includes(id));
   if (place) return { id, stage, title: CASES[place.id].findings[id]!.title, where: CASES[place.id].place };
   if (id === 'own-frame') return { id, stage, title: 'Її власний кадр', where: 'Фото додається в грі, тут лише підпис' };
+  if (id === GUIDE_PHOTO) return { id, stage, title: 'Справжня провідниця', where: 'Фінал: картка після її прощання' };
   if (id === 'word-praise') return { id, stage, title: 'Фраза під портретами', where: 'Вона під кожним портретом місяця на КПП. Коротко, без імені' };
   if (id === 'word-date') return { id, stage, title: 'Дата двох', where: 'Код шухляди у квартирі. Чотири цифри: день і місяць, з якого ви разом' };
   if (id.startsWith('kin-')) return { id, stage, title: `Рідні ${id.replace('kin-', '')}`, where: 'Стенд на КПП: її рідні, краще на давніх фото. У підписі лише хто це: мама, брати, сестра, дідусь чи бабуся. Хто саме на цьому місці, вже вписано' };
