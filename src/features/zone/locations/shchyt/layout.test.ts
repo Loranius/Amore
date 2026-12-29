@@ -110,7 +110,7 @@ describe('справа про пульт', () => {
 
 describe('щит — той самий у двох часах', () => {
   it('пульти й панелі на місці: у видошукачі нічого не стрибає', () => {
-    const spots = [onArc(-33, 13.9, 0), onArc(0, 13.9, 0), onArc(30, 13.9, 0), onArc(-30, 10, 0), onArc(0, 9.75, 0), onArc(30, 9.5, 0)];
+    const spots = [...[-33, 0, 30].map((angle) => onArc(angle, places.arc.r - 0.1, 0)), onArc(-30, 14.2, 0), onArc(0, 13.95, 0), onArc(30, 13.7, 0)];
     const [now, then] = EPOCHS.map((epoch) => clearance(hall[epoch], 0.7, 2));
     for (const at of spots) expect([now!(at), then!(at)].every((d) => d < 0.2), `${at.x.toFixed(1)}, ${at.z.toFixed(1)}`).toBe(true);
   });

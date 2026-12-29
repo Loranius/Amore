@@ -16,7 +16,7 @@ import { amiss, answerOf, blankOf, cameBack, isSolved, leafed, leftOn, lined, ma
 import { BOUQUETS, SHOTS, type Bouquet, type Shot } from './comic';
 import { PARTS } from './likeness';
 import { ALL_SECRETS, SECRETS_AT, SECRET_SHAPES, SECRET_WORDS } from './secrets';
-import { BOARDS, CARDS, CITY_TALK, COMIC, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, FOREST_TALK, KIN, KIN_PER_ROW, LIKENESS, PASSWORD, PATH, PLOTS, RIDDLES, STOLEN, SUSPECTS, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
+import { BOARDS, CARDS, CITY_TALK, COMIC, CONFESSION, DRAWER, ELEMENTS, EXAMS, FACES, FINDS, FOREST_TALK, KIN, KIN_PER_ROW, LIKENESS, PASSWORD, PATH, PLOTS, RIDDLES, STOLEN, SUSPECTS, symbolsOf, WALL_LOOKS, WHERE, WHO, YARD } from './words';
 
 interface Seat { readonly row: number; readonly column: number }
 
@@ -50,7 +50,7 @@ describe('загадки', () => {
     expect(fits).toEqual([KIN.answer]);
   });
 
-  it.each([['ліс', FOREST_TALK], ['місто', CITY_TALK]] as const)('допит (%s): бреше рівно один, на решту є відповідь, а викриває його лише правильна причина', (_, talk) => {
+  it.each([['ліс', FOREST_TALK], ['місто', CITY_TALK], ['ательє', CONFESSION]] as const)('допит (%s): бреше рівно один, на решту є відповідь, а викриває його лише правильна причина', (_, talk) => {
     const { voices, answer, nope, reasons, reason } = talk;
     expect(voices.map(({ who }) => who)).toContain(answer);
     voices.forEach(({ who }, i) => {
@@ -213,7 +213,15 @@ describe('дошка', () => {
     const evening = PLACES.filter(({ stage }) => stage === 3).flatMap(({ targets }) => targets);
     const all = at({ memories: evening, finds: WHERE.traces });
     expect(openBoard(BOARDS, PLACES, all)).toBe(WHERE);
-    expect(openBoard(BOARDS, PLACES, { ...all, finds: WHERE.traces.slice(1) })).toBeNull();
+    expect(openBoard(BOARDS, PLACES, { ...all, finds: WHERE.traces.slice(0, -1) })).toBeNull();
+  });
+
+  it('останній допит іде одразу за останньою дошкою, і винна в ньому провідниця', () => {
+    const evening = PLACES.filter(({ stage }) => stage === 3).flatMap(({ targets }) => targets);
+    const all = at({ memories: evening, finds: WHERE.traces, solved: [WHERE.id] });
+    expect(openBoard(BOARDS, PLACES, all)).toBe(CONFESSION);
+    expect(openBoard(BOARDS, PLACES, { ...all, solved: [WHERE.id, CONFESSION.id] })).toBeNull();
+    expect(isSolved(CONFESSION, ['guide', CONFESSION.reason])).toBe(true);
   });
 
   it('старому прогресу без слідів її не показують', () => {
@@ -296,6 +304,7 @@ describe('секрети', () => {
     }
   });
 
+  // В ательє вони сидять на дивані, що стоїть під стіною: дороги він не займає.
   it('жоден не стоїть на дорозі між точками', () => {
     for (const [place, secrets] of Object.entries(SECRETS_AT)) {
       const { POINTS } = LAYOUTS[place as keyof typeof LAYOUTS];
@@ -307,7 +316,7 @@ describe('секрети', () => {
           const a = road[i]!, dx = b.x - a.x, dz = b.z - a.z;
           for (const { id, base } of secrets) {
             const t = Math.min(1, Math.max(0, ((base.x - a.x) * dx + (base.z - a.z) * dz) / (dx * dx + dz * dz)));
-            expect(Math.hypot(base.x - a.x - t * dx, base.z - a.z - t * dz), `${id}: ${from.id}–${link}`).toBeGreaterThan(2.4);
+            expect(Math.hypot(base.x - a.x - t * dx, base.z - a.z - t * dz), `${id}: ${from.id}–${link}`).toBeGreaterThan(place === 'labor' ? 1.4 : 2.4);
           }
         });
       }

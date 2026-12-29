@@ -4,6 +4,7 @@
 // `tools/zone_assets/shchyt.py`.
 import { loadPack, type Pack } from '../../render/assets';
 import type { Epoch, Textured, WorldMaterials } from '../../render/world';
+import { SECRETS_AT } from '../../story/secrets';
 import { loadDog } from '../dog';
 import veneerUrl from '../kvartyra/assets/veneer.webp?url';
 import ceilingUrl from '../lazurnyi/assets/ceiling2.webp?url';
@@ -11,6 +12,9 @@ import { paperFonts } from '../papers';
 import { spot } from '../plan';
 import concreteUrl from '../pripyat/assets/concrete.webp?url';
 import skyUrl from '../pripyat/assets/sky.webp?url';
+import eggsUrl from '../secrets/assets/board.bin?url';
+import { android } from '../secrets/board';
+import type { Sculpted } from '../secrets/model';
 import { EPOCHS, FLAT, loadTextures, paper, Stage, tally } from '../stage';
 import type { FrameState, LocationLoader, ZoneLocation } from '../types';
 import bareUrl from './assets/bare.webp?url';
@@ -57,14 +61,14 @@ export interface BoardHeader {
 }
 
 export const loadShchyt: LocationLoader = async (onProgress) => {
-  const counted = tally(Object.keys(FILES).length + 3, onProgress);
-  const [pack, guide, , textures] = await Promise.all([
-    counted(loadPack<BoardHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
+  const counted = tally(Object.keys(FILES).length + 4, onProgress);
+  const [pack, guide, , sculpted, textures] = await Promise.all([
+    counted(loadPack<BoardHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), counted(loadPack<Sculpted['header']>(eggsUrl)), loadTextures(FILES, counted),
   ]);
-  return (materials) => buildShchyt(materials, pack, guide, textures);
+  return (materials) => buildShchyt(materials, pack, guide, sculpted, textures);
 };
 
-function buildShchyt(materials: WorldMaterials, pack: Pack<BoardHeader>, guide: Pack, textures: Awaited<ReturnType<typeof loadTextures<typeof FILES>>>): ZoneLocation {
+function buildShchyt(materials: WorldMaterials, pack: Pack<BoardHeader>, guide: Pack, sculpted: Sculpted, textures: Awaited<ReturnType<typeof loadTextures<typeof FILES>>>): ZoneLocation {
   const words = { order: orderTexture(), journal: journalTexture(), remote: label('НІЖНО', '#f4ead2', '#b8325c') };
   const stage = new Stage(materials, TARGETS, guide, [...Object.values(textures), ...Object.values(words)]);
   const { white } = stage;
@@ -89,6 +93,7 @@ function buildShchyt(materials: WorldMaterials, pack: Pack<BoardHeader>, guide: 
   stage.add(paper(0.118, 0.05, { x, y, z }, [0, yaw, 0]), materials.textured({ map: words.remote, flat: true }));
 
   stage.air(textures.sky, POINTS, [], true);
+  stage.hide(SECRETS_AT.shchyt!, { 'shc-robot': (at, yaw) => android(stage, sculpted, at, yaw) });
 
   return {
     id: 'shchyt',
@@ -98,6 +103,7 @@ function buildShchyt(materials: WorldMaterials, pack: Pack<BoardHeader>, guide: 
     textures: stage.textures,
     update: (frame: FrameState) => stage.update(frame),
     pose: (lens) => stage.pose(lens),
+    keep: (secret, thunder) => stage.keep(secret, thunder),
     rehearse: (compile) => stage.rehearse(compile),
     awaken() {
       stage.dog.joy = 1;

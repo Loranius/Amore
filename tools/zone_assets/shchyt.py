@@ -25,7 +25,7 @@ from textures_shchyt import A as SHEET, GEAR  # noqa: E402
 OUT = Path(sys.argv[1]); HERE = Path(__file__).parent; EPOCH = sys.argv[-1] if sys.argv[-1] in ('now', 'then') else 'now'; NEW = EPOCH == 'then'
 PLACES = json.loads((HERE / '../../src/features/zone/locations/shchyt/places.json').read_text())
 SIZES.update(bare=4, marble=3, steel=2, slab=4, white=1, ceiling=3, veneer=2, gear=1, screen=1, channels=1, selsyn=1)
-X0, Y0, X1, Y1 = PLACES['hall']; TOP = PLACES['ceiling'][EPOCH]; ARC = PLACES['arc']; R0 = ARC['r']; CREASE = ARC['crease']; LEAN = math.radians(ARC['lean']); SLOPE = ARC['slope']; DESK = PLACES['desk']; COLUMNS = PLACES['columns']; HALF, DEEP = PLACES['column']
+X0, Y0, X1, Y1 = PLACES['hall']; TOP = PLACES['ceiling'][EPOCH]; PLATES = PLACES['plates']; ARC = PLACES['arc']; R0 = ARC['r']; CREASE = ARC['crease']; LEAN = math.radians(ARC['lean']); SLOPE = ARC['slope']; DESK = PLACES['desk']; COLUMNS = PLACES['columns']; HALF, DEEP = PLACES['column']; BOARD, DISC, MIDST = PLACES['board']
 WORLD = Frame((0, 0), (1, 0)); BACK, FRONT, LEFT, RIGHT = Frame((X1, Y0), (-1, 0)), Frame((X0, Y1), (1, 0)), Frame((X0, Y0), (0, 1)), Frame((X1, Y1), (0, -1))
 PANEL = (.31, .335, .30) if NEW else (1.0, 1.0, .98); BODY = (.255, .305, .355) if NEW else (.80, .98, 1.18); FACE = (.31, .345, .34) if NEW else (.94, .97, .95); SHELL = 'white' if NEW else 'steel'; DARK = (.10, .105, .10) if NEW else (.13, .11, .085); STEEL = (.66, .68, .70); RUST = (.26, .15, .10)
 R = np.random.default_rng(61 if NEW else 60)
@@ -71,23 +71,25 @@ def wall(k):
         seam(k, f, -w, .1, CREASE); seam(k, g, -w, 0, SLOPE); k.quad(f, -w, w, CREASE - .006, CREASE + .004, -.002, 'paint', DARK)
         # Верх: світлові табло мнемосхеми.
         kind = r.random()
-        if kind < .52: device(k, g, f'mimic{r.integers(4)}', 0, .20, .53, 1.10, .03, 'screen', .02)
-        elif kind < .76: device(k, g, f'slim{r.integers(2)}', -.14, .20, .27, 1.10, .03, 'screen', .02); device(k, g, f'slim{r.integers(2)}', .15, .20, .27, 1.10, .03, 'screen', .02) if r.random() < .6 else None
-        elif kind < .92: device(k, g, 'small', 0, .45, .50, .68, .03, 'screen', .05)
+        if kind < .58: device(k, g, f'mimic{r.integers(4)}', 0, .56, .56, 1.20, .03, 'screen', .02)
+        elif kind < .80: device(k, g, f'slim{r.integers(2)}', -.145, .56, .27, 1.20, .03, 'screen', .02); device(k, g, f'slim{r.integers(2)}', .145, .56, .27, 1.20, .03, 'screen', .02) if r.random() < .7 else None
+        elif kind < .94: device(k, g, 'small', 0, .82, .54, .74, .03, 'screen', .05)
+        # Під табло — ряд сигналів, як на фото третього.
+        if r.random() < .8: device(k, g, ('lamps', 'strip', 'lamps')[r.integers(3)], 0, .22, .50, .19, .02, 'screen', .05)
         # Низ: сигнали, самописці, прилади.
-        if i == 1: device(k, f, 'tv', 0, 1.42, .44, .44, .05, 'screen', 0); device(k, f, 'twin0', 0, .98, .30, .30, .03, gone=.4); continue
-        if i == 11: device(k, f, 'strip', 0, 1.96, .44, .16, .02, 'screen')
-        elif r.random() < .86: device(k, f, f'alarm{r.integers(3)}', 0, 1.93, .42, .27, .02, 'screen', .03)
-        kind = r.random(); z = 1.44
+        if i == 1: device(k, f, 'tv', 0, 1.56, .46, .46, .05, 'screen', 0); device(k, f, 'twin0', 0, 1.06, .30, .30, .03, gone=.4); continue
+        if i == 11: device(k, f, 'strip', 0, 2.24, .44, .16, .02, 'screen')
+        elif r.random() < .86: device(k, f, f'alarm{r.integers(3)}', 0, 2.18, .44, .29, .02, 'screen', .03)
+        kind = r.random(); z = 1.62
         if kind < .42: [device(k, f, f'rec{r.integers(3)}', a, z, .165, .37, .05, gone=.34) for a in ((-.185, 0, .185) if r.random() < .5 else (-.12, .12))]
         elif kind < .74: device(k, f, f'twin{r.integers(2)}', -.11, z + .03, .31, .31, .03, gone=.2); device(k, f, f'rec{r.integers(3)}', .17, z, .165, .37, .05, gone=.34)
         elif kind < .92: device(k, f, 'strip', 0, z + .22, .46, .15, .02, 'screen', .1); device(k, f, f'twin{r.integers(2)}', 0, z - .12, .30, .30, .03, gone=.25)
-        kind = r.random(); z = 1.0
+        kind = r.random(); z = 1.10
         if kind < .45: [device(k, f, f'rec{r.integers(3)}', a, z, .15, .33, .05, gone=.3) for a in (-.17, 0, .17)]
         elif kind < .8: [device(k, f, 'dial', a, y, .15, .15, .03, gone=.3) for a in (-.18, 0, .18) for y in (z, z + .18)]
-        k.quad(f, -.23, .23, .22, .226, -.002, 'paint', DARK); k.quad(f, -.23, .23, .80, .806, -.002, 'paint', DARK); k.box(f, .17, .20, -.02, 0, .50, .56, 'paint', DARK, skip='k')
+        k.quad(f, -.23, .23, .22, .226, -.002, 'paint', DARK); k.quad(f, -.23, .23, .88, .886, -.002, 'paint', DARK); k.box(f, .17, .20, -.02, 0, .50, .56, 'paint', DARK, skip='k')
     # Годинник на панелі, як на третьому щиті.
-    f = arc(PLACES['clock'], R0 - .012); u0, v0, u1, v1 = spot('clock'); g = Tilt(f, 0, CREASE, LEAN); P = [(math.cos(t), math.sin(t)) for t in np.linspace(0, math.tau, 25)[:-1]]; s = .17; m = .62
+    f = arc(PLACES['clock'], R0 - .012); u0, v0, u1, v1 = spot('clock'); g = Tilt(f, 0, CREASE, LEAN); P = [(math.cos(t), math.sin(t)) for t in np.linspace(0, math.tau, 25)[:-1]]; s = .21; m = .90
     for (a, b), (c, e) in zip(P, P[1:] + P[:1]): k.face([g(c * s, -.06, m + e * s), g(a * s, -.06, m + b * s), g(a * s, .01, m + b * s), g(c * s, .01, m + e * s)], 'paint', DARK)
     k.face([g(a * s, -.06, m + b * s) for a, b in P], 'gear', 1.0, uv=[((u0 + u1) / 2 + a * (u1 - u0) / 2, (v0 + v1) / 2 + b * (v1 - v0) / 2) for a, b in P])
 
@@ -95,26 +97,26 @@ def wall(k):
 def boards(k):
     """Два великі круги ліворуч: сельсини й мнемотабло каналів."""
     for name, (a0, a1) in (('selsyn', PLACES['selsyn']), ('channels', PLACES['map'])):
-        f = arc((a0 + a1) / 2, R0); w = R0 * math.tan(rad((a1 - a0) / 2)); g = Tilt(f, 0, 3.22, rad(38)); t = np.array(PANEL); s = 1.30; z = 1.86
+        f = arc((a0 + a1) / 2, R0); w = R0 * math.tan(rad((a1 - a0) / 2)); g = Tilt(f, 0, BOARD, rad(38)); t = np.array(PANEL); s = DISC; z = MIDST
         k.quad(f, -w, w, .10, .5, 0, SHELL, t); k.quad(f, -w, w, 0, .10, .02, 'paint', DARK); board = (.60, .57, .44) if NEW else (.98, .94, .80)
         # Поле довкола круга — тієї ж фарби, що й тло самої картинки.
-        for u0, u1, z0, z1 in ((-w, -s, .5, 3.22), (s, w, .5, 3.22), (-s, s, .5, z - s), (-s, s, z + s, 3.22)): k.quad(f, u0, u1, z0, z1, 0, SHELL, board)
-        k.face([f(-s, 0, z - s), f(s, 0, z - s), f(s, 0, z + s), f(-s, 0, z + s)], name, 1.0, uv=[(0, 0), (.9999, 0), (.9999, .9999), (0, .9999)]); k.face([g(-w, 0, 0), g(w, 0, 0), g(w * .985, 0, .34), g(-w * .985, 0, .34)], SHELL, t); seam(k, f, -w, .1, 3.22)
+        for u0, u1, z0, z1 in ((-w, -s, .5, BOARD), (s, w, .5, BOARD), (-s, s, .5, z - s), (-s, s, z + s, BOARD)): k.quad(f, u0, u1, z0, z1, 0, SHELL, board)
+        k.face([f(-s, 0, z - s), f(s, 0, z - s), f(s, 0, z + s), f(-s, 0, z + s)], name, 1.0, uv=[(0, 0), (.9999, 0), (.9999, .9999), (0, .9999)]); k.face([g(-w, 0, 0), g(w, 0, 0), g(w * .985, 0, .34), g(-w * .985, 0, .34)], SHELL, t); seam(k, f, -w, .1, BOARD)
         for i in range(1, 6): a = -w + 2 * w * i / 6; k.quad(g, a - .004, a + .004, 0, .34, -.002, 'paint', DARK)
     # Торець похилого верху сусідніх панелей.
     f = arc(PLACES['map'][1], R0); g = Tilt(f, 0, CREASE, LEAN); p = [f(0, 0, CREASE), g(0, 0, SLOPE), f(0, 0, CREASE + SLOPE * math.cos(LEAN))]; k.face(p, SHELL, np.array(PANEL) * .8); k.face(p[::-1], SHELL, np.array(PANEL) * .8)
     for angle, side in ((ARC['from'], -1), (ARC['to'], 1)):  # від дуги до торця зали
-        p = np.array(arc(angle, R0)(0, 0, 0)); q = np.array((X0 if side < 0 else X1, p[1] - .1, 0)); u, v = (q, p) if side < 0 else (p, q); up = np.array((0, 0, 3.5)); k.face([u, v, v + up, u + up], SHELL, np.array(PANEL) * .9)
+        p = np.array(arc(angle, R0)(0, 0, 0)); q = np.array((X0 if side < 0 else X1, p[1] - .1, 0)); u, v = (q, p) if side < 0 else (p, q); up = np.array((0, 0, BOARD + .3)); k.face([u, v, v + up, u + up], SHELL, np.array(PANEL) * .9)
 
 
 # ── Пульти ────────────────────────────────────────────────
 def consoles(k):
     zf, zb, deep, top, slope, crown = (DESK[n] for n in ('front', 'back', 'deep', 'top', 'slope', 'crown')); r = np.random.default_rng(12)
-    plates = (('keys0', 'field', 'keys1', 'keys0'), ('keys1', 'keys0', '', 'keys1'), ('keys0', 'keys1', '', 'keys0')); pitch = -math.atan2(deep, zb - zf); lay = -math.atan2(slope, top - zb); L, S = math.hypot(deep, zb - zf), math.hypot(slope, top - zb)
+    plates = (('keys0', 'field', 'keys1', 'keys0', 'field', 'keys1'), ('keys1', 'keys0', 'keys1', '', 'keys0', 'keys1'), ('keys0', 'keys1', 'keys0', '', 'keys1', 'keys0')); pitch = -math.atan2(deep, zb - zf); lay = -math.atan2(slope, top - zb); L, S = math.hypot(deep, zb - zf), math.hypot(slope, top - zb)
     for c, (a0, a1, F) in enumerate(PLACES['consoles']):
-        n = len(plates[c]); step = (a1 - a0) / n; w = lambda q: q * math.tan(rad(step / 2)); B = F + deep + slope + crown
+        n = PLATES; step = (a1 - a0) / n; w = lambda q: q * math.tan(rad(step / 2)); B = F + deep + slope + crown
         for i, plate in enumerate(plates[c]):
-            f = arc(a0 + step * (i + .5)); t = r.uniform(.95, 1.05); body, face = np.array(BODY) * t, np.array(FACE) * t; open_ = not NEW and (c, i) in ((0, 1), (1, 3))
+            f = arc(a0 + step * (i + .5)); t = r.uniform(.95, 1.05); body, face = np.array(BODY) * t, np.array(FACE) * t; open_ = not NEW and (c, i) in ((0, 1), (1, 1), (1, 5), (2, 4))
             strip = lambda p, q, m, tint: k.face([f(-w(p[0]), *p), f(w(p[0]), *p), f(w(q[0]), *q), f(-w(q[0]), *q)], m, tint)
             strip((F, zf - .08), (F, zf), 'paint', np.array(BODY) * .55); strip((F, zf), (F + deep, zb), SHELL, body if NEW else np.array((.60, .63, .62)) * t); strip((F + deep, zb), (F + deep + slope, top), SHELL, face); strip((F + deep + slope, top), (B, top), SHELL, body * .92); k.face([f(w(B), B, 0), f(-w(B), B, 0), f(-w(B), B, top), f(w(B), B, top)], SHELL, body * .8); strip((F + .6, zf - .02), (F, zf - .08), 'paint', np.array(BODY) * .3)
             if open_:
@@ -132,15 +134,15 @@ def consoles(k):
                         a, q = -.47 + .94 * (u + .5) / 8, .27 + .58 * (1 - (v + .72) / 4); turn = r.integers(3)
                         if not NEW and R.random() < .32: continue
                         e, h = (.011, .030) if turn else (.030, .011); k.box(d, a - e, a + e, -.045, 0, q - h, q + h, 'paint', (.045, .045, .05) if NEW else (.13, .115, .09), skip='k')
-            if NEW and (c, i) in ((0, 2), (1, 0), (2, 1)): phone(k, d, -.24); print_(k, d, 'pad', .02, .03, .13, .21, -.012); print_(k, d, 'pad', .19, .03, .13, .21, -.012)
-            if NEW and (c, i) in ((0, 0), (1, 3), (2, 3)): q = Tilt(f, F, zf + .004, pitch); k.quad(q, -.16, .06, .02, .25, -.004, 'paint', (.92, .90, .82)); k.quad(q, .08, .29, .03, .25, -.005, 'paint', (.86, .84, .74)); k.box(q, -.02, -.01, -.012, -.004, .05, .19, 'paint', (.10, .22, .52))
+            if NEW and (c, i) in ((0, 2), (1, 0), (1, 5), (2, 1)): phone(k, d, -.24); print_(k, d, 'pad', .02, .03, .13, .21, -.012); print_(k, d, 'pad', .19, .03, .13, .21, -.012)
+            if NEW and (c, i) in ((0, 0), (0, 5), (1, 4), (2, 2)): q = Tilt(f, F, zf + .004, pitch); k.quad(q, -.16, .06, .02, .25, -.004, 'paint', (.92, .90, .82)); k.quad(q, .08, .29, .03, .25, -.005, 'paint', (.86, .84, .74)); k.box(q, -.02, -.01, -.012, -.004, .05, .19, 'paint', (.10, .22, .52))
         for a, side in ((a0, -1), (a1, 1)):  # торці сині, як на обох фото
             f = arc(a - side * step / 2); blue = (.26, .42, .58) if NEW else (.72, 1.0, 1.32); low = zf - .02
             # Три опуклі куски: увігнутий контур `arrays` розрізав би віялом повз форму. Лицем — назовні.
             for ring in ([(B, 0), (B, low), (F + .55, low), (F + .55, 0)], [(B, low), (B, top), (F + deep + slope, top), (F + deep, zb), (F + deep, low)], [(F, zf - .08), (F + deep, low), (F + deep, zb), (F, zf)]):
                 p = [f(side * w(q), q, z) for q, z in ring]; n = np.cross(p[1] - p[0], p[2] - p[0]); k.face(p if (n @ f.a) * side > 0 else p[::-1], SHELL, blue)
     if not NEW:  # порох і крихти штукатурки на стільницях
-        for _ in range(170): c = r.integers(3); a0, a1, F = PLACES['consoles'][c]; f = arc(r.uniform(a0 + .5, a1 - .5)); q = r.uniform(.05, .85); s = r.uniform(.01, .035); k.rock(f(0, F + q, zf + (zb - zf) * q / deep + s * .3), (s, s * .8, s * .5), 'slab', r.uniform(.6, 1.0))
+        for _ in range(240): c = r.integers(3); a0, a1, F = PLACES['consoles'][c]; f = arc(r.uniform(a0 + .5, a1 - .5)); q = r.uniform(.05, .85); s = r.uniform(.01, .035); k.rock(f(0, F + q, zf + (zb - zf) * q / deep + s * .3), (s, s * .8, s * .5), 'slab', r.uniform(.6, 1.0))
 
 
 def phone(k, d, a):
@@ -172,28 +174,44 @@ def ceiling(k):
     n, m = 6, 3; W, D = X1 - X0, Y1 - Y0
     for i in range(n):
         for j in range(m): x0, x1, y0, y1 = X0 + W * i / n, X0 + W * (i + 1) / n, Y0 + D * j / m, Y0 + D * (j + 1) / m; k.face([(x0, y1, TOP), (x1, y1, TOP), (x1, y0, TOP), (x0, y0, TOP)], 'ceiling')
-    n = 30; step = (ARC['to'] - ARC['from'] + 34) / n; low = 3.6; band = (.80, .80, .75)
+    n = 30; step = (ARC['to'] - ARC['from'] + 34) / n; low = 4.3; band = (.80, .80, .75)
     for i in range(n):
-        a = ARC['from'] - 17 + step * (i + .5); f = arc(a); w = lambda q: q * math.tan(rad(step / 2)); r0, r1 = 12.3, 14.4; clip = lambda p: (min(max(p[0], X0), X1), p[1], p[2])
+        a = ARC['from'] - 17 + step * (i + .5); f = arc(a); w = lambda q: q * math.tan(rad(step / 2)); r0, r1 = R0 - 1.7, R0 + .4; clip = lambda p: (min(max(p[0], X0), X1), p[1], p[2])
         k.face([clip(f(-w(r0), r0, low)), clip(f(w(r0), r0, low)), clip(f(w(r0), r0, TOP)), clip(f(-w(r0), r0, TOP))], 'white', band); k.face([clip(f(-w(r1), r1, low)), clip(f(w(r1), r1, low)), clip(f(w(r0), r0, low)), clip(f(-w(r0), r0, low))], 'white', np.array(band) * .94)
+    glade(k)
     for x, y in LAMPS: k.poly([(x - .58, y - .28, TOP - .012), (x + .58, y - .28, TOP - .012), (x + .58, y + .28, TOP - .012), (x - .58, y + .28, TOP - .012)], 'paint', up=False, tint=(1, 1, .96), glow=.85); [k.box(WORLD, x + u - .02, x + u + .02, y - .3, y + .3, TOP - .03, TOP, 'paint', (.7, .7, .68), skip='t') for u in (-.6, 0, .6)]
 
 
-LAMPS = [(x, y) for x in (-8.4, -5.4, -2.4, .6, 3.6, 6.6, 9.4) for y in (5.6, 8.2, 10.6) if math.hypot(x, y) < 11.7]
+def glade(k):
+    """Світна стеля третього щита: матові шибки в білій решітці, розгорнуті віялом уздовж пультів."""
+    r0, r1, half, n, m = GLADE; w = lambda q, a: arc(a, q)(0, 0, 0)[:2]; at = lambda q, a, z: (*w(q, a), z); A = np.linspace(-half, half, n + 1); Q = np.linspace(r0, r1, m + 1)
+    for a, b in zip(A, A[1:]):
+        for q, p in zip(Q, Q[1:]): k.poly([at(q, a, TOP - .02), at(q, b, TOP - .02), at(p, b, TOP - .02), at(p, a, TOP - .02)], 'paint', up=False, tint=(.93, 1.0, .93), glow=.72)
+    rib = lambda f, a0, a1, d0, d1, deep: k.box(f, a0, a1, d0, d1, TOP - deep, TOP, 'paint', (.74, .75, .71), skip='t')
+    for a in A: rib(arc(a), -.02, .02, r0, r1, .07)
+    for i, q in enumerate(Q):
+        e = i in (0, m)
+        for a, b in zip(A, A[1:]): h = q * math.tan(rad((b - a) / 2)); rib(arc((a + b) / 2), -h, h, q - (.07 if e else .02), q + (.07 if e else .02), .12 if e else .06)
+
+
+GLADE = (8.2, 14.6, 42, 14, 5)
+LAMPS = [(x, y) for x in (-12.6, -9.8, -7.0, -4.2, -1.4, 1.4, 4.2, 7.0, 9.8, 12.6) for y in (4.6, 6.4) if math.hypot(x, y) < 14 and (math.hypot(x, y) < 7.8 or abs(math.degrees(math.atan2(x, y))) > 45)]
+# Де під світною стелею справді стоять лампи: для запікання.
+TUBES = [(math.sin(rad(a)) * q, math.cos(rad(a)) * q) for q in (9.6, 13.0) for a in range(-36, 37, 12)]
 
 
 def slabs(k):
     """Стеля сьогодні: плити, балки впоперек зали, арматура, на якій висіла підвісна стеля."""
-    xs = [X0, -6.9, -2.3, 2.3, 6.9, X1]; D = Y1 - Y0; t = lambda: np.array((.95, .92, .84)) * R.uniform(.82, 1.02)
+    xs = [X0, -9.0, -3.0, 3.0, 9.0, X1]; D = Y1 - Y0; t = lambda: np.array((.95, .92, .84)) * R.uniform(.82, 1.02)
     for x0, x1 in zip(xs, xs[1:]):
         for j in range(3): y0, y1 = Y0 + D * j / 3, Y0 + D * (j + 1) / 3; k.face([(x0, y1, TOP), (x1, y1, TOP), (x1, y0, TOP), (x0, y0, TOP)], 'slab', t())
     for x in xs[1:-1]: k.box(WORLD, x - .28, x + .28, Y0, Y1, TOP - .95, TOP, 'slab', t(), skip='tfk'); k.box(WORLD, x - .14, x + .14, Y0 + .4, Y1 - 1.5, TOP - 1.06, TOP - .95, 'paint', (.62, .60, .54), skip='t')
-    for _ in range(64):
+    for _ in range(110):
         x, y = R.uniform(X0 + .5, X1 - .5), R.uniform(Y0 + .4, Y1 - .6); L = R.uniform(.25, .95)
         if min(abs(x - q) for q in xs[1:-1]) < .34: continue
         k.box(WORLD, x - .05, x + .05, y - .05, y + .05, TOP - .03, TOP, 'paint', (.07, .06, .05), skip='t'); k.tube([(x, y, TOP), (x + R.uniform(-.05, .05), y + R.uniform(-.05, .05), TOP - L)], .009, 'paint', 3, RUST, False)
-    for y in (5.2, 9.6): k.tube([(X0, y, TOP - 1.0), (X1, y, TOP - 1.0)], .028, 'paint', 5, (.70, .68, .62), False)
-    for x, y in ((-6.0, 5.2), (1.2, 9.6), (6.0, 5.2)): lathe(k, Frame((x, y), (1, 0)), 0, 0, TOP - 1.17, [(.001, 0), (.05, .02), (.06, .07), (.035, .12), (.03, .16)], 'paint', (.86, .84, .76), 10, .0)
+    for y in (6.2, 12.4): k.tube([(X0, y, TOP - 1.0), (X1, y, TOP - 1.0)], .028, 'paint', 5, (.70, .68, .62), False)
+    for x, y in ((-7.8, 6.2), (1.6, 12.4), (7.8, 6.2)): lathe(k, Frame((x, y), (1, 0)), 0, 0, TOP - 1.17, [(.001, 0), (.05, .02), (.06, .07), (.035, .12), (.03, .16)], 'paint', (.86, .84, .76), 10, .0)
 
 
 def chair(k, x, y, yaw):
@@ -202,32 +220,52 @@ def chair(k, x, y, yaw):
     for i in range(5): a = i / 5 * math.tau; k.tube([q(0, 0, .13), q(math.cos(a) * .28, math.sin(a) * .28, .06)], .018, 'paint', 4, (.16, .16, .17), False)
 
 
+def supervisor(k):
+    """Стіл начальника зміни посеред зали: дерев'яний кутник із шухлядами, похилий пульт і багряний килим під ними."""
+    x, y = PLACES['chief']; wood, edge, steel = (1.0, .86, .72), (.42, .20, .09), (.62, .63, .62); q = Loose((x, y, 0), 0)
+    k.poly([(x - 2.3, y - 1.9, .008), (x + 2.3, y - 1.9, .008), (x + 2.3, y + 1.35, .008), (x - 2.3, y + 1.35, .008)], 'paint', tint=(.30, .045, .06))
+    for s in (-1, 1): k.poly([(x + s * 2.18 - .05, y - 1.8, .010), (x + s * 2.18 + .05, y - 1.8, .010), (x + s * 2.18 + .05, y + 1.25, .010), (x + s * 2.18 - .05, y + 1.25, .010)], 'paint', tint=(.46, .16, .08))
+    def slab(a0, a1, d0, d1, z0, z1, t=1.0): k.box(q, a0, a1, d0, d1, z0, z1, 'veneer', np.array(wood) * t)
+    # Стільниця, приставка ліворуч і тумби з шухлядами.
+    slab(-1.35, 1.35, .10, .95, .72, .77); slab(-1.35, -.62, -1.15, .10, .72, .77, .97); k.box(q, -1.36, 1.36, .945, .955, .715, .775, 'paint', edge); k.box(q, -1.36, 1.36, .095, .10, .715, .775, 'paint', edge)
+    for a0, a1, d0, d1 in ((.80, 1.28, .18, .88), (-1.30, -.70, -1.08, -.35)): slab(a0, a1, d0, d1, .10, .72, .9)
+    for j in range(3): k.box(q, .82, 1.26, .165, .18, .13 + j * .195, .30 + j * .195, 'veneer', np.array(wood) * 1.08); k.box(q, .98, 1.10, .150, .165, .225 + j * .195, .24 + j * .195, 'paint', steel)
+    for j in range(3): k.box(q, -.70, -.685, -1.06, -.37, .13 + j * .195, .30 + j * .195, 'veneer', np.array(wood) * 1.08); k.box(q, -.685, -.67, -.78, -.65, .225 + j * .195, .24 + j * .195, 'paint', steel)
+    for a in (-1.28, 1.28): k.tube([q(a, .88, 0), q(a, .88, .72)], .02, 'paint', 6, steel, False)
+    # Похилий пульт із клавішами, телефони, журнал, лампа.
+    d = Tilt(q, .62, .80, -1.15); k.box(q, -.55, .62, .60, .94, .77, .80, 'paint', (.36, .37, .36), skip='b'); k.quad(d, -.55, .62, 0, .34, -.012, 'paint', (.40, .42, .41)); print_(k, d, 'keys0', -.24, .02, .56, .30, -.016); print_(k, d, 'scales0', .33, .02, .50, .30, -.016, 'screen')
+    k.box(q, -.30, .02, .20, .42, .77, .774, 'paint', (.93, .91, .83), skip='b'); k.box(q, .08, .40, .19, .43, .77, .795, 'paint', (.16, .24, .20), skip='b'); k.box(q, -1.20, -.86, -.92, -.66, .77, .83, 'paint', (.90, .88, .80), skip='b'); k.box(q, -1.17, -.89, -.89, -.69, .83, .845, 'paint', (.30, .31, .32), skip='b')
+    k.tube([q(1.15, .72, .77), q(1.15, .72, 1.10), q(1.02, .60, 1.22)], .012, 'paint', 6, (.12, .12, .13), False); lathe(k, lambda a, dd, z: q(1.0 + a, .58 + dd, z), 0, 0, 1.12, [(.10, 0), (.06, .07), (.02, .10)], 'paint', (.14, .30, .26), 14, .25)
+    chair(k, x - .05, y - .42, 0.12)
+
+
 def furniture(k):
     if NEW:
-        for a, r in ((-31, 9.05), (-9.5, 8.95), (8.5, 8.85), (21, 8.5), (40, 8.5)): t = rad(a); chair(k, math.sin(t) * r, math.cos(t) * r, -t + R.normal(0, .22))
-        # Стіл начальника зміни, шафа й вазон — з фото третього щита.
-        f = Frame((2.9, 4.35), (-1, 0)); k.box(f, 0, 1.6, -.75, 0, .71, .75, 'paint', (.80, .78, .70)); [k.box(f, a, a + .04, -.72, -.03, 0, .71, 'paint', (.10, .10, .11), skip='t') for a in (0, 1.56)]; k.box(f, .04, 1.56, -.06, -.03, .25, .71, 'paint', (.78, .76, .68)); k.box(f, .2, .62, -.5, -.2, .75, .762, 'paint', (.94, .92, .85), skip='b'); k.box(f, .7, 1.0, -.55, -.15, .75, .80, 'paint', (.42, .20, .16), skip='b')
+        for a, r in ((-41, 13.2), (-29, 13.25), (-10.5, 13.0), (8.5, 12.95), (21, 12.7), (40, 12.7)): t = rad(a); chair(k, math.sin(t) * r, math.cos(t) * r, -t + R.normal(0, .22))
+        supervisor(k)
+        # Стіл із вазоном і шафа — з фото третього щита.
+        f = Frame((8.6, 4.35), (-1, 0)); k.box(f, 0, 1.6, -.75, 0, .71, .75, 'paint', (.80, .78, .70)); [k.box(f, a, a + .04, -.72, -.03, 0, .71, 'paint', (.10, .10, .11), skip='t') for a in (0, 1.56)]; k.box(f, .04, 1.56, -.06, -.03, .25, .71, 'paint', (.78, .76, .68)); k.box(f, .2, .62, -.5, -.2, .75, .762, 'paint', (.94, .92, .85), skip='b'); k.box(f, .7, 1.0, -.55, -.15, .75, .80, 'paint', (.42, .20, .16), skip='b')
         g = lambda a, d, z: f(1.3 + a, -.4 + d, z); lathe(k, g, 0, 0, .75, [(.07, 0), (.10, .14), (.085, .14)], 'paint', (.62, .30, .18), 12); r = np.random.default_rng(4)
         for i in range(17):
             a = i * 2.4; L = r.uniform(.2, .38); h = r.uniform(.16, .36); c, s = math.cos(a), math.sin(a); p, q, e = (c * .02, s * .02, .88), (c * L * .55, s * L * .55, .88 + h), (c * L, s * L, .88 + h * .55); n = (-s * .035, c * .035)
             for u, v, wu, wv in ((p, q, .3, 1), (q, e, 1, .1)): z = [g(u[0] - n[0] * wu, u[1] - n[1] * wu, u[2]), g(u[0] + n[0] * wu, u[1] + n[1] * wu, u[2]), g(v[0] + n[0] * wv, v[1] + n[1] * wv, v[2]), g(v[0] - n[0] * wv, v[1] - n[1] * wv, v[2])]; m = np.array((.16, .42, .14)) * r.uniform(.8, 1.3); k.face(z, 'paint', m); k.face([z[0], *z[:0:-1]], 'paint', m * .8)
-        f = Frame((8.0, 4.05), (-1, 0)); k.box(f, 0, 1.4, 0, .62, 0, 1.12, 'paint', (.80, .81, .78), skip='bk'); [k.quad(f, a, a + .008, .06, 1.06, -.002, 'paint', (.4, .4, .4)) for a in (.47, .93)]
+        f = Frame((11.3, 4.05), (-1, 0)); k.box(f, 0, 1.4, 0, .62, 0, 1.12, 'paint', (.80, .81, .78), skip='bk'); [k.quad(f, a, a + .008, .06, 1.06, -.002, 'paint', (.4, .4, .4)) for a in (.47, .93)]
         return
     # Брухт із фото: лист обшивки сторчма, обрізки труб, кабелі, крихти бетону.
     r = np.random.default_rng(23)
-    for x, y, yaw, w, h, lean in ((-6.9, 8.4, .5, .55, .62, -.18), (2.7, 8.9, -.7, .7, .45, .3), (9.6, 7.6, 2.0, .8, 1.1, .16)): q = Loose((x, y, 0), yaw, lean); k.box(q, -w / 2, w / 2, 0, .012, .0, h, 'steel', (.62, .58, .50))
-    for _ in range(46):
-        a, s = r.uniform(-48, 48), r.uniform(.02, .10); p = arc(a)(0, r.uniform(8.9, 9.4) if r.random() < .55 else r.uniform(11.9, 13.7), s * .3); k.rock(p, (s * 1.6, s * 1.2, s), 'slab', r.uniform(.55, .95))
-    for _ in range(90): x = r.uniform(X0 + .2, X1 - .2); s = r.uniform(.015, .07); k.rock((x, Y0 + .12 + abs(r.normal(0, .35)), s * .3), (s * 1.6, s * 1.2, s), 'slab', r.uniform(.55, .95))
-    for _ in range(9):
-        a = r.uniform(-46, 42); f = arc(a); p = [f(0, r.uniform(9.0, 9.5), .012)]; [p.append(p[-1] + f.a * r.uniform(.12, .3) + f.d * r.normal(0, .1)) for _ in range(6)]; k.tube(p, .010, 'paint', 4, ((.06, .06, .06), (.20, .13, .08), (.24, .22, .16))[r.integers(3)], False)
-    for x, y, a, L in ((-9.9, 7.4, 1.2, 1.5), (7.0, 4.1, .1, 1.7), (-2.4, 4.6, -.2, 1.1)): q = Loose((x, y, .03), a); k.tube([q(-L / 2, 0, 0), q(L / 2, 0, 0)], .025, 'paint', 6, RUST)
+    for x, y, yaw, w, h, lean in ((-9.0, 10.0, .5, .55, .62, -.18), (3.0, 12.6, -.7, .7, .45, .3), (12.6, 8.6, 2.0, .8, 1.1, .16), (-3.4, 10.6, 1.1, 1.2, .8, .22)): q = Loose((x, y, 0), yaw, lean); k.box(q, -w / 2, w / 2, 0, .012, .0, h, 'steel', (.62, .58, .50))
+    for _ in range(70):
+        a, s = r.uniform(-48, 48), r.uniform(.02, .10); p = arc(a)(0, r.uniform(12.7, 13.5) if r.random() < .55 else r.uniform(16.1, 17.8), s * .3); k.rock(p, (s * 1.6, s * 1.2, s), 'slab', r.uniform(.55, .95))
+    for _ in range(130): x = r.uniform(X0 + .2, X1 - .2); s = r.uniform(.015, .07); k.rock((x, Y0 + .12 + abs(r.normal(0, .35)), s * .3), (s * 1.6, s * 1.2, s), 'slab', r.uniform(.55, .95))
+    for _ in range(13):
+        a = r.uniform(-46, 42); f = arc(a); p = [f(0, r.uniform(12.9, 13.5), .012)]; [p.append(p[-1] + f.a * r.uniform(.12, .3) + f.d * r.normal(0, .1)) for _ in range(6)]; k.tube(p, .010, 'paint', 4, ((.06, .06, .06), (.20, .13, .08), (.24, .22, .16))[r.integers(3)], False)
+    for x, y, a, L in ((-12.8, 9.4, 1.2, 1.5), (7.8, 4.1, .1, 1.7), (-3.0, 4.6, -.2, 1.1)): q = Loose((x, y, .03), a); k.tube([q(-L / 2, 0, 0), q(L / 2, 0, 0)], .025, 'paint', 6, RUST)
 
 
 # ── Знахідка й сліди ──────────────────────────────────────
 def props():
     """Пульт до лазера: одна велика рожева ручка, три лампи режимів, рубінове віконце — і сліди від журналу до нього."""
-    k = Kit(5); angle, q = PLACES['remote']; a0, a1, F = PLACES['consoles'][2]; step = (a1 - a0) / 4; mid = a0 + step * (int((angle - a0) / step) + .5); f = arc(mid); desk = Tilt(f, F, DESK['front'], -math.atan2(DESK['deep'], DESK['back'] - DESK['front'])); off = (F + q) * math.tan(rad(angle - mid)); B = 1.5
+    k = Kit(5); angle, q = PLACES['remote']; a0, a1, F = PLACES['consoles'][2]; step = (a1 - a0) / PLATES; mid = a0 + step * (int((angle - a0) / step) + .5); f = arc(mid); desk = Tilt(f, F, DESK['front'], -math.atan2(DESK['deep'], DESK['back'] - DESK['front'])); off = (F + q) * math.tan(rad(angle - mid)); B = 1.5
     p = lambda a, d, z: desk(off + a * B, -z * B, q + d * B); cream, gold, rose, ruby, ink = (.95, .91, .82), (.95, .72, .32), (.90, .22, .42), (.86, .02, .09), (.20, .22, .26)
     bar(k, p, pillow(-.13, .13, 0, .012, .004), -.19, .19, 'paint', ink); bar(k, p, pillow(-.125, .125, .012, .085, .022), -.185, .185, 'paint', cream, .06); k.box(p, -.172, .172, -.108, .108, .085, .0855, 'paint', (.16, .30, .36), skip='b')
     # Велика ручка: рифлений рожевий диск, гребінь-хват упоперек, поділки довкола.
@@ -240,7 +278,7 @@ def props():
     # Рубінове віконце, з якого й сиплються квадратики.
     k.box(p, -.05, .05, -.131, -.124, .054, .078, 'paint', ruby, skip='kb', glow=.3)
     coil = [p(.19 + .02 * i / 40 * 6 + math.sin(i * 1.3) * .012, .06 + math.cos(i * 1.3) * .012, .03 + .002 * math.sin(i)) for i in range(0, 41)]; k.tube(coil, .006, 'paint', 4, ink, False)
-    way = np.array([(.7, 8.9), (1.6, 8.35), (2.6, 7.5), (3.9, 7.35), (4.55, 7.75), (4.85, 8.3)]); run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]; r = np.random.default_rng(3)
+    way = np.array(PLACES['trail']); run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]; r = np.random.default_rng(3)
     for i, s in enumerate(np.arange(.15, run[-1], .34)):
         x, y = np.interp(s, run, way[:, 0]), np.interp(s, run, way[:, 1]); nx, ny = np.interp(s + .1, run, way[:, 0]) - x, np.interp(s + .1, run, way[:, 1]) - y; a = math.atan2(ny, nx)
         if i % 2 == 0:
@@ -275,7 +313,7 @@ def load(name): d = np.load(OUT / f'{name}.npz'); mats = {k[:-4] for k in d.file
 def bake(size, samples):
     """Вікон тут нема: сьогодні світять кілька слабких ламп екскурсії, тоді — уся стеля."""
     parts = load(f'shc-{EPOCH}'); [d.update(albedo=albedo(m, d['tint'])) for m, d in parts.items()]
-    fills = [(x, y, TOP - .3, 26.0) for x, y in LAMPS] if NEW else [(-8.8, 7.2, 3.0, 46.0), (-4.2, 6.6, 3.3, 40.0), (.8, 7.4, 3.4, 62.0), (5.4, 6.4, 3.3, 34.0), (8.8, 6.6, 3.0, 40.0), (-6.4, 12.6, 3.9, 16.0), (4.0, 13.9, 3.9, 22.0)]
+    fills = [(x, y, TOP - .35, 30.0) for x, y in LAMPS] + [(x, y, TOP - .45, 62.0) for x, y in TUBES] if NEW else [(-11.4, 9.4, 3.4, 78.0), (-5.6, 9.2, 3.8, 70.0), (1.0, 10.4, 3.9, 100.0), (7.0, 9.0, 3.8, 62.0), (11.4, 8.6, 3.4, 70.0), (-8.3, 16.0, 4.7, 26.0), (5.2, 17.4, 4.7, 34.0), (-2.0, 5.2, 3.6, 30.0)]
     res = shone(list(parts.values()), {}, [], np.array((0, 0, 1.0)), True, samples, size, fills, reach=.12)
     np.save(OUT / f'shc-light-{EPOCH}.npy', np.stack(res, 2).astype('f4')); print('@@', EPOCH, [tuple(np.round((np.quantile(q[q > 0], .05), np.median(q[q > 0]), np.quantile(q[q > 0], .98)), 3)) if q.any() else 0 for q in res])
 

@@ -98,7 +98,7 @@ export const FOREST_TALK: Testimony & RiddleWords & Interrogation = {
   ],
 };
 /** Голоси допиту: як кожного звати в протоколі. */
-export const SUSPECTS: Readonly<Record<string, string>> = { agent: 'Агент К.', goose: 'Гуска', forester: 'Лісник', robot: 'Робот' };
+export const SUSPECTS: Readonly<Record<string, string>> = { agent: 'Агент К.', goose: 'Гуска', forester: 'Лісник', robot: 'Робот', guide: 'Бася' };
 export const CREAM_NOTE = 'Б., крем замішав сам: морква, віск, кава й м’ята. Перечекаємо зливу тут, під дахом, і скажеш, чи годиться. Ти ж косметологиня. Не сподобається, веду тебе на колесо. Сподобається, теж веду. Д.';
 
 export const YARD: Park & RiddleWords = {
@@ -374,11 +374,49 @@ export const WHERE: Board & RiddleWords & BoardAt & BoardWords = {
   solved: [
     'Сходиться! Він склав, вона вивчила, і поїхали вони разом, своєю машиною, до моря. Ніхто не зник. Їм просто було по дорозі.',
     'Лишився один борг. На колесі вони так і не покатались: каса зачинилась. А обіцянки, слідча, терміну не мають.',
-    'Але спершу робота. У кюветі ще кадри, проявляймо, що назбиралось.',
   ],
 };
 
-export const BOARDS = [WHO, CITY_TALK, LATE, WHERE] as const;
+/** Останній допит: четверта підозрювана весь час ішла поруч. */
+export const CONFESSION: Testimony & RiddleWords & Interrogation & BoardAt & BoardWords = {
+  kind: 'testimony',
+  id: 'lab-talk',
+  bare: 'І ще кадр. Останній, той, що відрізали. Сідаймо за стіл, слідча. Я покликала всіх, кого можна підозрювати. Ну, майже всіх. Гаразд, усіх.',
+  stage: 3,
+  traces: ['lab-wall'],
+  title: 'Останній допит',
+  ask: 'Один із них узяв останній кадр. Торкнись того, хто це зробив.',
+  check: '',
+  voices: [
+    { who: 'robot', says: 'Я ВИМКНЕНИЙ. Вимкнені не крадуть. Вимкнені записують: чотири лапи, один бейдж.' },
+    { who: 'goose', says: 'Га. П’яту півонію з’їла я. Каюсь. Плівки не їла: пробувала, несмачна.' },
+    { who: 'agent', says: 'Стежив за конвертом від самої прохідної. Його несли в зубах. Дуже акуратно.' },
+    { who: 'guide', says: 'Я? Я при виконанні! Тих паперів я зроду лапою не торкалась.' },
+  ],
+  nope: [
+    'Він стоїть на місці з минулого століття. Руки в нього є, а от ніг нема. І що він там записав про лапи? Зітри.',
+    'Вона щойно зізналась у півонії. Хто зізнається в півонії, той зізнався б і в плівці.',
+    'Він лишає візитку всюди, де був. На плівці візитки нема. Прикро, я на нього так розраховувала.',
+    '',
+  ],
+  answer: 'guide',
+  reasonAsk: 'Чому це неправда?',
+  reasons: ['Від неї пахне ковбасою', 'На кожному знайденому папері в кутку відбиток лапи'],
+  reason: 'На кожному знайденому папері в кутку відбиток лапи',
+  notReason: 'Ковбаса не доказ! Ковбаса це обід. Шукай щось, що я лишила на паперах. Тобто хтось лишив.',
+  hints: [
+    'Згадай прикмети з лісу й міста: низеньке, прудке, комір руденький, пахне ковбасою. Кого це нагадує? Мене не питай.',
+    'Розгорни справу й глянь на папери. У куточку кожного є те саме.',
+    'Гаразд. Лапа там моя. Торкнись мене, і покінчимо з цим.',
+  ],
+  solved: [
+    '…Добре. Лапа моя. На всіх паперах. Я перша їх знаходила й клала так, щоб ти не проминула.',
+    'І кадр узяла я. Але не вкрала! Мені його лишили на збереження. Двоє, з машини, просто перед морем: «Віддаси тій, хто нас знайде».',
+    'Я чекала, доки ти їх справді знайдеш. Не прізвища, а їх. Ось. Тримай. Я його зовсім трохи пожувала.',
+  ],
+};
+
+export const BOARDS = [WHO, CITY_TALK, LATE, WHERE, CONFESSION] as const;
 
 export const PLOTS: Readonly<Partial<Record<PlaceId, PlotWords>>> = {
   dytiatky: {
@@ -652,6 +690,12 @@ export const STORY = {
   noAnswer: 'Мовчить. Не те слово. Прочитай уголос.',
   cameBack: (thing: string) => `Дивись: ${thing} спершу зникає, а на наступному кадрі знову на місці. Так не буває.`,
   notHim: (left: number) => (left === 1 ? 'Майже він! Щось одне не сходиться.' : left <= 3 ? 'Уже схожий. Але дещо не сходиться.' : 'Такого вона й на колесо не пустила б.'),
+  /** Папір, що чекав від самого початку, і слова після нього. */
+  lastFrame: 'Останній кадр. Чистий',
+  afterConfession: [
+    'Порожній. Так, я теж спершу здивувалась. А тоді дійшло: він не зіпсований, він чекає на тебе.',
+    'Справу про останній кадр закрито. Злочину не було, була передача з лап у руки. Тепер до кювети: проявимо решту, а цей зробиш сама.',
+  ],
   before: 'попереднє',
   after: 'наступне',
   portrait: (number: number) => `Портрет ${number}`,
@@ -676,4 +720,4 @@ export const withPraise = (line: string, praise: string): string => line.replace
 export const withNames = (line: string, names: ReadonlyMap<string, string>): string => line.replace(/\{(kin-\d|date|atoms)\}/g, (_, id: string) => names.get(id) ?? id);
 
 export type AnyRiddle = (Order | (Testimony & Interrogation) | Park | Trail | Likeness | Lock | Atoms | Journey | Pick | Board) & RiddleWords;
-export const RIDDLES: Readonly<Record<string, AnyRiddle>> = { 'dyt-kin': KIN, 'lis-talk': FOREST_TALK, 'kiv-yard': YARD, 'pri-path-walk': PATH, 'kva-drawer': DRAWER, 'laz-hour': LIKENESS, 'shc-password': PASSWORD, 'rea-route': COMIC, 'lab-faces': FACES, [WHO.id]: WHO, [CITY_TALK.id]: CITY_TALK, [LATE.id]: LATE, [WHERE.id]: WHERE };
+export const RIDDLES: Readonly<Record<string, AnyRiddle>> = { 'dyt-kin': KIN, 'lis-talk': FOREST_TALK, 'kiv-yard': YARD, 'pri-path-walk': PATH, 'kva-drawer': DRAWER, 'laz-hour': LIKENESS, 'shc-password': PASSWORD, 'rea-route': COMIC, 'lab-faces': FACES, [WHO.id]: WHO, [CITY_TALK.id]: CITY_TALK, [LATE.id]: LATE, [WHERE.id]: WHERE, [CONFESSION.id]: CONFESSION };

@@ -74,8 +74,8 @@ python $Z/kivsh.py $W pack $G
 ## Секрети
 
 ```bash
-python $Z/eggs.py src/features/zone/locations/secrets/assets          # усі шість наборів
-python $Z/eggs.py src/features/zone/locations/secrets/assets forest   # або лише один (van | forest | yard | city | flat | pool)
+python $Z/eggs.py src/features/zone/locations/secrets/assets          # усі десять наборів
+python $Z/eggs.py src/features/zone/locations/secrets/assets forest   # або лише один (van | forest | yard | city | flat | pool | board | corridor | wall | studio)
 ```
 
 Людей і тварин ліпить `folk.py`: тіло — об'єднані капсули, з яких знімається одна поверхня, далі одяг, волосся

@@ -4,6 +4,7 @@
 // тут нема. Модель і світло — `tools/zone_assets/noha.py`.
 import { loadPack, type Pack } from '../../render/assets';
 import type { Epoch, Textured, WorldMaterials } from '../../render/world';
+import { SECRETS_AT } from '../../story/secrets';
 import { loadDog } from '../dog';
 import barkUrl from '../lis/assets/bark.webp?url';
 import woodUrl from '../lis/assets/wood.webp?url';
@@ -13,6 +14,9 @@ import concreteUrl from '../pripyat/assets/concrete.webp?url';
 import rustUrl from '../pripyat/assets/rust.webp?url';
 import skyUrl from '../pripyat/assets/sky.webp?url';
 import steelUrl from '../shchyt/assets/steel.webp?url';
+import eggsUrl from '../secrets/assets/corridor.bin?url';
+import { sister } from '../secrets/corridor';
+import type { Sculpted } from '../secrets/model';
 import { EPOCHS, FLAT, loadTextures, paper, Stage, tally } from '../stage';
 import type { FrameState, LocationLoader, ZoneLocation } from '../types';
 import ashUrl from './assets/ash.webp?url';
@@ -51,14 +55,14 @@ export interface FootHeader {
 }
 
 export const loadNoha: LocationLoader = async (onProgress) => {
-  const counted = tally(Object.keys(FILES).length + 3, onProgress);
-  const [pack, guide, , textures] = await Promise.all([
-    counted(loadPack<FootHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
+  const counted = tally(Object.keys(FILES).length + 4, onProgress);
+  const [pack, guide, , sculpted, textures] = await Promise.all([
+    counted(loadPack<FootHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), counted(loadPack<Sculpted['header']>(eggsUrl)), loadTextures(FILES, counted),
   ]);
-  return (materials) => buildNoha(materials, pack, guide, textures);
+  return (materials) => buildNoha(materials, pack, guide, sculpted, textures);
 };
 
-function buildNoha(materials: WorldMaterials, pack: Pack<FootHeader>, guide: Pack, textures: Awaited<ReturnType<typeof loadTextures<typeof FILES>>>): ZoneLocation {
+function buildNoha(materials: WorldMaterials, pack: Pack<FootHeader>, guide: Pack, sculpted: Sculpted, textures: Awaited<ReturnType<typeof loadTextures<typeof FILES>>>): ZoneLocation {
   const words = { card: cardTexture(), recipe: recipeTexture(), jar: jarTexture() };
   const stage = new Stage(materials, TARGETS, guide, [...Object.values(textures), ...Object.values(words)]);
   const { white } = stage;
@@ -83,6 +87,7 @@ function buildNoha(materials: WorldMaterials, pack: Pack<FootHeader>, guide: Pac
   stage.add(paper(0.112, 0.056, { x, y, z }, [0, yaw, 0]), materials.textured({ map: words.jar, flat: true }));
 
   stage.air(textures.sky, POINTS, [], true);
+  stage.hide(SECRETS_AT.noha!, { 'noh-nun': (at, yaw) => sister(stage, sculpted, at, yaw) });
 
   return {
     id: 'noha',
@@ -92,6 +97,7 @@ function buildNoha(materials: WorldMaterials, pack: Pack<FootHeader>, guide: Pac
     textures: stage.textures,
     update: (frame: FrameState) => stage.update(frame),
     pose: (lens) => stage.pose(lens),
+    keep: (secret, thunder) => stage.keep(secret, thunder),
     rehearse: (compile) => stage.rehearse(compile),
     awaken() {
       stage.dog.joy = 1;

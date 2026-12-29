@@ -70,12 +70,12 @@ async function visit(engine: Engine, place: Place, onLoad: (share: number) => vo
     time += dt;
     const target = location.targets[prize];
     const life = scene === 'wave' ? share : 0;
-    location.update({ time, dt, eye: point.at, life: new Map(target ? [[target.id, life]] : []) });
     if (target && zone) zone.set(target.origin.x, target.origin.y, target.origin.z, life * target.spread);
     engine.materials.uniforms.uStir.value[Math.max(0, prize)] = scene === 'wave' ? 1 : 0;
     const facing = aim(point.at, point.facing);
     // На кожній точці погляд обходить повне коло: найважчий бік не сховається.
     const look = createLook(facing.yaw + (share * points.length - spot) * Math.PI * 2, facing.pitch);
+    location.update({ time, dt, eye: point.at, yaw: look.yaw, life: new Map(target ? [[target.id, life]] : []) });
     const view = { eye: point.at, look, lens: scene === 'lens' ? lens : null, dim: scene === 'lens' ? 1 : 0 };
     engine.render(view, time);
     return view;

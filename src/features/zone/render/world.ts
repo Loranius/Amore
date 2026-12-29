@@ -18,6 +18,8 @@ export interface Textured {
   readonly light?: THREE.Texture;
   /** Світло запечено у вершини: у лісі предмети дрібні, карта їм зайва. */
   readonly lit?: boolean;
+  /** Рухоме на вечірній площі: лампи світять у лице, бо запеченого світла в нього нема. */
+  readonly guest?: boolean;
   /** У вершин є `aStand`: дерево чи табличка з'являється цілою, межа її не ріже. */
   readonly rooted?: boolean;
   /** Фактура без малюнка: повторів не видно, тож і ховати нічого. */
@@ -145,12 +147,12 @@ export class WorldMaterials {
   }
 
   textured(options: Textured, cut = false): THREE.ShaderMaterial {
-    const { map, light, lit, rooted, flat, facade, cabin, double, rippled, lamps, treasure, epoch, paint, fresh, gloss } = options;
+    const { map, light, lit, rooted, flat, facade, cabin, guest, double, rippled, lamps, treasure, epoch, paint, fresh, gloss } = options;
     return this.make(TEXTURED_VERTEX, TEXTURED_FRAGMENT, {
       uniforms: { uMap: { value: map }, uLight: { value: light ?? null }, uPaint: { value: new THREE.Vector3(...(paint ?? [1, 1, 1])) } },
       defines: {
         ...(light ? { BAKED: '' } : {}), ...(lit ? { LIT_VERTICES: '' } : {}), ...(rooted ? { ROOTED: '' } : {}), ...(flat ? { FLAT: '' } : {}), ...(facade ? { FACADE: '' } : {}),
-        ...(cabin ? { CABIN: '' } : {}), ...(rippled ? { RIPPLED: '' } : {}), ...(lamps === undefined ? {} : { LAMPS: lamps }), ...(treasure ? { TREASURE: '' } : {}), ...(fresh ? { FRESH: '' } : {}), ...(gloss ? { GLOSS: '' } : {}), ...seasons(epoch, cut),
+        ...(cabin ? { CABIN: '' } : {}), ...(guest ? { GUEST: '' } : {}), ...(rippled ? { RIPPLED: '' } : {}), ...(lamps === undefined ? {} : { LAMPS: lamps }), ...(treasure ? { TREASURE: '' } : {}), ...(fresh ? { FRESH: '' } : {}), ...(gloss ? { GLOSS: '' } : {}), ...seasons(epoch, cut),
       },
       side: treasure || double ? THREE.DoubleSide : THREE.FrontSide,
     }, treasure ? 0.7 : 0);

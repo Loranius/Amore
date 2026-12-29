@@ -40,6 +40,8 @@ export interface FrameState {
   readonly dt: number;
   /** Очі гравчині. */
   readonly eye: Spot;
+  /** Куди вона дивиться; рахунок той самий, що в `aim`. */
+  readonly yaw: number;
   /** Скільки життя вже повернулось до кожного кадру, 0…1. */
   readonly life: ReadonlyMap<string, number>;
 }
@@ -83,6 +85,8 @@ export interface ZoneLocation {
   glow?(): number;
   /** Лише фінал: розвісити кадри; без фото — чистий папір. */
   hang?(photos: readonly HungPhoto[]): Promise<void>;
+  /** Лише фінал: секретну плівку зібрано, і ті, хто на ній, приходять на спільне фото. */
+  gather?(): Promise<void>;
   /** Кадри, які звідси можна торкнутись. */
   framesAt?(point: string): readonly HungFrame[];
   /** Розкласти сліди минулого й візитки: слова на них особисті, тож малює їх гра. */

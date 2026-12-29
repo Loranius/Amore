@@ -21,6 +21,9 @@ export const POINTS: readonly Viewpoint[] = [
   { id: LAST, label: 'Перед колесом', at: spot(points.glow, EYE), facing: HUB, links: ['late'], post: spot(posts.glow, 0) },
 ];
 
+/** Де стають на спільне фото: просто перед колесом, лицем до останньої точки. */
+export const CROWD = { x: 6.95, y: 0, z: 22.7 } as const;
+
 /** Захід — за колесом, якщо дивитись від входу в парк. */
 export const SUNSET = { x: -0.93, y: 0.05, z: -0.36 } as const;
 

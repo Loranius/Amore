@@ -27,7 +27,9 @@ import { FLAT, loadTextures, Stage, tally } from '../stage';
 import type { FrameState, HungFrame, HungPhoto, LocationLoader, ZoneLocation } from '../types';
 import lightGroundUrl from './assets/light-ground.webp?url';
 import lightNearUrl from './assets/light-near.webp?url';
-import { cornersOf, hangings, LAST, POINTS, SUNSET, type Hanging } from './layout';
+import { FINALE } from '../../content/texts';
+import type { Guests } from '../secrets/guests';
+import { cornersOf, CROWD, hangings, LAST, POINTS, SUNSET, type Hanging } from './layout';
 import places from './places.json';
 import { buildCards, buildRigging, drawCell, SHEET } from './rigging';
 
@@ -171,6 +173,9 @@ function buildFinal(materials: WorldMaterials, pack: Pack<CityHeader>, guide: Pa
   let angle = 0.12;
   const last = POINTS.length - 1;
 
+  // ── Гості: лише до того, хто зібрав усю секретну плівку ──
+  let guests: Guests | null = null, invited = false, gone = false, shining = 0;
+
   return {
     id: 'final',
     root: stage.root,
@@ -205,6 +210,16 @@ function buildFinal(materials: WorldMaterials, pack: Pack<CityHeader>, guide: Pa
       const lost = loaded.filter(({ status }) => status === 'rejected').length;
       if (lost > 0) throw new Error(`zone: ${lost} photos did not load`);
     },
+    async gather() {
+      if (invited) return;
+      invited = true;
+      const { gather, loadGuests } = await import('../secrets/guests');
+      const packs = await loadGuests();
+      // Поки їхали, могли піти з площі.
+      if (gone) return;
+      const { at } = POINTS[last]!;
+      guests = gather(stage, packs, CROWD, Math.atan2(at.x - CROWD.x, at.z - CROWD.z), FINALE.crowd);
+    },
     framesAt: (point): readonly HungFrame[] => hung.filter((one) => one.point === point).map((one) => ({ id: one.id, corners: cornersOf(one) })),
     update(frame: FrameState) {
       let wave = 0;
@@ -223,6 +238,8 @@ function buildFinal(materials: WorldMaterials, pack: Pack<CityHeader>, guide: Pa
       uniforms.uWheel.value = angle;
       rotor.rotation.z = angle;
       stage.update(frame);
+      if (lit[last]! > 0) shining += frame.dt;
+      guests?.update(frame, shining);
     },
     pose: (lens) => stage.pose(lens),
     rehearse: (compile) => stage.rehearse(compile),
@@ -231,6 +248,7 @@ function buildFinal(materials: WorldMaterials, pack: Pack<CityHeader>, guide: Pa
     setMist: (share) => stage.setMist(share),
     dispose() {
       hanging += 1;
+      gone = true;
       takeDown();
       stage.dispose();
     },

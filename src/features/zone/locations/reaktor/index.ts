@@ -5,6 +5,7 @@
 import { loadPack, type Pack } from '../../render/assets';
 import { buildFoliage } from '../../render/foliage';
 import type { Epoch, Textured, WorldMaterials } from '../../render/world';
+import { SECRETS_AT } from '../../story/secrets';
 import { loadDog } from '../dog';
 import roadUrl from '../lis/assets/road2.webp?url';
 import { paperFonts } from '../papers';
@@ -14,6 +15,9 @@ import metalUrl from '../pripyat/assets/metal.webp?url';
 import roofUrl from '../pripyat/assets/roof.webp?url';
 import rustUrl from '../pripyat/assets/rust.webp?url';
 import skyUrl from '../pripyat/assets/sky.webp?url';
+import eggsUrl from '../secrets/assets/wall.bin?url';
+import { reader } from '../secrets/wall';
+import type { Sculpted } from '../secrets/model';
 import { EPOCHS, FLAT, loadTextures, paper, Stage, tally } from '../stage';
 import type { FrameState, LocationLoader, ZoneLocation } from '../types';
 import faceUrl from './assets/face.webp?url';
@@ -53,14 +57,14 @@ export interface ReactorHeader {
 }
 
 export const loadReaktor: LocationLoader = async (onProgress) => {
-  const counted = tally(Object.keys(FILES).length + 3, onProgress);
-  const [pack, guide, , textures] = await Promise.all([
-    counted(loadPack<ReactorHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
+  const counted = tally(Object.keys(FILES).length + 4, onProgress);
+  const [pack, guide, , sculpted, textures] = await Promise.all([
+    counted(loadPack<ReactorHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), counted(loadPack<Sculpted['header']>(eggsUrl)), loadTextures(FILES, counted),
   ]);
-  return (materials) => buildReaktor(materials, pack, guide, textures);
+  return (materials) => buildReaktor(materials, pack, guide, sculpted, textures);
 };
 
-function buildReaktor(materials: WorldMaterials, pack: Pack<ReactorHeader>, guide: Pack, textures: Awaited<ReturnType<typeof loadTextures<typeof FILES>>>): ZoneLocation {
+function buildReaktor(materials: WorldMaterials, pack: Pack<ReactorHeader>, guide: Pack, sculpted: Sculpted, textures: Awaited<ReturnType<typeof loadTextures<typeof FILES>>>): ZoneLocation {
   const words = { log: logTexture(), passport: passportTexture(), label: labelTexture() };
   const stage = new Stage(materials, TARGETS, guide, [...Object.values(textures), ...Object.values(words)]);
   const { white } = stage;
@@ -84,6 +88,7 @@ function buildReaktor(materials: WorldMaterials, pack: Pack<ReactorHeader>, guid
   stage.add(paper(0.2, 0.075, at(jar), [0, jar[3], 0]), materials.textured({ map: words.label, flat: true }));
 
   stage.air(textures.sky, POINTS, [], true);
+  stage.hide(SECRETS_AT.reaktor!, { 'rea-smile': (at, yaw) => reader(stage, sculpted, at, yaw) });
 
   return {
     id: 'reaktor',
@@ -93,6 +98,7 @@ function buildReaktor(materials: WorldMaterials, pack: Pack<ReactorHeader>, guid
     textures: stage.textures,
     update: (frame: FrameState) => stage.update(frame),
     pose: (lens) => stage.pose(lens),
+    keep: (secret, thunder) => stage.keep(secret, thunder),
     rehearse: (compile) => stage.rehearse(compile),
     awaken() {
       stage.dog.joy = 1;

@@ -286,6 +286,46 @@ function badge(): THREE.CanvasTexture {
   });
 }
 
+/** Останній кадр плівки: світлий порожній папір між перфорацією, підпис і лапа. Трохи пожований. */
+function lastFrame(): THREE.CanvasTexture {
+  return sheet(820, 960, (c) => {
+    c.fillStyle = '#e9dcc0';
+    c.fillRect(0, 0, 820, 960);
+    c.fillStyle = '#2a211b';
+    c.beginPath(); c.roundRect(50, 50, 720, 600, 10); c.fill();
+    c.fillStyle = '#e9dcc0';
+    for (let i = 0; i < 9; i += 1) for (const y of [68, 600]) { c.beginPath(); c.roundRect(76 + i * 77, y, 40, 30, 7); c.fill(); }
+    const light = c.createLinearGradient(100, 120, 720, 580);
+    light.addColorStop(0, '#fffaf0');
+    light.addColorStop(1, '#f1dfbf');
+    c.fillStyle = light;
+    c.fillRect(100, 122, 620, 452);
+    // Лавка на двох ледь проступає: місце є, облич нема.
+    c.strokeStyle = 'rgb(150 116 74 / .26)';
+    c.lineWidth = 7;
+    c.lineCap = 'round';
+    c.beginPath();
+    for (const y of [420, 448, 366]) { c.moveTo(230, y); c.lineTo(590, y); }
+    for (const x of [262, 558]) { c.moveTo(x, 350); c.lineTo(x, 520); }
+    c.stroke();
+    // Сліди зубів у кутку.
+    c.fillStyle = '#e9dcc0';
+    for (const [x, y, r] of [[764, 56, 30], [724, 44, 18], [776, 100, 20]] as const) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+    written(c, 'Останній кадр лишаємо тій, хто нас знайде.', 64, 742, 700, 78);
+    written(c, 'Д. і Б.', 64, 906, 400, 78);
+    c.save();
+    c.translate(690, 872);
+    c.rotate(-0.3);
+    c.fillStyle = '#8a5a30';
+    c.beginPath();
+    c.ellipse(0, 12, 42, 34, 0, 0, Math.PI * 2);
+    for (const [x, y] of [[-48, -20], [-18, -46], [18, -46], [48, -20]] as const) { c.moveTo(x + 14, y); c.ellipse(x, y, 14, 20, x / 160, 0, Math.PI * 2); }
+    c.fill();
+    c.restore();
+    age(c, 820, 960, [[0.1, 0.94, 0.12]]);
+  });
+}
+
 /** Візитка: темний костюм, краватка й більше нічого. */
 function agentCard(): THREE.CanvasTexture {
   return sheet(480, 304, (c) => {
@@ -344,6 +384,7 @@ function drawn(id: string, praise: string): THREE.CanvasTexture {
     case 'lab-wall': return wall();
     case 'fin-ticket': return wheelTicket();
     case 'agent-badge': return badge();
+    case 'lab-last': return lastFrame();
     default: return agentCard();
   }
 }

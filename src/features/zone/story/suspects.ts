@@ -1,10 +1,10 @@
 // Підозрювані у справі про останній кадр. Кожного намальовано кодом: свій вигляд, свої кольори.
-export type Suspect = 'agent' | 'goose' | 'forester' | 'robot';
+export type Suspect = 'agent' | 'goose' | 'forester' | 'robot' | 'guide';
 
 type C = CanvasRenderingContext2D;
 type Shape = (color: string, draw: () => void) => void;
 
-const GROUND: Readonly<Record<Suspect, string>> = { agent: '#b9c4c6', goose: '#d8c896', forester: '#b4bd92', robot: '#c9b9a4' };
+const GROUND: Readonly<Record<Suspect, string>> = { agent: '#b9c4c6', goose: '#d8c896', forester: '#b4bd92', robot: '#c9b9a4', guide: '#e3c49a' };
 
 const DRAW: Readonly<Record<Suspect, (c: C, shape: Shape) => void>> = {
   // Костюм є, краватка є, обличчя ніхто не роздивився.
@@ -41,6 +41,25 @@ const DRAW: Readonly<Record<Suspect, (c: C, shape: Shape) => void>> = {
     shape('#6f8d3c', () => { c.ellipse(36, 23, 10, 5, -0.2, 0, Math.PI * 2); c.ellipse(48, 26, 9, 4, 0, 0, Math.PI * 2); });
     shape('#d9572e', () => c.ellipse(63, 13, 8, 5, 0.2, Math.PI, Math.PI * 2));
     shape('#f3ead6', () => c.rect(61, 13, 4, 8));
+  },
+  // Чорна, руда шия, бейдж. І дуже чесні очі.
+  guide(c, shape) {
+    shape('#1f1b1a', () => { c.moveTo(8, 100); c.bezierCurveTo(12, 78, 28, 72, 50, 72); c.bezierCurveTo(72, 72, 88, 78, 92, 100); });
+    shape('#b9682f', () => { c.moveTo(24, 82); c.bezierCurveTo(32, 66, 68, 66, 76, 82); c.bezierCurveTo(68, 96, 32, 96, 24, 82); });
+    shape('#1f1b1a', () => { c.moveTo(22, 40); c.lineTo(17, 4); c.lineTo(44, 24); c.moveTo(78, 40); c.lineTo(83, 4); c.lineTo(56, 24); });
+    shape('#c98a66', () => { c.moveTo(26, 30); c.lineTo(22, 13); c.lineTo(36, 25); c.moveTo(74, 30); c.lineTo(78, 13); c.lineTo(64, 25); });
+    shape('#1f1b1a', () => c.ellipse(50, 46, 30, 27, 0, 0, Math.PI * 2));
+    shape('#b9682f', () => { c.ellipse(29, 57, 9, 11, 0.5, 0, Math.PI * 2); c.moveTo(80, 57); c.ellipse(71, 57, 9, 11, -0.5, 0, Math.PI * 2); });
+    shape('#c97a3c', () => { c.ellipse(38, 35, 4.2, 3, -0.3, 0, Math.PI * 2); c.moveTo(66, 35); c.ellipse(62, 35, 4.2, 3, 0.3, 0, Math.PI * 2); });
+    shape('#efe2cd', () => c.ellipse(50, 61, 15, 12.5, 0, 0, Math.PI * 2));
+    shape('#5b3418', () => { c.arc(38, 44, 5, 0, Math.PI * 2); c.moveTo(67, 44); c.arc(62, 44, 5, 0, Math.PI * 2); });
+    shape('#0d0b0b', () => { c.arc(39.5, 44, 3, 0, Math.PI * 2); c.moveTo(66.5, 44); c.arc(63.5, 44, 3, 0, Math.PI * 2); });
+    shape('#ffffff', () => { c.arc(40.5, 42.4, 1.2, 0, Math.PI * 2); c.moveTo(65.7, 42.4); c.arc(64.5, 42.4, 1.2, 0, Math.PI * 2); });
+    shape('#15110f', () => c.ellipse(50, 55, 5.6, 4.2, 0, 0, Math.PI * 2));
+    shape('#5b3f33', () => { c.moveTo(41, 64); c.bezierCurveTo(46, 68, 54, 68, 59, 64); c.lineTo(59, 65.4); c.bezierCurveTo(54, 70, 46, 70, 41, 65.4); });
+    shape('#fbfaf4', () => c.roundRect(40, 82, 20, 15, 2));
+    shape('#33506e', () => c.rect(40, 82, 20, 4.4));
+    shape('#8b8479', () => { c.rect(43, 89, 14, 1.6); c.rect(43, 92.4, 9, 1.6); });
   },
   robot(c, shape) {
     shape('#b7703f', () => { c.roundRect(20, 72, 60, 34, 6); });

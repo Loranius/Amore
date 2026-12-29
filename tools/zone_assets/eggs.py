@@ -1,6 +1,6 @@
 """Секрети ранку: двоє біля фургона; хата-пень, осел, вовк і блідий; громовержець, авто й дві пасажирки.
 
-    python tools/zone_assets/eggs.py <вихідна тека> [van|forest|yard]
+    python tools/zone_assets/eggs.py <вихідна тека> [van|forest|yard|city|flat|pool|board|corridor|wall|studio]
 
 Кожна рухома частина — окрема сітка від свого суглоба; рухає їх `locations/secrets/*.ts`.
 Образи власні: спільна з відомими героями лише тема (масть, костюм, професія), не обличчя й не вбрання.
@@ -463,8 +463,183 @@ def ooze(pack):
     cap = lambda p: np.maximum(abs(skull(p) - .010) - .006, C[1] + .066 - p[..., 1] + .20 * np.maximum(0, p[..., 2] - C[2])); m = Model(); m.add(cap, C - V(.18, .02, .20), C + V(.18, .20, .20), 1100, lambda p: mix(np.tile(V(.88, .52, .04), (len(p), 1)), V(.90, .86, .74), step(np.cos((p[:, 1] - C[1]) * 150), .70, .9)), .008); m.write(pack, 'ooze/cap', C + V(0, .066, 0))
 
 
+C_ = V(0, 1.675, .012)
+
+
+def posed(pack, key, s, elbow, wrist, r, paint, glove, way, k=1.0, broad=1.0, fold=.008):
+    """Та сама рука, але вже зігнута: лікоть у грі не гнеться, тож на жест її підміняють."""
+    o, f = arm(s, elbow, wrist, r, 1, broad); f = folds(f, fold, 9); a = Model(); lo, hi = bounds(f, o, .8); a.add(f, lo, hi, 900, paint, .009); h = hand(wrist, way, .004, k); lo, hi = bounds(h, V(*wrist), .4); a.add(h, lo, hi, 460, glove, .006); a.write(pack, key, o)
+
+
+# ═══ Щит керування ═══
+def android(pack):
+    """Домашній робот сімдесятих: телевізор замість голови, руки-гофри, спідниця на роликах. Вилка — в руці, не в стіні."""
+    CREAM, CORAL, STEEL, DARK, AMBER = V(.70, .62, .46), V(.60, .125, .055), V(.36, .37, .38), V(.045, .045, .05), V(.95, .50, .08); r_ = lambda p: np.hypot(p[..., 0], p[..., 2])
+    # Тулуб — тіло обертання: спідниця, талія, груди.
+    H = np.array([.10, .16, .40, .72, .80, .95, 1.18, 1.30, 1.36]); W = np.array([.300, .315, .268, .200, .178, .215, .250, .232, .150]); prof = lambda y: np.interp(y, H, W)
+    shell = lambda p: np.maximum((r_(p) - prof(p[..., 1])) * .93, np.maximum(.10 - p[..., 1], p[..., 1] - 1.36)); ribs = lambda p: shell(p) + .0055 * (1 - np.cos(np.arctan2(p[..., 0], p[..., 2]) * 14)) * step(p[..., 1], .18, .24) * (1 - step(p[..., 1], .60, .70))
+    chest = block((0, 1.09, .215), (.135, .115, .05), .022); hull = melt([ribs, chest], .018); m = Model(hull)
+    def coat(p): c = np.tile(CREAM, (len(p), 1)); c = mix(c, CORAL, (1 - step(p[:, 1], .728, .734)) * step(p[:, 1], .170, .176)); c = mix(c, STEEL, 1 - step(p[:, 1], .168, .172)); c = mix(c, STEEL * 1.2, np.exp(-((p[:, 1] - .765) / .026) ** 8)); return mix(c, c * .62, step(noise(p, 6) + noise(p, 19) * .4, .55, .95) * .5)
+    m.add(hull, (-.36, .06, -.36), (.36, 1.40, .36), 5200, coat, .0095)
+    m.add(block((0, 1.09, .262), (.118, .098, .008), .006), (-.15, .97, .24), (.15, 1.21, .29), 200, DARK * 1.4, .007)
+    for i in range(6): m.add(block((-.040, 1.045 + i * .019, .272), (.060, .0045, .005), .003), (-.12, 1.03 + i * .019, .25), (.03, 1.06 + i * .019, .29), 40, STEEL, .005)
+    for i, hue in enumerate((V(.75, .10, .06), AMBER, V(.14, .52, .24))): q = V(.070, 1.045 + i * .046, .272); m.add(ball(q, (.0155, .0155, .013)), q - .03, q + .03, 80, hue, .0045, .55)
+    q = V(-.040, 1.172, .272); m.add(rod(q, q + V(0, 0, .020), .020), q - .05, q + .05, 100, CREAM, .005)
+    for a in range(5): o = V(math.sin(a / 5 * math.tau) * .215, .058, math.cos(a / 5 * math.tau) * .215); m.add(rod(o - V(.024, 0, 0), o + V(.024, 0, 0), .056), o - .09, o + .09, 110, DARK, .010)
+    for i in range(5): m.add(ring((0, 1.375 + i * .022, 0), (0, 1, 0), .088 - .004 * abs(i - 2), .013), (-.12, 1.34 + i * .022, -.12), (.12, 1.41 + i * .022, .12), 130, DARK * 1.5, .008)
+    m.write(pack, 'android/body')
+    # Голова: корпус телевізора, рама екрана, ручки, вуса антени. Сам екран малює гра.
+    C = V(0, 1.655, 0); O = (0, 1.47, 0); box = block(C, (.235, .165, .150), .055); face_ = cut(box, block(C + V(0, .006, .165), (.178, .122, .045), .045)); m = Model(box)
+    m.add(face_, C - V(.27, .20, .19), C + V(.27, .20, .19), 1900, lambda p: mix(mix(np.tile(CREAM, (len(p), 1)), DARK, step(p[:, 2], .06, .10) * (block(C + V(0, .006, .15), (.190, .134, .08), .05)(p) < .002)), CREAM * .6, step(noise(p, 7), .5, .9) * .5), .0095)
+    for s in (-1, 1):
+        a = C + V(s * .232, 0, 0); m.add(rod(a, a + V(s * .050, 0, 0), .062), a - .10, a + .10, 220, CORAL, .009); m.add(ball(a + V(s * .052, 0, 0), (.016, .040, .040)), a - .11, a + .11, 90, STEEL, .008)
+        t = C + V(s * .215, .400, -.05); b = C + V(s * .035, .160, -.02); m.add(capsule(b, t, .0062, .0048), np.minimum(b, t) - .03, np.maximum(b, t) + .03, 70, STEEL * 1.3, .008); m.add(ball(t, (.017,) * 3), t - .03, t + .03, 60, CORAL, .007)
+    m.add(ball(C + V(0, .160, -.02), (.070, .030, .050)), C + V(-.1, .10, -.1), C + V(.1, .22, .06), 160, DARK * 1.4, .008); m.write(pack, 'android/head', O)
+    for s, side in ((-1, 'r'), (1, 'l')):
+        o = V(s * .262, 1.255, 0); e, w = o + V(s * .070, -.235, .02), o + V(s * .055, -.440, .13); line = [o, o + V(s * .05, -.09, 0), e, w]; m = Model(); m.add(ball(o, (.070, .078, .070)), o - .11, o + .11, 260, CORAL, .009)
+        pts = np.concatenate([a + (b - a) * np.linspace(0, 1, 7)[:-1, None] for a, b in zip(line[1:], line[2:])] + [w[None]]); m.add(limb(line[1:], (.034, .034, .034), .02), np.min(pts, 0) - .07, np.max(pts, 0) + .07, 260, DARK * 1.3, .010)
+        for a, b in zip(pts, pts[1:]): d = (b - a) / np.linalg.norm(b - a); m.add(ring(a, d, .034, .0095), a - .06, a + .06, 90, STEEL, .009)
+        cuff = rod(w, w + V(0, -.045, .030), .046); m.add(cuff, w - .09, w + .09, 180, CORAL, .008); g = w + V(0, -.055, .037)
+        for t in (-1, 1): m.add(limb([g + V(t * .020, 0, 0), g + V(t * .056, -.040, .028), g + V(t * .030, -.092, .066)], (.017, .016, .012), .01), g - V(.10, .13, .04), g + V(.10, .04, .11), 170, STEEL, .008)
+        if s > 0:
+            # Вилка на пів метра шнура: усе видно без пояснень.
+            q = g + V(0, -.090, .066); m.add(rod(q, q + V(0, .072, 0), .027), q - .08, q + .10, 140, DARK, .007); [m.add(rod(q + V(x, .070, 0), q + V(x, .118, 0), .0062), q + V(x - .02, .05, -.02), q + V(x + .02, .14, .02), 40, STEEL * 1.4, .005) for x in (-.012, .012)]
+            c = [q, q + V(.02, -.10, .02), q + V(-.05, -.26, -.02), q + V(.04, -.40, -.06)]; m.add(limb(c, (.0085,) * 4, .01), np.min(c, 0) - .04, np.max(c, 0) + .04, 150, DARK, .009)
+        m.write(pack, f'android/arm-{side}', o)
+
+
+# ═══ Коридор ═══
+def sister(pack):
+    """Черниця, яку бачать лише зі спини: ряса до підлоги й довга намітка. Обличчя нема навмисно."""
+    BLACK, WHITE = V(.022, .021, .025), V(.70, .68, .62); C = V(0, 1.675, .012)
+    robe = lambda p: (np.hypot(p[..., 0], p[..., 2] * 1.12) - (.135 + (1.15 - p[..., 1]) * .150 + .020 * np.sin(np.arctan2(p[..., 0], p[..., 2]) * 13 + .7 * noise(p * V(1, .2, 1), 3)) * np.clip((1.05 - p[..., 1]) * 1.4, 0, 1))) * .82
+    skirt = lambda p: np.maximum(np.maximum(robe(p), p[..., 1] - 1.12), .004 - p[..., 1]); sleeves = [limb([SHOULDER * V(s, 1, 1), (s * .275, 1.20, .02), (s * .06, 1.12, .20)], (.072, .080, .095), .03) for s in (-1, 1)]
+    body = folds(melt([trunk(True, puff=0), skirt, *sleeves], .05), .004, 6); m = Model(body); weave = lambda p: np.tile(BLACK, (len(p), 1)) * (1 + .35 * noise(p, 30))[:, None]; m.add(body, (-.46, -.01, -.46), (.46, 1.56, .46), 3800, weave, .013); m.write(pack, 'sister/body')
+    # Намітка: по голові й плечах, тоді вільно до пояса.
+    head = melt([ball(C + V(0, .030, -.014), (.092, .108, .112)), ball(C + V(0, -.05, .01), (.080, .10, .090))], .05)
+    drape = lambda p: (np.hypot(p[..., 0] / 1.22, (p[..., 2] + .030) * 1.05) - np.interp(p[..., 1], [.80, 1.25, 1.45, 1.56, 1.66, 1.78], [.235, .205, .175, .118, .098, .02]) - .012 * np.sin(np.arctan2(p[..., 0], -p[..., 2]) * 13) * np.clip((1.60 - p[..., 1]) * 2.4, 0, 1)) * .85
+    veil = lambda p: np.maximum(np.maximum(melt([lambda q: head(q) - .012, lambda q: np.maximum(np.maximum(drape(q), q[..., 1] - 1.78), .80 + .10 * abs(q[..., 0]) - q[..., 1])], .04)(p), p[..., 2] - .030 - .25 * np.maximum(1.62 - p[..., 1], 0)), -(head(p) - .004)); m = Model(melt([body, veil], .02)); m.add(veil, (-.34, .77, -.36), (.34, 1.84, .22), 3000, weave, .010)
+    m.add(dress(head, .006, lambda p: np.maximum(.012 - p[..., 2], p[..., 2] - .060)), C - V(.15, .20, .05), C + V(.15, .20, .12), 420, WHITE, .008); m.add(lambda p: np.maximum(head(p) + .006, p[..., 2] - .052), C - V(.15, .20, .15), C + V(.15, .20, .12), 300, BLACK * .4, .011); m.write(pack, 'sister/head', (0, 1.55, 0))
+
+
+# ═══ Реактор ═══
+def reader(pack):
+    """Той, хто все про тебе знає: кучерявий, у жилетці, з чашкою чаю на шкіряному дивані."""
+    SHIRT, VEST, TROUSER, HAIR, SKIN_ = V(.52, .60, .70), V(.105, .125, .170), V(.115, .135, .180), V(.50, .335, .125), V(.66, .43, .32)
+    base = trunk(broad=.98); coat = folds(melt([base], .02), .005, 9); vest = dress(coat, .011, lambda p: np.maximum(np.maximum(np.where(p[..., 2] > 0, .012 + .115 * step(p[..., 1], 1.24, 1.47) - abs(p[..., 0]), -1.0), abs(p[..., 0]) - .172), .985 - p[..., 1])); vest2 = dress(coat, .010, lambda p: np.maximum(np.maximum(abs(p[..., 0]) - .172, .985 - p[..., 1]), p[..., 1] - 1.235))
+    thighs = folds(melt([ball((0, .945, -.01), (.170, .105, .125)), *[limb([(s * .092, .94, .02), (s * .135, .955, .43), (s * .125, .55, .47)], (.098, .070, .052), .03) for s in (-1, 1)]], .04), .008, 9)
+    ways = [((-.305, 1.205, .10), (-.150, 1.215, .285)), ((.36, 1.235, -.06), (.52, 1.175, .08))]; arms = []
+    for s, (e, w) in zip((-1, 1), ways): S, f = arm(s, e, w, (.062, .052, .042)); arms.append((s, S, folds(f, .008, 9), hand(w, V(*w) - V(*e) + V(0, .03, .03), .004, 1.0)))
+    everything = union(coat, thighs, vest, *[f for _, _, f, _ in arms]); m = Model(everything); m.add(coat, (-.26, .90, -.2), (.26, 1.58, .22), 1500, SHIRT, .010); m.add(union(vest, vest2), (-.26, .95, -.2), (.26, 1.54, .22), 1500, lambda p: np.tile(VEST, (len(p), 1)) * (1 + .18 * np.sin(p[:, 0] * 420) * (p[:, 2] > 0))[:, None], .0085); m.add(thighs, (-.26, .46, -.18), (.26, 1.08, .58), 1900, TROUSER, .011)
+    for s in (-1, 1): foot = lambda p, s=s: shoe(s, .15, .05)(p - V(s * .025, .465, .47)); m.add(foot, V(s * .125 - .12, .42, .33), V(s * .125 + .12, .70, .72), 420, V(.075, .035, .018), .008)
+    for y in (1.04, 1.10, 1.16, 1.22): q = V(0, y, surface(coat, 0, y) + .014); m.add(ball(q, (.008, .008, .005)), q - .02, q + .02, 30, (.05, .045, .05), .004)
+    h, _ = face(m, SKIN_, brow=HAIR * .7, iris=(.10, .30, .36), stern=-.55); hue = lambda q: np.tile(HAIR, (len(q), 1)) * (1 + .55 * noise(q, 34))[:, None]
+    crown = cut(melt([ball(C_ + V(0, .040, -.022), (.092, .098, .108)), *[ball(C_ + V(math.sin(a) * .078, .085 + .028 * math.sin(a * 3), math.cos(a) * .080 - .012), (.036, .032, .036)) for a in np.linspace(0, math.tau, 12)[:-1]], *[ball(C_ + V(math.sin(a) * .045, .128, math.cos(a) * .050 - .01), (.034, .026, .034)) for a in np.linspace(0, math.tau, 7)[:-1]]], .016), ball(C_ + V(0, -.040, .100), (.070, .098, .072)))
+    p, n, t = m.add(crown, C_ + V(-.14, -.09, -.15), C_ + V(.14, .18, .11), 1700, hue, .0075); m.hair(p, n, t, hue, 1300, .030, lambda q: np.stack([np.sin(q[:, 1] * 90), np.full(len(q), -.3), np.cos(q[:, 0] * 90)], 1), lift=.35, width=.0055)
+    # Комір розстебнуто: краватку він лишив удома.
+    for s in (-1, 1): a, b = V(s * .058, 1.535, .030), V(s * .022, 1.490, surface(coat, 0, 1.49) + .010); m.add(limb([a, b, V(s * .062, 1.468, surface(coat, .05, 1.468) + .008)], (.013, .012, .006), .008), np.minimum(a, b) - .05, np.maximum(a, b) + .06, 140, SHIRT * 1.1, .007)
+    m.write(pack, 'reader/body')
+    for (s, S, f, fist), side in zip(arms, 'rl'):
+        a = Model(everything); lo, hi = bounds(f, S, .75); a.add(f, lo, hi, 900, SHIRT, .009); lo, hi = bounds(fist, V(*ways[0 if s < 0 else 1][1]), .4); a.add(fist, lo, hi, 520, flat(*SKIN_), .0055)
+        if s < 0:
+            q = V(*ways[0][1]) + V(.075, .070, .045); TEAL = V(.055, .42, .44); bowl = cut(lambda p: np.maximum(ball(q, (.046, .046, .046))(p), p[..., 1] - q[1] - .016), ball(q + V(0, .008, 0), (.040, .042, .040)))
+            a.add(bowl, q - .07, q + .07, 420, TEAL, .0045); a.add(rod(q + V(0, .0, 0), q + V(0, .006, 0), .039), q - .06, q + .06, 90, (.32, .13, .03), .006); a.add(ring(q + V(.052, -.006, 0), (0, 0, 1), .017, .005), q + V(.01, -.05, -.03), q + V(.09, .04, .03), 100, TEAL, .0045); a.add(ball(q + V(0, -.052, 0), (.070, .007, .070)), q + V(-.09, -.08, -.09), q + V(.09, -.03, .09), 160, TEAL, .006)
+        a.write(pack, f'reader/arm-{side}', S)
+    posed(pack, 'reader/tap', 1, (.41, 1.285, .15), (.155, 1.625, .075), (.062, .052, .042), SHIRT, flat(*SKIN_), (-.55, .60, -.02))
+    LEATHER = V(.205, .085, .032); couch = melt([block((0, .30, .02), (1.02, .115, .43), .06)], .01); back = block((0, .60, -.36), (1.02, .30, .13), .08, spin('x', .16)); sides = [block((s * 1.06, .40, .02), (.13, .26, .46), .10) for s in (-1, 1)]; pads = [folds(block((s * .485, .44, .06), (.465, .085, .39), .06), .010, 5) for s in (-1, 1)]
+    whole = union(couch, back, *sides, *pads); m = Model(whole); worn = lambda p: mix(np.tile(LEATHER, (len(p), 1)), V(.40, .21, .10), step(noise(p, 5) + .5 * noise(p, 21), .35, 1.0) * .7)
+    for f, lo, hi, n in ((couch, (-1.1, .14, -.5), (1.1, .46, .5), 500), (cut(back, union(*[ball((x, y, -.235), (.018, .018, .03)) for x in np.linspace(-.85, .85, 8) for y in (.62, .76)])), (-1.1, .24, -.6), (1.1, .98, -.1), 1700), (sides[0], (-1.25, .1, -.5), (-.9, .72, .54), 500), (sides[1], (.9, .1, -.5), (1.25, .72, .54), 500), (pads[0], (-1.0, .3, -.4), (0, .58, .5), 700), (pads[1], (0, .3, -.4), (1.0, .58, .5), 700)): m.add(f, lo, hi, n, worn, .016)
+    for sx in (-1, 1):
+        for z in (-.34, .36): m.add(rod((sx * .98, 0, z), (sx * .98, .20, z), .030), (sx * .98 - .05, -.01, z - .05), (sx * .98 + .05, .22, z + .05), 50, V(.05, .03, .02), .012)
+    m.write(pack, 'couch')
+
+
+# ═══ Ательє ═══
+def sleuths(pack):
+    """Двоє бурундуків-детективів. Ліплено вчетверо більшими: малий серйозний у плащі й капелюсі, довгий — у квітчастій сорочці."""
+    FUR, DARK, CREAM = V(.36, .165, .062), V(.060, .030, .018), V(.80, .64, .42)
+    for name, grave in (('grave', True), ('merry', False)):
+        tall = 1.0 if grave else 1.10; H = V(0, .92 * tall, .02); tone = FUR * (.88 if grave else 1.12); body = melt([ball((0, .40 * tall, 0), (.205, .230, .180)), ball((0, .62 * tall, 0), (.150, .170, .135))], .08)
+        cheeks = [ball(H + V(s * .115, -.062, .075), (.108, .092, .100)) for s in (-1, 1)]; muzzle = ball(H + V(0, -.040, .165), (.070, .056, .066)); skull = melt([ball(H, (.190, .178, .170)), *cheeks, muzzle], .05); ears = [cut(ball(H + V(s * .135, .175, -.03), (.062, .078, .034)), ball(H + V(s * .138, .180, .005), (.038, .052, .024))) for s in (-1, 1)]; head = melt([skull, *ears], .025)
+        def coat(p, H=H, tone=tone):
+            q = p - H; c = np.tile(tone, (len(p), 1)); x = abs(q[:, 0]); up = q[:, 1]
+            stripe = np.exp(-(x / .022) ** 2) * step(up, .06, .10) + np.exp(-((x - .100 - .25 * np.maximum(up, 0)) / .017) ** 2) * step(up, -.02, .02); pale = np.exp(-((x - .062 - .20 * np.maximum(up, 0)) / .022) ** 2) * step(up, .055, .10)
+            c = mix(c, CREAM, np.clip(pale, 0, 1) * .85); c = mix(c, DARK, np.clip(stripe, 0, 1)); c = mix(c, CREAM, (1 - step(up + x * .15, -.075, -.030)) * step(q[:, 2], .02, .09)); return mix(c, V(.62, .30, .24), step(up, .15, .18) * step(q[:, 2], -.03, -.02) * (np.min([ball(H + V(s * .138, .180, .0), (.042, .056, .034))(p) for s in (-1, 1)], 0) < .004) * .8)
+        def fur(p, tone=tone, tall=tall): c = np.tile(tone, (len(p), 1)); c = mix(c, DARK, np.exp(-((abs(p[:, 0]) - .07) / .024) ** 2) * (p[:, 2] < -.04)); return mix(c, CREAM, step(p[:, 2], .06, .12))
+        # Голова.
+        m = Model(head); grin = H + V(0, -.098, .168); mouth = ball(grin, (.052, .030 if grave else .042, .05)); p, n, t = m.add(cut(head, mouth), H - V(.28, .22, .24), H + V(.28, .30, .28), 3000, lambda q: coat(q) * .8, .0095); m.hair(p, n, t, coat, 4200, .030, lambda q, H=H: np.stack([(q[:, 0] - H[0]) * 4, -.5 + (q[:, 1] - H[1]) * 2, np.full(len(q), -.9)], 1), lift=.28, width=.0062); m.add(ball(grin + V(0, 0, -.018), (.050, .032, .045)), grin - .08, grin + .08, 90, V(.24, .03, .03), .009)
+        for s in (-1, 1):
+            e = H + V(s * .070, .048, .138); m.add(ball(e, (.046, .058, .034)), e - .08, e + .08, 240, (.92, .90, .84), .008); i = e + V(-s * .012, -.004 if grave else .008, .026); m.add(ball(i, (.024, .032, .014)), i - .05, i + .05, 90, (.030, .015, .010), .005); g = i + V(.008, .012, .010); m.add(ball(g, (.0075, .0085, .006)), g - .02, g + .02, 24, (1.4, 1.4, 1.3), .003)
+            b = [e + V(-s * .035, .044 if grave else .085, .034), e + V(s * .035, .060 if grave else .092, .016)]; m.add(capsule(*b, .0125, .008), np.minimum(*b) - .03, np.maximum(*b) + .03, 60, DARK, .007); gap = .0125 if grave else .017; q = grin + V(s * gap, .018, .038); m.add(block(q, (.0115, .023, .006), .004), q - .04, q + .04, 60, (.90, .87, .74), .005)
+        nose = H + V(0, -.012, .232); size = .026 if grave else .030; m.add(ball(nose, (size, size * .78, size * .8)), nose - .06, nose + .06, 140, (.028, .018, .018) if grave else (.27, .105, .070), .007)
+        if grave:
+            FELT, BAND = V(.17, .115, .070), V(.045, .030, .025); y = H[1] + .135; brim = lambda p, y=y: np.maximum(np.hypot(p[..., 0] / .245, (p[..., 2] - .02) / .260) * .25 - .25, abs(p[..., 1] - y + .05 * step(p[..., 2], .05, .24) - .30 * p[..., 0] ** 2) - .011); crown = cut(cut(melt([ball((0, y + .055, .0), (.160, .150, .165)), ball((0, y + .13, -.01), (.118, .075, .135))], .04), capsule((0, y + .235, .13), (0, y + .235, -.14), .058, .058)), lambda p, y=y: p[..., 1] - y); m.add(brim, (-.29, y - .1, -.29), (.29, y + .08, .33), 700, FELT, .0105); m.add(crown, (-.2, y - .02, -.2), (.2, y + .24, .2), 800, lambda p, y=y: mix(np.tile(FELT, (len(p), 1)), BAND, 1 - step(p[:, 1] - y, .055, .062)), .011)
+        else:
+            for a in (-.35, 0, .4): q = [H + V(a * .10, .165, .03), H + V(a * .16, .255, .05), H + V(a * .26, .285, .10)]; m.add(limb(q, (.020, .013, .003), .008), np.min(q, 0) - .03, np.max(q, 0) + .03, 90, DARK * 2.2, .007)
+        m.write(pack, f'{name}/head', (0, .74 * tall, 0))
+        # Тулуб і вбрання.
+        neck = .725 * tall; m = Model(melt([body, head], .02)); p, n, t = m.add(body, (-.27, .12, -.27), (.27, neck + .05, .27), 1500, lambda q: fur(q) * .8, .011); m.hair(p, n, t, fur, 1400, .030, lambda q: np.tile(V(0, -1, -.1), (len(q), 1)), lift=.2, width=.0065)
+        if grave:
+            TAN = V(.52, .36, .17); flare = lambda p: (np.hypot(p[..., 0], p[..., 2] * 1.1) - (.215 + .13 * np.clip(.42 - p[..., 1], 0, 1) + .010 * np.sin(np.arctan2(p[..., 0], p[..., 2]) * 9))) * .9; shape = melt([body, lambda p: np.maximum(np.maximum(flare(p), p[..., 1] - .44), .13 - p[..., 1])], .06); trench = folds(dress(shape, .022, lambda p: np.maximum(np.where(p[..., 2] > 0, .008 + .30 * np.maximum(p[..., 1] - .56, 0) - abs(p[..., 0] - .02), -1.0), np.maximum(p[..., 1] - neck + .01, .14 - p[..., 1]))), .010, 5); m.add(trench, (-.36, .10, -.34), (.36, neck + .04, .34), 2300, TAN, .0115); m.add(dress(shape, .034, lambda p: abs(p[..., 1] - .455) - .020), (-.3, .40, -.3), (.3, .51, .3), 500, TAN * .55, .011); q = V(.02, .455, surface(shape, .02, .455, far=.4) + .036); m.add(cut(block(q, (.034, .030, .008), .006), block(q, (.018, .015, .02), .003)), q - .06, q + .06, 120, (.62, .42, .12), .007)
+            for s in (-1, 1): m.add(limb([V(s * .125, neck - .01, -.03), V(s * .115, neck + .035, .06), V(s * .055, neck - .10, .165)], (.034, .034, .012), .02), V(min(0, s * .2), neck - .16, -.1), V(max(0, s * .2), neck + .1, .23), 260, TAN * 1.08, .010)
+        else:
+            def bloom(p):
+                c = np.tile(V(.025, .30, .245), (len(p), 1)); a = np.arctan2(p[:, 0], p[:, 2]); u, v = a / .78, p[:, 1] / .145; row = np.floor(v); u = u + .5 * (row % 2); du, dv = (u - np.floor(u) - .5) * .78 * .19, (v - row - .5) * .145; r = np.hypot(du, dv); w = np.arctan2(dv, du); petal = r - .046 * (.72 + .28 * np.cos(w * 5)); c = mix(c, V(.88, .72, .42), 1 - step(petal, -.003, .002)); return mix(c, V(.85, .22, .05), 1 - step(r, .013, .018))
+            shirt = folds(dress(body, .020, lambda p: np.maximum(np.where(p[..., 2] > 0, .026 + .22 * abs(p[..., 1] - .46) - abs(p[..., 0]), -1.0), np.maximum(p[..., 1] - neck + .02, .30 - p[..., 1]))), .008, 5); m.add(shirt, (-.29, .27, -.27), (.29, neck + .02, .27), 4200, bloom, .0085)
+        m.write(pack, f'{name}/body')
+        o = V(0, .28, -.15); tail = limb([o, o + V(0, .05, -.18), o + V(0, .30, -.27), o + V(0, .56, -.17)], (.050, .085, .098, .040), .05); m = Model(); lo, hi = bounds(tail, o + V(0, .28, -.15), .5); p, n, t = m.add(tail, lo, hi, 500, lambda q: tone * .7, .015); m.hair(p, n, t, lambda q, o=o: mix(np.tile(tone, (len(q), 1)), DARK, step(np.cos(q[:, 0] * 46), .45, .85)), 2200, .070, lambda q: np.stack([q[:, 0] * 6, np.full(len(q), .8), np.full(len(q), -.5)], 1), lift=.35, width=.010); m.write(pack, f'{name}/tail', o)
+        SLEEVE = V(.52, .36, .17) if grave else None
+        for s, side in ((-1, 'r'), (1, 'l')):
+            o = V(s * .150, .635 * tall, .01); e, w = o + V(s * .105, -.115, .05), o + V(s * .070, -.150, .200); f = limb([o, e, w], (.048, .040, .034), .02); a = Model(); a.add(f, np.min([o, e, w], 0) - .08, np.max([o, e, w], 0) + .08, 300, tone, .011)
+            cloth = dress(f, .016, lambda p, o=o, k=.27 if grave else .115: np.linalg.norm(p - o, axis=-1) - k); a.add(cloth, np.min([o, e, w], 0) - .1, np.max([o, e, w], 0) + .1, 340, SLEEVE if grave else (lambda p: np.tile(V(.025, .30, .245), (len(p), 1))), .010)
+            fist = melt([ball(w, (.045, .043, .045)), *[capsule(w, w + V(s * x, .01, .062), .017, .013) for x in (-.026, 0, .026)]], .012); a.add(fist, w - .1, w + .12, 240, tone * .7, .009)
+            if grave and s < 0:
+                c = w + V(-.02, .165, .055); a.add(rod(w + V(0, -.05, .03), w + V(-.012, .075, .045), .014), w - .1, w + V(.06, .1, .1), 90, DARK * 1.4, .008); a.add(ring(c, (0, .15, 1), .086, .012), c - .12, c + .12, 320, (.62, .42, .12), .008); a.add(ball(c, (.080, .080, .009)), c - .1, c + .1, 160, (.62, .82, .86), .009, .18)
+            a.write(pack, f'{name}/arm-{side}', o)
+            h = V(s * .100, .26, .01); f = melt([ball(h + V(s * .01, -.04, .01), (.090, .125, .105)), capsule(h + V(s * .01, -.10, .02), (s * .118, .075, .02), .060, .044)], .03); a = Model(); a.add(f, h - V(.14, .24, .15), h + V(.14, .14, .16), 320, tone, .012); foot = flat_sole(melt([ball((s * .125, .035, .085), (.058, .044, .115))], .01)); a.add(foot, V(s * .125 - .08, -.01, -.05), V(s * .125 + .08, .10, .22), 220, tone * .7, .010); a.write(pack, f'{name}/leg-{side}', h)
+
+
+def vows(pack):
+    """Двоє з листівки: військовий у береті й лікарка в білому халаті. Права рука в кожного — та, що до другого."""
+    # ── Він ──
+    SAND, OLIVE, BROWN, BERET, S_ = V(.44, .37, .24), V(.185, .195, .095), V(.115, .075, .042), V(.035, .055, .040), V(.62, .40, .285)
+    def camo(p): a, b = noise(p, 8), noise(p[:, [2, 0, 1]], 10); c = np.tile(SAND, (len(p), 1)); c = mix(c, OLIVE, step(a, .05, .14)); c = mix(c, BROWN, step(b, .25, .33)); return mix(c, V(.62, .55, .40), step(noise(p, 15), .50, .58))
+    body = folds(melt([trunk(broad=1.07, puff=.010), *[capsule((s * .055, .97, 0), (s * .094, .80, 0), .112, .102) for s in (-1, 1)]], .05), .010, 8); arms = []
+    for s, e, w in ((-1, (-.300, 1.205, -.02), (-.295, .975, .075)), (1, (.300, 1.205, -.02), (.295, .975, .075))): S, f = arm(s, e, w, (.070, .060, .050)); arms.append((S, folds(f, .010, 9), hand(w, V(*w) - V(*e), .002, 1.05)))
+    legs = [(HIP * V(s, 1, 1), folds(leg(s, (.104, .080, .070))[1], .011, 8)) for s in (-1, 1)]
+    def boots(s): return melt([shoe(s, .15, .07), capsule((s * .1, .08, -.02), (s * .1, .24, -.01), .060, .064)], .03), V(.26, .17, .09)
+    def extras(m):
+        h, _ = face(m, S_, brow=(.022, .017, .015), iris=(.045, .025, .015), lips=(.46, .19, .15), stern=-.1); hue = lambda q: np.tile(V(.018, .015, .015), (len(q), 1)); C = C_
+        hair = cut(ball(C + V(0, .030, -.018), (.086, .094, .104)), ball(C + V(0, -.05, .085), (.074, .105, .075))); p, n, t = m.add(hair, C + V(-.11, -.09, -.14), C + V(.11, .14, .10), 700, hue, .008); m.hair(p, n, t, hue, 900, .018, lambda q: np.tile(V(0, -1, -.1), (len(q), 1)), lift=.1, width=.003)
+        band = lambda p: np.maximum(ball(C + V(0, .036, -.016), (.092, .099, .110))(p), abs(p[..., 1] - C[1] - .072) - .012); disk = melt([ball(C + V(.018, .110, -.012), (.108, .036, .118)), ball(C + V(.085, .078, .0), (.052, .040, .070))], .035); m.add(band, C + V(-.13, .04, -.15), C + V(.13, .11, .13), 420, V(.015, .015, .016), .007); m.add(disk, C + V(-.15, .02, -.17), C + V(.18, .17, .15), 800, BERET, .008); q = C + V(-.030, .105, .092); m.add(ball(q, (.016, .018, .006)), q - .03, q + .03, 60, (.75, .55, .18), .005)
+        # Кишені, комір, ремінь, нашивка на рукаві — без жодного напису.
+        for s in (-1, 1): q = V(s * .085, 1.300, surface(body, s * .085, 1.30) + .004); m.add(block(q, (.046, .054, .010), .008), q - .08, q + .08, 150, camo, .009); m.add(block(q + V(0, .040, .008), (.048, .016, .006), .005), q + V(-.07, .0, -.03), q + V(.07, .08, .05), 80, OLIVE, .008); a, b = V(s * .066, 1.535, .03), V(s * .022, 1.475, surface(body, 0, 1.475) + .012); m.add(limb([a, b, V(s * .070, 1.462, surface(body, .05, 1.462) + .008)], (.017, .015, .008), .01), np.minimum(a, b) - .06, np.maximum(a, b) + .07, 160, camo, .008)
+        m.add(dress(body, .010, lambda p: abs(p[..., 1] - .985) - .022), (-.26, .94, -.22), (.26, 1.03, .22), 420, V(.095, .075, .045), .009); q = V(0, .985, surface(body, 0, .985) + .014); m.add(block(q, (.028, .020, .006), .005), q - .04, q + .04, 60, (.10, .095, .085), .006)
+    person(pack, 'soldier', body, camo, arms, legs, camo, camo, boots, extras, glove=flat(*S_), low=.70, tri=(3400, 1000, 900))
+    posed(pack, 'soldier/salute', -1, (-.440, 1.500, .085), (-.215, 1.675, .125), (.070, .060, .050), camo, flat(*S_), (.62, .32, .02), 1.05)
+    for s, side in ((-1, 'r'), (1, 'l')): posed(pack, f'soldier/hold-{side}', s, (s * .345, 1.235, .150), (s * .135, 1.13 + s * .05, .345), (.070, .060, .050), camo, flat(*S_), (-s, .05, .25), 1.05)
+    # ── Вона ──
+    WHITE, BLOUSE, JEANS, HAIR, F_ = V(.84, .84, .80), V(.18, .30, .42), V(.055, .085, .155), V(.090, .042, .022), V(.70, .47, .36); base = trunk(True); hips = melt([base, *[capsule((s * .050, .95, -.004), (s * .076, .78, 0), .104, .082) for s in (-1, 1)]], .05)
+    gown = folds(melt([base, lambda p: np.maximum(np.maximum((np.hypot(p[..., 0], p[..., 2] * 1.15) - (.150 + .10 * np.clip(1.05 - p[..., 1], 0, 1) + .006 * np.sin(np.arctan2(p[..., 0], p[..., 2]) * 7))) * .9, p[..., 1] - 1.06), .60 - p[..., 1])], .05), .005, 9)
+    coat = dress(gown, .012, lambda p: np.maximum(np.maximum(np.where(p[..., 2] > 0, .016 + .19 * np.maximum(p[..., 1] - 1.18, 0) + .10 * np.maximum(1.02 - p[..., 1], 0) - abs(p[..., 0]), -1.0), p[..., 1] - 1.485), .61 - p[..., 1])); neckline = lambda p: step(p[:, 1] + abs(p[:, 0]) * .2, 1.445, 1.452)
+    torso = [(hips, lambda p: mix(mix(np.tile(JEANS, (len(p), 1)), BLOUSE, step(p[:, 1], 1.00, 1.005)), F_, neckline(p)), 2200), (coat, flat(*WHITE), 2600)]; arms = []
+    for s, e, w in ((-1, (-.250, 1.205, -.02), (-.245, .985, .065)), (1, (.250, 1.205, -.02), (.245, .985, .065))): S, f = arm(s, e, w, (.056, .047, .040), 1, .84); arms.append((S, folds(f, .006, 9), hand(w, V(*w) - V(*e), .004, .84)))
+    legs = [(HIP * V(s * .84, 1, 1), limb([(s * .077, .93, 0), (s * .082, .50, .015), (s * .086, .10, -.012)], (.092, .060, .046), .03)) for s in (-1, 1)]
+    def sneakers(s): return melt([shoe(s, .115, .040), capsule((s * .098, .06, -.01), (s * .095, .11, -.010), .044, .040)], .02), V(.86, .85, .80)
+    def extras(m):
+        C = C_; face(m, F_, brow=HAIR * .8, iris=(.05, .028, .016), lips=(.62, .15, .13), female=True); hue = lambda q: np.tile(HAIR, (len(q), 1)) * (1 + .4 * noise(q * V(3, .7, 3), 16))[:, None]; crown = cut(ball(C + V(0, .034, -.018), (.089, .098, .110)), ball(C + V(0, -.050, .100), (.064, .104, .076)))
+        tress = [*[limb([C + V(s * .073, .03, .0), C + V(s * .092, -.10, -.01), C + V(s * .098, -.25, .035), C + V(s * .092, -.33, .060)], (.026, .034, .030, .010), .02) for s in (-1, 1)], limb([C + V(0, .0, -.085), C + V(0, -.16, -.108), C + V(0, -.38, -.118)], (.078, .092, .055), .03)]; p, n, t = m.add(melt([crown, *tress], .025), C + V(-.18, -.48, -.28), C + V(.18, .16, .14), 1500, hue, .0085); m.hair(p, n, t, hue, 1700, .055, lambda q: np.stack([np.where(q[:, 1] > C[1] + .05, q[:, 0] * 9 + np.sign(q[:, 0]) * .5, q[:, 0]), np.full(len(q), -1.0), np.where(q[:, 1] > C[1] + .05, (q[:, 2] - C[2]) * 5 - .5, .03)], 1), lift=-.12, width=.0042)
+        for s in (-1, 1): a, b, c = V(s * .066, 1.505, .02), V(s * .078, 1.40, surface(gown, s * .078, 1.40) + .016), V(s * .024, 1.225, surface(gown, 0, 1.225) + .016); m.add(limb([a, b, c], (.013, .024, .008), .01), np.min([a, b, c], 0) - .04, np.max([a, b, c], 0) + .04, 220, WHITE * 1.05, .008)
+        # Стетоскоп на шиї, кишені.
+        loop = [V(-.062, 1.515, .0), V(-.080, 1.40, surface(gown, .08, 1.40) + .034), V(-.045, 1.245, surface(gown, .045, 1.245) + .030), V(.0, 1.205, surface(gown, 0, 1.205) + .030), V(.045, 1.245, surface(gown, .045, 1.245) + .030), V(.080, 1.40, surface(gown, .08, 1.40) + .034), V(.062, 1.515, .0)]; m.add(limb(loop, (.0062,) * 7, .003), (-.12, 1.17, -.04), (.12, 1.55, .20), 420, (.03, .045, .055), .0055); q = V(.0, 1.165, surface(gown, 0, 1.165) + .030); m.add(capsule(loop[3], q, .0055, .0055), q - .06, q + .07, 60, (.03, .045, .055), .0055); m.add(rod(q - V(0, 0, .008), q + V(0, 0, .008), .021), q - .04, q + .04, 90, (.55, .56, .57), .005)
+        for s in (-1, 1): q = V(s * .115, .90, surface(gown, s * .115, .90) + .012); m.add(block(q, (.050, .055, .006), .005), q - .08, q + .08, 100, WHITE * .93, .009)
+    person(pack, 'doctor', torso, None, arms, legs, flat(*WHITE), lambda p: np.tile(JEANS, (len(p), 1)) * (1 + .2 * noise(p, 40))[:, None], sneakers, extras, glove=flat(*F_), low=.62)
+    for s, side in ((-1, 'r'), (1, 'l')): posed(pack, f'doctor/hold-{side}', s, (s * .290, 1.475, .200), (s * .125, 1.555 + s * .02, .395), (.056, .047, .040), WHITE, flat(*F_), (-s, .05, .35), .84, .84, .006)
+
+
 SCENES = {'van': (cooks,), 'forest': (stump, donkey, wolf, pale), 'yard': (thunder, riders, roadster),
-          'city': (jester, squad), 'flat': (crew, tabby, caller), 'pool': (ooze,)}
+          'city': (jester, squad), 'flat': (crew, tabby, caller), 'pool': (ooze,),
+          'board': (android,), 'corridor': (sister,), 'wall': (reader,), 'studio': (sleuths, vows)}
 for scene, makers in SCENES.items():
     if ONLY and scene not in ONLY: continue
     pack = Packer(); ORIGINS.clear()

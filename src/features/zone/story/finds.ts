@@ -64,8 +64,8 @@ export const FINDS_AT: Readonly<Partial<Record<PlaceId, readonly Find[]>>> = {
     { id: 'laz-agent', kind: 'card', at: { x: 33.98, y: 1.52, z: 13.5 }, size: [0.3, 0.19], turn: [0, -EAST, -0.06], reach: 3.4, sees: ['tower'] },
   ],
   shchyt: [
-    { id: 'shc-folder', kind: 'trace', at: { x: 7.8, y: 1.74, z: -3.43 }, size: [0.48, 0.6], turn: [0, Math.PI, -0.03], reach: 3, sees: ['end'] },
-    { id: 'shc-agent', kind: 'card', at: { x: 0.02, y: 1.5, z: -4.23 }, size: [0.26, 0.165], turn: [0, Math.PI, 0.05], reach: 4, sees: ['middle'] },
+    { id: 'shc-folder', kind: 'trace', at: { x: 10.4, y: 1.74, z: -3.43 }, size: [0.48, 0.6], turn: [0, Math.PI, -0.03], reach: 3, sees: ['end'] },
+    { id: 'shc-agent', kind: 'card', at: { x: 0.02, y: 1.5, z: -4.23 }, size: [0.26, 0.165], turn: [0, Math.PI, 0.05], reach: 4, sees: ['chief'] },
   ],
   noha: [
     { id: 'noh-half', kind: 'trace', at: { x: 5.97, y: 1.62, z: -16.3 }, size: [0.56, 0.7], turn: [0, -EAST, 0.03], reach: 5, sees: ['pipes'] },

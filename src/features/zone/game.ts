@@ -18,6 +18,7 @@ import { createRng } from './core/rng';
 import { along, guideSpot, pathOf, routeTo, walkSeconds, type Path, type Route } from './core/route';
 import { EMPTY_PROGRESS, loadProgress, savedText, saveProgress, type KeyValueStore, type Progress } from './core/save';
 import { DARKROOM_PLACE, FINALE, PLACES, SUPPER, type Place } from './locations';
+import { CROWD } from './locations/final/layout';
 import type { LocationFactory, PhotoTarget, Viewpoint, ZoneLocation } from './locations/types';
 import { Engine, type Rect } from './render/engine';
 import type { Stage } from './content/vault';
@@ -25,7 +26,7 @@ import { FINDS_AT, type Find } from './story/finds';
 import { openBoard, stepAt, type Step } from './story/rules';
 import { ALL_SECRETS, FILM, SECRETS_AT, SECRET_WORDS, type Secret } from './story/secrets';
 import { closeUp, drawFind } from './story/sheets';
-import { BOARDS, CARDS, FINDS, PLOTS, RIDDLES, STORY, withPraise, type PlotWords } from './story/words';
+import { BOARDS, CARDS, CONFESSION, FINDS, PLOTS, RIDDLES, STORY, withPraise, type PlotWords } from './story/words';
 import { Hud, type CaseEntry, type HudMode } from './ui/hud';
 import { showFatal, showLoading } from './ui/loading';
 
@@ -242,6 +243,7 @@ export class Game {
     this.sendGuide(this.point, true);
     location.arrive?.(this.point.id);
     void this.hangFrames();
+    void this.inviteGuests();
     this.awakening.clear();
     for (const { id } of location.targets) if (this.progress.memories.includes(id)) this.awakening.set(id, 1);
   }
@@ -559,7 +561,7 @@ export class Game {
         this.location.keep?.(id, () => this.sound.thunder());
         // Погляд не відводимо: щойно знята річ саме тепер і ворухнеться.
         this.setMode('talk');
-        void this.hud.talk(said).then(() => this.setMode('explore'));
+        void this.hud.talk([...said, ...(this.filmFull ? FILM.full : [])]).then(() => this.setMode('explore'));
       },
     };
     this.refreshCase();
@@ -635,6 +637,16 @@ export class Game {
     this.sendGuide(this.point, false);
     const board = BOARDS.find((one) => one.id === id);
     await this.say([...(aside ? [aside] : []), ...(board?.solved ?? this.plot!.solved)]);
+    if (id === CONFESSION.id) {
+      this.showPaper('lab-last', STORY.lastFrame, () => void this.say(STORY.afterConfession));
+      return;
+    }
+    const { board: next } = this;
+    if (board && next) {
+      await this.say([next.bare]);
+      this.openRiddle(next.id);
+      return;
+    }
     // Прилад знов говорить: погляд пливе туди, куди він веде.
     this.gaze = this.lookFrom(this.point);
     if (board && this.waiting) this.hud.hint(WAITING.ended, 9);
@@ -812,6 +824,20 @@ export class Game {
     }
   }
 
+  private get filmFull(): boolean {
+    return ALL_SECRETS.every(({ id }) => this.progress.secrets.includes(id));
+  }
+
+  private async inviteGuests(): Promise<void> {
+    if (!this.filmFull) return;
+    try {
+      await this.stage?.gather?.();
+    } catch (error) {
+      // Без гостей площа така сама: лист і колесо чекають.
+      console.error('[zone] гості не доїхали', error);
+    }
+  }
+
   private openFrame(id: string): void {
     if (this.mode !== 'explore') return;
     const frame = this.album().find((one) => one.id === id);
@@ -822,6 +848,13 @@ export class Game {
 
   private async giveLetter(): Promise<void> {
     this.hud.clearHint();
+    if (this.filmFull) {
+      // Спершу гості: погляд на них, картка зі словами стає нижче.
+      const { yaw, pitch } = aim(this.eye, { ...CROWD, y: 1.1 });
+      this.gaze = createLook(yaw, pitch - 0.1);
+      this.setMode('talk');
+      await this.hud.talk(FINALE_WORDS.guests);
+    }
     this.gaze = this.lookAtGuide();
     this.setMode('talk');
     await this.hud.talk(FINALE_WORDS.debt);
@@ -1058,7 +1091,7 @@ export class Game {
       : this.look;
 
     this.stepAwakening(dt);
-    this.location.update({ time: this.time, dt, eye: this.eye, life: this.awakening });
+    this.location.update({ time: this.time, dt, eye: this.eye, yaw: this.look.yaw, life: this.awakening });
 
     const up = this.mode === 'camera' ? 1 : 0;
     this.raised += (up - this.raised) * (1 - Math.exp(-dt * 11));

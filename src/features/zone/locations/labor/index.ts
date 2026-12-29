@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { loadPack, type Pack } from '../../render/assets';
 import { buildFoliage } from '../../render/foliage';
 import type { Epoch, Textured, WorldMaterials } from '../../render/world';
+import { SECRETS_AT } from '../../story/secrets';
 import { loadDog } from '../dog';
 import boardsUrl from '../kvartyra/assets/boards.webp?url';
 import clothUrl from '../kvartyra/assets/cloth.webp?url';
@@ -28,6 +29,9 @@ import pavingUrl from '../pripyat/assets/paving.webp?url';
 import roofUrl from '../pripyat/assets/roof.webp?url';
 import skyUrl from '../pripyat/assets/sky.webp?url';
 import soilUrl from '../pripyat/assets/soil.webp?url';
+import eggsUrl from '../secrets/assets/studio.bin?url';
+import { postcard, sleuths } from '../secrets/studio';
+import type { Sculpted } from '../secrets/model';
 import { EPOCHS, FLAT, loadTextures, paper, Stage, tally } from '../stage';
 import type { FrameState, LocationLoader, ZoneLocation } from '../types';
 import backdropThenUrl from './assets/backdrop.webp?url';
@@ -78,14 +82,14 @@ export interface LaborHeader {
 }
 
 export const loadLabor: LocationLoader = async (onProgress) => {
-  const counted = tally(Object.keys(FILES).length + 3, onProgress);
-  const [pack, guide, , textures] = await Promise.all([
-    counted(loadPack<LaborHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), loadTextures(FILES, counted),
+  const counted = tally(Object.keys(FILES).length + 4, onProgress);
+  const [pack, guide, , sculpted, textures] = await Promise.all([
+    counted(loadPack<LaborHeader>(packUrl)), counted(loadDog()), counted(paperFonts()), counted(loadPack<Sculpted['header']>(eggsUrl)), loadTextures(FILES, counted),
   ]);
-  return (materials) => buildLabor(materials, pack, guide, textures);
+  return (materials) => buildLabor(materials, pack, guide, sculpted, textures);
 };
 
-function buildLabor(materials: WorldMaterials, pack: Pack<LaborHeader>, guide: Pack, textures: Readonly<Record<Name, THREE.Texture>>): ZoneLocation {
+function buildLabor(materials: WorldMaterials, pack: Pack<LaborHeader>, guide: Pack, sculpted: Sculpted, textures: Readonly<Record<Name, THREE.Texture>>): ZoneLocation {
   const words = {
     order: orderTexture(), contact: contactTexture(textures.shots.image as CanvasImageSource), bottle: bottleTexture(), sign: plate('НЕ ВМИКАТИ СВІТЛО', '#8c1a12', '#ffe3cf', 640, 220),
   };
@@ -136,6 +140,10 @@ function buildLabor(materials: WorldMaterials, pack: Pack<LaborHeader>, guide: P
     { at: [4.62, 2.0, -0.7], color: 0xffd9a0, size: 0.6, power: 0.9, phase: 1 },
     { at: [4.68, 2.1, -3.66], color: 0xffd9a0, size: 0.6, power: 0.9, phase: 3 },
   ], true);
+  stage.hide(SECRETS_AT.labor!, {
+    'lab-card': () => postcard(stage, sculpted),
+    'lab-duo': (at, yaw) => sleuths(stage, sculpted, at, yaw),
+  });
 
   return {
     id: 'labor',
@@ -145,6 +153,7 @@ function buildLabor(materials: WorldMaterials, pack: Pack<LaborHeader>, guide: P
     textures: stage.textures,
     update: (frame: FrameState) => stage.update(frame),
     pose: (lens) => stage.pose(lens),
+    keep: (secret, thunder) => stage.keep(secret, thunder),
     rehearse: (compile) => stage.rehearse(compile),
     awaken() {
       stage.dog.joy = 1;

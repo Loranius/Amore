@@ -9,7 +9,7 @@ import { Dog } from './dog';
 const FILE = 'src/features/zone/locations/assets/dog.bin';
 const raw = gunzipSync(readFileSync(FILE));
 const pack = readPack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
-const frame = (time: number) => ({ dt: 1 / 60, time, eye: new THREE.Vector3(0, 1.6, 4), life: new Map<string, number>() });
+const frame = (time: number) => ({ dt: 1 / 60, time, eye: new THREE.Vector3(0, 1.6, 4), yaw: 0, life: new Map<string, number>() });
 
 const bounds = (dog: Dog) => {
   dog.root.updateMatrixWorld(true);
