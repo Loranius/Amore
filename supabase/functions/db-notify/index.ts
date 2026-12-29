@@ -10,6 +10,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callerKind, namedKey } from "../_shared/serverKeys.ts";
 import { escapeHtml } from "../_shared/telegramText.ts";
 import { shoppingInsertDecision, shoppingUpdateAuthorId, shoppingUpdateText } from "./shoppingRules.ts";
+import { mediaAddedText } from "./mediaRules.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -326,6 +327,43 @@ async function handleWishFulfilled(payload: any) {
   return "wish_fulfilled_sent";
 }
 
+// ── Хто кличе прямим викликом (за токеном порталу) ──────────
+async function callerUserId(headers: Headers): Promise<number | null> {
+  const token = (headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: person } = await sb.auth.getUser(token);
+  const { data: callerRow } = person?.user?.email
+    ? await sb.from("users").select("id").eq("email", person.user.email.toLowerCase()).maybeSingle()
+    : { data: null };
+  return callerRow?.id ?? null;
+}
+
+async function telegramEnabled(coupleId: number): Promise<boolean> {
+  const { data } = await sb
+    .from("settings").select("value")
+    .eq("couple_id", coupleId)
+    .eq("key", "telegram_notifications_enabled").maybeSingle();
+  return !data || data.value === "true" || data.value === true;
+}
+
+// ── Фільм чи серіал із пошуку → партнеру ────────────────────
+// Пару, автора й назву функція читає з бази сама. Опис у базі не живе, тож
+// приходить з порталу: його бачить лише партнер того, хто кличе.
+async function handleMediaAdded(mediaId: unknown, overview: unknown, callerId: number, coupleId: number) {
+  const { data: row, error } = await sb
+    .from("media_items").select("type,status,title,created_by")
+    .eq("id", mediaId).eq("couple_id", coupleId).maybeSingle();
+  if (error) throw error;
+  if (!row || row.created_by !== callerId) return "media_not_found";
+
+  const users = await coupleUsers(coupleId);
+  const text = mediaAddedText(row, users.find((u: any) => u.id === callerId) ?? {}, overview);
+  if (!text) return "media_ignored";
+  if (!await telegramEnabled(coupleId)) return "notifications_disabled";
+  const recipients = users.filter((u: any) => u.chat_id && u.id !== callerId);
+  for (const r of recipients) await sendTelegram(r.chat_id, text);
+  return `media_added_sent_${recipients.length}`;
+}
+
 // ── Фото-календар: нове фото → сповіщення партнеру ───────────
 async function handlePhotoCalendar(record: any) {
   try {
@@ -509,12 +547,7 @@ serve(async (req) => {
         // Прямий виклик несе ownerId/buyerId у тілі — їх можна вигадати.
         // Тому той, хто кличе (з токена), мусить бути з пари власника
         // бажання: інакше будь-хто з публічним ключем писав би чужій парі.
-        const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-        const { data: person } = await sb.auth.getUser(token);
-        const { data: callerRow } = person?.user?.email
-          ? await sb.from("users").select("id").eq("email", person.user.email.toLowerCase()).maybeSingle()
-          : { data: null };
-        const callerCouple = await coupleOfUser(callerRow?.id);
+        const callerCouple = await coupleOfUser(await callerUserId(req.headers));
         if (!callerCouple || callerCouple !== await coupleOfUser(payload.ownerId)) {
           return new Response(JSON.stringify({ error: "forbidden" }), {
             status: 403,
@@ -522,6 +555,16 @@ serve(async (req) => {
           });
         }
         const handled = await handleWishFulfilled(payload);
+        return new Response(JSON.stringify({ handled }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      if (payload.type === "media_added") {
+        const callerId = await callerUserId(req.headers);
+        const coupleId = await coupleOfUser(callerId);
+        if (!callerId || !coupleId) return unauthorized();
+        const handled = await handleMediaAdded(payload.mediaId, payload.overview, callerId, coupleId);
         return new Response(JSON.stringify({ handled }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -553,12 +596,7 @@ serve(async (req) => {
     }
 
     // Тумблер сповіщень — налаштування цієї пари
-    const { data: tgSetting } = await sb
-      .from("settings").select("value")
-      .eq("couple_id", coupleId)
-      .eq("key", "telegram_notifications_enabled").maybeSingle();
-    const tgEnabled = !tgSetting || tgSetting.value === "true" || tgSetting.value === true;
-    if (!tgEnabled) {
+    if (!await telegramEnabled(coupleId)) {
       return new Response(JSON.stringify({ skipped: "notifications_disabled" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

@@ -6,7 +6,7 @@
 // (ADR-0229), а не колонка на ім'я: пара може бути будь-якою.
 // ============================================================
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { supabase, publicUrl } from '@/lib/supabase';
+import { invokeFn, supabase, publicUrl } from '@/lib/supabase';
 import { qk } from '@/lib/queryKeys';
 import { compress, normalize } from '@/lib/images';
 import { useToast } from '@/providers/ToastProvider';
@@ -134,8 +134,17 @@ export function useMediaMutations(type: MediaType) {
         created_by: user.id,
         finished_at: nextFinishedAt(v.status, null, nowIso),
       };
-      const { error } = await supabase.from('media_items').insert(row);
-      if (error) throw error;
+      const { data, error } = await supabase.from('media_items').insert(row).select('id').single();
+      if (error || !data) throw error ?? new Error('insert failed');
+      // Лише пошук сповіщає партнера: свайпи й ручне додавання — ні.
+      // Невдале сповіщення не скасовує вже збережений фільм.
+      if (type !== 'book') {
+        try {
+          await invokeFn('db-notify', { type: 'media_added', mediaId: data.id, overview: v.item.overview });
+        } catch (e) {
+          console.warn('[Media] db-notify error:', e);
+        }
+      }
     },
     onSuccess: invalidate,
     onError: () => toast.show('Помилка додавання'),
